@@ -123,7 +123,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "ApplicationCable",
@@ -138,7 +139,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "ApplicationCable::Channel",
@@ -160,7 +162,8 @@
         }
       ],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "ApplicationCable::Connection",
@@ -192,7 +195,8 @@
         }
       ],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "ApplicationRecord",
@@ -207,7 +211,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "BlankErrors",
@@ -234,7 +239,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "Checkout",
@@ -298,7 +304,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "Comment",
@@ -313,7 +320,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "Coupon",
@@ -332,7 +340,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "Coupon::OrdersAssociationExtension",
@@ -354,7 +363,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "Current",
@@ -422,7 +432,8 @@
         }
       ],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "Customer",
@@ -441,7 +452,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "Customer::Id",
@@ -456,7 +468,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "DeliveryStatus",
@@ -516,7 +529,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "Dimensions",
@@ -545,7 +559,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "DistinctMessages",
@@ -567,7 +582,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "ErrorSummary",
@@ -589,7 +605,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "GiftCoupon",
@@ -604,7 +621,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "Labelled",
@@ -628,7 +646,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "Labelled::ClassMethods",
@@ -650,7 +669,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "LineItem",
@@ -683,7 +703,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "ListSentence",
@@ -705,7 +726,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "Money",
@@ -760,7 +782,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "Money::Type",
@@ -815,7 +838,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "MoneyHelper",
@@ -842,7 +866,8 @@
       "url_helpers": "paths",
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "Order",
@@ -887,7 +912,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "Order::Id",
@@ -902,7 +928,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "Order::Printable",
@@ -932,7 +959,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "Order::Printable::ClassMethods",
@@ -954,7 +982,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "OrderChannel",
@@ -983,7 +1012,8 @@
         }
       ],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "OrderListing",
@@ -1005,7 +1035,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "OrderMention",
@@ -1032,7 +1063,8 @@
       "url_helpers": "urls",
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "Parcel",
@@ -1076,7 +1108,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "ParcelLabel",
@@ -1140,7 +1173,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "Payments",
@@ -1155,7 +1189,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "Payments::CardCharge",
@@ -1188,7 +1223,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "Payments::Declined",
@@ -1203,7 +1239,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "ReceiptFooter",
@@ -1227,7 +1264,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "ReceiptLink",
@@ -1325,7 +1363,8 @@
         }
       ],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "ReceiptMailer",
@@ -1391,7 +1430,8 @@
           ]
         }
       ],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "ReceiptMailer::HelperMethods",
@@ -1430,7 +1470,8 @@
       "url_helpers": "paths",
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "ReceiptStamp",
@@ -1454,7 +1495,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "ReceiptsHelper",
@@ -1503,7 +1545,8 @@
       "url_helpers": "paths",
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "Report",
@@ -1518,7 +1561,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "Restock",
@@ -1568,7 +1612,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "RoundedPrice",
@@ -1585,7 +1630,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "ShippingQuote",
@@ -1683,7 +1729,8 @@
       "mailer_actions": [],
       "prepends": [
         "RoundedPrice"
-      ]
+      ],
+      "gem_methods": []
     },
     {
       "name": "SupportNote",
@@ -1705,7 +1752,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "Tracking",
@@ -1732,7 +1780,10 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": [
+        "tracking_number"
+      ]
     },
     {
       "name": "Tracking::Route",
@@ -1765,7 +1816,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "TypedId",
@@ -1849,7 +1901,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "TypedId::Type",
@@ -1921,7 +1974,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     },
     {
       "name": "UpcaseString",
@@ -1948,7 +2002,8 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
-      "prepends": []
+      "prepends": [],
+      "gem_methods": []
     }
   ],
   "constants": [],
@@ -5584,7 +5639,8 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
-        "prepends": []
+        "prepends": [],
+        "gem_methods": []
       },
       "app_methods": []
     },
@@ -5605,7 +5661,8 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
-        "prepends": []
+        "prepends": [],
+        "gem_methods": []
       },
       "app_methods": []
     },
@@ -5636,7 +5693,8 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
-        "prepends": []
+        "prepends": [],
+        "gem_methods": []
       },
       "app_methods": []
     },
@@ -5685,7 +5743,8 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
-        "prepends": []
+        "prepends": [],
+        "gem_methods": []
       },
       "app_methods": []
     },
@@ -5711,7 +5770,8 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
-        "prepends": []
+        "prepends": [],
+        "gem_methods": []
       },
       "app_methods": []
     },
@@ -5730,7 +5790,8 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
-        "prepends": []
+        "prepends": [],
+        "gem_methods": []
       },
       "app_methods": []
     },
@@ -5778,7 +5839,8 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
-        "prepends": []
+        "prepends": [],
+        "gem_methods": []
       },
       "app_methods": []
     },
@@ -5799,7 +5861,8 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
-        "prepends": []
+        "prepends": [],
+        "gem_methods": []
       },
       "app_methods": []
     },
@@ -5830,7 +5893,8 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
-        "prepends": []
+        "prepends": [],
+        "gem_methods": []
       },
       "app_methods": []
     },
@@ -5861,7 +5925,8 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
-        "prepends": []
+        "prepends": [],
+        "gem_methods": []
       },
       "app_methods": []
     },
@@ -5892,7 +5957,8 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
-        "prepends": []
+        "prepends": [],
+        "gem_methods": []
       },
       "app_methods": []
     },
@@ -5946,7 +6012,8 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
-        "prepends": []
+        "prepends": [],
+        "gem_methods": []
       },
       "app_methods": []
     },
@@ -6073,7 +6140,8 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
-        "prepends": []
+        "prepends": [],
+        "gem_methods": []
       },
       "app_methods": []
     },
@@ -6239,7 +6307,8 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
-        "prepends": []
+        "prepends": [],
+        "gem_methods": []
       },
       "app_methods": []
     },
@@ -6265,7 +6334,8 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
-        "prepends": []
+        "prepends": [],
+        "gem_methods": []
       },
       "app_methods": []
     }

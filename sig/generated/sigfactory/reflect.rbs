@@ -1075,6 +1075,13 @@ module Sigfactory
       # : (untyped) -> bool
       def helper?: (untyped) -> bool
 
+      # The methods of a gem's module that the app opens which no file of
+      # the app defines, as "name" or "self.name": the gem's own, which the
+      # skeleton declares and which are no methods of the app's to decide.
+      # @rbs chain: Array[untyped]
+      # : (Array[untyped]) -> Array[String]
+      def gem_methods: (Array[untyped]) -> Array[String]
+
       # The methods the chain defines in the app's own files, or anywhere.
       # app takes every file under the app's root for the app's own, also
       # one the autoloaders do not read, such as an initializer: the checker

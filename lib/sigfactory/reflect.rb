@@ -2314,6 +2314,7 @@ module Sigfactory
           # A gem's module that the app opens too keeps the gem's methods,
           # as one read from outside does.
           defined_methods: defined_methods(chain, anywhere: outside || library_module?(name)),
+          gem_methods: outside || !library_module?(name) ? [] : gem_methods(chain),
           record: record(mod),
           url_helpers: outside ? nil : @url_helpers.find { |_, helpers| mod.include?(helpers) }&.first || view,
           generated_methods: outside ? [] : generated(mod),
@@ -2483,6 +2484,16 @@ module Sigfactory
       def helper?(mod)
         helpers = @helpers ||= @classes.select { !_1.singleton_class? && _1.respond_to?(:_helpers) }.flat_map { _1._helpers.ancestors }.to_set
         helpers.include?(mod)
+      end
+
+      # The methods of a gem's module that the app opens which no file of
+      # the app defines, as "name" or "self.name": the gem's own, which the
+      # skeleton declares and which are no methods of the app's to decide.
+      # @rbs chain: Array[untyped]
+      #: (Array[untyped]) -> Array[String]
+      def gem_methods(chain)
+        key = ->(method) { "#{"self." if method[:singleton]}#{method[:name]}" }
+        (defined_methods(chain, anywhere: true).map(&key) - defined_methods(chain, app: true).map(&key)).sort
       end
 
       # The methods the chain defines in the app's own files, or anywhere.

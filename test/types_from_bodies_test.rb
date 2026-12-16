@@ -168,6 +168,10 @@ class TypesFromBodiesTest < Minitest::Test
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal 0, status, err
       refute_match(/TagBuilder method section/, out)
+      # The app opens the gem's Tracking module, whose tracking_number the
+      # gem defines: the skeleton declares it, and the rounds leave it be.
+      refute_match(/Tracking method tracking_number/, out)
+      assert_includes out, "Tracking methods from its library: the app opens Tracking, and its library defines 1 of its methods, which sigfactory writes untyped, as the booted app reports them"
     end
   end
 

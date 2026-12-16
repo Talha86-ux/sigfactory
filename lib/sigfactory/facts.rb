@@ -116,10 +116,20 @@ module Sigfactory
       :url_helpers, #: String?
       :generated_methods, #: Array[Method]
       :mailer_actions, #: Array[Method]
-      :prepends #: Array[String]
+      :prepends, #: Array[String]
+      :gem_methods #: Array[String]
     )
 
     class Namespace
+      # gem_methods are, for a gem's module that the app opens, the
+      # methods of defined_methods that no file of the app defines, as
+      # "name" or "self.name".
+
+      # Whether the gem, not a file of the app, defines the method.
+      # @rbs method: Method
+      #: (Method) -> bool
+      def gem_method?(method) = gem_methods.include?("#{"self." if method.singleton}#{method.name}")
+
       # Whether the class or module includes or prepends the module named.
       # @rbs name: String
       #: (String) -> bool
@@ -776,7 +786,8 @@ module Sigfactory
           url_helpers: self["url_helpers"].value.nil? ? nil : one_of("url_helpers", %w[paths urls mounted]),
           generated_methods: each("generated_methods") { _1.defined_method },
           mailer_actions: each("mailer_actions") { _1.defined_method },
-          prepends: each("prepends") { _1.as(String) }
+          prepends: each("prepends") { _1.as(String) },
+          gem_methods: each("gem_methods") { _1.as(String) }
         )
       end
 

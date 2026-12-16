@@ -11,12 +11,12 @@ class RateLimitTest < Minitest::Test
   CONTROLLERS = [
     Sigfactory::Facts::Namespace.new(
       name: "ApplicationController", kind: "class", superclass: "ActionController::Base", includes: [], extends: [], self_type: nil,
-      constants: [], defined_methods: [], record: nil, url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: []
+      constants: [], defined_methods: [], record: nil, url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: [], gem_methods: []
     ),
     Sigfactory::Facts::Namespace.new(
       name: "OrdersController", kind: "class", superclass: "ApplicationController", includes: [], extends: [], self_type: nil, constants: [],
       defined_methods: [Sigfactory::Facts::Method.new(name: "too_many", singleton: false, visibility: "private", parameters: [])],
-      record: nil, url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: []
+      record: nil, url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: [], gem_methods: []
     )
   ].freeze
 
@@ -71,7 +71,7 @@ class RateLimitTest < Minitest::Test
     concern = Sigfactory::Facts::Namespace.new(
       name: "Guarded", kind: "module", superclass: nil, includes: [], extends: ["ActiveSupport::Concern"], self_type: "ActionController::Base",
       constants: [], defined_methods: [Sigfactory::Facts::Method.new(name: "api?", singleton: false, visibility: "private", parameters: [])],
-      record: nil, url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: []
+      record: nil, url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: [], gem_methods: []
     )
     controllers = CONTROLLERS.map { _1.name == "OrdersController" ? _1.with(includes: ["Guarded"]) : _1 }
     facts = Shop::Collection.facts.with(namespaces: (Shop::Collection.facts.namespaces + controllers + [concern]).sort_by(&:name))

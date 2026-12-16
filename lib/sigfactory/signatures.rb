@@ -595,7 +595,7 @@ module Sigfactory
         name: outline.name, kind: outline.kind, superclass: superclass,
         includes: outline.includes.map { resolve(_1, known) }.uniq, extends: outline.extends.map { resolve(_1, known) }.uniq,
         self_type: nil, constants: (outline.constants | outline.private_constants).sort, defined_methods: outline.defined_methods, record: record,
-        url_helpers: ROUTED_TESTS.include?(superclass) ? "paths" : nil, generated_methods: [], mailer_actions: [], prepends: []
+        url_helpers: ROUTED_TESTS.include?(superclass) ? "paths" : nil, generated_methods: [], mailer_actions: [], prepends: [], gem_methods: []
       )
     end
 
@@ -619,6 +619,7 @@ module Sigfactory
         superclass: parts.filter_map(&:superclass).first, record: parts.filter_map(&:record).first,
         url_helpers: parts.filter_map(&:url_helpers).first,
         includes: parts.flat_map(&:includes).uniq, extends: parts.flat_map(&:extends).uniq, prepends: parts.flat_map(&:prepends).uniq,
+        gem_methods: parts.flat_map(&:gem_methods).uniq.sort,
         constants: parts.flat_map(&:constants).uniq.sort, defined_methods: methods.sort_by { [_1.singleton ? 1 : 0, _1.name] }
       )
     end
@@ -951,7 +952,7 @@ module Sigfactory
       def namespace_of(name)
         @facts.namespace(name) || Facts::Namespace.new(
           name: name, kind: "class", superclass: @facts.model(name)&.superclass, includes: [], extends: [], self_type: nil,
-          constants: [], defined_methods: [], record: nil, url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: []
+          constants: [], defined_methods: [], record: nil, url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: [], gem_methods: []
         )
       end
 
@@ -2580,6 +2581,10 @@ module Sigfactory
 
       #: () -> Array[String]
       def defined_methods
+        unless @namespace.gem_methods.empty?
+          leave("methods from its library", "the app opens #{@name}, and its library defines #{@namespace.gem_methods.size} of its methods, which sigfactory writes untyped, as the booted app reports them",
+                "declare them in a signature file under sig/")
+        end
         @namespace.defined_methods.filter_map do |method|
           next if declared?(method.singleton ? :singleton : :instance, method.name)
 
@@ -2600,8 +2605,11 @@ module Sigfactory
           next "#{head}#{contracted}" if contracted
 
           block = @writer.library_method?(@name, method.singleton, method.name) ? LIBRARY_BLOCK : BLOCK
-          @writer.from_body(@name, method) unless initialize || @writer.outside?(@name)
-          @writer.from_calls(@name, method) unless @writer.outside?(@name)
+          # The gem's own methods of a module the app opens are no app's
+          # methods to decide, though the skeleton declares them.
+          own = !@writer.outside?(@name) && !@namespace.gem_method?(method)
+          @writer.from_body(@name, method) if own && !initialize
+          @writer.from_calls(@name, method) if own
           result = initialize ? "void" : @writer.result_type(@name, method) || "untyped"
           "#{head}#{Signatures.parameters(method.parameters, types: @writer.parameter_types(@name, method))} #{block} -> #{result}"
         end

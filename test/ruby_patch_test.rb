@@ -16,7 +16,7 @@ class RubyPatchTest < Minitest::Test
   # BasicObject when Object itself mixes it in.
   def outside(name, self_type, method)
     Facts::Namespace.new(name: name, kind: "module", superclass: nil, includes: [], extends: [], self_type: self_type, constants: [], record: nil, url_helpers: nil,
-                         generated_methods: [], mailer_actions: [], prepends: [], defined_methods: [method_fact(method)])
+                         generated_methods: [], mailer_actions: [], prepends: [], gem_methods: [], defined_methods: [method_fact(method)])
   end
 
   def patch(name, kind, includes, methods = [])

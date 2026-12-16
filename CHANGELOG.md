@@ -14,6 +14,8 @@
 
 - When inferring types from bodies, the element methods of Action View's tag builder (`tag.section`), which sigfactory declares for the checked code's calls, are no longer taken for the app's own methods, so `sigfactory untyped` no longer lists them with "the checker read no def of it".
 
+- Where the app opens a gem's module, as a file under `lib/` may open `module ActionText`, the gem's own methods of it are no longer taken for the app's own methods when inferring types from bodies. `sigfactory untyped` names the module once, with the number of methods its library defines, in place of one "the checker read no def of it" line for each. The facts format is now 43, with each namespace's `gem_methods`, so facts an older sigfactory wrote are read again.
+
 - The defs of a module that several models alone include are now checked with self as the union of those models, so a call there reaches each model's own method. `<Module>::_Shared` and `<Model>::_Unsaved` now carry `%a{implemented_by: ...}`, which names the classes behind them, so a tool that reads the signatures alone sees them too. Both let a tool that follows a call, such as a rename, see which methods it can reach.
 
 - With types from bodies on, `sigfactory untyped` shows the first unknown input it finds in a value written to an instance variable.

@@ -19,10 +19,21 @@ module Pipeline
   module Includers
     extend self
 
+    OUTLINES = {} # rubocop:disable Style/MutableConstant
+    TREES = {} # rubocop:disable Style/MutableConstant
+
+    # The outlines and the syntax tree of a text, kept for the life of the
+    # process. The chain checks the same files at every stage, and each
+    # check read every file's outlines again for each module it declared:
+    # 6130 outlines of 43 files on the shop. Both read nothing but the
+    # text, which is the key.
+    def outlines_of(text) = OUTLINES[text] ||= Sigfactory::Outline.of(text).freeze
+    def tree_of(text) = TREES[text] ||= Prism.parse(text).value
+
     # Each app module that exactly one class includes, by that class, when
     # the signatures declare it.
     def sole_includers(files, classes, elsewhere = Set.new)
-      outlines = files.flat_map { |path, text| path.end_with?(".rb") ? Sigfactory::Outline.of(text) : [] }
+      outlines = files.flat_map { |path, text| path.end_with?(".rb") ? outlines_of(text) : [] }
       names = outlines.map(&:name).to_set
       includers = {}
       outlines.each do |outline|
@@ -65,7 +76,7 @@ module Pipeline
             node.compact_child_nodes.each { walk.(_1, false) }
           end
         end
-        walk.(Prism.parse(text).value, true)
+        walk.(tree_of(text), true)
       end
       found
     end
@@ -78,7 +89,7 @@ module Pipeline
     # Each app module two or more declared classes include directly, and no
     # module does, with those classes.
     def shared_includers(files, classes)
-      outlines = files.flat_map { |path, text| path.end_with?(".rb") ? Sigfactory::Outline.of(text) : [] }
+      outlines = files.flat_map { |path, text| path.end_with?(".rb") ? outlines_of(text) : [] }
       names = outlines.map(&:name).to_set
       includers = {}
       outlines.each do |outline|
@@ -113,7 +124,7 @@ module Pipeline
             node.compact_child_nodes.each { walk.(_1, nesting) }
           end
         end
-        walk.(Prism.parse(text).value, [])
+        walk.(tree_of(text), [])
         path if found
       end
     end

@@ -79,7 +79,7 @@ module Pipeline
 
     # The app modules each module's source includes, by name.
     def self.module_includes(files, name)
-      outlines = files.flat_map { |path, text| path.end_with?(".rb") ? Sigfactory::Outline.of(text) : [] }
+      outlines = files.flat_map { |path, text| path.end_with?(".rb") ? outlines_of(text) : [] }
       names = outlines.map(&:name).to_set
       modules = outlines.select { _1.kind == "module" }.to_set(&:name)
       outlines.select { _1.name == name }.flat_map(&:includes).map { Skeletons.resolve(_1, names) }.uniq.select { modules.include?(_1) }
@@ -93,14 +93,14 @@ module Pipeline
       constants = []
       files.each do |path, text|
         next unless path.end_with?(".rb")
-        outlines = Sigfactory::Outline.of(text).select { _1.name == name }
+        outlines = outlines_of(text).select { _1.name == name }
         next if outlines.empty?
         instance.concat(outlines.flat_map(&:defined_methods).reject(&:singleton))
         constants.concat(outlines.flat_map(&:constants))
-        Prism.parse(text).value.breadth_first_search do |node|
+        tree_of(text).breadth_first_search do |node|
           next false unless node.is_a?(Prism::CallNode) && node.receiver.nil? && node.name == :class_methods && node.block.is_a?(Prism::BlockNode)
           body = node.block.body&.slice.to_s
-          singleton.concat(Sigfactory::Outline.of("module M\n#{body}\nend\n").flat_map(&:defined_methods).reject(&:singleton))
+          singleton.concat(outlines_of("module M\n#{body}\nend\n").flat_map(&:defined_methods).reject(&:singleton))
           false
         end
       end
@@ -112,10 +112,10 @@ module Pipeline
         end.join
       end
       concern = extendable && files.any? { |path, text| path.end_with?(".rb") && text.include?("extend ActiveSupport::Concern") &&
-        Sigfactory::Outline.of(text).any? { _1.name == name } }
+        outlines_of(text).any? { _1.name == name } }
       # A constant is declared untyped: the concern's own text settles no type
       # the checker would trust, and a class it names is declared elsewhere.
-      classes = files.flat_map { |path, text| path.end_with?(".rb") ? Sigfactory::Outline.of(text).map(&:name) : [] }
+      classes = files.flat_map { |path, text| path.end_with?(".rb") ? outlines_of(text).map(&:name) : [] }
       consts = constants.uniq.reject { classes.include?("#{name}::#{_1}") }.map { "  #{_1}: untyped\n" }.join
       mixins = module_includes(files, name).select { included.include?(_1) }.map { "  include ::#{_1}\n" }.join
       "module ::#{name}\n#{"  extend ::ActiveSupport::Concern\n" if concern}#{mixins}#{consts}#{render.(instance)}end\n" \
@@ -129,7 +129,7 @@ module Pipeline
     def self.included_blocks(files, owners)
       files.to_h do |path, text|
         next [path, text] unless path.end_with?(".rb")
-        names = Sigfactory::Outline.of(text).map(&:name) & owners.keys
+        names = outlines_of(text).map(&:name) & owners.keys
         opening = /^([ \t]*included do[ \t]*)$/
         next [path, text] unless names.one? && text.scan(opening).one?
         [path, text.sub(opening) { "#{Regexp.last_match(1)} # @type self: #{owners.fetch(names.first)}" }]
@@ -244,7 +244,7 @@ module Pipeline
         # is that view.
         helpers = files.filter_map do |path, text|
           next unless path.start_with?("app/helpers/") && path.end_with?(".rb")
-          Sigfactory::Outline.of(text).filter_map { _1.name if _1.kind == "module" && declared.include?(["module", _1.name]) }
+          outlines_of(text).filter_map { _1.name if _1.kind == "module" && declared.include?(["module", _1.name]) }
         end.flatten.uniq.sort
         helpers = [] unless classes.include?("ActionView::Base")
         helpers = helpers.reject { mixed_elsewhere?(elsewhere, _1) }
@@ -253,7 +253,7 @@ module Pipeline
           # calling the controller's, so the view takes it untyped.
           shared = files.flat_map do |path, text|
             next [] unless path.start_with?("app/controllers/") && path.end_with?(".rb")
-            Prism.parse(text).value.breadth_first_search_all { _1.is_a?(Prism::CallNode) && _1.receiver.nil? && _1.name == :helper_method }
+            tree_of(text).breadth_first_search_all { _1.is_a?(Prism::CallNode) && _1.receiver.nil? && _1.name == :helper_method }
               .flat_map { (_1.arguments&.arguments || []).grep(Prism::SymbolNode).map(&:unescaped) }
           end.uniq.grep(/\A[a-z_]\w*[?!]?\z/).sort
           concern_text << "class ::ActionView::Base\n#{helpers.map { "  include ::#{_1}\n" }.join}" \

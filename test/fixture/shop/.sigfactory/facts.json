@@ -86450,6 +86450,33 @@
       "gem": "activerecord",
       "version": "8.1.4.1",
       "path": "lib/active_record/relation.rb",
+      "key": "ActiveRecord::Relation#exec_queries@0",
+      "digest": "a4ecbc47d3b7b16a025c8cd4b5ba9989665d47d2e1671f3ba14523011c663343",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/relation.rb",
+      "key": "ActiveRecord::Relation#instantiate_records@0",
+      "digest": "91b444bccbe561cc3754de6d84a3306f20e2e373bc01ed1c86098175c99fa952",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/relation.rb",
+      "key": "ActiveRecord::Relation#load@0",
+      "digest": "8e6f87bd0e75cef139f53e2e398499f9234a4ab6b3b4bc80b9f6e7e37da1eaee",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/relation.rb",
       "key": "ActiveRecord::Relation#records@0",
       "digest": "217e443b92e4e5aec013596223e5f7f68e71c568402323d8a53c95c5f5e8c12a",
       "state": "active",
@@ -93054,6 +93081,206 @@
       "reads": null,
       "ahead": [],
       "parameters": []
+    },
+    {
+      "owner": "Comment::ActiveRecord_Relation",
+      "name": "each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/delegation.rb",
+      "defined_as": "statement",
+      "defined_by": "74d852a9d9316638f171cf244fd8f649e4acefa0517495b33f3ae0eb343bcaaa",
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "rest",
+          "*"
+        ],
+        [
+          "keyrest",
+          "**"
+        ],
+        [
+          "block",
+          "&"
+        ]
+      ]
+    },
+    {
+      "owner": "Coupon::ActiveRecord_Relation",
+      "name": "each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/delegation.rb",
+      "defined_as": "statement",
+      "defined_by": "74d852a9d9316638f171cf244fd8f649e4acefa0517495b33f3ae0eb343bcaaa",
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "rest",
+          "*"
+        ],
+        [
+          "keyrest",
+          "**"
+        ],
+        [
+          "block",
+          "&"
+        ]
+      ]
+    },
+    {
+      "owner": "Customer::ActiveRecord_Relation",
+      "name": "each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/delegation.rb",
+      "defined_as": "statement",
+      "defined_by": "74d852a9d9316638f171cf244fd8f649e4acefa0517495b33f3ae0eb343bcaaa",
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "rest",
+          "*"
+        ],
+        [
+          "keyrest",
+          "**"
+        ],
+        [
+          "block",
+          "&"
+        ]
+      ]
+    },
+    {
+      "owner": "GiftCoupon::ActiveRecord_Relation",
+      "name": "each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/delegation.rb",
+      "defined_as": "statement",
+      "defined_by": "74d852a9d9316638f171cf244fd8f649e4acefa0517495b33f3ae0eb343bcaaa",
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "rest",
+          "*"
+        ],
+        [
+          "keyrest",
+          "**"
+        ],
+        [
+          "block",
+          "&"
+        ]
+      ]
+    },
+    {
+      "owner": "LineItem::ActiveRecord_Relation",
+      "name": "each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/delegation.rb",
+      "defined_as": "statement",
+      "defined_by": "74d852a9d9316638f171cf244fd8f649e4acefa0517495b33f3ae0eb343bcaaa",
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "rest",
+          "*"
+        ],
+        [
+          "keyrest",
+          "**"
+        ],
+        [
+          "block",
+          "&"
+        ]
+      ]
+    },
+    {
+      "owner": "Order::ActiveRecord_Relation",
+      "name": "each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/delegation.rb",
+      "defined_as": "statement",
+      "defined_by": "74d852a9d9316638f171cf244fd8f649e4acefa0517495b33f3ae0eb343bcaaa",
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "rest",
+          "*"
+        ],
+        [
+          "keyrest",
+          "**"
+        ],
+        [
+          "block",
+          "&"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Scan::ActiveRecord_Relation",
+      "name": "each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/delegation.rb",
+      "defined_as": "statement",
+      "defined_by": "74d852a9d9316638f171cf244fd8f649e4acefa0517495b33f3ae0eb343bcaaa",
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "rest",
+          "*"
+        ],
+        [
+          "keyrest",
+          "**"
+        ],
+        [
+          "block",
+          "&"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Shipment::ActiveRecord_Relation",
+      "name": "each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/delegation.rb",
+      "defined_as": "statement",
+      "defined_by": "74d852a9d9316638f171cf244fd8f649e4acefa0517495b33f3ae0eb343bcaaa",
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "rest",
+          "*"
+        ],
+        [
+          "keyrest",
+          "**"
+        ],
+        [
+          "block",
+          "&"
+        ]
+      ]
     },
     {
       "owner": "Comment::ActiveRecord_Relation",

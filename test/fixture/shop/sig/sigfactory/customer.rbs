@@ -333,6 +333,7 @@ class ::Customer::ActiveRecord_Relation < ::ActiveRecord::Relation
   include ::Enumerable[::Customer]
 
   def newest_first: (*untyped, **untyped) -> ::Customer::ActiveRecord_Relation
+  def each: () { (::Customer) -> void } -> ::Array[::Customer] | () -> ::Enumerator[::Customer, ::Array[::Customer]]
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Customer) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Customer, nil]
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Customer]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Customer], nil]
   def first: () -> ::Customer? | (::Integer) -> ::Array[::Customer]

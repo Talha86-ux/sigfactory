@@ -5,7 +5,7 @@
 # array, and without a block gives an enumerator of them. README.md
 # beside this file says what it stands on.
 #
-# It is a contract of the model queries: it writes no signature itself.
+# The gem ships only the relation path. The model query stage checks both.
 # It puts the members on the sheets of the models (`page.models`), and
 # the model query stage writes the sheets.
 #
@@ -25,8 +25,29 @@ module Contracts
     stands_on "activerecord",
       "lib/active_record/relation/delegation.rb" => ["delegate :to_xml, :encode_with, :length, :each, :join, :intersect?,",
         ":shuffle, :split, :slice, :index, :rindex, to: :records"],
-      "lib/active_record/relation.rb" => ["def records # :nodoc:", "@records"],
+      "lib/active_record/relation.rb" => ["ActiveRecord::Relation#records: @records",
+        "ActiveRecord::Relation#load: @records = exec_queries(&block)",
+        "ActiveRecord::Relation#exec_queries: records = instantiate_records(rows, &block)",
+        "ActiveRecord::Relation#instantiate_records: model._load_from_sql(rows, &block).freeze"],
       "lib/active_record/associations/collection_proxy.rb" => ["class CollectionProxy < Relation", "def records # :nodoc:", "load_target"]
+    stands_on "activesupport",
+      "lib/active_support/core_ext/module/delegation.rb" => ["Module#delegate: def delegate(*methods, to: nil, prefix: nil, allow_nil: nil, private: nil)"],
+      "lib/active_support/delegation.rb" => ["ActiveSupport::Delegation::<<self#generate: owner.module_eval(method_def.join(\";\"), file, line)"]
+
+    # Both classes delegate to records, but a collection loads its
+    # association target instead of the relation's query result.
+    EACH = <<~RUBY.strip
+      delegate :to_xml, :encode_with, :length, :each, :join, :intersect?,
+                   :[], :&, :|, :+, :-, :sample, :reverse, :rotate, :compact, :in_groups, :in_groups_of,
+                   :to_sentence, :to_fs, :to_formatted_s, :as_json,
+                   :shuffle, :split, :slice, :index, :rindex, to: :records
+    RUBY
+    TYPE = "() { (::%{model}) -> void } -> ::Array[::%{model}] | () -> ::Enumerator[::%{model}, ::Array[::%{model}]]"
+    DELEGATE = ["Module#delegate", "ActiveSupport::Delegation::<<self#generate"].freeze
+    gives "%{model}::ActiveRecord_Relation#each", TYPE, defined_by: EACH, shape: "(*untyped, **untyped)",
+      expands: "models", answered_by: "ActiveRecord::Delegation",
+      by: [*DELEGATE, "ActiveRecord::Relation#records", "ActiveRecord::Relation#load",
+        "ActiveRecord::Relation#exec_queries", "ActiveRecord::Relation#instantiate_records"]
     at_run_time "the rows that records loads", free: "each yields and returns whatever rows records loaded, and the types name only the model's class, which each loaded record is an instance of"
     # It iterates a relation, an empty one, and a collection on tables of
     # its own, with a block and without one.

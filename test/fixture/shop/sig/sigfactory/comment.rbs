@@ -243,6 +243,7 @@ end
 class ::Comment::ActiveRecord_Relation < ::ActiveRecord::Relation
   include ::Enumerable[::Comment]
 
+  def each: () { (::Comment) -> void } -> ::Array[::Comment] | () -> ::Enumerator[::Comment, ::Array[::Comment]]
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Comment) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Comment, nil]
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Comment]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Comment], nil]
   def first: () -> ::Comment? | (::Integer) -> ::Array[::Comment]

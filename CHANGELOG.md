@@ -11,6 +11,8 @@
 
 - In a mailer, `mail` and `message` are `Mail::Message` where no signature the app reads declares them, so a misspelled call on the mail an action makes is now refused, and a call such as `mail(...).subject` is no longer an untyped call. Both were untyped. Each type is written only while the app holds the bodies sigfactory checked, and both stay untyped where a file of the app's checked code writes `@_message` or calls a method named `process` or `message=`. `sigfactory assumed` prints that the types take for granted that the app reads them inside the mailer's action. `deliver_now` and `deliver_later` stay untyped.
 
+- On a model’s relation, `each` now yields records of that model and returns their array. Without a block it returns an enumerator.
+
 - Both READMEs show what each check setting adds and how long the first check took in the shop.
 
 - `Sigfactory.check_scripts = true` in `config/sigfactory.rb` has the checker read the other Ruby files of the app too, in the target that checks `app/`: `config/`, `lib/`, Rake tasks, the `Rakefile`, `config.ru`, and the scripts in `bin/` and `script/` that start with a Ruby shebang. Off by default. The facts format is now 57.

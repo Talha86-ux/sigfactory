@@ -9,6 +9,44 @@ require "sigfactory/guarded"
 
 class ActionWritesTest < Minitest::Test
   include Hegel::Syntax::Methods
+  def test_a_written_intersection_keeps_the_rest_of_the_file_checked
+    text = <<~RUBY
+      class Parcel
+        def pack
+          @box = build
+          @box.label
+        end
+        def check
+          @box.not_a_method
+        end
+      end
+    RUBY
+    signatures = <<~RBS
+      class Box
+        interface _Unsaved
+          def save: () -> bool
+        end
+        def label: () -> String
+      end
+      class Parcel
+        @box: Box | (Box & Box::_Unsaved) | nil
+        def pack: () -> untyped
+        def check: () -> untyped
+        def build: () -> (Box & Box::_Unsaved)
+      end
+    RBS
+    path = "app/probe.rb"
+    write = Sigfactory::Results::Assignment.new(path:, line: 3, owner: "::Parcel", name: "@box",
+                                               type: "(::Box & ::Box::_Unsaved)", within: "pack", singleton: false)
+    variables = [["::Parcel", "@box", "::Box | (::Box & ::Box::_Unsaved) | nil"]]
+    note, = Sigfactory::Guarded.notes({ path => text }, [], variables, writes: [write])
+    assert_equal "::Box & ::Box::_Unsaved", note.type
+    Probe.project(text, rbs: signatures, facts: Shop.facts, app: {}) do |project|
+      project.held_at({ path => { note.line => [note.name, note.type] } })
+      assert_equal [[7, "Ruby::NoMethod"]], project.diagnostics.map { |row, _| [row.line, row.id] }
+    end
+  end
+
 
   OWNER = "::OrdersController"
   FILE = "app/controllers/orders_controller.rb"

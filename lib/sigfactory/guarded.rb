@@ -276,7 +276,9 @@ module Sigfactory
         return unless matching.one?
 
         value = matching.fetch(0).type
-        value unless Results.unwritten(value)
+        # A parenthesized result from the checker can look like a method
+        # signature in an ivar note. Write the same arms as the class does.
+        Results.union([value]) unless Results.unwritten(value)
       end
 
       #: (Symbol, Assigned::Def, Array[Results::Assignment]) -> String?

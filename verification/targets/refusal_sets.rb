@@ -122,6 +122,10 @@ module RefusalSets
       "freed_if_one_kind_went_away" => freed.sort_by { [-_2, _1] }.to_h,
       "no_type_roots" => roots.sort_by { |root, row| [-row[:frees], -row[:blocks].size, root] }.first(top).to_h { |root, row| [root, { "frees" => row[:frees], "blocks" => row[:blocks].size }] },
       "no_type_roots_total" => roots.size,
+      # Every app method whose untyped result blocks a method, with the
+      # methods it blocks, since the top cut above hides most of them and
+      # each needs its own reason from `sigfactory untyped`.
+      "app_method_roots" => roots.select { |root, _| root.start_with?("app method") }.sort.to_h { |root, row| [root, { "frees" => row[:frees], "blocks" => row[:blocks].sort }] },
       "template_places" => uses.sort.to_h,
       "template_only" => template_only,
       "unread_folders" => folders.sort_by { |name, row| [-row[:frees], -row[:blocks].size, name] }.to_h { |name, row| [name, { "frees" => row[:frees], "blocks" => row[:blocks].size, "examples" => row[:examples] }] }

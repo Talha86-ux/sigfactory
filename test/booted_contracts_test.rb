@@ -551,6 +551,49 @@ class BootedContractsTest < Minitest::Test
     end
   end
 
+  PRESENCE = <<~RUBY
+    class PresenceProbe
+      def present_size(name) = name.present? ? name.size : 0
+      def blank_size(name) = name.blank? ? 0 : name.size
+      def wrong(name) = name.size
+    end
+  RUBY
+  PRESENCE_SIGNATURE = <<~RBS
+    class PresenceProbe
+      def present_size: (::String? name) -> ::Integer
+      def blank_size: (::String? name) -> ::Integer
+      def wrong: (::String? name) -> ::Integer
+    end
+  RBS
+
+  # nil's present? gives false and its blank? true, so the checker drops
+  # nil after a guard with either, until the app defines one again.
+  def test_the_shipped_contracts_let_a_guard_with_present_drop_nil
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "app/models/presence_probe.rb", PRESENCE)
+      Probe.write(dir, "sig/presence_probe.rbs", PRESENCE_SIGNATURE)
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      nil_class = File.join(dir, "sig/sigfactory/nil_class.rbs")
+      assert_includes File.read(nil_class), "  def blank?: () -> true\n  def present?: () -> false\n"
+      assert_includes File.read(File.join(dir, "sig/sigfactory/true_class.rbs")), "  def blank?: () -> false\n"
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/presence_probe.rb")
+      assert_equal ["app/models/presence_probe.rb:4"], out.lines.grep(/presence_probe/).map { _1[/\A[^:]+:\d+/] }
+
+      Probe.write(dir, "config/initializers/nil_present.rb", "class NilClass\n  def present? = false\nend\n")
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      assert_match(/^  def present\?: \(\) .*-> untyped$/, File.read(nil_class))
+      assert_includes File.read(nil_class), "  def blank?: () -> true\n"
+      _, out, = Shop.sigfactory(dir, "untyped")
+      assert_includes out, "NilClass method present?: the app defines it on a library class, and sigfactory writes what the app defines untyped\n"
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/presence_probe.rb")
+      assert_equal ["app/models/presence_probe.rb:2", "app/models/presence_probe.rb:4"], out.lines.grep(/presence_probe/).map { _1[/\A[^:]+:\d+/] }
+    end
+  end
+
   def test_a_module_ahead_of_strong_parameters_keeps_params_untyped
     Shop.require!(self)
     Dir.mktmpdir do |dir|

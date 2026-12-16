@@ -1629,8 +1629,10 @@ module Sigfactory
 
       # The public method of the name that a contract can type: one the
       # skeleton of a class or module outside the app's code writes, of
-      # its instances or of its own object (`Owner::<<self`), or one a
-      # library made on a model of the app.
+      # its instances or of its own object (`Owner::<<self`), one a
+      # library made on a model of the app, or one a library defines on a
+      # class of Ruby's own or of another library, as Active Support
+      # defines present? on NilClass.
       # @rbs owner: String
       # @rbs name: String
       #: (String, String) -> Facts::Method?
@@ -1639,6 +1641,7 @@ module Sigfactory
         singleton = base != owner
         methods = if outside?(base) then namespace_of(base).defined_methods
                   elsif !singleton && (model = @facts.model(base)) then model.generated_methods
+                  elsif (patch = @facts.patches.find { _1.name == base }) then patch.library_methods
                   end
         return unless methods
 
@@ -2108,27 +2111,38 @@ module Sigfactory
         # its scopes.
         return [] if @facts.model(patch.name)
 
+        typed = 0
         written = patch.library_methods.filter_map do |method|
           next if method.name.include?("`")
           next if patch.defined_methods.any? { _1.name == method.name && _1.singleton == method.singleton }
 
-          declared = if method.singleton
+          # A contract that stands in the app types the method where no
+          # signature declares it on the class itself, ahead of what an
+          # ancestor declares, which says less: Object's present? is bool,
+          # and nil's is false. A second declaration on the class would be
+          # a duplicate.
+          type = contract_type(patch.name, method) unless @declared.member?(patch.name, method.singleton ? :singleton : :instance, method.name)
+          declared = if type
+            false
+          elsif method.singleton
             patch.superclasses.any? { @declared.answers?(_1, :singleton, method.name) } || patch.extended.any? { @declared.answers?(_1, :instance, method.name) }
           else
             patch.ancestors.any? { @declared.answers?(_1, :instance, method.name) }
           end
           next if declared
 
-          "def #{"self." if method.singleton}#{Signatures.method_name(method.name)}: #{Signatures.parameters(method.parameters)} #{LIBRARY_BLOCK} -> untyped"
+          typed += 1 if type
+          "def #{"self." if method.singleton}#{Signatures.method_name(method.name)}: #{type || "#{Signatures.parameters(method.parameters)} #{LIBRARY_BLOCK} -> untyped"}"
         end
-        if written.empty?
+        untyped = written.size - typed
+        if untyped.zero?
           # Nothing to say.
         elsif patch.ruby
           # Ruby's own signature is not the place for what a library adds.
-          leave(patch.name, "added methods", "libraries add methods to Ruby's #{patch.kind}, and no signature declares #{written.size} of them, so sigfactory writes them untyped, as the booted app reports them",
+          leave(patch.name, "added methods", "libraries add methods to Ruby's #{patch.kind}, and no signature declares #{untyped} of them, so sigfactory writes them untyped, as the booted app reports them",
                 "declare a method in one of the app's signature files to give it a type")
         else
-          leave(patch.name, "library methods", "the library defines #{written.size} methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them",
+          leave(patch.name, "library methods", "the library defines #{untyped} methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them",
                 "add the missing methods to the library's signature")
         end
         written

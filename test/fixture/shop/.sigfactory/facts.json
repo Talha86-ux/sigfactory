@@ -79721,6 +79721,60 @@
     {
       "gem": "activesupport",
       "version": "8.1.4.1",
+      "path": "lib/active_support/core_ext/object/blank.rb",
+      "key": "FalseClass#blank?@0",
+      "digest": "95518739d90ee7fb48f623944f27744419c1ff8c8d37f0974dae28b37effec12",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/core_ext/object/blank.rb",
+      "key": "FalseClass#present?@0",
+      "digest": "8061138d131cfed21d95f71b86186391a995a8836567cbf53acda2b5e03b5841",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/core_ext/object/blank.rb",
+      "key": "NilClass#blank?@0",
+      "digest": "95518739d90ee7fb48f623944f27744419c1ff8c8d37f0974dae28b37effec12",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/core_ext/object/blank.rb",
+      "key": "NilClass#present?@0",
+      "digest": "8061138d131cfed21d95f71b86186391a995a8836567cbf53acda2b5e03b5841",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/core_ext/object/blank.rb",
+      "key": "TrueClass#blank?@0",
+      "digest": "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
+      "path": "lib/active_support/core_ext/object/blank.rb",
+      "key": "TrueClass#present?@0",
+      "digest": "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
       "path": "lib/active_support/delegation.rb",
       "key": "ActiveSupport::Delegation::<<self#generate@0",
       "digest": "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31",
@@ -80005,6 +80059,50 @@
       "ahead": []
     },
     {
+      "owner": "FalseClass",
+      "name": "blank?",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/object/blank.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "FalseClass",
+      "name": "present?",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/object/blank.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "NilClass",
+      "name": "blank?",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/object/blank.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "NilClass",
+      "name": "present?",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/object/blank.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
       "owner": "Rails::<<self",
       "name": "application",
       "state": "defined",
@@ -80032,6 +80130,28 @@
       "state": "defined",
       "gem": "railties",
       "path": "lib/rails/application.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "TrueClass",
+      "name": "blank?",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/object/blank.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "TrueClass",
+      "name": "present?",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/object/blank.rb",
       "defined_as": "def",
       "defined_by": null,
       "reads": null,

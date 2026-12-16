@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `blank?` and `present?` of `nil`, `false`, and `true` now give the literal that Active Support's body is: `nil.present?` gives `false` and `nil.blank?` gives `true`. So Steep and scarp drop nil from a value after `if name.present?` or `return if name.blank?`. An app that defines one of them again on that class keeps it untyped.
+
 - `sigfactory checked DIR` writes the texts the checker reads in place of the app's files, for a rename tool: each Ruby file the checker reads with notes (`@type self`, `@implements`, `@type var`), with the same lines, columns, and code, under `noted/`, listed in `templates.json` under `noted` with a digest of the file and of the text, and the checker's calls over them in `calls.json`. It writes the compiled templates only where `check_templates` is on. `sigfactory templates DIR` writes the noted files too. A tool that runs the checker on the plain files reads none of the notes, so it could not see the calls they resolve.
 
 - A callback cannot settle a controller variable if a file the checker missed names it or a related class has an attribute writer for it.

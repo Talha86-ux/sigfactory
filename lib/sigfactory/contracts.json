@@ -847,6 +847,222 @@
       "forwards": []
     },
     {
+      "name": "activesupport/blank_literals: FalseClass#blank?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "key": "FalseClass#blank?@0",
+          "bodies": [
+            "95518739d90ee7fb48f623944f27744419c1ff8c8d37f0974dae28b37effec12"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "FalseClass",
+          "name": "blank?",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "shape": "()",
+          "type": "() -> true",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "by": [
+            "FalseClass#blank?"
+          ]
+        }
+      ],
+      "guards": [],
+      "assumed": [],
+      "forwards": []
+    },
+    {
+      "name": "activesupport/blank_literals: FalseClass#present?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "key": "FalseClass#present?@0",
+          "bodies": [
+            "8061138d131cfed21d95f71b86186391a995a8836567cbf53acda2b5e03b5841"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "FalseClass",
+          "name": "present?",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "shape": "()",
+          "type": "() -> false",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "by": [
+            "FalseClass#present?"
+          ]
+        }
+      ],
+      "guards": [],
+      "assumed": [],
+      "forwards": []
+    },
+    {
+      "name": "activesupport/blank_literals: NilClass#blank?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "key": "NilClass#blank?@0",
+          "bodies": [
+            "95518739d90ee7fb48f623944f27744419c1ff8c8d37f0974dae28b37effec12"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "NilClass",
+          "name": "blank?",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "shape": "()",
+          "type": "() -> true",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "by": [
+            "NilClass#blank?"
+          ]
+        }
+      ],
+      "guards": [],
+      "assumed": [],
+      "forwards": []
+    },
+    {
+      "name": "activesupport/blank_literals: NilClass#present?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "key": "NilClass#present?@0",
+          "bodies": [
+            "8061138d131cfed21d95f71b86186391a995a8836567cbf53acda2b5e03b5841"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "NilClass",
+          "name": "present?",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "shape": "()",
+          "type": "() -> false",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "by": [
+            "NilClass#present?"
+          ]
+        }
+      ],
+      "guards": [],
+      "assumed": [],
+      "forwards": []
+    },
+    {
+      "name": "activesupport/blank_literals: TrueClass#blank?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "key": "TrueClass#blank?@0",
+          "bodies": [
+            "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "TrueClass",
+          "name": "blank?",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "shape": "()",
+          "type": "() -> false",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "by": [
+            "TrueClass#blank?"
+          ]
+        }
+      ],
+      "guards": [],
+      "assumed": [],
+      "forwards": []
+    },
+    {
+      "name": "activesupport/blank_literals: TrueClass#present?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "key": "TrueClass#present?@0",
+          "bodies": [
+            "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "TrueClass",
+          "name": "present?",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "shape": "()",
+          "type": "() -> true",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "by": [
+            "TrueClass#present?"
+          ]
+        }
+      ],
+      "guards": [],
+      "assumed": [],
+      "forwards": []
+    },
+    {
       "name": "devise/devise: Devise::Controllers::Helpers#%{scope}_signed_in?",
       "premises": [
         {

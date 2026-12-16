@@ -956,8 +956,10 @@ module Sigfactory
 
       # The public method of the name that a contract can type: one the
       # skeleton of a class or module outside the app's code writes, of
-      # its instances or of its own object (`Owner::<<self`), or one a
-      # library made on a model of the app.
+      # its instances or of its own object (`Owner::<<self`), one a
+      # library made on a model of the app, or one a library defines on a
+      # class of Ruby's own or of another library, as Active Support
+      # defines present? on NilClass.
       # @rbs owner: String
       # @rbs name: String
       # : (String, String) -> Facts::Method?

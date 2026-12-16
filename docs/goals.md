@@ -69,14 +69,35 @@ A user's machine runs no conformance and no Lean (decided 2026-12-14). Both run 
 
 ## The yardstick
 
-The [Targets workflow](../.github/workflows/targets.yml) runs the released gem on each target application three times a day and keeps the numbers on the `targets` branch. Progress is these numbers, compared between two runs:
+The Targets workflow measures the checkout three times a day. On the `targets` branch, use the run name in the README to find the same row in `kpi.jsonl`. Under `verification/targets/`, `numbers.rb` collects the results and `kpi.rb` computes both measures. A missing result is unknown.
 
-1. **Renamable methods.** The share of the application's methods that the refactoring tool renames with sigfactory's signatures alone. Reported twice: of all methods, and of the methods whose name is not fixed from outside the code (`initialize`, a hook a library looks up by name, an action that Rails reaches without its name being spelled: a resources route, a route that does not name the action, a template it renders by default). A name the application spells itself, such as a literal, a `&:name` block, or a route that names the action, is not fixed: the tool can edit the spelling. The tool searches what a person's clone of the application holds, templates included. The goal is 90% of the second.
-2. **Why the others are refused,** each method under the first reason that applies: no type (sigfactory's to remove), a file the checker did not read (templates, files outside the Steepfile), a type that is there but too wide, a name fixed from outside.
-3. **Untyped calls,** grouped by their root, with the share the top roots cover. The goal is that a few roots, which only a person can type, cover most of what is left.
-4. **Check lines,** and for each change of sigfactory, every new line graded true or false. The goal for false lines is zero.
+### Goal 1. No false findings
 
-A new contract, rule, or check starts from a count on the targets of what it would type or remove. A change that moves none of these numbers on any target waits.
+`full_check.rb` checks the application with `types_from_bodies` and `check_templates` on. A second pass adds `check_tests` and counts only findings in tests and specs. The two sets are `check` and `check_tests`. The `everything_on` figures add them together.
+
+A single message can cover several places. `ledger.rb` grades each place. A real fault is `real`, a wrong report is `false`, and a request for a type is `asks`. An empty collection warning that once counted as false now counts as a request. A reviewer who cannot decide marks the place `unsure`. A place without a matching verdict is `ungraded`. Keep both groups visible until someone can decide.
+
+Main run `2026-12-16T1037Z-7147da8`, in the order of the target table below. The gap is the number of known false findings still to remove.
+
+| Target | Places | Real | False in app | False in tests | Gap | Asks | Unsure | Ungraded |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 193 | 27 | 19 | 68 | 87 | 26 | 33 | 20 |
+| 2 | 913 | 22 | 60 | 84 | 144 | 44 | 63 | 640 |
+| 3 | 216 | 1 | 18 | 32 | 50 | 7 | 90 | 68 |
+
+### Goal 2. Rename 90% of free names
+
+`renamable.rb` asks tydy which methods it can rename. The share of all methods includes successes with and without other assumptions. For the goal, `refusals.rb` removes names fixed from outside from both counts. Divide `free_renamable` by `methods - fixed_names`.
+
+A constructor, a library hook, an implicit route or a default template can fix a name. A literal the tool can edit, including an explicit action in a route, leaves it free. A single fixed reason is enough, even if the report groups the refusal under an earlier reason. The grouping order is missing type, unchecked file, interface, fixed name, then other.
+
+The same run measures the ordinary rename and a second rename with the checked tests and compiled templates. Each gap counts the extra methods needed to reach 90% if the set of free names stays the same.
+
+| Target | Ordinary | Gap | With tests and templates | Share with tests | Gap with tests |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 111/248 | 113 | 154/249 | 61.8% | 71 |
+| 2 | 280/638 | 295 | 366/641 | 57.1% | 211 |
+| 3 | 262/464 | 156 | 334/470 | 71.1% | 89 |
 
 ## Target applications
 
@@ -96,14 +117,13 @@ The [daily metrics](../verification/metrics/README.md) measure how far the Lean 
 
 ## The order of the work
 
-Each step is chosen by how far it moves the yardstick on the targets, and the next is cut from the numbers of the last.
+Start with the refused free names. Count how many a change could reach and read every new finding before accepting the change.
 
-1. **The yardstick itself:** what the refactoring tool searches, and the refusals by reason.
-2. **No false lines:** every line that typing the application's own code adds is read and graded, and each false shape gets a fact that shows the value is there, or stays `untyped`.
-3. **The controller's entry points:** `request`, `response`, `session`, `flash`, `cookies`, `headers`, `redirect_to`, `render`, as shipped contracts. A contract's type is withheld where the application calls a public writer of what the reader reads.
-4. **Templates:** read as the application's own handlers compile them, first so their calls count as calls, then for the types of what they read.
-5. **Parameters,** from callers: private methods and `initialize` first, then public methods whose every call is seen (the same question the refactoring tool asks), then the arguments a library hands on (a job's `perform_later` to `perform`).
-6. **The report of roots** for a person, in the order of their effect.
+1. **Read the views.** Follow values from controllers and mailers into templates and through partials. Keep a variable untyped where a render can precede its assignment.
+2. **Let the checker read the application's tests and specs.** Type the helpers and blocks that hide calls to application methods. Grade test findings separately so progress in the application stays visible.
+3. **Let the checker read configuration, tasks and database files.** Account for callers in these files before drawing conclusions from the callers already checked.
+4. **Follow arguments from callers.** Start with private methods and constructors. For jobs, follow callbacks that can change an argument before the job uses it.
+5. **Report the remaining roots.** Show where a type was lost and how many calls and methods it would settle. A person can then start with the few types that matter most.
 
 Before 1.0, the right shape wins over compatibility: an output line, a JSON layout, a facts format, a command, or a setting changes when a better one is found, and the change is written in `CHANGELOG.md`.
 

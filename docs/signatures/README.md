@@ -4,6 +4,12 @@
 
 ## The app's own classes
 
+### Rails routes and views
+
+On Rails 8 and later, `sigfactory templates DIR` writes the Ruby calls that the router makes as well as the compiled views. Each route keeps the line of its source file. One `resources` line can give several calls. The checker reads the calls without running a controller. Turn on `Sigfactory.check_templates` to see a missing action in `sigfactory check`.
+
+In `templates.json`, each entry in `routes` names the source path and its compiled file. The same `calls.json` holds calls from routes and views. A template lists the actions that can render it by default in `default_render`. A route without a fixed destination or a source line in the app goes in `unsettled_routes` with its reason, its location when known, and the controllers it may reach. A star means any controller. The reader never runs a Rack endpoint to find a destination.
+
 ### Basic skeletons
 
 Every class and module that the app's autoloaders load from inside the app's root gets a skeleton: its superclass, the modules it mixes in with `include`, `prepend`, or `extend`, its constants, and each method its own files define, with the visibility and parameters Ruby reports. Every parameter and return type is `untyped`, `initialize` returns `void`, and every method takes an optional block. A call with the wrong number of arguments, a keyword the method does not take, or a method the class does not have is an error; nothing else is.

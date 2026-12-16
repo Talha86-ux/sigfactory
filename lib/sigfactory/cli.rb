@@ -581,14 +581,24 @@ module Sigfactory
       prepared = prepare(frozen:) or return 1
       project, facts, _, _, declared, sources = prepared
       reads = compiled || facts.check_templates ? Templates.read(facts, @workspace.contracts) : [] #: Array[Templates::Read]
-      project.templating(reads)
+      routes = compiled || facts.check_templates ? Templates.routes(facts) : [] #: Array[Templates::Read]
+      listed_routes = compiled || facts.check_templates ? facts.routes : [] #: Array[Facts::Route]
+      unseen = listed_routes.filter_map do |route|
+        reason = route.reason or next
+        { "path" => route.path, "line" => route.line, "controllers" => [route.controller], "reason" => reason }.compact
+      end
+      route_entries = routes.map { { "path" => _1.path, "compiled" => "#{_1.path}.rb" } }
+      all = reads + routes
+      project.templating(all)
       project.reread
       noted = noted_texts(project)
-      files = project.call_files(reads.map(&:checked).sort + noted.keys)
+      files = project.call_files(all.map(&:checked).sort + noted.keys)
       files.each { |file| file["path"] = File.join(NOTED, file.fetch("path")) if noted.key?(file.fetch("path")) }
-      listed = compiled || facts.check_templates ? facts.templates : [] #: Array[Facts::Template]
+      files.each { |file| file["path"] = file.fetch("path").delete_prefix(Templates::ROUTES) }
+      files.sort_by! { _1.fetch("path") }
+      listed = compiled || facts.check_templates ? Templates.viewed(facts, @workspace.contracts) : [] #: Array[Facts::Template]
       entries = listed.sort_by(&:path).map do |template|
-        entry = { "path" => template.path, "handler" => template.handler } #: Hash[String, String]
+        entry = { "path" => template.path, "handler" => template.handler, "default_render" => template.default_render } #: Hash[String, untyped]
         template.code ? entry.merge("compiled" => "#{template.path}.rb") : entry.merge("reason" => template.unread || "the handler gave no Ruby")
       end
       FileUtils.rm_rf(folder)
@@ -596,8 +606,8 @@ module Sigfactory
       # A tool running the checker on the plain files needs the same
       # libraries and test folders, even where the app never wrote them.
       File.write(File.join(folder, "Steepfile"), project.steepfile_text) unless compiled
-      reads.each do |read|
-        path = File.join(folder, read.checked)
+      all.each do |read|
+        path = File.join(folder, read.checked.delete_prefix(Templates::ROUTES))
         FileUtils.mkdir_p(File.dirname(path))
         File.write(path, read.text)
       end
@@ -608,7 +618,7 @@ module Sigfactory
         { "path" => path, "text" => File.join(NOTED, path), "original" => Digest::SHA256.hexdigest(original), "digest" => Digest::SHA256.hexdigest(text) }
       end
       forwards = Signatures::Writer.new(facts, declared, sources, @workspace.contracts).view_forwards
-      manifest = { "version" => 1, "templates" => entries, "forwards" => forwards, "noted" => noted_entries }
+      manifest = { "version" => 1, "templates" => entries, "routes" => route_entries, "unsettled_routes" => unseen, "forwards" => forwards, "noted" => noted_entries }
       File.write(File.join(folder, COMPILED), "#{JSON.pretty_generate(manifest)}\n")
       File.write(File.join(folder, "calls.json"), "#{JSON.generate({ "version" => 1, "files" => files })}\n")
       @out.puts "wrote #{reads.size} compiled templates, #{entries.size - reads.size} unread, and #{count(noted.size, "noted file")} to #{dir}"
@@ -689,7 +699,7 @@ module Sigfactory
       project.implementing(known, self_of, instance_of)
       # config/sigfactory.rb turns the templates on; until then the checker
       # reads none of them, and a check prints what it printed before.
-      project.templating(Templates.read(facts, @workspace.contracts)) if facts.check_templates
+      project.templating(Templates.read(facts, @workspace.contracts) + Templates.routes(facts)) if facts.check_templates
       unsaved = unsaved_code(project, facts)
       guarded, = guarded_code(project, facts, declared, sources, unsaved)
       held_code(project, facts, decisions, unsaved, guarded, declared, sources)

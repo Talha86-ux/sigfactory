@@ -542,6 +542,61 @@ class TemplatesTest < Minitest::Test
     "config/initializers/broken_handler.rb" => VIEWS.fetch("config/initializers/broken_handler.rb")
   }.freeze
 
+  def test_the_router_calls_each_action_on_its_source_line
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      # A runner can boot after Rails has drawn routes without locations.
+      Probe.write(dir, "config/initializers/routes.rb", "ActionDispatch::Routing::Mapper.route_source_locations = false\n")
+      Probe.write(dir, "app/controllers/orders_controller.rb", <<~RUBY)
+        class OrdersController < ActionController::Base
+          def show = nil
+          def index = nil
+          def print = nil
+        end
+      RUBY
+      Probe.write(dir, "app/views/orders/show.html.erb", "Order")
+      Probe.write(dir, "config/routes.rb", <<~RUBY)
+        Rails.application.routes.draw do
+          resources :orders, only: [:index, :show] do
+            get :print, on: :member
+          end
+          get "/latest", to: "orders#show"
+          get "/dispatch/:action", controller: "orders"
+          get "/choose", to: ->(_) { raise "must not run" }
+          draw :extra
+        end
+      RUBY
+      Probe.write(dir, "config/routes/extra.rb", <<~RUBY)
+        get "/slip", to: "orders#print"
+        get "/missing", to: "orders#missing"
+      RUBY
+      status, _, err = Shop.sigfactory(dir, "templates", "tmp/compiled")
+      assert_equal 0, status, err
+      folder = File.join(dir, "tmp/compiled")
+      listed = JSON.parse(File.read("#{folder}/templates.json"))
+      assert_equal ["::OrdersController#show"], listed.fetch("templates").find { _1["path"].include?("/orders/show.") }.fetch("default_render")
+      assert_equal %w[config/routes.rb config/routes/extra.rb], listed.fetch("routes").map { _1.fetch("path") }.sort
+      assert_equal [[6, ["::OrdersController"]], [7, ["*"]]],
+                   listed.fetch("unsettled_routes").select { _1["path"] }.map { [_1.fetch("line"), _1.fetch("controllers")] }
+      calls = JSON.parse(File.read("#{folder}/calls.json")).fetch("files")
+      reached = calls.flat_map do |file|
+        file.fetch("calls").flat_map do |call|
+          Array(call["method_decls"]).grep(/::OrdersController#/).map { [file["path"], call.dig("start", "line"), _1] }
+        end
+      end
+      assert_equal [
+        ["config/routes.rb.rb", 2, "::OrdersController#index"],
+        ["config/routes.rb.rb", 2, "::OrdersController#show"],
+        ["config/routes.rb.rb", 3, "::OrdersController#print"],
+        ["config/routes.rb.rb", 5, "::OrdersController#show"],
+        ["config/routes/extra.rb.rb", 1, "::OrdersController#print"]
+      ], reached.sort
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_templates = true\n", mode: "a")
+      _, on, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_match %r{^config/routes/extra.rb:2:0.*missing}, on
+    end
+  end
+
   # The folder a rename tool reads: each template compiled, with its lines
   # kept, the calls the checker found in it, and a template with no Ruby
   # listed with the reason. It is written whole each time, from the app
@@ -560,20 +615,19 @@ class TemplatesTest < Minitest::Test
 
       listed = JSON.parse(File.read(File.join(folder, "templates.json")))
       assert_equal({ "version" => 1, "templates" => [
-                     { "path" => "app/views/receipt_mailer/receipt.html.erb", "handler" => "erb", "compiled" => "app/views/receipt_mailer/receipt.html.erb.rb" },
-                     { "path" => "app/views/receipt_mailer/receipt.text.broken", "handler" => "broken",
+                     { "default_render" => ["::ReceiptMailer#receipt"], "path" => "app/views/receipt_mailer/receipt.html.erb", "handler" => "erb", "compiled" => "app/views/receipt_mailer/receipt.html.erb.rb" },
+                     { "default_render" => ["::ReceiptMailer#receipt"], "path" => "app/views/receipt_mailer/receipt.text.broken", "handler" => "broken",
                        "reason" => "its handler (broken) raised ArgumentError: this handler compiles nothing" },
-                     { "path" => "app/views/receipt_mailer/receipt.text.ruby", "handler" => "ruby", "compiled" => "app/views/receipt_mailer/receipt.text.ruby.rb" }
-                   ] }, listed.except("forwards", "noted"))
+                     { "default_render" => ["::ReceiptMailer#receipt"], "path" => "app/views/receipt_mailer/receipt.text.ruby", "handler" => "ruby", "compiled" => "app/views/receipt_mailer/receipt.text.ruby.rb" }
+                   ] }, listed.except("forwards", "noted", "routes", "unsettled_routes"))
       # helper_method makes the view class declare the mailer's method.
       assert_equal ["::ReceiptMailer#store_name"], listed.fetch("forwards").fetch("::Sigfactory::Views::ReceiptMailer#store_name")
       refute File.exist?(File.join(folder, "app/views/receipt_mailer/receipt.text.broken.rb"))
 
       calls = JSON.parse(File.read(File.join(folder, "calls.json")))
       compiled_files = calls.fetch("files").reject { _1.fetch("path").start_with?("noted/") }
-      assert_equal %w[app/views/receipt_mailer/receipt.html.erb.rb app/views/receipt_mailer/receipt.text.ruby.rb], compiled_files.map { _1.fetch("path") }
+      assert_equal %w[app/views/receipt_mailer/receipt.html.erb.rb app/views/receipt_mailer/receipt.text.ruby.rb config/routes.rb.rb], compiled_files.map { _1.fetch("path") }
       reached = compiled_files.flat_map do |file|
-
         compiled = File.read(File.join(folder, file.fetch("path"))).lines
         file.fetch("calls").select { %w[store_name order_mention].include?(_1.fetch("method_name")) }.map do |call|
           line = call.dig("start", "line")
@@ -618,6 +672,8 @@ class TemplatesTest < Minitest::Test
       assert_includes File.read(File.join(folder, "Steepfile")), 'check "app"'
       listed = JSON.parse(File.read(File.join(folder, "templates.json")))
       assert_empty listed.fetch("templates"), "the shop does not turn the templates on"
+      assert_empty listed.fetch("routes")
+      assert_empty listed.fetch("unsettled_routes")
       noted = listed.fetch("noted")
       assert_equal "wrote 0 compiled templates, 0 unread, and #{noted.size} noted files to tmp/checked\n", out
       assert_includes noted.map { _1.fetch("path") }, "app/models/coupon.rb"

@@ -88,6 +88,27 @@ module Sigfactory
       "#{SHARED}::View#{Digest::SHA256.hexdigest(owners.sort.join(" "))[0, 12]}"
     end
 
+    # The Steepfile reads app, not config. Give the checker a virtual
+    # file under app and keep the source path for the folder and reports.
+    ROUTES = "app/__sigfactory_routes__/" #: String
+
+    # Several verbs or actions may come from the same resources line.
+    # @rbs facts: Facts
+    #: (Facts) -> Array[Read]
+    def self.routes(facts)
+      facts.routes.reject(&:reason).group_by(&:path).filter_map do |path, routes|
+        next unless path
+
+        lines = Array.new(routes.fetch(0).lines) { [] } #: Array[Array[String]]
+        routes.each do |route|
+          line = route.line or next
+          lines.fetch(line - 1) << "#{route.controller}.new.#{route.action}"
+        end
+        text = lines.map { _1.join("; ") }.join("\n")
+        Read.new(path:, checked: "#{ROUTES}#{path}.rb", text: "#{text}\n", lines: lines.size)
+      end
+    end
+
     # Every template the app compiled, as the checker reads it. The checker
     # reads a Ruby file only, so the path it reads a template at ends with
     # ".rb", and no file of the app is at that path: the text is handed to
@@ -147,6 +168,8 @@ module Sigfactory
     # @rbs column: Integer
     #: (Read, String, Integer, Integer) -> (:line | :file | :handler)
     def self.written(read, source, line, column)
+      return :line if read.checked.start_with?(ROUTES)
+
       name = read.text.lines[line - 1]&.[](column..)&.[](/\A[@$]*[A-Za-z_][A-Za-z0-9_]*[?!]?/) or return :handler
       word = /(?<![A-Za-z0-9_@$])#{Regexp.escape(name)}(?![A-Za-z0-9_])/
       return :line if source.lines[line - 1]&.match?(word)

@@ -320,6 +320,7 @@ def self.check_db = @check_db
         inputs: inputs.to_h,
         route_helpers: route_helpers,
         route_extensions: reader.route_extensions.sort,
+        routes: routes(root),
         namespaces: namespaces,
         constants: reader.values,
         models: read.map(&:last),
@@ -994,13 +995,63 @@ def self.check_db = @check_db
       end
     end
 
+    # Read the routes Rails expanded, never a request. A mount can have
+    # several paths, so stop only a cycle in the current chain.
+    # @rbs root: String
+    # @rbs routes: untyped
+    # @rbs parents: Array[untyped]
+    #: (String, ?untyped, ?Array[untyped]) -> Array[Hash[Symbol, untyped]]
+    def self.routes(root, routes = Rails.application.routes, parents = [])
+      return [] if parents.include?(routes)
+
+      found = [] #: Array[Hash[Symbol, untyped]]
+      routes.routes.each do |route|
+        endpoint = route.app
+        app = endpoint.is_a?(ActionDispatch::Routing::Mapper::Constraints) ? endpoint.app : endpoint
+        if (app.is_a?(Class) && app < Rails::Engine) || app.is_a?(Rails::Engine)
+          found.concat(self.routes(root, app.routes, parents + [routes]))
+          next
+        end
+        next if app.is_a?(ActionDispatch::Routing::Redirect)
+        next if defined?(ActionCable::Server::Base) && app.is_a?(ActionCable::Server::Base)
+
+        file, _, number = route.source_location.to_s.rpartition(":")
+        location = place([File.expand_path(file, root), number.to_i], root) if number.to_i.positive? && !file.empty?
+        controller = route.defaults[:controller] if route.dispatcher? && !route.parts.include?(:controller)
+        owner = controller ? "::#{controller.to_s.underscore.camelize}Controller" : "*"
+        action = route.defaults[:action].to_s
+        reason = if !route.dispatcher?
+                   "a Rack endpoint chooses the destination"
+                 elsif owner == "*"
+                   "the controller is not fixed"
+                 elsif route.parts.include?(:action) || action.empty?
+                   "the action is not fixed"
+                 elsif !location
+                   "the route has no source location in the app"
+                 elsif !owner.match?(/\A(?:::[A-Z]\w*)+\z/) || !action.match?(/\A[a-zA-Z_]\w*[!?]?\z/)
+                   "the destination has no direct Ruby call"
+                 end
+        lines = location ? File.foreach(File.join(root, location.fetch(:path))).count : 0
+        found << { path: location&.fetch(:path), line: location&.fetch(:line), lines:, controller: owner, action:, reason: }
+      end
+      found
+    end
+
     # The _path and _url helpers of the app's routes: one of each for every
     # named route, and the ones `direct` defines. Rails loads the routes on
     # first use, so they are loaded here first.
     #: () -> Array[String]
     def self.route_helpers
       app = Rails.application
-      app.respond_to?(:reload_routes_unless_loaded) ? app.reload_routes_unless_loaded : app.reload_routes!
+      # Rails can draw the routes before the runner starts, with source
+      # locations off outside development. Redraw only in that case.
+      mapper = ActionDispatch::Routing::Mapper
+      if mapper.route_source_locations
+        app.reload_routes_unless_loaded
+      else
+        mapper.route_source_locations = true
+        app.reload_routes!
+      end
       app.routes.named_routes.helper_names.map(&:to_s).uniq.sort
     end
 
@@ -1348,6 +1399,7 @@ def self.check_db = @check_db
         same = other == [fact[:owners], fact[:rendered_by], fact[:undeclared_locals]]
         fact[:streamed] = same ? nil : { owners: other[0], rendered_by: other[1], undeclared_locals: other[2] }
         fact[:unrendered] = unrendered(fact, partial, contexts) if fact[:rendered_by] || fact[:streamed]&.[](:rendered_by)
+        fact[:default_render] = partial ? [] : default_render(root, fact[:path], place)
         # A partial that no render Reflect reads names, in a folder no
         # owner holds, runs where a render with a name Reflect cannot read
         # puts it, or nowhere. The view of no one owner would refuse the
@@ -1358,6 +1410,25 @@ def self.check_db = @check_db
                     unread: "no render sigfactory reads names it and its folder is no controller's or mailer's, so the views it runs in are not known")
       end
       facts
+    end
+
+    # A controller can inherit a view directory. Only a view path on
+    # that controller and a matching action make this a default render.
+    # @rbs root: String
+    # @rbs path: String
+    # @rbs place: untyped
+    #: (String, String, untyped) -> Array[String]
+    def self.default_render(root, path, place)
+      return [] unless defined?(AbstractController::Base)
+
+      AbstractController::Base.descendants.filter_map do |klass|
+        next if klass.abstract? || !klass.respond_to?(:view_paths) || !klass.respond_to?(:_prefixes)
+        next unless klass.action_methods.include?(place.name) && own?(klass, root)
+        next unless klass._prefixes.include?(place.prefix)
+        next unless klass.view_paths.any? { |view| view.respond_to?(:path) && File.dirname(File.join(root, path)) == File.join(view.path.to_s, place.prefix) }
+
+        "::#{klass.name}##{place.name}"
+      end.sort
     end
 
     # The owners a template runs in by the renders given, who renders it

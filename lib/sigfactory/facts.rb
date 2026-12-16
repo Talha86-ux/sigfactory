@@ -20,6 +20,7 @@ module Sigfactory
     :inputs, #: Inputs
     :route_extensions, #: Array[String]
     :route_helpers, #: Array[String]
+    :routes, #: Array[Facts::Route]
     :namespaces, #: Array[Facts::Namespace]
     :constants, #: Array[String]
     :models, #: Array[Facts::Model]
@@ -53,6 +54,15 @@ module Sigfactory
     # The facts format. A change that an older sigfactory cannot read raises it.
     FORMAT = 53 #: Integer
 
+    # A route either names a call at its source line or says why it cannot.
+    Route = Data.define(
+      :lines, #: Integer
+      :path, #: String?
+      :line, #: Integer?
+      :controller, #: String
+      :action, #: String
+      :reason #: String?
+    )
 
     # How the facts were read: by booting the app, or from the text alone.
     READ_FROM = %w[app text].freeze #: Array[String]
@@ -588,6 +598,7 @@ module Sigfactory
     # renders it, where no render counts: they hold where the shipped
     # contract on actionview does not stand.
     Template = Data.define(
+      :default_render, #: Array[String]
       :path, #: String
       :handler, #: String
       :format, #: String?
@@ -724,6 +735,7 @@ module Sigfactory
         inputs: inputs.to_h,
         route_extensions: route_extensions,
         route_helpers: route_helpers,
+        routes: routes.map(&:to_h),
         namespaces: namespaces.map { Facts.namespace_value(_1) },
         constants: constants,
         models: models.map do |model|
@@ -814,6 +826,7 @@ module Sigfactory
           ),
           route_extensions: each("route_extensions") { _1.as(String) },
           route_helpers: each("route_helpers") { _1.as(String) },
+          routes: each("routes") { _1.route },
           namespaces: each("namespaces") { _1.namespace },
           constants: names("constants"),
           models: each("models") { _1.model },
@@ -1005,6 +1018,25 @@ module Sigfactory
       #: () -> Unsaved
       def unsaved = Unsaved.new(callbacks: each("callbacks") { _1.callback }, defined: places)
 
+      # A settled route supplies a path in the output folder and a
+      # line of generated Ruby. Check both before writing either.
+      #: () -> Route
+      def route
+        path = optional("path", String)
+        line = optional("line", Integer)
+        lines = fetch("lines", Integer)
+        controller = fetch("controller", String)
+        action = fetch("action", String)
+        reason = optional("reason", String)
+        if path && (path.start_with?("/") || path.split("/").include?(".."))
+          raise Invalid, "#{@at}: a route needs a path inside the app"
+        end
+        unless reason || (path && line && line.between?(1, lines) && controller.match?(/\A(?:::[A-Z]\w*)+\z/) && action.match?(/\A[a-zA-Z_]\w*[!?]?\z/))
+          raise Invalid, "#{@at}: a route needs a call at a source line or a reason"
+        end
+        Route.new(lines:, path:, line:, controller:, action:, reason:)
+      end
+
       #: () -> Controller
       def controller
         Controller.new(
@@ -1025,7 +1057,7 @@ module Sigfactory
         unread = optional("unread", String)
         raise Invalid, "#{@at}: a template has code or a reason it is unread, and this has #{code ? "both" : "neither"}" unless code.nil? ^ unread.nil?
 
-        Template.new(path: fetch("path", String), handler: fetch("handler", String), format: optional("format", String),
+        Template.new(default_render: names("default_render"), path: fetch("path", String), handler: fetch("handler", String), format: optional("format", String),
                      owner: optional("owner", String), owners: names("owners"), rendered_by: optional("rendered_by", Array) && names("rendered_by"), locals: optional("locals", String),
                      undeclared_locals: optional("undeclared_locals", Array) && names("undeclared_locals"),
                      streamed: optional("streamed", Hash) && self["streamed"].reading,

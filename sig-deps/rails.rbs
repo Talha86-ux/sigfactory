@@ -2,6 +2,11 @@
 # Rails is loaded; sigfactory itself never loads Rails, so these declare names
 # only and every model class stays untyped.
 module Rails
+  class Engine < Railtie
+    def self.routes: () -> untyped
+    def routes: () -> untyped
+  end
+
   def self.root: () -> untyped
   def self.version: () -> String
   def self.application: () -> untyped
@@ -78,6 +83,11 @@ module ActionView
 end
 
 module ActionCable
+  module Server
+    class Base
+    end
+  end
+
   def self.server: () -> untyped
 
   module Channel
@@ -108,5 +118,19 @@ module Sigfactory::Reflect
   end
 
   module EnumRecorder : _EnumHost
+  end
+end
+
+module ActionDispatch
+  module Routing
+    class Mapper
+      def self.route_source_locations: () -> bool
+      def self.route_source_locations=: (bool) -> bool
+      class Constraints
+        def app: () -> untyped
+      end
+    end
+    class Redirect
+    end
   end
 end

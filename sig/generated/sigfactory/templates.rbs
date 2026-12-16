@@ -75,6 +75,15 @@ module Sigfactory
     # : (Array[String], Array[Facts::View]) -> String
     def self.view_class: (Array[String], Array[Facts::View]) -> String
 
+    # The Steepfile reads app, not config. Give the checker a virtual
+    # file under app and keep the source path for the folder and reports.
+    ROUTES: String
+
+    # Several verbs or actions may come from the same resources line.
+    # @rbs facts: Facts
+    # : (Facts) -> Array[Read]
+    def self.routes: (Facts) -> Array[Read]
+
     # Every template the app compiled, as the checker reads it. The checker
     # reads a Ruby file only, so the path it reads a template at ends with
     # ".rb", and no file of the app is at that path: the text is handed to

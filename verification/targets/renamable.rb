@@ -409,13 +409,12 @@ module Renamable
     # Only job artifacts may carry the examples, not the published summary.
     File.write("#{output}/free_refusals.json", JSON.pretty_generate(free_refusals(refused, counts)) + "\n")
     if (folder = compiled_templates(run_folder))
-      listed = JSON.parse(File.read(File.join(folder, "templates.json"))).fetch("templates")
+      index = JSON.parse(File.read(File.join(folder, "templates.json")))
       files = JSON.parse(File.read(File.join(folder, "calls.json"))).fetch("files")
-      manifest = JSON.parse(File.read(File.join(folder, "templates.json")))
-      texts = Array(manifest["noted"]).map { _1["text"] }
-      counts["compiled_templates"] = listed.count { _1["compiled"] }
-      counts["checked_templates"] = files.count { _1["status"] == "typed" && !texts.include?(_1["path"]) }
-      counts["noted_files"] = texts.size
+      compiled = index.fetch("templates").filter_map { _1["compiled"] }
+      counts["compiled_templates"] = compiled.size
+      counts["checked_templates"] = files.count { compiled.include?(_1["path"]) && _1["status"] == "typed" }
+      counts["noted_files"] = Array(index["noted"]).size
     end
     # The comparison needs examples of an interface replacing an untyped
     # receiver. Keep locations in the job artifact, out of the public table.

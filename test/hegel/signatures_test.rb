@@ -147,7 +147,7 @@ class SignaturesPropertyTest < Minitest::Test
       ruby: tc.draw(sampled_from(%w[3.4 4.0 4.1])),
       rails: tc.draw(sampled_from(%w[7.2.2 8.0.4 8.1.0 8.1.4.1 9.0.0])),
       inputs: Sigfactory::Inputs.new(digest: "0" * 64, patterns: ["db/schema.rb"], files: { "db/schema.rb" => "1" * 64 }),
-      route_extensions: [], route_helpers: tc.draw(arrays(sampled_from(%w[root_path root_url order_path order_url]), max_size: 4, unique: true)).sort,
+      routes: [], route_extensions: [], route_helpers: tc.draw(arrays(sampled_from(%w[root_path root_url order_path order_url]), max_size: 4, unique: true)).sort,
       namespaces: namespaces.sort_by(&:name), models: models,
       tableless: tc.draw(subsequences(others)).map { Sigfactory::Facts::Tableless.new(name: _1, table: _1.downcase) },
       unloaded: [], outside: [], referenced: [], indexed: {}, views: [], controllers: [], templates: [], config_options: [], load_hooks: [], patches: [],
@@ -423,7 +423,7 @@ class SignaturesPropertyTest < Minitest::Test
         Sigfactory::Facts::Namespace.new(name: "ApplicationRecord", kind: "class", superclass: "ActiveRecord::Base", **empty)
       ]
       facts = Sigfactory::Facts.new(read_from: "app", ruby: "4.0", rails: "8.1.4.1", inputs: Sigfactory::Inputs.new(digest: "0" * 64, patterns: ["db/schema.rb"], files: { "db/schema.rb" => "1" * 64 }),
-                                 route_extensions: [], route_helpers: [], namespaces: namespaces, models: [model], tableless: [], unloaded: [], outside: [],
+                                 routes: [], route_extensions: [], route_helpers: [], namespaces: namespaces, models: [model], tableless: [], unloaded: [], outside: [],
                                  referenced: [], indexed: {}, libraries: nil, bodies: nil, typed_methods: nil, expansions: nil, views: [], controllers: [], templates: [], config_options: [], load_hooks: [], patches: [], answers: [], types_from_bodies: false, check_templates: false, check_tests: false, check_db: false, untyped_constants: [], constants: [], anonymous_concerns: [], application_object: nil, test_libraries: nil)
       text = Sigfactory::Signatures.of(facts, Sigfactory::Declarations.new).fetch("order.rbs")
       decls = RBS::Parser.parse_signature(text)[2]
@@ -495,6 +495,21 @@ class SignaturesPropertyTest < Minitest::Test
       assert_equal (plain.required_keywords.keys + plain.optional_keywords.keys + names.map(&:to_sym)).uniq.sort, keywords.keys.sort
     rescue RBS::ParsingError => e
       flunk "#{written}: #{e.message}"
+    end
+  end
+
+  # Empty lines, repeated actions and several routes on one line all
+  # keep the same source location when a file is compiled.
+  def test_each_route_stays_on_the_line_that_defined_it
+    Hegel.test(test_cases: 60, seed: 16) do |tc|
+      lines = tc.draw(integers(min_value: 1, max_value: 10))
+      slots = tc.draw(arrays(integers(min_value: 1, max_value: lines), min_size: 1, max_size: 15))
+      routes = slots.map do |line|
+        Sigfactory::Facts::Route.new(path: "config/routes.rb", controller: "::OrdersController", action: "show", line:, lines:, reason: nil)
+      end
+      read = Sigfactory::Templates.routes(Shop.facts.with(routes:)).fetch(0)
+      assert_equal lines, read.text.lines.size
+      assert_equal slots.sort, read.text.lines.each_with_index.flat_map { |text, index| [index + 1] * text.scan("::OrdersController.new.show").size }
     end
   end
 

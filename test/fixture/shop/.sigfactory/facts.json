@@ -107,6 +107,80 @@
     "rails_mailers_path",
     "rails_mailers_url"
   ],
+  "routes": [
+    {
+      "lines": 0,
+      "path": null,
+      "line": null,
+      "controller": "::Rails::MailersController",
+      "action": "index",
+      "reason": "the route has no source location in the app"
+    },
+    {
+      "lines": 0,
+      "path": null,
+      "line": null,
+      "controller": "::Rails::MailersController",
+      "action": "download",
+      "reason": "the route has no source location in the app"
+    },
+    {
+      "lines": 0,
+      "path": null,
+      "line": null,
+      "controller": "::Rails::MailersController",
+      "action": "preview",
+      "reason": "the route has no source location in the app"
+    },
+    {
+      "lines": 0,
+      "path": null,
+      "line": null,
+      "controller": "::Rails::InfoController",
+      "action": "properties",
+      "reason": "the route has no source location in the app"
+    },
+    {
+      "lines": 0,
+      "path": null,
+      "line": null,
+      "controller": "::Rails::InfoController",
+      "action": "routes",
+      "reason": "the route has no source location in the app"
+    },
+    {
+      "lines": 0,
+      "path": null,
+      "line": null,
+      "controller": "::Rails::InfoController",
+      "action": "notes",
+      "reason": "the route has no source location in the app"
+    },
+    {
+      "lines": 0,
+      "path": null,
+      "line": null,
+      "controller": "::Rails::InfoController",
+      "action": "index",
+      "reason": "the route has no source location in the app"
+    },
+    {
+      "lines": 5,
+      "path": "config/routes.rb",
+      "line": 4,
+      "controller": "::OrdersController",
+      "action": "show",
+      "reason": null
+    },
+    {
+      "lines": 0,
+      "path": null,
+      "line": null,
+      "controller": "::Rails::WelcomeController",
+      "action": "index",
+      "reason": "the route has no source location in the app"
+    }
+  ],
   "namespaces": [
     {
       "name": "Address",

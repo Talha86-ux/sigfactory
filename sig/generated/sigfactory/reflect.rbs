@@ -436,6 +436,14 @@ module Sigfactory
     # : (String, Inputs) -> Array[String]
     def self.unloaded: (String, Inputs) -> Array[String]
 
+    # Read the routes Rails expanded, never a request. A mount can have
+    # several paths, so stop only a cycle in the current chain.
+    # @rbs root: String
+    # @rbs routes: untyped
+    # @rbs parents: Array[untyped]
+    # : (String, ?untyped, ?Array[untyped]) -> Array[Hash[Symbol, untyped]]
+    def self.routes: (String, ?untyped, ?Array[untyped]) -> Array[Hash[Symbol, untyped]]
+
     # The _path and _url helpers of the app's routes: one of each for every
     # named route, and the ones `direct` defines. Rails loads the routes on
     # first use, so they are loaded here first.
@@ -582,6 +590,14 @@ module Sigfactory
     # @rbs dirs: Array[String]
     # : (String, Array[String]) -> Array[Hash[Symbol, untyped]]
     def self.templates: (String, Array[String]) -> Array[Hash[Symbol, untyped]]
+
+    # A controller can inherit a view directory. Only a view path on
+    # that controller and a matching action make this a default render.
+    # @rbs root: String
+    # @rbs path: String
+    # @rbs place: untyped
+    # : (String, String, untyped) -> Array[String]
+    def self.default_render: (String, String, untyped) -> Array[String]
 
     # The owners a template runs in by the renders given, who renders it
     # when it is a partial they reach, and the locals of a partial with no

@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "json"
+require "fileutils"
 require "open3"
 require "set"
 require "tempfile"
@@ -446,6 +447,8 @@ module Sigfactory
         mirror(dir, "", changed, changed.keys.flat_map { |path| ancestors(path) }.to_set)
         changed.each do |path, text|
           target = File.join(dir, path)
+          # A compiled routes file can have no parent in the app.
+          FileUtils.mkdir_p(File.dirname(target))
           File.write(target, text) unless File.exist?(target)
         end
         yield dir

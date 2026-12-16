@@ -4,7 +4,9 @@
 
 - A route to a Rack app that a library defines, such as `mount Sidekiq::Web`, no longer keeps every controller action's name fixed for a rename tool: nothing hands that app the app's action names. A Proc or a Rack app of the app's own still names every controller.
 - `save` and `save!` on a record of a model are now typed: `save` gives a bool and `save!` true. They, and `update`, `update!`, `assign_attributes`, `update_columns`, `update_column`, `increment`, `decrement`, `toggle`, and their `!` forms, keep their types only where the app holds the bodies of Active Record and Active Model that sigfactory checked for them. Where it holds others, or defines one of these methods on the model, the method is untyped, and `sigfactory untyped` gives the reason. A model that defines its own `save` takes away the types of `save`, `update`, and `toggle!` too, since they give what `save` gives. The arguments of the others are the same as before: the model's writers or columns.
+
 - A request spec group answers `request` and `response`, as an integration test does. Both come from the integration runner they include, and stay untyped.
+- A request or controller spec group now has the test modules that rspec-rails's group module brings in through Active Support's concerns, such as `get`, `post`, `flash`, and `session` of a controller test. They come only where the app holds the body of `ActiveSupport::Concern#append_features` that sigfactory checked. The facts format is 56.
 
 - With types from bodies on, a writer gets its return type from its body. An assignment still has the type of the value on the right.
 

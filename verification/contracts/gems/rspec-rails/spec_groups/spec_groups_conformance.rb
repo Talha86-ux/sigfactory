@@ -25,6 +25,14 @@ Contracts::Conformance.run("spec_groups", on: :archives, dependencies_of: %w[rsp
     check.holds("the same matchers for #{type}") { (shared - group.included_modules.map(&:name)).empty? }
     names = group.included_modules.map(&:name) & Contracts::SpecGroups::GROUPS.values
     check.holds("only one group module for #{type}") { names.one? }
+    # The concerns the module recorded come into the group ahead of it,
+    # though the module's own ancestors need not show them.
+    mod = Object.const_get(names.first)
+    depended = mod.instance_variable_get(:@_dependencies) || []
+    check.holds("the #{type} group includes the concerns its module depends on, ahead of it") do
+      ancestors = group.ancestors
+      depended.all? { (at = ancestors.index(_1)) && at > ancestors.index(mod) }
+    end
     [type, names.first]
   end
   folders = Contracts::SpecGroups::FOLDERS.keys.to_h do |folder|

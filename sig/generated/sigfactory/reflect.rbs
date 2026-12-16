@@ -1255,6 +1255,21 @@ module Sigfactory
       # : (String) -> bool
       def holds?: (String) -> bool
 
+      # The concerns the named concern depends on, which a class that
+      # includes it includes first (ActiveSupport::Concern#append_features)
+      # and which the concern keeps out of its own ancestors till then:
+      # transitively, each before the ones that depend on it, as the
+      # include puts them. One with no name RBS can write is left out, as
+      # a mixin with no name is.
+      # @rbs name: String
+      # : (String) -> Array[String]
+      def concern_dependencies: (String) -> Array[String]
+
+      # @rbs mod: untyped
+      # @rbs found: Array[String]
+      # : (untyped, Array[String]) -> void
+      def add_dependencies: (untyped, Array[String]) -> void
+
       # A require can load the module without mixing it into the adapter.
       # : () -> bool
       def rspec_mocks?: () -> bool

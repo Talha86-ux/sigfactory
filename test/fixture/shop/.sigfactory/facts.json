@@ -1,5 +1,5 @@
 {
-  "sigfactory": 55,
+  "sigfactory": 56,
   "read_from": "app",
   "ruby": "4.0",
   "rails": "8.1.4.1",
@@ -82510,6 +82510,15 @@
     {
       "gem": "activesupport",
       "version": "8.1.4.1",
+      "path": "lib/active_support/concern.rb",
+      "key": "ActiveSupport::Concern#append_features@0",
+      "digest": "1fe7baac4dfe1214ab1867c4c0f1279666ab7547d4ed3d44427fb78662d44ea1",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activesupport",
+      "version": "8.1.4.1",
       "path": "lib/active_support/core_ext/module/delegation.rb",
       "key": "Module#delegate@0",
       "digest": "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91",
@@ -98592,6 +98601,7 @@
       "modules": [],
       "group_modules": [],
       "group_bodies": [],
+      "group_dependencies": {},
       "outside": [],
       "named": []
     }

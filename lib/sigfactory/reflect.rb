@@ -313,7 +313,7 @@ def self.check_db = @check_db
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 55,
+        sigfactory: 56,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -408,8 +408,9 @@ def self.check_db = @check_db
       requires = asked.fetch("requires") #: Array[Hash[String, String]]
       return [] if requires.empty?
       none = [] #: Array[untyped]
+      no_dependencies = {} #: Hash[String, Array[String]]
       unless Process.respond_to?(:fork)
-        return requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: "this Ruby cannot fork a process that keeps the database away", error: nil, modules: none, group_modules: none, group_bodies: none, outside: none, named: none } }
+        return requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: "this Ruby cannot fork a process that keeps the database away", error: nil, modules: none, group_modules: none, group_bodies: none, group_dependencies: no_dependencies, outside: none, named: none } }
       end
 
       from, to = IO.pipe
@@ -419,7 +420,7 @@ def self.check_db = @check_db
           refuse_databases
           helper_requires(requires, asked.fetch("modules"), reader, declared, known, missing, asked)
         rescue Exception => e # rubocop:disable Lint/RescueException
-          requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: nil, error: e.class.name, modules: none, group_modules: none, group_bodies: none, outside: none, named: none } }
+          requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: nil, error: e.class.name, modules: none, group_modules: none, group_bodies: none, group_dependencies: no_dependencies, outside: none, named: none } }
         end
         to.write(JSON.generate(found))
         to.close
@@ -491,7 +492,7 @@ def self.check_db = @check_db
       named = [] #: Array[String]
       requires.map do |wanted|
         feature = wanted.fetch("feature")
-        entry = { feature: feature, helper: wanted.fetch("helper"), gem: nil, skipped: nil, error: nil, modules: [], group_modules: [], group_bodies: [], outside: [], named: [] } #: Hash[Symbol, untyped]
+        entry = { feature: feature, helper: wanted.fetch("helper"), gem: nil, skipped: nil, error: nil, modules: [], group_modules: [], group_bodies: [], group_dependencies: {}, outside: [], named: [] } #: Hash[Symbol, untyped]
         spec = Gem.loaded_specs.each_value.find { |gem| gem.full_require_paths.any? { File.file?(File.join(_1, "#{feature}.rb")) } }
         next entry.merge(skipped: "it is no lib file of a gem in the app's bundle") unless spec
         next entry.merge(gem: spec.name, skipped: "it is a file of a Rails component, whose test parts come from contracts, not from a require") if RAILS_GEMS.include?(spec.name)
@@ -526,8 +527,11 @@ def self.check_db = @check_db
             end
           end
           entry[:group_bodies] = answers
+          dependencies = groups.to_h { [_1, reader.concern_dependencies(_1)] }.reject { _2.empty? }
+          entry[:group_dependencies] = dependencies
         end
-        described = reader.outside([], declared, answering + groups).reject { seen.include?(_1.dig(:namespace, :name)) }
+        depended = (entry[:group_dependencies].values.flatten - groups).uniq #: Array[String]
+        described = reader.outside([], declared, answering + groups + depended).reject { seen.include?(_1.dig(:namespace, :name)) }
         seen.merge(described.map { _1.dig(:namespace, :name) })
         answered = missing.filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) }.uniq - named
         named.concat(answered)
@@ -3017,6 +3021,34 @@ def self.check_db = @check_db
       # @rbs name: String
       #: (String) -> bool
       def holds?(name) = !lookup(name).nil?
+
+      # The concerns the named concern depends on, which a class that
+      # includes it includes first (ActiveSupport::Concern#append_features)
+      # and which the concern keeps out of its own ancestors till then:
+      # transitively, each before the ones that depend on it, as the
+      # include puts them. One with no name RBS can write is left out, as
+      # a mixin with no name is.
+      # @rbs name: String
+      #: (String) -> Array[String]
+      def concern_dependencies(name)
+        found = [] #: Array[String]
+        add_dependencies(lookup(name), found)
+        found
+      end
+
+      # @rbs mod: untyped
+      # @rbs found: Array[String]
+      #: (untyped, Array[String]) -> void
+      def add_dependencies(mod, found)
+        return unless mod.is_a?(Module) && mod.instance_variable_defined?(:@_dependencies)
+
+        listed = mod.instance_variable_get(:@_dependencies) #: Array[untyped]
+        listed.each do |dependency|
+          add_dependencies(dependency, found)
+          named = Reflect.public_constant?(dependency) && MODULE_NAME.bind_call(dependency)
+          found << named if named && !found.include?(named)
+        end
+      end
 
       # A require can load the module without mixing it into the adapter.
       #: () -> bool

@@ -543,7 +543,15 @@ module Sigfactory
       shared = rule.spec_shared.filter_map { |mod| Specs::Included.new(path: mod, type: nil) if modules.include?(mod) }
       return shared if derived
 
-      shared + rule.spec_groups.filter_map { |type, mod| Specs::Included.new(path: mod, type: type) if modules.include?(mod) }
+      # A group module that is a concern brings the concerns it depends on,
+      # which a class includes ahead of it, where the rule's reading of
+      # Active Support's include stands with the rest of it.
+      dependencies = libraries.map(&:group_dependencies).reduce({}, :merge) #: Hash[String, Array[String]]
+      shared + rule.spec_groups.flat_map do |type, mod|
+        next [] unless modules.include?(mod)
+
+        [*dependencies.fetch(mod, []), mod].map { Specs::Included.new(path: _1, type: type) }
+      end
     end
 
     # The outlines with the modules that `config.include` mixes into

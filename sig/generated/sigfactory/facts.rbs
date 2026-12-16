@@ -698,7 +698,11 @@ module Sigfactory
     # of what the require raised. Otherwise Reflect required it once every
     # other fact was read, and the modules asked about that answered from
     # then on are described as outside ones, and so are the classes and
-    # modules the checked code names that answer only once it is.
+    # modules the checked code names that answer only once it is. A spec
+    # group module that is a concern records the concerns it depends on,
+    # which Ruby keeps out of its ancestors until a class includes it:
+    # each group module with those modules, transitively, in the order an
+    # include puts them in, the nearest last (group_dependencies).
     class TestLibrary < Data
       attr_reader feature(): String
 
@@ -716,16 +720,18 @@ module Sigfactory
 
       attr_reader group_bodies(): Array[Body]
 
+      attr_reader group_dependencies(): Hash[String, Array[String]]
+
       attr_reader outside(): Array[Outside]
 
       attr_reader named(): Array[Outside]
 
-      def self.new: (String feature, String helper, String? gem, String? skipped, String? error, Array[String] modules, Array[String] group_modules, Array[Body] group_bodies, Array[Outside] outside, Array[Outside] named) -> instance
-                  | (feature: String, helper: String, gem: String?, skipped: String?, error: String?, modules: Array[String], group_modules: Array[String], group_bodies: Array[Body], outside: Array[Outside], named: Array[Outside]) -> instance
+      def self.new: (String feature, String helper, String? gem, String? skipped, String? error, Array[String] modules, Array[String] group_modules, Array[Body] group_bodies, Hash[String, Array[String]] group_dependencies, Array[Outside] outside, Array[Outside] named) -> instance
+                  | (feature: String, helper: String, gem: String?, skipped: String?, error: String?, modules: Array[String], group_modules: Array[String], group_bodies: Array[Body], group_dependencies: Hash[String, Array[String]], outside: Array[Outside], named: Array[Outside]) -> instance
 
-      def self.members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :group_modules, :group_bodies, :outside, :named ]
+      def self.members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :group_modules, :group_bodies, :group_dependencies, :outside, :named ]
 
-      def members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :group_modules, :group_bodies, :outside, :named ]
+      def members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :group_modules, :group_bodies, :group_dependencies, :outside, :named ]
     end
 
     # The facts with the outside classes and modules of the test libraries
@@ -1230,6 +1236,11 @@ module Sigfactory
       # string.
       # : () -> Array[String]
       def fetch_keys: () -> Array[String]
+
+      # Names, each with a list of names, as the group dependencies are.
+      # @rbs key: String
+      # : (String) -> Hash[String, Array[String]]
+      def dependencies: (String) -> Hash[String, Array[String]]
 
       # A list of names.
       # @rbs key: String

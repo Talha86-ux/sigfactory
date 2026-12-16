@@ -6527,6 +6527,14 @@
           "bodies": [
             "923fc62bdb1ae16bc542dc7c74310776f9221f0c500d410069d7102f004e7481"
           ]
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/concern.rb",
+          "key": "ActiveSupport::Concern#append_features@0",
+          "bodies": [
+            "1fe7baac4dfe1214ab1867c4c0f1279666ab7547d4ed3d44427fb78662d44ea1"
+          ]
         }
       ],
       "typed": [],

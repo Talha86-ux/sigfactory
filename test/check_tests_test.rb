@@ -40,6 +40,9 @@ class CheckTestsTest < Minitest::Test
       _, on, = Shop.sigfactory(dir, "check", "--no-baseline")
       assert_equal ["test/models/probe_test.rb:7:"], on.lines.grep(%r{\Atest/}).map { _1[/\A[^:]+:\d+:/] }, on
       assert_includes on, "statsu"
+      status, _, err = Shop.sigfactory(dir, "checked", "--frozen", "tmp/checked")
+      assert_equal 0, status, err
+      assert_includes File.read(File.join(dir, "tmp/checked/Steepfile")), 'check("test")'
       assert_equal STEEPFILE, File.read(File.join(dir, "Steepfile"))
       assert Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json"))).check_tests
     end

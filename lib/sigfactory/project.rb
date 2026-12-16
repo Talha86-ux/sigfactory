@@ -590,10 +590,11 @@ module Sigfactory
       self
     end
 
-    protected
-
+    # The Steepfile as the checker reads it, including the switches.
     #: () -> String
     def steepfile_text = @steepfile
+
+    protected
 
     #: () -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
     def implemented = [@known, @self_of, @instance_of]

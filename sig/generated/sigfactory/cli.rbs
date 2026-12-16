@@ -221,8 +221,9 @@ module Sigfactory
     # folder that holds something else.
     # @rbs dir: String
     # @rbs compiled: bool
-    # : (String, compiled: bool) -> Integer
-    def templates: (String, compiled: bool) -> Integer
+    # @rbs frozen: bool
+    # : (String, compiled: bool, ?frozen: bool) -> Integer
+    def templates: (String, compiled: bool, ?frozen: bool) -> Integer
 
     # The folder of the noted texts, in the folder the templates command
     # writes.

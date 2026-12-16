@@ -612,6 +612,10 @@ class TemplatesTest < Minitest::Test
       status, out, err = Shop.sigfactory(dir, "checked", "tmp/checked")
       assert_equal [0, ""], [status, err]
       folder = File.join(dir, "tmp/checked")
+      written = File.read(File.join(dir, "Steepfile"))
+      assert_equal 0, Shop.sigfactory(dir, "checked", "--frozen", "tmp/checked").first
+      assert_equal written, File.read(File.join(dir, "Steepfile"))
+      assert_includes File.read(File.join(folder, "Steepfile")), 'check "app"'
       listed = JSON.parse(File.read(File.join(folder, "templates.json")))
       assert_empty listed.fetch("templates"), "the shop does not turn the templates on"
       noted = listed.fetch("noted")

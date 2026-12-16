@@ -29,7 +29,7 @@ module Sigfactory
              sigfactory untyped [--json] [--all | --roots]
              sigfactory assumed [--json] [PATH ...]
              sigfactory templates DIR
-             sigfactory checked DIR
+             sigfactory checked [--frozen] DIR
     TEXT
 
     # @rbs @out: IO
@@ -64,10 +64,8 @@ module Sigfactory
       parser.on("--json") { options[:json] = true } if %w[facts check unchecked untyped assumed].include?(command)
       parser.on("--all") { options[:all] = true } if command == "untyped"
       parser.on("--roots") { options[:roots] = true } if command == "untyped"
-      if command == "check"
-        parser.on("--frozen") { options[:frozen] = true }
-        parser.on("--no-baseline") { options[:baseline] = false }
-      end
+      parser.on("--frozen") { options[:frozen] = true } if %w[check checked].include?(command)
+      parser.on("--no-baseline") { options[:baseline] = false } if command == "check"
       paths = parser.parse(args)
       return usage unless paths.empty? || %w[check unchecked assumed].include?(command) || (%w[templates checked].include?(command) && paths.size == 1)
 
@@ -84,7 +82,7 @@ module Sigfactory
         options[:roots] ? roots(json: options.fetch(:json)) : untyped(json: options.fetch(:json), all: options.fetch(:all))
       when "assumed" then assumed(paths, json: options.fetch(:json))
       when "templates" then templates(paths.fetch(0), compiled: true)
-      when "checked" then templates(paths.fetch(0), compiled: false)
+      when "checked" then templates(paths.fetch(0), compiled: false, frozen: options.fetch(:frozen))
       else usage
       end
     rescue OptionParser::ParseError => e
@@ -566,8 +564,9 @@ module Sigfactory
     # folder that holds something else.
     # @rbs dir: String
     # @rbs compiled: bool
-    #: (String, compiled: bool) -> Integer
-    def templates(dir, compiled:)
+    # @rbs frozen: bool
+    #: (String, compiled: bool, ?frozen: bool) -> Integer
+    def templates(dir, compiled:, frozen: false)
       folder = File.expand_path(dir, @workspace.root)
       root = File.expand_path(@workspace.root)
       if root == folder || root.start_with?("#{folder}/")
@@ -579,7 +578,7 @@ module Sigfactory
         return 2
       end
 
-      prepared = prepare(frozen: false) or return 1
+      prepared = prepare(frozen:) or return 1
       project, facts, _, _, declared, sources = prepared
       reads = compiled || facts.check_templates ? Templates.read(facts, @workspace.contracts) : [] #: Array[Templates::Read]
       project.templating(reads)
@@ -594,6 +593,9 @@ module Sigfactory
       end
       FileUtils.rm_rf(folder)
       FileUtils.mkdir_p(folder)
+      # A tool running the checker on the plain files needs the same
+      # libraries and test folders, even where the app never wrote them.
+      File.write(File.join(folder, "Steepfile"), project.steepfile_text) unless compiled
       reads.each do |read|
         path = File.join(folder, read.checked)
         FileUtils.mkdir_p(File.dirname(path))

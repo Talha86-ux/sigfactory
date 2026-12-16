@@ -353,6 +353,7 @@ module Sigfactory
     # : (Project) -> self
     def read_as: (Project) -> self
 
+    # The Steepfile as the checker reads it, including the switches.
     # : () -> String
     def steepfile_text: () -> String
 

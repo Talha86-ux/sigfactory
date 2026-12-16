@@ -48,9 +48,15 @@ module Contracts
     end
 
     def self.examples(probe, _report)
-      probe.with(ruby: "class ParcelTest\nend\n", rbs: "class ParcelTest\n  def request: () -> untyped\n  def response: () -> untyped\nend\n")
-      NAMES.each { |name| probe.accepts "test.#{name}", test: "::ParcelTest", as: "untyped" }
-      NAMES.each { |name| probe.refuses "test.#{name}(1)", test: "::ParcelTest", as: "untyped", because: "Ruby::UnexpectedPositionalArgument" }
+      methods = NAMES.to_h { [_1, "()"] }.merge(FORWARDED)
+      declarations = methods.map { |name, params| "  def #{name}: #{params} -> untyped" }
+      probe.with(ruby: "class ParcelTest\nend\n", rbs: (["class ParcelTest"] + declarations + ["end", ""]).join("\n"))
+      (NAMES + %w[flash session]).each do |name|
+        probe.accepts "test.#{name}", test: "::ParcelTest", as: "untyped"
+        probe.refuses "test.#{name}(1)", test: "::ParcelTest", as: "untyped", because: "Ruby::UnexpectedPositionalArgument"
+      end
+      probe.accepts 'test.process(:get, "/parcel")', test: "::ParcelTest", as: "untyped"
+      probe.refuses "test.process(:get)", test: "::ParcelTest", as: "untyped", because: "Ruby::InsufficientPositionalArguments"
     end
   end
 end

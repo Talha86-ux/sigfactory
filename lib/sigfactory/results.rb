@@ -97,6 +97,18 @@ module Sigfactory
       :library #: String?
     )
 
+    # A method that Active Support's delegate makes: on owner, name calls
+    # method on the target that `to:` names, and returns what it returns.
+    # allow_nil is true where it returns nil for a nil target, false where
+    # it raises then, and nil where the text does not settle which.
+    Delegation = Data.define(
+      :owner, #: String
+      :name, #: String
+      :method, #: String
+      :to, #: String
+      :allow_nil #: bool?
+    )
+
     # What the pure step decided for a method: its result type, or nil
     # with the reason it stays untyped.
     Decision = Data.define(
@@ -160,13 +172,25 @@ module Sigfactory
     # method it calls, family included. unforwarded maps such a method to
     # why it is not followed, as where the app holds a helper_method that
     # nobody checked.
+    #
+    # delegations are the methods delegate makes. Each gets the type
+    # decided for the method it calls on its target's class, where the
+    # target is a method or an instance variable of its owner whose type is
+    # one class, with nil where allow_nil says the delegate returns nil
+    # for a nil target. undelegated is why none is followed, as where the
+    # app holds a delegate that nobody checked. nil_answers names the
+    # methods nil answers: a nil target gets such a call, so its delegate
+    # stays untyped.
     # @rbs in_blocks: Array[String]
     # @rbs readers: Hash[[String, String], String]
     # @rbs variables: Array[Variable]
     # @rbs forwards: Hash[[String, String], [String, String]]
     # @rbs unforwarded: Hash[[String, String], String]
-    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String]) -> Array[Decision]
-    def self.decide(methods, results, in_blocks: [], readers: {}, variables: [], forwards: {}, unforwarded: {})
+    # @rbs delegations: Array[Delegation]
+    # @rbs undelegated: String?
+    # @rbs nil_answers: Set[String]
+    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String]) -> Array[Decision]
+    def self.decide(methods, results, in_blocks: [], readers: {}, variables: [], forwards: {}, unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new)
       read = results.group_by { [_1.owner, _1.name, _1.singleton] }
       held = variables.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
       blocks = in_blocks.to_set
@@ -188,19 +212,94 @@ module Sigfactory
 
         decision.with(type: nil, reason: "the methods of its family (#{family.join(", ")}) do not all get one result type, so sigfactory leaves its result untyped")
       end #: Array[Decision]
-      return kept if forwards.empty? && unforwarded.empty?
+      return kept if forwards.empty? && unforwarded.empty? && delegations.empty?
 
       final = kept.to_h { [[_1.owner, _1.name, _1.singleton], _1] } #: Hash[[String, String, bool], Decision]
-      kept.map do |decision|
+      made = delegations.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Delegation]
+      followed = kept.map do |decision|
         key = [decision.owner, decision.name]
-        next decision if decision.singleton || read.key?([decision.owner, decision.name, false])
+        next decision if decision.singleton || read.key?([decision.owner, decision.name, false]) || made.key?(key)
 
         if (why = unforwarded[key])
           next decision.with(type: nil, reason: "#{why}, so sigfactory leaves its result untyped")
         end
         target = forwards.fetch(key, nil) or next decision
         forwarded(decision, target, final.fetch([target[0], target[1], false], nil))
+      end #: Array[Decision]
+      # A delegate can call another delegate, so each pass settles one
+      # more link of a chain, and a chain is no longer than the list.
+      passes = 0
+      while passes <= made.size
+        passes += 1
+        final = followed.to_h { [[_1.owner, _1.name, _1.singleton], _1] }
+        before = followed
+        followed = followed.map do |decision|
+          delegation = made[[decision.owner, decision.name]]
+          next decision if delegation.nil? || decision.singleton || read.key?([decision.owner, decision.name, false])
+          next decision.with(type: nil, reason: "#{undelegated}, so sigfactory leaves its result untyped") if undelegated
+
+          delegated(decision, delegation, final, held, nil_answers)
+        end #: Array[Decision]
+        passes = made.size + 1 if followed == before
       end
+      changed = followed.zip(kept).filter_map { |now, before| now unless now == before }.to_set
+      return followed if changed.empty?
+
+      # A method that a forward or a delegate typed answers for its family
+      # as any other does.
+      types = followed.to_h { [[_1.owner, _1.name, _1.singleton], _1.type] } #: Hash[[String, String, bool], String?]
+      families = methods.to_h { [[_1.owner, _1.name, _1.singleton], _1.family] } #: Hash[[String, String, bool], Array[String]]
+      followed.map do |decision|
+        family = families.fetch([decision.owner, decision.name, decision.singleton], [])
+        next decision if family.empty? || decision.type.nil? || !changed.include?(decision)
+
+        members = [decision.owner, *family].sort
+        agreed = members.map { types[[_1, decision.name, decision.singleton]] }
+        next decision if agreed.none?(&:nil?) && agreed.uniq.size == 1
+
+        decision.with(type: nil, reason: "the methods of its family (#{members.join(", ")}) do not all get one result type, so sigfactory leaves its result untyped")
+      end
+    end
+
+    # One class named from the root, as a type prints it, with whether nil
+    # is beside it: `::Parcel`, `::Parcel?`, `::Parcel | nil`.
+    TARGET = /\A(::[A-Z]\w*(?:::[A-Z]\w*)*)(\?| \| nil)?\z/ #: Regexp
+
+    # What a delegate returns: what the method it calls returns on its
+    # target's class, or untyped with why.
+    # @rbs decision: Decision
+    # @rbs delegation: Delegation
+    # @rbs decisions: Hash[[String, String, bool], Decision]
+    # @rbs variables: Hash[[String, String], Variable]
+    # @rbs nil_answers: Set[String]
+    #: (Decision, Delegation, Hash[[String, String, bool], Decision], Hash[[String, String], Variable], Set[String]) -> Decision
+    def self.delegated(decision, delegation, decisions, variables, nil_answers)
+      left = "so sigfactory leaves its result untyped"
+      owner = delegation.owner
+      to = delegation.to
+      calls = "it calls #{delegation.method} on #{to}"
+      untyped = ->(why) { decision.with(type: nil, reason: "#{calls}, #{why}, #{left}") }
+      target =
+        if to.match?(/\A@[a-z_]\w*\z/)
+          found = variables[[owner, to]] or return untyped.("for which sigfactory decides no type")
+          found.type or return untyped.("which stays untyped: #{found.reason}")
+        elsif to.match?(/\A[a-z_]\w*[?!]?\z/)
+          found = decisions[[owner, to, false]] or return untyped.("and sigfactory decides no type for #{owner}##{to}")
+          found.type or return untyped.("and #{owner}##{to} stays untyped: #{found.reason}")
+        else
+          return untyped.("which is no method or instance variable of #{owner}")
+        end
+      matched = TARGET.match(target) or return untyped.("whose type is #{target}, not one class")
+      klass = matched[1].to_s
+      nilable = !matched[2].nil?
+      return untyped.("which can be nil, and the text does not settle what the delegate does then") if nilable && delegation.allow_nil.nil?
+      return untyped.("which can be nil, and nil answers #{delegation.method} itself") if nilable && nil_answers.include?(delegation.method)
+
+      called = decisions[[klass, delegation.method, false]] or return untyped.("and sigfactory decides no type for #{klass}##{delegation.method}")
+      type = called.type or return untyped.("and #{klass}##{delegation.method} stays untyped: #{called.reason}")
+      # Without allow_nil a nil target raises, so only allow_nil adds nil.
+      type = "#{type} | nil" if nilable && delegation.allow_nil && !type.split(" | ").include?("nil") && !type.end_with?("?")
+      decision.with(type: type, reason: nil)
     end
 
     # A method that calls another and returns its result gets the type of

@@ -137,6 +137,29 @@ module Sigfactory
       def members: () -> [ :owner, :name, :singleton, :overloaded, :declared, :family, :library ]
     end
 
+    # A method that Active Support's delegate makes: on owner, name calls
+    # method on the target that `to:` names, and returns what it returns.
+    # allow_nil is true where it returns nil for a nil target, false where
+    # it raises then, and nil where the text does not settle which.
+    class Delegation < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader method(): String
+
+      attr_reader to(): String
+
+      attr_reader allow_nil(): bool?
+
+      def self.new: (String owner, String name, String method, String to, bool? allow_nil) -> instance
+                  | (owner: String, name: String, method: String, to: String, allow_nil: bool?) -> instance
+
+      def self.members: () -> [ :owner, :name, :method, :to, :allow_nil ]
+
+      def members: () -> [ :owner, :name, :method, :to, :allow_nil ]
+    end
+
     # What the pure step decided for a method: its result type, or nil
     # with the reason it stays untyped.
     class Decision < Data
@@ -230,13 +253,39 @@ module Sigfactory
     # method it calls, family included. unforwarded maps such a method to
     # why it is not followed, as where the app holds a helper_method that
     # nobody checked.
+    #
+    # delegations are the methods delegate makes. Each gets the type
+    # decided for the method it calls on its target's class, where the
+    # target is a method or an instance variable of its owner whose type is
+    # one class, with nil where allow_nil says the delegate returns nil
+    # for a nil target. undelegated is why none is followed, as where the
+    # app holds a delegate that nobody checked. nil_answers names the
+    # methods nil answers: a nil target gets such a call, so its delegate
+    # stays untyped.
     # @rbs in_blocks: Array[String]
     # @rbs readers: Hash[[String, String], String]
     # @rbs variables: Array[Variable]
     # @rbs forwards: Hash[[String, String], [String, String]]
     # @rbs unforwarded: Hash[[String, String], String]
-    # : (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String]) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[ String, String ], String], ?variables: Array[Variable], ?forwards: Hash[[ String, String ], [ String, String ]], ?unforwarded: Hash[[ String, String ], String]) -> Array[Decision]
+    # @rbs delegations: Array[Delegation]
+    # @rbs undelegated: String?
+    # @rbs nil_answers: Set[String]
+    # : (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String]) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[ String, String ], String], ?variables: Array[Variable], ?forwards: Hash[[ String, String ], [ String, String ]], ?unforwarded: Hash[[ String, String ], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String]) -> Array[Decision]
+
+    # One class named from the root, as a type prints it, with whether nil
+    # is beside it: `::Parcel`, `::Parcel?`, `::Parcel | nil`.
+    TARGET: Regexp
+
+    # What a delegate returns: what the method it calls returns on its
+    # target's class, or untyped with why.
+    # @rbs decision: Decision
+    # @rbs delegation: Delegation
+    # @rbs decisions: Hash[[String, String, bool], Decision]
+    # @rbs variables: Hash[[String, String], Variable]
+    # @rbs nil_answers: Set[String]
+    # : (Decision, Delegation, Hash[[String, String, bool], Decision], Hash[[String, String], Variable], Set[String]) -> Decision
+    def self.delegated: (Decision, Delegation, Hash[[ String, String, bool ], Decision], Hash[[ String, String ], Variable], Set[String]) -> Decision
 
     # A method that calls another and returns its result gets the type of
     # the one it calls, or untyped for that one's reason.

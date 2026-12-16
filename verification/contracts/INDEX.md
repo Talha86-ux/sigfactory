@@ -457,6 +457,17 @@ A controller's flash and session inside a request: flash is the request's FlashH
 - Takes for true: no middleware or application code replaces the session object with one of another class
 - Lean model: none
 
+### delegations
+
+A delegate line of the application: each method it names calls the same name once on the target with the same arguments and block and returns what it returns; with allow_nil it returns nil for a nil target, without it it raises, unless nil answers the name itself.
+
+- Folder: [gems/activesupport/delegations](gems/activesupport/delegations/)
+- Reads the signatures after: `flash_and_session`
+- Stands on activesupport: 2 lines of 2 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: no file of the application defines a method of the same name on the class again after the delegate line
+- Lean model: none
+
 ### helper_methods
 
 A controller's helper method: helper_method writes into the controller's HelperMethods module a def of each name that calls the controller's method of the name with the same arguments and block, and returns what it returns.
@@ -966,6 +977,17 @@ Core extensions of Active Support: blank? and present? give bool, html_safe a Sa
 - Reads from the locked code on each run: that Object includes ActiveSupport::Tryable, read from the locked class body
 - Conformance: runs on the gems that the conformances share
 - Lean model: [CoreExt.lean](gems/activesupport/core_ext/CoreExt.lean)
+
+### blank_literals
+
+blank? and present? of nil, false, and true give the literal that each body is: nil and false are blank, true is present.
+
+- Folder: [gems/activesupport/blank_literals](gems/activesupport/blank_literals/)
+- Reads the signatures after: `core_ext`
+- Stands on activesupport: 6 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: no file of the application defines blank? or present? again on NilClass, FalseClass, or TrueClass
+- Lean model: none
 
 ### transaction
 

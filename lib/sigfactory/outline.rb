@@ -634,6 +634,21 @@ module Sigfactory
       reader.attribute_readers
     end
 
+    # Each instance method that Active Support's delegate makes and no
+    # later def replaces: the owner, the method, the name it calls, the
+    # target as written (`to:`), and whether it returns nil for a nil
+    # target (`allow_nil: true`), nil where the text does not settle that.
+    # @rbs text: String
+    # @rbs hooks: Array[String]
+    #: (String, ?hooks: Array[String]) -> Array[[String, String, String, String, bool?]]
+    def self.delegations(text, hooks: [])
+      return [] unless text.include?("delegate")
+
+      reader = Reader.new(hooks)
+      reader.read(Prism.parse(text).value)
+      reader.delegations
+    end
+
     # What one class or module has gathered so far. Methods are keyed by
     # whether they are singleton and by name, so a later definition
     # replaces an earlier one, as it does when Ruby loads the text.
@@ -744,6 +759,21 @@ module Sigfactory
             found
           end
         end.sort_by { _1.join(" ") }
+      end
+
+      # After read: the instance methods whose definition is still a
+      # delegate's.
+      #: () -> Array[[String, String, String, String, bool?]]
+      def delegations
+        @found.values.flat_map do |builder|
+          builder.origins.filter_map do |key, origin|
+            singleton, name = key
+            next if singleton || !origin.is_a?(Array) || origin[0] != :delegate
+
+            found = ["::#{builder.name}", name, origin[2], origin[3], origin[4]] #: [String, String, String, String, bool?]
+            found
+          end
+        end.sort_by { _1.take(4).join(" ") }
       end
 
       private
@@ -1257,10 +1287,15 @@ module Sigfactory
           when Prism::TrueNode then "private"
           else return []
           end
+        allow_nil =
+          case given["allow_nil"]
+          when nil, Prism::FalseNode, Prism::NilNode then false
+          when Prism::TrueNode then true
+          end
         names.map do |name|
           method = "#{prefix}#{name}"
           parameters = method.end_with?("=") ? [Facts::Parameter.new(kind: "req", name: "arg")] : FORWARDING
-          put(frame.builder, frame.singleton, method, visibility, parameters, [:delegate, method])
+          put(frame.builder, frame.singleton, method, visibility, parameters, [:delegate, method, name, to, allow_nil])
           [frame.singleton, method]
         end
       end

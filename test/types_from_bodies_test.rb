@@ -147,6 +147,16 @@ class TypesFromBodiesTest < Minitest::Test
     end
   RUBY
 
+  BOX = <<~RUBY
+    class ShelfBox
+      delegate :title, to: :card
+      delegate :title, to: :spare, prefix: true, allow_nil: true
+
+      def card = ShelfCard.new
+      def spare = (ShelfCard.new if Time.now.to_i.odd?)
+    end
+  RUBY
+
   # Ruby's attribute reader has no def for the checker, and returns its
   # variable. An element method of the tag builder is Rails', not the
   # app's, so the rounds decide nothing for it.
@@ -155,6 +165,7 @@ class TypesFromBodiesTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       Probe.write(dir, "app/models/shelf_card.rb", CARD)
+      Probe.write(dir, "app/models/shelf_box.rb", BOX)
       Probe.write(dir, "app/helpers/shelf_cards_helper.rb", "module ShelfCardsHelper\n  def shelf_card = tag.section(\"card\")\nend\n")
       File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
 
@@ -164,6 +175,12 @@ class TypesFromBodiesTest < Minitest::Test
       assert_match(/-> ::String\z/, line_of(card, "title"))
       assert_match(/-> ::String\z/, line_of(card, "heading"))
       assert_match(/-> nil\z/, line_of(card, "note"))
+
+      # A delegate returns what its target's method returns, with nil only
+      # where allow_nil meets a target that can be nil.
+      box = File.read(File.join(dir, "sig/sigfactory/shelf_box.rbs"))
+      assert_match(/-> ::String\z/, line_of(box, "title"))
+      assert_match(/-> \(?::String \| nil\)?\z|-> ::String\?\z/, line_of(box, "spare_title"))
 
       # helper_method writes a forward to the mailer's own method into its
       # HelperMethods module.

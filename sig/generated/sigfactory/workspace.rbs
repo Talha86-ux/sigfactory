@@ -267,6 +267,21 @@ module Sigfactory
     # : (Facts) -> [Hash[[String, String], [String, String]], Hash[[String, String], String]]
     def helper_forwards: (Facts) -> [ Hash[[ String, String ], [ String, String ]], Hash[[ String, String ], String] ]
 
+    # The library method that writes the defs of a delegate line.
+    DELEGATE: String
+
+    # The classes and modules where Ruby looks for a method of nil.
+    NIL_ANCESTORS: Array[String]
+
+    # Each method of the names that nil answers, by the signatures the app
+    # reads or by what a library defines on nil's classes: a delegate with
+    # a nil target calls such a method on nil.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs names: Array[String]
+    # : (Facts, Declarations, Array[String]) -> Set[String]
+    def nil_answers: (Facts, Declarations, Array[String]) -> Set[String]
+
     # Whether the method is an element method the outlines add to the tag
     # builder (tag_builder), not one a file of the app defines: Rails
     # answers it, so it is no method of the app's to decide a result for.

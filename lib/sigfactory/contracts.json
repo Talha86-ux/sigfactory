@@ -1063,6 +1063,33 @@
       "forwards": []
     },
     {
+      "name": "activesupport/delegations: forwards Module#delegate",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/delegation.rb",
+          "key": "Module#delegate@0",
+          "bodies": [
+            "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91"
+          ]
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ]
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "assumed": [],
+      "forwards": [
+        "Module#delegate"
+      ]
+    },
+    {
       "name": "devise/devise: Devise::Controllers::Helpers#%{scope}_signed_in?",
       "premises": [
         {

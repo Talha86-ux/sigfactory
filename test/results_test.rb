@@ -148,6 +148,33 @@ class ResultsTest < Minitest::Test
                  decide(methods, results, unforwarded: { [helpers, "label"] => why, [helpers, "code"] => why })
   end
 
+  def test_a_delegate_gets_the_type_of_the_method_it_calls_on_its_target
+    box = "::Box"
+    delegate = ->(name, method, to, allow_nil = false) { R::Delegation.new(owner: OWNER, name:, method:, to:, allow_nil:) }
+    delegations = [delegate.("label", "label", "box"), delegate.("maybe_label", "label", "maybe_box", true), delegate.("raw_label", "label", "maybe_box"),
+                   delegate.("held_label", "label", "@box"), delegate.("loose_label", "label", "loose"), delegate.("sure_label", "label", "box", nil),
+                   delegate.("shown", "inspect", "maybe_box", true), delegate.("chained", "label", "self_box"), delegate.("klass_label", "label", "Box")]
+    methods = [method_of("box"), method_of("maybe_box"), method_of("loose"), method_of("label", owner: box), method_of("self_box"),
+               *delegations.map { method_of(_1.name) }]
+    results = [result("box", "::Box"), result("maybe_box", "::Box | nil"), result("loose", "::Box | ::Parcel"), result("label", "::String", owner: box),
+               result("self_box", "::Box")]
+    variables = [R::Variable.new(owner: OWNER, name: "@box", type: "::Box?", reason: nil)]
+    decided = decide(methods, results, variables:, delegations:, nil_answers: Set["inspect"]).drop(5).to_h { [_1[0], _1.drop(1)] }
+    assert_equal ["::String", nil], decided["label"]
+    assert_equal ["::String | nil", nil], decided["maybe_label"]
+    # Without allow_nil a nil target raises, so nothing is added.
+    assert_equal ["::String", nil], decided["raw_label"]
+    assert_equal ["::String", nil], decided["held_label"]
+    assert_equal ["::String", nil], decided["chained"]
+    assert_equal [nil, "it calls label on loose, whose type is ::Box | ::Parcel, not one class, so sigfactory leaves its result untyped"], decided["loose_label"]
+    assert_equal [nil, "it calls inspect on maybe_box, which can be nil, and nil answers inspect itself, so sigfactory leaves its result untyped"], decided["shown"]
+    assert_equal [nil, "it calls label on Box, which is no method or instance variable of ::Parcel, so sigfactory leaves its result untyped"], decided["klass_label"]
+    assert_equal ["::String", nil], decided["sure_label"]
+    why = "sigfactory reads what Module#delegate defines only while it is the method it checked"
+    assert_equal [nil, "#{why}, so sigfactory leaves its result untyped"],
+                 decide(methods, results, variables:, delegations:, undelegated: why).drop(5).to_h { [_1[0], _1.drop(1)] }["label"]
+  end
+
   def test_an_override_of_a_library_method_stays_untyped
     assert_equal [["to_s", nil, "it overrides Object#to_s, which a signature declares, so sigfactory leaves its result untyped"]],
                  decide([method_of("to_s", library: "Object")], [result("to_s", "::String")])

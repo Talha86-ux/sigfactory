@@ -195,6 +195,24 @@ class OutlineTest < Minitest::Test
     assert_equal [["::Shop", "@count"], ["::Shop", "@price"]], Sigfactory::Outline.attribute_writers(text)
   end
 
+  def test_the_delegate_lines_a_text_leaves_in_place
+    text = <<~RUBY
+      class Shop
+        delegate :label, :weigh, to: :box
+        delegate :label, to: :@box, prefix: :held, allow_nil: true
+        delegate :code, to: :box, allow_nil: maybe?
+        delegate :name, to: :box
+        def name = "shop"
+        class << self
+          delegate :count, to: :all
+        end
+      end
+    RUBY
+    assert_equal [["::Shop", "code", "code", "box", nil], ["::Shop", "held_label", "label", "@box", true], ["::Shop", "label", "label", "box", false],
+                  ["::Shop", "weigh", "weigh", "box", false]],
+                 Sigfactory::Outline.delegations(text)
+  end
+
   def test_the_attribute_readers_a_text_leaves_in_place
     text = <<~RUBY
       class Shop

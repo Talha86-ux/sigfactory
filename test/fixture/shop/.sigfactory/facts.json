@@ -1,5 +1,5 @@
 {
-  "sigfactory": 57,
+  "sigfactory": 58,
   "read_from": "app",
   "ruby": "4.0",
   "rails": "8.1.4.1",
@@ -48707,6 +48707,1337 @@
     {
       "library": "activerecord",
       "namespace": {
+        "name": "ActiveRecord::ConnectionAdapters",
+        "kind": "module",
+        "superclass": null,
+        "includes": [],
+        "extends": [
+          "ActiveSupport::Autoload"
+        ],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "register",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "req",
+                "class_name"
+              ],
+              [
+                "opt",
+                "path"
+              ]
+            ]
+          },
+          {
+            "name": "resolve",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "adapter_name"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
+        "name": "ActiveRecord::ConnectionAdapters::ColumnMethods",
+        "kind": "module",
+        "superclass": null,
+        "includes": [],
+        "extends": [
+          "ActiveSupport::Concern",
+          "ActiveRecord::ConnectionAdapters::ColumnMethods::ClassMethods"
+        ],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "bigint",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "names"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "binary",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "names"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "blob",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "names"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "boolean",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "names"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "date",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "names"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "datetime",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "names"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "decimal",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "names"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "float",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "names"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "integer",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "names"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "json",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "names"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "numeric",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "names"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "primary_key",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "opt",
+                "type"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "string",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "names"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "text",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "names"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "time",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "names"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "timestamp",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "names"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "virtual",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "names"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activesupport",
+      "namespace": {
+        "name": "ActiveRecord::ConnectionAdapters::ColumnMethods::ClassMethods",
+        "kind": "module",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "define_column_methods",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "rest",
+                "column_types"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
+        "name": "ActiveRecord::ConnectionAdapters::SQLite3",
+        "kind": "module",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
+        "name": "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition",
+        "kind": "class",
+        "superclass": "ActiveRecord::ConnectionAdapters::TableDefinition",
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "belongs_to",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "change_column",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "column_name"
+              ],
+              [
+                "req",
+                "type"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "integer_like_primary_key_type",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "type"
+              ],
+              [
+                "req",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "new_column_definition",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "req",
+                "type"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "references",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "valid_column_definition_options",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
+        "name": "ActiveRecord::ConnectionAdapters::Table",
+        "kind": "class",
+        "superclass": null,
+        "includes": [
+          "ActiveRecord::ConnectionAdapters::ColumnMethods"
+        ],
+        "extends": [
+          "ActiveRecord::ConnectionAdapters::ColumnMethods::ClassMethods"
+        ],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "belongs_to",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "change",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "column_name"
+              ],
+              [
+                "req",
+                "type"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "change_default",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "column_name"
+              ],
+              [
+                "req",
+                "default_or_changes"
+              ]
+            ]
+          },
+          {
+            "name": "change_null",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "column_name"
+              ],
+              [
+                "req",
+                "null"
+              ],
+              [
+                "opt",
+                "default"
+              ]
+            ]
+          },
+          {
+            "name": "check_constraint",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "check_constraint_exists?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "column",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "column_name"
+              ],
+              [
+                "req",
+                "type"
+              ],
+              [
+                "key",
+                "index"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "column_exists?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "column_name"
+              ],
+              [
+                "opt",
+                "type"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "foreign_key",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "foreign_key_exists?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "index",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "column_name"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "index_exists?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "column_name"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "initialize",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "req",
+                "base"
+              ]
+            ]
+          },
+          {
+            "name": "name",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "raise_on_if_exist_options",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "references",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "remove",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "column_names"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "remove_belongs_to",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "remove_check_constraint",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "remove_foreign_key",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "remove_index",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "column_name"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "remove_references",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "remove_timestamps",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "rename",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "column_name"
+              ],
+              [
+                "req",
+                "new_column_name"
+              ]
+            ]
+          },
+          {
+            "name": "rename_index",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "index_name"
+              ],
+              [
+                "req",
+                "new_index_name"
+              ]
+            ]
+          },
+          {
+            "name": "timestamps",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
+        "name": "ActiveRecord::ConnectionAdapters::TableDefinition",
+        "kind": "class",
+        "superclass": null,
+        "includes": [
+          "ActiveRecord::ConnectionAdapters::ColumnMethods"
+        ],
+        "extends": [
+          "ActiveRecord::ConnectionAdapters::ColumnMethods::ClassMethods"
+        ],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "[]",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ]
+            ]
+          },
+          {
+            "name": "aliased_types",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "req",
+                "fallback"
+              ]
+            ]
+          },
+          {
+            "name": "as",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "belongs_to",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "check_constraint",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "expression"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "check_constraints",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "column",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "req",
+                "type"
+              ],
+              [
+                "key",
+                "index"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "columns",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "comment",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "create_column_definition",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "req",
+                "type"
+              ],
+              [
+                "req",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "foreign_key",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "to_table"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "foreign_keys",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "if_not_exists",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "index",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "column_name"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "indexes",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "initialize",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "conn"
+              ],
+              [
+                "req",
+                "name"
+              ],
+              [
+                "key",
+                "temporary"
+              ],
+              [
+                "key",
+                "if_not_exists"
+              ],
+              [
+                "key",
+                "options"
+              ],
+              [
+                "key",
+                "as"
+              ],
+              [
+                "key",
+                "comment"
+              ],
+              [
+                "keyrest",
+                "**"
+              ]
+            ]
+          },
+          {
+            "name": "integer_like_primary_key?",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "type"
+              ],
+              [
+                "req",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "integer_like_primary_key_type",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "type"
+              ],
+              [
+                "req",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "name",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "new_check_constraint_definition",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "expression"
+              ],
+              [
+                "req",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "new_column_definition",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "req",
+                "type"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "new_foreign_key_definition",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "to_table"
+              ],
+              [
+                "req",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "options",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "primary_keys",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "name"
+              ]
+            ]
+          },
+          {
+            "name": "raise_on_duplicate_column",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ]
+            ]
+          },
+          {
+            "name": "references",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "remove_column",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ]
+            ]
+          },
+          {
+            "name": "set_primary_key",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "req",
+                "id"
+              ],
+              [
+                "req",
+                "primary_key"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "temporary",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "timestamps",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "valid_column_definition_options",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
         "name": "ActiveRecord::ConnectionHandling",
         "kind": "module",
         "superclass": null,
@@ -52892,6 +54223,1506 @@
               [
                 "req",
                 "state"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
+        "name": "ActiveRecord::Migration",
+        "kind": "class",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [
+          "MigrationFilenameRegexp"
+        ],
+        "defined_methods": [
+          {
+            "name": "announce",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "message"
+              ]
+            ]
+          },
+          {
+            "name": "command_recorder",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "connection",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "connection_pool",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "copy",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "destination"
+              ],
+              [
+                "req",
+                "sources"
+              ],
+              [
+                "opt",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "disable_ddl_transaction",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "down",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "exec_migration",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "conn"
+              ],
+              [
+                "req",
+                "direction"
+              ]
+            ]
+          },
+          {
+            "name": "execute_block",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "execution_strategy",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "format_arguments",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "arguments"
+              ]
+            ]
+          },
+          {
+            "name": "initialize",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "opt",
+                "name"
+              ],
+              [
+                "opt",
+                "version"
+              ]
+            ]
+          },
+          {
+            "name": "internal_option?",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "option_name"
+              ]
+            ]
+          },
+          {
+            "name": "method_missing",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "method"
+              ],
+              [
+                "rest",
+                "arguments"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "migrate",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "direction"
+              ]
+            ]
+          },
+          {
+            "name": "name",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "name=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "next_migration_number",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "number"
+              ]
+            ]
+          },
+          {
+            "name": "proper_table_name",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "opt",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "respond_to_missing?",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "method"
+              ],
+              [
+                "opt",
+                "include_private"
+              ]
+            ]
+          },
+          {
+            "name": "reversible",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "revert",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "migration_classes"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "reverting?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "run",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "migration_classes"
+              ]
+            ]
+          },
+          {
+            "name": "say",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "message"
+              ],
+              [
+                "opt",
+                "subitem"
+              ]
+            ]
+          },
+          {
+            "name": "say_with_time",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "message"
+              ]
+            ]
+          },
+          {
+            "name": "suppress_messages",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "table_name_options",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "config"
+              ]
+            ]
+          },
+          {
+            "name": "up",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "up_only",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "verbose",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "verbose=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "version",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "version=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "write",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "text"
+              ]
+            ]
+          },
+          {
+            "name": "[]",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "version"
+              ]
+            ]
+          },
+          {
+            "name": "any_schema_needs_update?",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "check_all_pending!",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "check_pending_migrations",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "current_version",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "db_configs_in_current_env",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "delegate",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "delegate=",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "disable_ddl_transaction",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "disable_ddl_transaction!",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "disable_ddl_transaction=",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "env",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "inherited",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "subclass"
+              ]
+            ]
+          },
+          {
+            "name": "load_schema!",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "load_schema_if_pending!",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "maintain_test_schema!",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "method_missing",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "migrate",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "direction"
+              ]
+            ]
+          },
+          {
+            "name": "nearest_delegate",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "pending_migrations",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "respond_to_missing?",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "method"
+              ],
+              [
+                "opt",
+                "include_private"
+              ]
+            ]
+          },
+          {
+            "name": "valid_version_format?",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "version_string"
+              ]
+            ]
+          },
+          {
+            "name": "verbose",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "verbose=",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
+        "name": "ActiveRecord::Migration::Compatibility",
+        "kind": "module",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [
+          "V8_1"
+        ],
+        "defined_methods": [
+          {
+            "name": "find",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "version"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
+        "name": "ActiveRecord::Migration::Compatibility::V5_0",
+        "kind": "class",
+        "superclass": "ActiveRecord::Migration::Compatibility::V5_1",
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "add_belongs_to",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "req",
+                "ref_name"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "add_column",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "req",
+                "column_name"
+              ],
+              [
+                "req",
+                "type"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "add_reference",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "req",
+                "ref_name"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "compatible_table_definition",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "t"
+              ]
+            ]
+          },
+          {
+            "name": "create_join_table",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_1"
+              ],
+              [
+                "req",
+                "table_2"
+              ],
+              [
+                "key",
+                "column_options"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "create_table",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
+        "name": "ActiveRecord::Migration::Compatibility::V5_1",
+        "kind": "class",
+        "superclass": "ActiveRecord::Migration::Compatibility::V5_2",
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "change_column",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "req",
+                "column_name"
+              ],
+              [
+                "req",
+                "type"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "create_table",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
+        "name": "ActiveRecord::Migration::Compatibility::V5_2",
+        "kind": "class",
+        "superclass": "ActiveRecord::Migration::Compatibility::V6_0",
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "add_timestamps",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "command_recorder",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "compatible_table_definition",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "t"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
+        "name": "ActiveRecord::Migration::Compatibility::V6_0",
+        "kind": "class",
+        "superclass": "ActiveRecord::Migration::Compatibility::V6_1",
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "add_belongs_to",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "req",
+                "ref_name"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "add_reference",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "req",
+                "ref_name"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "compatible_table_definition",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "t"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
+        "name": "ActiveRecord::Migration::Compatibility::V6_1",
+        "kind": "class",
+        "superclass": "ActiveRecord::Migration::Compatibility::V7_0",
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "add_column",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "req",
+                "column_name"
+              ],
+              [
+                "req",
+                "type"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "change_column",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "req",
+                "column_name"
+              ],
+              [
+                "req",
+                "type"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "compatible_table_definition",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "t"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
+        "name": "ActiveRecord::Migration::Compatibility::V7_0",
+        "kind": "class",
+        "superclass": "ActiveRecord::Migration::Compatibility::V7_1",
+        "includes": [
+          "ActiveRecord::Migration::Compatibility::V7_0::LegacyIndexName"
+        ],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "add_belongs_to",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "req",
+                "ref_name"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "add_column",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "req",
+                "column_name"
+              ],
+              [
+                "req",
+                "type"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "add_foreign_key",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "from_table"
+              ],
+              [
+                "req",
+                "to_table"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "add_index",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "req",
+                "column_name"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "add_reference",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "req",
+                "ref_name"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "change_column",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "req",
+                "column_name"
+              ],
+              [
+                "req",
+                "type"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "change_column_null",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "req",
+                "column_name"
+              ],
+              [
+                "req",
+                "null"
+              ],
+              [
+                "opt",
+                "default"
+              ]
+            ]
+          },
+          {
+            "name": "compatible_table_definition",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "t"
+              ]
+            ]
+          },
+          {
+            "name": "create_table",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "disable_extension",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "rename_table",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "req",
+                "new_name"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
+        "name": "ActiveRecord::Migration::Compatibility::V7_0::LegacyIndexName",
+        "kind": "module",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "expression_column_name?",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "column_name"
+              ]
+            ]
+          },
+          {
+            "name": "index_name_options",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "column_names"
+              ]
+            ]
+          },
+          {
+            "name": "legacy_index_name",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "req",
+                "options"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
+        "name": "ActiveRecord::Migration::Compatibility::V7_1",
+        "kind": "class",
+        "superclass": "ActiveRecord::Migration::Compatibility::V7_2",
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
+        "name": "ActiveRecord::Migration::Compatibility::V7_2",
+        "kind": "class",
+        "superclass": "ActiveRecord::Migration::Compatibility::V8_0",
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
+        "name": "ActiveRecord::Migration::Compatibility::V8_0",
+        "kind": "class",
+        "superclass": "ActiveRecord::Migration::Current",
+        "includes": [
+          "ActiveRecord::Migration::Compatibility::V8_0::RemoveForeignKeyColumnMatch"
+        ],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "compatible_table_definition",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "t"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
+        "name": "ActiveRecord::Migration::Compatibility::V8_0::RemoveForeignKeyColumnMatch",
+        "kind": "module",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "remove_foreign_key",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
+        "name": "ActiveRecord::Migration::Current",
+        "kind": "class",
+        "superclass": "ActiveRecord::Migration",
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "change_table",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "compatible_table_definition",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "t"
+              ]
+            ]
+          },
+          {
+            "name": "create_join_table",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_1"
+              ],
+              [
+                "req",
+                "table_2"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "create_table",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "table_name"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "drop_table",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "table_names"
+              ],
+              [
+                "keyrest",
+                "options"
               ]
             ]
           }
@@ -60559,6 +63390,116 @@
               [
                 "opt",
                 "escape_character"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
+        "name": "ActiveRecord::Schema",
+        "kind": "class",
+        "superclass": "ActiveRecord::Migration::Current",
+        "includes": [
+          "ActiveRecord::Schema::Definition"
+        ],
+        "extends": [
+          "ActiveRecord::Schema::Definition::ClassMethods"
+        ],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "[]",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "version"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
+        "name": "ActiveRecord::Schema::Definition",
+        "kind": "module",
+        "superclass": null,
+        "includes": [],
+        "extends": [
+          "ActiveSupport::Concern"
+        ],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "define",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "info"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
+        "name": "ActiveRecord::Schema::Definition::ClassMethods",
+        "kind": "module",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "define",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "info"
+              ],
+              [
+                "block",
+                "block"
               ]
             ]
           }
@@ -80744,6 +83685,34 @@
       "nesting": []
     },
     {
+      "path": "::ActiveRecord::Migration",
+      "nesting": []
+    },
+    {
+      "path": "::ActiveRecord::Migration::Compatibility::V5_0",
+      "nesting": []
+    },
+    {
+      "path": "::ActiveRecord::Migration::Compatibility::V5_1",
+      "nesting": []
+    },
+    {
+      "path": "::ActiveRecord::Migration::Compatibility::V7_0",
+      "nesting": []
+    },
+    {
+      "path": "::ActiveRecord::Migration::Current",
+      "nesting": []
+    },
+    {
+      "path": "::ActiveRecord::Schema",
+      "nesting": []
+    },
+    {
+      "path": "::ActiveRecord::Schema::Definition::ClassMethods",
+      "nesting": []
+    },
+    {
       "path": "::ActiveRecord::TypedStore::DSL",
       "nesting": []
     },
@@ -81667,7 +84636,7 @@
       "path": "lib/action_view/renderer/collection_renderer.rb",
       "key": "ActionView::CollectionRenderer#collection_into_buffer@0",
       "digest": null,
-      "state": "missing",
+      "state": "unwritten",
       "detail": "the file has no such def"
     },
     {
@@ -82051,6 +85020,105 @@
     {
       "gem": "activerecord",
       "version": "8.1.4.1",
+      "path": "lib/active_record/connection_adapters/abstract/schema_statements.rb",
+      "key": "ActiveRecord::ConnectionAdapters::SchemaStatements#build_create_table_definition@0",
+      "digest": "89b75f3d5517b2829f04fa6096dc07ea3bb22ca5768b4a1272c38277c06e8eb4",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/connection_adapters/abstract/schema_statements.rb",
+      "key": "ActiveRecord::ConnectionAdapters::SchemaStatements#change_table@0",
+      "digest": "007b3a96d033a014e3fc8b4bf0beacc9ff45b89aeb0605b5fd6fc8a75c6ceb40",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/connection_adapters/abstract/schema_statements.rb",
+      "key": "ActiveRecord::ConnectionAdapters::SchemaStatements#create_table@0",
+      "digest": "04e23c0f18cf2349adb38ed4de7bc5b1e3a602ac5b4d25a334431b81e62c4f5a",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/connection_adapters/abstract/schema_statements.rb",
+      "key": "ActiveRecord::ConnectionAdapters::SchemaStatements#create_table_definition@0",
+      "digest": "9010d7958efae1a23e53be9d89e1fe074b9b4b8204d51c95466a42b084e5110f",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/connection_adapters/abstract/schema_statements.rb",
+      "key": "ActiveRecord::ConnectionAdapters::SchemaStatements#update_table_definition@0",
+      "digest": "dc5980932ccdd35b184691de3304de5b5302155bd7a53d88381555fb2271cff3",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/connection_adapters/mysql/schema_statements.rb",
+      "key": "ActiveRecord::ConnectionAdapters::MySQL::SchemaStatements#create_table@0",
+      "digest": "ed6f56e596a46abc09265e1e3c4528c806e0063057b3d24739a0a3aa187afe88",
+      "state": "unloaded",
+      "detail": "the app cannot load ActiveRecord::ConnectionAdapters::MySQL::SchemaStatements"
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/connection_adapters/mysql/schema_statements.rb",
+      "key": "ActiveRecord::ConnectionAdapters::MySQL::SchemaStatements#create_table_definition@0",
+      "digest": "3f0a1623789b17db07dc3e823a64af9761d878999d2887384fa074efc9e852fe",
+      "state": "unloaded",
+      "detail": "the app cannot load ActiveRecord::ConnectionAdapters::MySQL::SchemaStatements"
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/connection_adapters/mysql/schema_statements.rb",
+      "key": "ActiveRecord::ConnectionAdapters::MySQL::SchemaStatements#update_table_definition@0",
+      "digest": "6ff5639716812f9a832b4b493f6721b5c9c7023a94b7deeecbb3eabcc5575e3a",
+      "state": "unloaded",
+      "detail": "the app cannot load ActiveRecord::ConnectionAdapters::MySQL::SchemaStatements"
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/connection_adapters/postgresql/schema_statements.rb",
+      "key": "ActiveRecord::ConnectionAdapters::PostgreSQL::SchemaStatements#create_table_definition@0",
+      "digest": "d3df3f2d6abbcb289b4fa63d680607670f0ae677063146ab01f1a53be1b82e87",
+      "state": "unloaded",
+      "detail": "the app cannot load ActiveRecord::ConnectionAdapters::PostgreSQL::SchemaStatements"
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/connection_adapters/postgresql/schema_statements.rb",
+      "key": "ActiveRecord::ConnectionAdapters::PostgreSQL::SchemaStatements#update_table_definition@0",
+      "digest": "bb8491e8618fc028b3cdd2127ac840f8d0912fef92d5423aad4ff794a6205eab",
+      "state": "unloaded",
+      "detail": "the app cannot load ActiveRecord::ConnectionAdapters::PostgreSQL::SchemaStatements"
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/connection_adapters/sqlite3/schema_statements.rb",
+      "key": "ActiveRecord::ConnectionAdapters::SQLite3::SchemaStatements#create_table_definition@0",
+      "digest": "f42a49164e20d6bc27aa5ee8f0b85f8cb6525a93c31cf881347b84af2e86822f",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
       "path": "lib/active_record/delegated_type.rb",
       "key": "ActiveRecord::DelegatedType#define_delegated_type_methods@0",
       "digest": "c496e89d1d351fe29819b7ea20852eabb83238cdf05775eeed1663740e7af4b7",
@@ -82099,6 +85167,204 @@
       "path": "lib/active_record/inheritance.rb",
       "key": "ActiveRecord::Inheritance::ClassMethods#polymorphic_class_for@0",
       "digest": "637fd29821ddd005ace493d66489e3336f0dbee6560b649982254aa5e68e6e44",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/migration.rb",
+      "key": "ActiveRecord::Migration#compatibility_behavior@0",
+      "digest": null,
+      "state": "unwritten",
+      "detail": "the file has no such def"
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/migration.rb",
+      "key": "ActiveRecord::Migration#connection@0",
+      "digest": "e2a31a6faf83648793545f1eff115703143619362c8698afe78d50980680ae87",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/migration.rb",
+      "key": "ActiveRecord::Migration#execute_operation@0",
+      "digest": null,
+      "state": "unwritten",
+      "detail": "the file has no such def"
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/migration.rb",
+      "key": "ActiveRecord::Migration#execution_strategy@0",
+      "digest": "569398425ee987e52a98a45a12670096f8ea25b999f70439f640a49c6efb9ea9",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/migration.rb",
+      "key": "ActiveRecord::Migration#method_missing@0",
+      "digest": "af80eb7f433446b9742ecad0b0097afc4a6ab42b57b2da93ebfe5c116cc68365",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/migration.rb",
+      "key": "ActiveRecord::Migration::Current#change_table@0",
+      "digest": "8e60e04753cce27ab608d9af3de6d4ad627788fea3d26a260c10214d741e5043",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/migration.rb",
+      "key": "ActiveRecord::Migration::Current#compatible_table_definition@0",
+      "digest": "fbe9f04ed9cd73857de8f1168cf78c077207da9adc46b18c7e9a24b449bdedc9",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/migration.rb",
+      "key": "ActiveRecord::Migration::Current#create_table@0",
+      "digest": "b17295409331b89fc32ed5916f3eda3ab6f683a54b96844f7879e408a6aa4699",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/migration/command_recorder.rb",
+      "key": "ActiveRecord::Migration::CommandRecorder#change_table@0",
+      "digest": "1ecdcc63a98f36d05621b9a21309e30fb13d55621afbf841ae1ff5b5f263e9d6",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/migration/compatibility.rb",
+      "key": "ActiveRecord::Migration::Compatibility::V4_2#compatible_table_definition@0",
+      "digest": "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/migration/compatibility.rb",
+      "key": "ActiveRecord::Migration::Compatibility::V5_0#compatible_table_definition@0",
+      "digest": "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/migration/compatibility.rb",
+      "key": "ActiveRecord::Migration::Compatibility::V5_0#create_table@0",
+      "digest": "4fec2a97d30d6ec9eb4b734b358e9ce348fdecaed84571879fbb8a0e49511df6",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/migration/compatibility.rb",
+      "key": "ActiveRecord::Migration::Compatibility::V5_1#create_table@0",
+      "digest": "415dcab72fb2fd641bc77224a14d66282ea2af317511ef4ecac84f1cc456a247",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/migration/compatibility.rb",
+      "key": "ActiveRecord::Migration::Compatibility::V5_2#compatible_table_definition@0",
+      "digest": "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/migration/compatibility.rb",
+      "key": "ActiveRecord::Migration::Compatibility::V6_0#compatible_table_definition@0",
+      "digest": "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/migration/compatibility.rb",
+      "key": "ActiveRecord::Migration::Compatibility::V6_1#compatible_table_definition@0",
+      "digest": "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/migration/compatibility.rb",
+      "key": "ActiveRecord::Migration::Compatibility::V7_0#compatible_table_definition@0",
+      "digest": "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/migration/compatibility.rb",
+      "key": "ActiveRecord::Migration::Compatibility::V7_0#create_table@0",
+      "digest": "0ff69c09e7f1154ec2a4f07abb55794614c59c2a791d66fa26b7e3a25dc06799",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/migration/compatibility.rb",
+      "key": "ActiveRecord::Migration::Compatibility::V8_0#compatible_table_definition@0",
+      "digest": "34e0d7e7f28b648999544affdc494b3cd4f80ae70ff00892c9f4d02f6bcd33b8",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/migration/compatibility_behavior.rb",
+      "key": "ActiveRecord::Migration::CompatibilityBehavior#method_missing@0",
+      "digest": null,
+      "state": "unwritten",
+      "detail": "the gem has no such file"
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/migration/default_strategy.rb",
+      "key": "ActiveRecord::Migration::DefaultStrategy#connection@0",
+      "digest": "2607d3b970df6d9f704e55b3638d2e3880ab60b216d20db8fcf29e421a91bba8",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/migration/default_strategy.rb",
+      "key": "ActiveRecord::Migration::DefaultStrategy#method_missing@0",
+      "digest": "8532b7469c1f4643253d0df4d4f558dc93a77953682f35324c8130c3356dafc2",
       "state": "active",
       "detail": null
     },
@@ -82387,6 +85653,33 @@
       "path": "lib/active_record/relation/finder_methods.rb",
       "key": "ActiveRecord::FinderMethods#take@0",
       "digest": "7d80c12934e3a70b912c80a2afa138b716b50184bc8a00a1df267d73eea8c516",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/schema.rb",
+      "key": "ActiveRecord::Schema.[]@0",
+      "digest": "7b3dbe5614b4c338282120afbbd00de5fd5231ce339199ab1672b24d97ab220b",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/schema.rb",
+      "key": "ActiveRecord::Schema::Definition#define@0",
+      "digest": "3bd5e8bd416b843de1334b9c5fcae12baae56f8b46ce68e0c7f76efa212a8a43",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/schema.rb",
+      "key": "ActiveRecord::Schema::Definition::ClassMethods#define@0",
+      "digest": "a7bd251ade65619314ea4c26551795ca83364d3754ba4c0855970e11acdb0f32",
       "state": "active",
       "detail": null
     },
@@ -90658,6 +93951,110 @@
       "ahead": []
     },
     {
+      "owner": "ActiveRecord::Migration::Compatibility::V5_0",
+      "name": "create_table",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/migration/compatibility.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActiveRecord::Migration::Compatibility::V5_1",
+      "name": "create_table",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/migration/compatibility.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [
+        {
+          "name": "ActiveRecord::Migration::Compatibility::V5_0",
+          "kind": "class"
+        }
+      ]
+    },
+    {
+      "owner": "ActiveRecord::Migration::Compatibility::V7_0",
+      "name": "create_table",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/migration/compatibility.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [
+        {
+          "name": "ActiveRecord::Migration::Compatibility::V5_0",
+          "kind": "class"
+        },
+        {
+          "name": "ActiveRecord::Migration::Compatibility::V5_1",
+          "kind": "class"
+        }
+      ]
+    },
+    {
+      "owner": "ActiveRecord::Migration::Current",
+      "name": "change_table",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/migration.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActiveRecord::Migration::Current",
+      "name": "create_table",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/migration.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [
+        {
+          "name": "ActiveRecord::Migration::Compatibility::V5_0",
+          "kind": "class"
+        },
+        {
+          "name": "ActiveRecord::Migration::Compatibility::V5_1",
+          "kind": "class"
+        },
+        {
+          "name": "ActiveRecord::Migration::Compatibility::V7_0",
+          "kind": "class"
+        }
+      ]
+    },
+    {
+      "owner": "ActiveRecord::Schema::<<self",
+      "name": "[]",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/schema.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActiveRecord::Schema::Definition::ClassMethods",
+      "name": "define",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/schema.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
       "owner": "ActiveRecord::TypedStore::DSL",
       "name": "boolean",
       "state": "unloaded",
@@ -90927,6 +94324,932 @@
     "devise_mappings": [],
     "factory_attributes": [],
     "fixture_sets": [],
+    "migration_statements": [
+      {
+        "statement": "__callbacks"
+      },
+      {
+        "statement": "_checkin_callbacks"
+      },
+      {
+        "statement": "_checkout_callbacks"
+      },
+      {
+        "statement": "_run_checkin_callbacks"
+      },
+      {
+        "statement": "_run_checkin_callbacks!"
+      },
+      {
+        "statement": "_run_checkout_callbacks"
+      },
+      {
+        "statement": "_run_checkout_callbacks!"
+      },
+      {
+        "statement": "active?"
+      },
+      {
+        "statement": "adapter_name"
+      },
+      {
+        "statement": "add_belongs_to"
+      },
+      {
+        "statement": "add_check_constraint"
+      },
+      {
+        "statement": "add_column"
+      },
+      {
+        "statement": "add_columns"
+      },
+      {
+        "statement": "add_enum_value"
+      },
+      {
+        "statement": "add_foreign_key"
+      },
+      {
+        "statement": "add_index"
+      },
+      {
+        "statement": "add_index_options"
+      },
+      {
+        "statement": "add_reference"
+      },
+      {
+        "statement": "add_timestamps"
+      },
+      {
+        "statement": "add_transaction_record"
+      },
+      {
+        "statement": "advisory_locks_enabled?"
+      },
+      {
+        "statement": "allow_preconnect"
+      },
+      {
+        "statement": "assume_migrated_upto_version"
+      },
+      {
+        "statement": "async_enabled?"
+      },
+      {
+        "statement": "begin_db_transaction"
+      },
+      {
+        "statement": "begin_deferred_transaction"
+      },
+      {
+        "statement": "begin_isolated_db_transaction"
+      },
+      {
+        "statement": "begin_transaction"
+      },
+      {
+        "statement": "build_add_column_definition"
+      },
+      {
+        "statement": "build_change_column_default_definition"
+      },
+      {
+        "statement": "build_create_index_definition"
+      },
+      {
+        "statement": "build_create_join_table_definition"
+      },
+      {
+        "statement": "build_create_table_definition"
+      },
+      {
+        "statement": "build_insert_sql"
+      },
+      {
+        "statement": "bulk_change_table"
+      },
+      {
+        "statement": "cache"
+      },
+      {
+        "statement": "cacheable_query"
+      },
+      {
+        "statement": "case_insensitive_comparison"
+      },
+      {
+        "statement": "case_sensitive_comparison"
+      },
+      {
+        "statement": "cast_bound_value"
+      },
+      {
+        "statement": "change_column"
+      },
+      {
+        "statement": "change_column_comment"
+      },
+      {
+        "statement": "change_column_default"
+      },
+      {
+        "statement": "change_column_null"
+      },
+      {
+        "statement": "change_table"
+      },
+      {
+        "statement": "change_table_comment"
+      },
+      {
+        "statement": "check_all_foreign_keys_valid!"
+      },
+      {
+        "statement": "check_constraint_exists?"
+      },
+      {
+        "statement": "check_constraint_options"
+      },
+      {
+        "statement": "check_constraints"
+      },
+      {
+        "statement": "check_version"
+      },
+      {
+        "statement": "clean!"
+      },
+      {
+        "statement": "clear_cache!"
+      },
+      {
+        "statement": "clear_query_cache"
+      },
+      {
+        "statement": "close"
+      },
+      {
+        "statement": "column_exists?"
+      },
+      {
+        "statement": "columns"
+      },
+      {
+        "statement": "columns_for_distinct"
+      },
+      {
+        "statement": "commit_db_transaction"
+      },
+      {
+        "statement": "commit_transaction"
+      },
+      {
+        "statement": "connect!"
+      },
+      {
+        "statement": "connected?"
+      },
+      {
+        "statement": "connection_age"
+      },
+      {
+        "statement": "connection_descriptor"
+      },
+      {
+        "statement": "connection_retries"
+      },
+      {
+        "statement": "create"
+      },
+      {
+        "statement": "create_enum"
+      },
+      {
+        "statement": "create_join_table"
+      },
+      {
+        "statement": "create_or_find_by_lock"
+      },
+      {
+        "statement": "create_savepoint"
+      },
+      {
+        "statement": "create_schema_dumper"
+      },
+      {
+        "statement": "create_table"
+      },
+      {
+        "statement": "create_virtual_table"
+      },
+      {
+        "statement": "current_savepoint_name"
+      },
+      {
+        "statement": "current_transaction"
+      },
+      {
+        "statement": "data_source_exists?"
+      },
+      {
+        "statement": "data_sources"
+      },
+      {
+        "statement": "database_exists?"
+      },
+      {
+        "statement": "database_version"
+      },
+      {
+        "statement": "default_index_type?"
+      },
+      {
+        "statement": "default_insert_value"
+      },
+      {
+        "statement": "default_sequence_name"
+      },
+      {
+        "statement": "default_timezone"
+      },
+      {
+        "statement": "default_uniqueness_comparison"
+      },
+      {
+        "statement": "delete"
+      },
+      {
+        "statement": "dirty_current_transaction"
+      },
+      {
+        "statement": "disable_extension"
+      },
+      {
+        "statement": "disable_index"
+      },
+      {
+        "statement": "disable_lazy_transactions!"
+      },
+      {
+        "statement": "disable_query_cache!"
+      },
+      {
+        "statement": "disable_referential_integrity"
+      },
+      {
+        "statement": "discard!"
+      },
+      {
+        "statement": "disconnect!"
+      },
+      {
+        "statement": "distinct_relation_for_primary_key"
+      },
+      {
+        "statement": "drop_enum"
+      },
+      {
+        "statement": "drop_join_table"
+      },
+      {
+        "statement": "drop_table"
+      },
+      {
+        "statement": "drop_virtual_table"
+      },
+      {
+        "statement": "dump_schema_versions"
+      },
+      {
+        "statement": "empty_insert_statement_value"
+      },
+      {
+        "statement": "enable_extension"
+      },
+      {
+        "statement": "enable_index"
+      },
+      {
+        "statement": "enable_lazy_transactions!"
+      },
+      {
+        "statement": "enable_query_cache!"
+      },
+      {
+        "statement": "encoding"
+      },
+      {
+        "statement": "ensure_writes_are_allowed"
+      },
+      {
+        "statement": "exec_delete"
+      },
+      {
+        "statement": "exec_insert"
+      },
+      {
+        "statement": "exec_insert_all"
+      },
+      {
+        "statement": "exec_query"
+      },
+      {
+        "statement": "exec_restart_db_transaction"
+      },
+      {
+        "statement": "exec_rollback_db_transaction"
+      },
+      {
+        "statement": "exec_rollback_to_savepoint"
+      },
+      {
+        "statement": "exec_update"
+      },
+      {
+        "statement": "execute"
+      },
+      {
+        "statement": "expire"
+      },
+      {
+        "statement": "explain"
+      },
+      {
+        "statement": "extensions"
+      },
+      {
+        "statement": "force_retirement"
+      },
+      {
+        "statement": "foreign_key_column_for"
+      },
+      {
+        "statement": "foreign_key_exists?"
+      },
+      {
+        "statement": "foreign_key_options"
+      },
+      {
+        "statement": "foreign_keys"
+      },
+      {
+        "statement": "get_advisory_lock"
+      },
+      {
+        "statement": "get_database_version"
+      },
+      {
+        "statement": "high_precision_current_timestamp"
+      },
+      {
+        "statement": "in_use?"
+      },
+      {
+        "statement": "index_algorithm"
+      },
+      {
+        "statement": "index_algorithms"
+      },
+      {
+        "statement": "index_exists?"
+      },
+      {
+        "statement": "index_name"
+      },
+      {
+        "statement": "index_name_exists?"
+      },
+      {
+        "statement": "index_name_length"
+      },
+      {
+        "statement": "indexes"
+      },
+      {
+        "statement": "insert"
+      },
+      {
+        "statement": "insert_fixture"
+      },
+      {
+        "statement": "insert_fixtures_set"
+      },
+      {
+        "statement": "internal_exec_query"
+      },
+      {
+        "statement": "internal_string_options_for_primary_key"
+      },
+      {
+        "statement": "lease"
+      },
+      {
+        "statement": "lock"
+      },
+      {
+        "statement": "logger"
+      },
+      {
+        "statement": "lookup_cast_type"
+      },
+      {
+        "statement": "mark_transaction_written"
+      },
+      {
+        "statement": "materialize_transactions"
+      },
+      {
+        "statement": "max_identifier_length"
+      },
+      {
+        "statement": "max_index_name_size"
+      },
+      {
+        "statement": "max_jitter"
+      },
+      {
+        "statement": "native_database_types"
+      },
+      {
+        "statement": "open_transactions"
+      },
+      {
+        "statement": "options_include_default?"
+      },
+      {
+        "statement": "owner"
+      },
+      {
+        "statement": "pinned"
+      },
+      {
+        "statement": "pool"
+      },
+      {
+        "statement": "pool_jitter"
+      },
+      {
+        "statement": "prefetch_primary_key?"
+      },
+      {
+        "statement": "prepared_statements"
+      },
+      {
+        "statement": "prepared_statements?"
+      },
+      {
+        "statement": "prepared_statements_disabled_cache"
+      },
+      {
+        "statement": "preventing_writes?"
+      },
+      {
+        "statement": "primary_key"
+      },
+      {
+        "statement": "primary_keys"
+      },
+      {
+        "statement": "query"
+      },
+      {
+        "statement": "query_cache"
+      },
+      {
+        "statement": "query_cache_enabled"
+      },
+      {
+        "statement": "query_value"
+      },
+      {
+        "statement": "query_values"
+      },
+      {
+        "statement": "quote"
+      },
+      {
+        "statement": "quote_column_name"
+      },
+      {
+        "statement": "quote_default_expression"
+      },
+      {
+        "statement": "quote_string"
+      },
+      {
+        "statement": "quote_table_name"
+      },
+      {
+        "statement": "quote_table_name_for_assignment"
+      },
+      {
+        "statement": "quoted_binary"
+      },
+      {
+        "statement": "quoted_columns_for_index"
+      },
+      {
+        "statement": "quoted_date"
+      },
+      {
+        "statement": "quoted_false"
+      },
+      {
+        "statement": "quoted_time"
+      },
+      {
+        "statement": "quoted_true"
+      },
+      {
+        "statement": "raw_connection"
+      },
+      {
+        "statement": "raw_exec_query"
+      },
+      {
+        "statement": "reconnect!"
+      },
+      {
+        "statement": "release_advisory_lock"
+      },
+      {
+        "statement": "release_savepoint"
+      },
+      {
+        "statement": "remove_belongs_to"
+      },
+      {
+        "statement": "remove_check_constraint"
+      },
+      {
+        "statement": "remove_column"
+      },
+      {
+        "statement": "remove_columns"
+      },
+      {
+        "statement": "remove_constraint"
+      },
+      {
+        "statement": "remove_foreign_key"
+      },
+      {
+        "statement": "remove_index"
+      },
+      {
+        "statement": "remove_reference"
+      },
+      {
+        "statement": "remove_timestamps"
+      },
+      {
+        "statement": "rename_column"
+      },
+      {
+        "statement": "rename_enum"
+      },
+      {
+        "statement": "rename_enum_value"
+      },
+      {
+        "statement": "rename_index"
+      },
+      {
+        "statement": "rename_table"
+      },
+      {
+        "statement": "replica?"
+      },
+      {
+        "statement": "requires_reloading?"
+      },
+      {
+        "statement": "reset!"
+      },
+      {
+        "statement": "reset_isolation_level"
+      },
+      {
+        "statement": "reset_sequence!"
+      },
+      {
+        "statement": "reset_transaction"
+      },
+      {
+        "statement": "restart_db_transaction"
+      },
+      {
+        "statement": "retry_deadline"
+      },
+      {
+        "statement": "return_value_after_insert?"
+      },
+      {
+        "statement": "role"
+      },
+      {
+        "statement": "rollback_db_transaction"
+      },
+      {
+        "statement": "rollback_to_savepoint"
+      },
+      {
+        "statement": "rollback_transaction"
+      },
+      {
+        "statement": "run_callbacks"
+      },
+      {
+        "statement": "sanitize_as_sql_comment"
+      },
+      {
+        "statement": "savepoint_errors_invalidate_transactions?"
+      },
+      {
+        "statement": "schema_cache"
+      },
+      {
+        "statement": "schema_creation"
+      },
+      {
+        "statement": "schema_version"
+      },
+      {
+        "statement": "seconds_idle"
+      },
+      {
+        "statement": "seconds_since_last_activity"
+      },
+      {
+        "statement": "select_all"
+      },
+      {
+        "statement": "select_one"
+      },
+      {
+        "statement": "select_rows"
+      },
+      {
+        "statement": "select_value"
+      },
+      {
+        "statement": "select_values"
+      },
+      {
+        "statement": "shard"
+      },
+      {
+        "statement": "shared_cache?"
+      },
+      {
+        "statement": "steal!"
+      },
+      {
+        "statement": "strict_strings_by_default"
+      },
+      {
+        "statement": "strict_strings_by_default?"
+      },
+      {
+        "statement": "supports_advisory_locks?"
+      },
+      {
+        "statement": "supports_bulk_alter?"
+      },
+      {
+        "statement": "supports_check_constraints?"
+      },
+      {
+        "statement": "supports_comments?"
+      },
+      {
+        "statement": "supports_comments_in_create?"
+      },
+      {
+        "statement": "supports_common_table_expressions?"
+      },
+      {
+        "statement": "supports_concurrent_connections?"
+      },
+      {
+        "statement": "supports_datetime_with_precision?"
+      },
+      {
+        "statement": "supports_ddl_transactions?"
+      },
+      {
+        "statement": "supports_deferrable_constraints?"
+      },
+      {
+        "statement": "supports_disabling_indexes?"
+      },
+      {
+        "statement": "supports_exclusion_constraints?"
+      },
+      {
+        "statement": "supports_explain?"
+      },
+      {
+        "statement": "supports_expression_index?"
+      },
+      {
+        "statement": "supports_extensions?"
+      },
+      {
+        "statement": "supports_foreign_keys?"
+      },
+      {
+        "statement": "supports_foreign_tables?"
+      },
+      {
+        "statement": "supports_index_include?"
+      },
+      {
+        "statement": "supports_index_sort_order?"
+      },
+      {
+        "statement": "supports_indexes_in_create?"
+      },
+      {
+        "statement": "supports_insert_conflict_target?"
+      },
+      {
+        "statement": "supports_insert_on_conflict?"
+      },
+      {
+        "statement": "supports_insert_on_duplicate_skip?"
+      },
+      {
+        "statement": "supports_insert_on_duplicate_update?"
+      },
+      {
+        "statement": "supports_insert_returning?"
+      },
+      {
+        "statement": "supports_json?"
+      },
+      {
+        "statement": "supports_lazy_transactions?"
+      },
+      {
+        "statement": "supports_materialized_views?"
+      },
+      {
+        "statement": "supports_nulls_not_distinct?"
+      },
+      {
+        "statement": "supports_optimizer_hints?"
+      },
+      {
+        "statement": "supports_partial_index?"
+      },
+      {
+        "statement": "supports_partitioned_indexes?"
+      },
+      {
+        "statement": "supports_restart_db_transaction?"
+      },
+      {
+        "statement": "supports_savepoints?"
+      },
+      {
+        "statement": "supports_transaction_isolation?"
+      },
+      {
+        "statement": "supports_unique_constraints?"
+      },
+      {
+        "statement": "supports_validate_constraints?"
+      },
+      {
+        "statement": "supports_views?"
+      },
+      {
+        "statement": "supports_virtual_columns?"
+      },
+      {
+        "statement": "table_alias_for"
+      },
+      {
+        "statement": "table_alias_length"
+      },
+      {
+        "statement": "table_comment"
+      },
+      {
+        "statement": "table_exists?"
+      },
+      {
+        "statement": "table_name_length"
+      },
+      {
+        "statement": "table_options"
+      },
+      {
+        "statement": "tables"
+      },
+      {
+        "statement": "throw_away!"
+      },
+      {
+        "statement": "to_sql"
+      },
+      {
+        "statement": "transaction"
+      },
+      {
+        "statement": "transaction_isolation_levels"
+      },
+      {
+        "statement": "transaction_manager"
+      },
+      {
+        "statement": "transaction_open?"
+      },
+      {
+        "statement": "truncate"
+      },
+      {
+        "statement": "truncate_tables"
+      },
+      {
+        "statement": "type_cast"
+      },
+      {
+        "statement": "type_to_sql"
+      },
+      {
+        "statement": "uncached"
+      },
+      {
+        "statement": "unprepared_statement"
+      },
+      {
+        "statement": "unquoted_false"
+      },
+      {
+        "statement": "unquoted_true"
+      },
+      {
+        "statement": "update"
+      },
+      {
+        "statement": "update_table_definition"
+      },
+      {
+        "statement": "use_foreign_keys?"
+      },
+      {
+        "statement": "valid_column_definition_options"
+      },
+      {
+        "statement": "valid_primary_key_options"
+      },
+      {
+        "statement": "valid_type?"
+      },
+      {
+        "statement": "verified?"
+      },
+      {
+        "statement": "verify!"
+      },
+      {
+        "statement": "verify_timeout"
+      },
+      {
+        "statement": "view_exists?"
+      },
+      {
+        "statement": "views"
+      },
+      {
+        "statement": "virtual_table_exists?"
+      },
+      {
+        "statement": "virtual_tables"
+      },
+      {
+        "statement": "visitor"
+      },
+      {
+        "statement": "with_yaml_fallback"
+      },
+      {
+        "statement": "within_new_transaction"
+      },
+      {
+        "statement": "write_query?"
+      }
+    ],
+    "migration_tables": [
+      {
+        "definition": "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition",
+        "table": "ActiveRecord::ConnectionAdapters::Table"
+      }
+    ],
     "models": [
       {
         "model": "Comment"

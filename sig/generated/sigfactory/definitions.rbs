@@ -47,9 +47,9 @@ module Sigfactory
     # @rbs file: String?
     # @rbs source: String?
     # @rbs root: String
-    # @rbs lacking: String
-    # : (String, String?, String?, String, String) -> [String?, String, String?]
-    def self.answer: (String, String?, String?, String, String) -> [ String?, String, String? ]
+    # @rbs lacking: [String, String]
+    # : (String, String?, String?, String, [String, String]) -> [String?, String, String?]
+    def self.answer: (String, String?, String?, String, [ String, String ]) -> [ String?, String, String? ]
 
     # A value that no def holds, as VALUES reads it: active with the
     # digest of the lambda when every class holds one that starts on the

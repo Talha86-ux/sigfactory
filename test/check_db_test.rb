@@ -181,6 +181,26 @@ class CheckDbTest < Minitest::Test
     end
   end
 
+  # A migration runs with its adapter's own strategy where the adapter
+  # names one, and sigfactory read only Active Record's: nothing a
+  # migration sends on is declared, and the blocks stay untyped.
+  def test_an_adapter_with_a_strategy_of_its_own_leaves_the_migration_untyped
+    Dir.mktmpdir do |dir|
+      migrated(dir)
+      File.write(File.join(dir, "config/initializers/strategy.rb"), <<~RUBY)
+        ActiveSupport.on_load(:active_record_sqlite3adapter) do
+          def self.migration_strategy = ActiveRecord::Migration::ExecutionStrategy
+        end
+      RUBY
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
+      lines = out.lines.grep(%r{\Adb/migrate/}).map { _1[/does not have method `\w+`/] }
+      assert_equal ["does not have method `add_colum`", "does not have method `add_column`"], lines.compact.sort, out
+
+      _, untyped, = Shop.sigfactory(dir, "untyped")
+      assert_includes untyped, "the booted app does not settle one adapter"
+    end
+  end
+
   # With no target that checks app/, nothing reads db/, and untyped says
   # why the switch does nothing.
   def test_no_target_that_checks_app_leaves_db_unread_with_the_reason

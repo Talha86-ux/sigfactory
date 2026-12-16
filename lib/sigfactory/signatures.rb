@@ -140,10 +140,10 @@ module Sigfactory
     UNFILLED = {
       "rails_application" => "sigfactory types it as the app's application class, and here Rails.application is not an instance of a named class, so it stays untyped",
       "migration_tables" => "sigfactory types its block with what the adapter of the app's database makes, and the booted app does not settle one adapter " \
-                            "(its database configurations name several, its migration strategy is not Active Record's own, or its adapter makes tables with code sigfactory did not read), " \
+                            "(its database configurations name several, its migration strategy is not Active Record's own, its adapter picks a compatibility behavior of its own, or its adapter makes tables with code sigfactory did not read), " \
                             "so it stays untyped",
       "migration_statements" => "it sends each name it does not define to the connection of the database being migrated, and the booted app does not settle one adapter " \
-                                "(its database configurations name several, or its migration strategy is not Active Record's own), so sigfactory declares none of them"
+                                "(its database configurations name several, its migration strategy is not Active Record's own, or its adapter picks a compatibility behavior of its own), so sigfactory declares none of them"
     }.freeze #: Hash[String, String]
     # How a contract names the object of a module or class, whose methods
     # the skeleton writes with `self.`: the reviewed list keys a def of

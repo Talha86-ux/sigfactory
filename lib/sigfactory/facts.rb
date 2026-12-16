@@ -54,7 +54,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 57 #: Integer
+    FORMAT = 58 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -283,8 +283,8 @@ module Sigfactory
     #   active     the owner answers the name with this def
     #   displaced  another definition answers: a prepended module, a def
     #              of another file, or another def of the name in the file
-    #   missing    the bundle has no such gem, the gem no such file, or
-    #              the file no such def
+    #   missing    the bundle has no such gem, or the app no such value
+    #   unwritten  the gem has no such file, or the file no such def
     #   unloaded   the app cannot load the owner
     #   unread     the def holds syntax the digest form does not know
     #   unsettled  the key names no owner that Ruby can be asked about
@@ -301,7 +301,7 @@ module Sigfactory
       :detail #: String?
     )
 
-    BODY_STATES = %w[active displaced missing unloaded unread unsettled].freeze #: Array[String]
+    BODY_STATES = %w[active displaced missing unloaded unread unsettled unwritten].freeze #: Array[String]
 
     # What the booted app holds of a method of a library that a shipped
     # contract types. state is "defined" where the owner defines the name

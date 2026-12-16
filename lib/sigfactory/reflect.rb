@@ -338,7 +338,7 @@ def self.check_scripts = @check_scripts
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 57,
+        sigfactory: 58,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -833,19 +833,46 @@ def self.check_scripts = @check_scripts
       end
 
       # The one adapter class of every database configuration, nil where
-      # there are several, none, or the strategy is another.
+      # there are several or none, where the strategy a migration runs with
+      # is another, or where the adapter picks another compatibility
+      # behavior.
       #: () -> Class?
       def self.adapter
         return nil unless defined?(ActiveRecord::Migration::DefaultStrategy)
 
-        active_record = Object.const_get(:ActiveRecord) #: untyped
-        return nil unless active_record.migration_strategy.equal?(Object.const_get("ActiveRecord::Migration::DefaultStrategy"))
-
         base = Object.const_get("ActiveRecord::Base") #: untyped
         adapters = base.configurations.configurations.map(&:adapter_class).uniq
-        adapters.one? && adapters.first.is_a?(Class) ? adapters.first : nil
+        adapter = adapters.first #: untyped
+        return nil unless adapters.one? && adapter.is_a?(Class)
+
+        # A migration runs with the adapter's own strategy where the
+        # adapter names one, and with Active Record's otherwise.
+        active_record = Object.const_get(:ActiveRecord) #: untyped
+        held = adapter #: untyped
+        own = held.respond_to?(:migration_strategy) ? held.migration_strategy : nil
+        return nil unless (own || active_record.migration_strategy).equal?(Object.const_get("ActiveRecord::Migration::DefaultStrategy"))
+        return nil unless plain_behavior?(adapter)
+
+        adapter
       rescue StandardError, ScriptError
         nil
+      end
+
+      # Whether the adapter picks Active Record's own compatibility
+      # behavior for Migration::Current and each Compatibility class, whose
+      # method_missing hands every name back to the migration. A behavior
+      # of an adapter's own answers some names itself first. An adapter
+      # with no compatibility_behavior_for picks none.
+      # @rbs adapter: untyped
+      #: (untyped) -> bool
+      def self.plain_behavior?(adapter)
+        return true unless adapter.method_defined?(:compatibility_behavior_for)
+
+        behavior = Object.const_get("ActiveRecord::Migration::CompatibilityBehavior")
+        compatibility = Object.const_get("ActiveRecord::Migration::Compatibility") #: untyped
+        classes = [Object.const_get("ActiveRecord::Migration::Current"), *compatibility.version_classes]
+        unconnected = adapter.allocate #: untyped
+        classes.all? { unconnected.compatibility_behavior_for(_1).equal?(behavior) }
       end
     end
 

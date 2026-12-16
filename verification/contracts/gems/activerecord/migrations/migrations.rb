@@ -29,8 +29,24 @@ module Contracts
     stands_on "activerecord",
       "lib/active_record/migration.rb" => [
         "ActiveRecord::Migration#method_missing: return super unless execution_strategy.respond_to?(method)",
-        "ActiveRecord::Migration#method_missing: execution_strategy.send(method, *arguments, &block)",
-        "ActiveRecord::Migration#execution_strategy: @execution_strategy ||= ActiveRecord.migration_strategy.new(self)",
+        # A migration sends the name on by one of two paths, and the lines
+        # of a path stand together: to the strategy itself, or through the
+        # compatibility behavior the connection picks, whose method_missing
+        # comes back to execute_operation.
+        [
+          [
+            "ActiveRecord::Migration#method_missing: execution_strategy.send(method, *arguments, &block)",
+            "ActiveRecord::Migration#execution_strategy: @execution_strategy ||= ActiveRecord.migration_strategy.new(self)"
+          ],
+          [
+            "ActiveRecord::Migration#method_missing: compatibility_behavior.public_send(method, *arguments, **kwargs, &block)",
+            "ActiveRecord::Migration#compatibility_behavior: connection.compatibility_behavior_for(self.class).new(self)",
+            "ActiveRecord::Migration#compatibility_behavior: CompatibilityBehavior.new(self)",
+            "ActiveRecord::Migration#execute_operation: execution_strategy.send(method, *arguments, **kwargs, &block)",
+            "ActiveRecord::Migration#execution_strategy: @execution_strategy ||= (connection.migration_strategy || ActiveRecord.migration_strategy).new(self)",
+            "ActiveRecord::Migration::Current#compatible_table_definition: t.singleton_class.prepend(klass.const_get(:TableDefinition, false))"
+          ]
+        ],
         "ActiveRecord::Migration#connection: @connection || ActiveRecord::Tasks::DatabaseTasks.migration_connection",
         "ActiveRecord::Migration::Current#create_table: super { |t| yield compatible_table_definition(t) }",
         "ActiveRecord::Migration::Current#change_table: super { |t| yield compatible_table_definition(t) }",
@@ -41,23 +57,7 @@ module Contracts
         "ActiveRecord::Migration::DefaultStrategy#connection: migration.connection"
       ],
       "lib/active_record/migration/compatibility.rb" => [
-        "ActiveRecord::Migration::Compatibility::V8_0#compatible_table_definition: t.singleton_class.prepend(TableDefinition)",
-        "ActiveRecord::Migration::Compatibility::V8_0#compatible_table_definition: super",
-        "ActiveRecord::Migration::Compatibility::V7_0#compatible_table_definition: t.singleton_class.prepend(TableDefinition)",
-        "ActiveRecord::Migration::Compatibility::V7_0#compatible_table_definition: super",
-        "ActiveRecord::Migration::Compatibility::V6_1#compatible_table_definition: t.singleton_class.prepend(TableDefinition)",
-        "ActiveRecord::Migration::Compatibility::V6_1#compatible_table_definition: super",
-        "ActiveRecord::Migration::Compatibility::V6_0#compatible_table_definition: t.singleton_class.prepend(TableDefinition)",
-        "ActiveRecord::Migration::Compatibility::V6_0#compatible_table_definition: super",
-        "ActiveRecord::Migration::Compatibility::V5_2#compatible_table_definition: t.singleton_class.prepend(TableDefinition)",
-        "ActiveRecord::Migration::Compatibility::V5_2#compatible_table_definition: super",
-        "ActiveRecord::Migration::Compatibility::V5_0#compatible_table_definition: t.singleton_class.prepend(TableDefinition)",
-        "ActiveRecord::Migration::Compatibility::V5_0#compatible_table_definition: super",
-        "ActiveRecord::Migration::Compatibility::V4_2#compatible_table_definition: t.singleton_class.prepend(TableDefinition)",
-        "ActiveRecord::Migration::Compatibility::V4_2#compatible_table_definition: super",
         "ActiveRecord::Migration::Compatibility::V7_0#create_table: super",
-        "ActiveRecord::Migration::Compatibility::V5_1#create_table: super(table_name, options: \"ENGINE=InnoDB\", **options)",
-        "ActiveRecord::Migration::Compatibility::V5_1#create_table: super",
         "ActiveRecord::Migration::Compatibility::V5_0#create_table: super"
       ],
       "lib/active_record/migration/command_recorder.rb" => [
@@ -92,20 +92,58 @@ module Contracts
       ],
       "lib/active_record/connection_adapters/mysql/schema_statements.rb" => [
         "ActiveRecord::ConnectionAdapters::MySQL::SchemaStatements#create_table_definition: MySQL::TableDefinition.new(self, name, **options)",
-        "ActiveRecord::ConnectionAdapters::MySQL::SchemaStatements#update_table_definition: MySQL::Table.new(table_name, base)",
-        "ActiveRecord::ConnectionAdapters::MySQL::SchemaStatements#create_table: super"
+        "ActiveRecord::ConnectionAdapters::MySQL::SchemaStatements#update_table_definition: MySQL::Table.new(table_name, base)"
       ]
     }, where_loaded: true
+    # Rails 8.1 overrides compatible_table_definition in each version that
+    # prepends a module, and has MySQL's own create_table. Rails 8.2 reads
+    # the modules in Current#compatible_table_definition and has neither,
+    # so a lock holds these lines or does not.
+    stands_on "activerecord", {
+      "lib/active_record/migration/compatibility.rb" => [
+        "ActiveRecord::Migration::Compatibility::V8_0#compatible_table_definition: t.singleton_class.prepend(TableDefinition)",
+        "ActiveRecord::Migration::Compatibility::V8_0#compatible_table_definition: super",
+        "ActiveRecord::Migration::Compatibility::V7_0#compatible_table_definition: t.singleton_class.prepend(TableDefinition)",
+        "ActiveRecord::Migration::Compatibility::V7_0#compatible_table_definition: super",
+        "ActiveRecord::Migration::Compatibility::V6_1#compatible_table_definition: t.singleton_class.prepend(TableDefinition)",
+        "ActiveRecord::Migration::Compatibility::V6_1#compatible_table_definition: super",
+        "ActiveRecord::Migration::Compatibility::V6_0#compatible_table_definition: t.singleton_class.prepend(TableDefinition)",
+        "ActiveRecord::Migration::Compatibility::V6_0#compatible_table_definition: super",
+        "ActiveRecord::Migration::Compatibility::V5_2#compatible_table_definition: t.singleton_class.prepend(TableDefinition)",
+        "ActiveRecord::Migration::Compatibility::V5_2#compatible_table_definition: super",
+        "ActiveRecord::Migration::Compatibility::V5_0#compatible_table_definition: t.singleton_class.prepend(TableDefinition)",
+        "ActiveRecord::Migration::Compatibility::V5_0#compatible_table_definition: super",
+        "ActiveRecord::Migration::Compatibility::V4_2#compatible_table_definition: t.singleton_class.prepend(TableDefinition)",
+        "ActiveRecord::Migration::Compatibility::V4_2#compatible_table_definition: super",
+        "ActiveRecord::Migration::Compatibility::V5_1#create_table: super(table_name, options: \"ENGINE=InnoDB\", **options)",
+        "ActiveRecord::Migration::Compatibility::V5_1#create_table: super"
+      ],
+      "lib/active_record/connection_adapters/mysql/schema_statements.rb" => [
+        "ActiveRecord::ConnectionAdapters::MySQL::SchemaStatements#create_table: super"
+      ]
+    }, part: :versions
+    # The compatibility behavior of Rails 8.2, which no earlier lock has.
+    stands_on "activerecord", {
+      "lib/active_record/migration/compatibility_behavior.rb" => [
+        "ActiveRecord::Migration::CompatibilityBehavior#method_missing: migration.execute_operation(method, ...)"
+      ]
+    }, part: :behavior
     stands_on "activesupport",
       "lib/active_support/concern.rb" => ["ActiveSupport::Concern#append_features: base.extend const_get(:ClassMethods) if const_defined?(:ClassMethods)"]
 
-    at_run_time "ActiveRecord.migration_strategy", free: "the gem reads it in the booted app, and declares and types nothing unless it is Migration::DefaultStrategy"
+    at_run_time "ActiveRecord.migration_strategy", free: "the gem reads it in the booted app, and declares and types nothing unless the strategy it gives is Migration::DefaultStrategy"
+    at_run_time "the migration_strategy of the connection's adapter class", free: "the gem reads it in the booted app where the adapter has one, " \
+      "and declares and types nothing unless it is nil or Migration::DefaultStrategy"
+    at_run_time "the compatibility behavior the connection picks for a migration's class", free: "the gem asks the adapter for it in the booted app " \
+      "for Migration::Current and each Compatibility class where the adapter answers compatibility_behavior_for, " \
+      "and declares and types nothing unless every answer is Migration::CompatibilityBehavior itself"
     at_run_time "the database configurations and the connection a migration runs on", free: "the gem reads every configuration of every environment in the booted app, " \
       "and declares and types nothing unless they all name one adapter class; the connection of any of them is of that class"
     at_run_time "@connection of a migration", assumed: "it is the connection of the database being migrated, or a CommandRecorder over it while a change is reverted, " \
       "whose change_table yields what the connection makes and whose other statements record the block without calling it"
     observed_by "migrations_conformance"
-    assumes "no code of the app defines method_missing, create_table, or change_table on a migration ahead of Active Record's, " \
+    assumes "no code of the app defines method_missing, execute_operation, compatible_table_definition, create_table, or change_table " \
+            "on a migration ahead of Active Record's, nor method_missing on its compatibility behavior, " \
             "and no code of the app replaces the adapter's create_table_definition or update_table_definition"
 
     # The statements a migration sends on: each name, any arguments, and
@@ -126,6 +164,8 @@ module Contracts
 
     SENT = %w[
       ActiveRecord::Migration#method_missing ActiveRecord::Migration#execution_strategy ActiveRecord::Migration#connection
+      ActiveRecord::Migration#compatibility_behavior ActiveRecord::Migration#execute_operation
+      ActiveRecord::Migration::CompatibilityBehavior#method_missing
       ActiveRecord::Migration::DefaultStrategy#method_missing ActiveRecord::Migration::DefaultStrategy#connection
     ].freeze
     COMPATIBLE = %w[V8_0 V7_0 V6_1 V6_0 V5_2 V5_0 V4_2].map { "ActiveRecord::Migration::Compatibility::#{_1}#compatible_table_definition" }.freeze

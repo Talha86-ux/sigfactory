@@ -22,7 +22,7 @@ module Sigfactory
   module Contracts
     # The layout of the shipped file. A change an older sigfactory cannot
     # read raises it.
-    FORMAT = 18 #: Integer
+    FORMAT = 19 #: Integer
 
     FILE = File.expand_path("contracts.json", File.dirname(__FILE__)) #: String
 
@@ -35,12 +35,17 @@ module Sigfactory
     # cannot load its owner: it is one of several modules, as the schema
     # statements of each database adapter, of which the app runs the one
     # it loads, and Reflect settles that one before a type stands on it.
+    # A premise where_written holds also where the gem's file has no def
+    # of the method, or the gem no such file: the contract reads it on one
+    # path only, as one version of the gem reaches the method and another
+    # does without it.
     Premise = Data.define(
       :gem, #: String
       :path, #: String
       :key, #: String
       :bodies, #: Array[String]
-      :where_loaded #: bool
+      :where_loaded, #: bool
+      :where_written #: bool
     )
 
     class Premise
@@ -49,8 +54,9 @@ module Sigfactory
       # @rbs key: String
       # @rbs bodies: Array[String]
       # @rbs where_loaded: bool
-      #: (gem: String, path: String, key: String, bodies: Array[String], ?where_loaded: bool) -> void
-      def initialize(gem:, path:, key:, bodies:, where_loaded: false) = super
+      # @rbs where_written: bool
+      #: (gem: String, path: String, key: String, bodies: Array[String], ?where_loaded: bool, ?where_written: bool) -> void
+      def initialize(gem:, path:, key:, bodies:, where_loaded: false, where_written: false) = super
     end
 
     # An instance method the contract types. gem and path name the file
@@ -596,6 +602,7 @@ end
     #: (Premise, Facts::Body?) -> Broken?
     def self.broken(premise, answer)
       return nil if premise.where_loaded && answer&.state == "unloaded"
+      return nil if premise.where_written && answer&.state == "unwritten"
       return Broken.new(premise: premise, state: "unanswered", detail: nil, version: nil) unless answer
       return Broken.new(premise: premise, state: answer.state, detail: answer.detail, version: answer.version) unless answer.state == "active"
 
@@ -674,7 +681,8 @@ end
             Premise.new(gem: string(premise["gem"], "#{at}.premises[#{place}].gem"), path: string(premise["path"], "#{at}.premises[#{place}].path"),
                         key: string(premise["key"], "#{at}.premises[#{place}].key"),
                         bodies: list(premise["bodies"], "#{at}.premises[#{place}].bodies").map { string(_1, "#{at}.premises[#{place}].bodies") },
-                        where_loaded: boolean(premise["where_loaded"], "#{at}.premises[#{place}].where_loaded"))
+                        where_loaded: boolean(premise["where_loaded"], "#{at}.premises[#{place}].where_loaded"),
+                        where_written: boolean(premise["where_written"], "#{at}.premises[#{place}].where_written"))
           end,
           typed: list(contract["typed"], "#{at}.typed").each_with_index.map do |found, place|
             member = hash(found, "#{at}.typed[#{place}]")

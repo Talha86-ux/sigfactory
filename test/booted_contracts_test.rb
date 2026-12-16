@@ -55,7 +55,7 @@ class BootedContractsTest < Minitest::Test
       bodies = facts.bodies or flunk("the facts hold no bodies")
       assert_equal [["ActiveRecord::Persistence#save@0", "active", nil],
                     ["ActiveRecord::Relation#blank?@0", "displaced", "defined again in config/initializers/loud.rb"],
-                    ["ActiveRecord::Relation#fold@0", "missing", "the file has no such def"],
+                    ["ActiveRecord::Relation#fold@0", "unwritten", "the file has no such def"],
                     ["ActiveRecord::Relation#load@0", "displaced", "LoudRelation is prepended and answers first"],
                     ["ActiveSupport.gem_version@0", "active", nil],
                     ["Paper#fold@0", "missing", "the bundle has no such gem"]], bodies.map { [_1.key, _1.state, _1.detail] }.sort
@@ -72,7 +72,7 @@ class BootedContractsTest < Minitest::Test
       saves, loads, folds = C.standing(asked, bodies)
       assert_equal [["changed", by_key.fetch(save.key)], ["changed", by_key.fetch(version.key)]], saves.broken.map { [_1.state, _1.detail] }
       assert_equal %w[displaced displaced], loads.broken.map(&:state)
-      assert_equal %w[missing missing], folds.broken.map(&:state)
+      assert_equal %w[missing unwritten], folds.broken.map(&:state)
 
       # With the bodies the app holds on the record, the contract stands,
       # and facts that answer every method asked are not read again.

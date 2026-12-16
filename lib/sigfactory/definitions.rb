@@ -58,7 +58,7 @@ module Sigfactory
         file = spec && real(File.join(spec.full_gem_path, path))
         source = file && File.file?(file) ? File.read(file) : nil
         row.fetch("keys").map do |key|
-          digest, state, detail = answer(key, file, source, root, spec ? "the gem has no such file" : "the bundle has no such gem")
+          digest, state, detail = answer(key, file, source, root, spec ? ["unwritten", "the gem has no such file"] : ["missing", "the bundle has no such gem"])
           { gem: name, version: spec&.version&.to_s, path: path, key: key, digest: digest, state: state, detail: detail }
         end
       end
@@ -68,13 +68,13 @@ module Sigfactory
     # @rbs file: String?
     # @rbs source: String?
     # @rbs root: String
-    # @rbs lacking: String
-    #: (String, String?, String?, String, String) -> [String?, String, String?]
+    # @rbs lacking: [String, String]
+    #: (String, String?, String?, String, [String, String]) -> [String?, String, String?]
     def self.answer(key, file, source, root, lacking)
-      return [nil, "missing", lacking] unless file && source
+      return [nil, lacking[0], lacking[1]] unless file && source
       return value(key, file, source, root) if VALUES.key?(key)
 
-      listed = Bodies.of(source).find { _1.key == key } or return [nil, "missing", "the file has no such def"]
+      listed = Bodies.of(source).find { _1.key == key } or return [nil, "unwritten", "the file has no such def"]
       digest = listed.digest or return [nil, "unread", listed.reason]
       state, detail = running(key, file, source, root)
       [digest, state, detail]

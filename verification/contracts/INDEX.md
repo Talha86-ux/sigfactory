@@ -1210,10 +1210,12 @@ A migration and a schema file: the names a migration answers through its connect
 
 - Folder: [gems/activerecord/migrations](gems/activerecord/migrations/)
 - Reads the signatures after: `with_application`
-- Stands on activerecord: 46 lines of 9 files
+- Stands on activerecord: 28 lines of 9 files
 - Stands on activesupport: 1 line of 1 file
+- Its part `versions` stands on activerecord: 17 lines of 2 files
+- Its part `behavior` stands on activerecord: 1 line of 1 file
 - Conformance: runs on the gems that the conformances share
-- Takes for true: no code of the app defines method_missing, create_table, or change_table on a migration ahead of Active Record's, and no code of the app replaces the adapter's create_table_definition or update_table_definition
+- Takes for true: no code of the app defines method_missing, execute_operation, compatible_table_definition, create_table, or change_table on a migration ahead of Active Record's, nor method_missing on its compatibility behavior, and no code of the app replaces the adapter's create_table_definition or update_table_definition
 - Lean model: none
 
 ### partial_renders

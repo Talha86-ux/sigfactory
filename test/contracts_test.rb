@@ -29,6 +29,20 @@ class ContractsTest < Minitest::Test
     assert_equal [sends], C.read(C.dump([sends]))
   end
 
+  # A method that only one version of the gem reaches holds where the
+  # gem's file has no def of it, or the gem no such file, and nowhere
+  # else that the app does not answer with a checked body.
+  def test_a_premise_where_written_holds_where_the_file_has_no_def_of_it
+    written = CREASE.with(where_written: true)
+    assert_nil C.broken(written, body(CREASE, state: "unwritten", digest: nil, detail: "the file has no such def"))
+    assert_nil C.broken(written, body(CREASE))
+    assert_equal "unwritten", C.broken(CREASE, body(CREASE, state: "unwritten", digest: nil, detail: "the file has no such def"))&.state
+    %w[missing unloaded displaced].each { assert_equal _1, C.broken(written, body(CREASE, state: _1, digest: nil))&.state }
+    assert_equal "changed", C.broken(written, body(CREASE, digest: "zz"))&.state
+    contract = FOLDS.with(premises: [FOLD, written])
+    assert_equal [contract], C.read(C.dump([contract]))
+  end
+
   def test_only_the_matching_caller_decides_whether_the_callee_is_needed
     render = "Paper::Sheet#fold"
     direct = C::Contract.new(name: "paper/direct", premises: [FOLD.with(bodies: ["aa"])], typed: [], guards: [], assumed: [], renders: [render])
@@ -120,7 +134,7 @@ class ContractsTest < Minitest::Test
     good = JSON.parse(C.dump([FOLDS]))
     assert_match(/\Acontracts: not JSON/, refusal.("{"))
     assert_equal "contracts: expected object, got []", refusal.("[]")
-    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 18", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
+    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 19", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
     assert_equal %(contracts.digests: "tree-0", but this sigfactory writes tree-1), refusal.(JSON.generate(good.merge("digests" => "tree-0")))
     assert_equal "contracts.contracts[0].premises[1].bodies: expected string, got 3",
                  refusal.(JSON.generate(good.merge("contracts" => [good["contracts"][0].merge("premises" => [FOLD.to_h, CREASE.to_h.merge(bodies: [3])])])))

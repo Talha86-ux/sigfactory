@@ -32,6 +32,10 @@ module Sigfactory
     # cannot load its owner: it is one of several modules, as the schema
     # statements of each database adapter, of which the app runs the one
     # it loads, and Reflect settles that one before a type stands on it.
+    # A premise where_written holds also where the gem's file has no def
+    # of the method, or the gem no such file: the contract reads it on one
+    # path only, as one version of the gem reaches the method and another
+    # does without it.
     class Premise < Data
       attr_reader gem(): String
 
@@ -43,12 +47,14 @@ module Sigfactory
 
       attr_reader where_loaded(): bool
 
-      def self.new: (String gem, String path, String key, Array[String] bodies, bool where_loaded) -> instance
-                  | (gem: String, path: String, key: String, bodies: Array[String], where_loaded: bool) -> instance
+      attr_reader where_written(): bool
 
-      def self.members: () -> [ :gem, :path, :key, :bodies, :where_loaded ]
+      def self.new: (String gem, String path, String key, Array[String] bodies, bool where_loaded, bool where_written) -> instance
+                  | (gem: String, path: String, key: String, bodies: Array[String], where_loaded: bool, where_written: bool) -> instance
 
-      def members: () -> [ :gem, :path, :key, :bodies, :where_loaded ]
+      def self.members: () -> [ :gem, :path, :key, :bodies, :where_loaded, :where_written ]
+
+      def members: () -> [ :gem, :path, :key, :bodies, :where_loaded, :where_written ]
     end
 
     class Premise
@@ -57,8 +63,9 @@ module Sigfactory
       # @rbs key: String
       # @rbs bodies: Array[String]
       # @rbs where_loaded: bool
-      # : (gem: String, path: String, key: String, bodies: Array[String], ?where_loaded: bool) -> void
-      def initialize: (gem: String, path: String, key: String, bodies: Array[String], ?where_loaded: bool) -> void
+      # @rbs where_written: bool
+      # : (gem: String, path: String, key: String, bodies: Array[String], ?where_loaded: bool, ?where_written: bool) -> void
+      def initialize: (gem: String, path: String, key: String, bodies: Array[String], ?where_loaded: bool, ?where_written: bool) -> void
     end
 
     # def in `class << self`.

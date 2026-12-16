@@ -259,9 +259,9 @@ class DefinitionsTest < Minitest::Test
     answers = Sigfactory::Definitions.read(asked, @dir, { "paper" => spec })
     assert_equal [
       { gem: "paper", version: "1.2.0", path: "sheet.rb", key: "DefinitionsProbe::Sheet#fold@0", digest: fold, state: "active", detail: nil },
-      { gem: "paper", version: "1.2.0", path: "sheet.rb", key: "DefinitionsProbe::Sheet#fly@0", digest: nil, state: "missing", detail: "the file has no such def" },
+      { gem: "paper", version: "1.2.0", path: "sheet.rb", key: "DefinitionsProbe::Sheet#fly@0", digest: nil, state: "unwritten", detail: "the file has no such def" },
       { gem: "paper", version: "1.2.0", path: "sheet.rb", key: "DefinitionsProbe::Sheet#stamp@0", digest: stamp, state: "active", detail: nil },
-      { gem: "paper", version: "1.2.0", path: "roll.rb", key: "Roll#cut@0", digest: nil, state: "missing", detail: "the gem has no such file" },
+      { gem: "paper", version: "1.2.0", path: "roll.rb", key: "Roll#cut@0", digest: nil, state: "unwritten", detail: "the gem has no such file" },
       { gem: "ink", version: nil, path: "ink.rb", key: "Ink#mix@0", digest: nil, state: "missing", detail: "the bundle has no such gem" }
     ], answers
   end

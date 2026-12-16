@@ -375,7 +375,34 @@ module Contracts
       bodies = (entry["reviewed"] || {}).keys.sort
       raise Refused, "#{folder.name} stands by #{method}, and nobody read a body of it" if bodies.empty?
 
-      Sigfactory::Contracts::Premise.new(gem:, path:, key: "#{method}@0", bodies:, where_loaded: folder.implementation.where_loaded.include?(path))
+      Sigfactory::Contracts::Premise.new(gem:, path:, key: "#{method}@0", bodies:, where_loaded: folder.implementation.where_loaded.include?(path),
+                                         where_written: sometimes(folder).include?("#{path} #{method}"))
+    end
+
+    # Each method, as "path Owner#name", whose lines only some locks the
+    # contract stands on hold: one that a part names, or one path of a
+    # marker that is a choice of paths, and no marker that every lock
+    # holds. A lock that takes one path may lack a method of another, as
+    # a newer version of the gem lacks a def that it no longer needs, so a
+    # premise on such a method holds where the gem's file has no def of it.
+    def self.sometimes(folder)
+      contract = folder.implementation
+      named = ->(texts) { texts.filter_map { _1.is_a?(String) && _1[/\A[^\s:]+(?:::[^\s:]+)*[#.][^\s:]+(?=: )/] } }
+      always = Set.new
+      some = Set.new
+      contract.premises.each_value do |files|
+        files.each do |path, markers|
+          markers.each do |marker|
+            paths = marker.is_a?(Array) && marker.first.is_a?(Array) ? marker.map { named.(_1) } : [named.(Array(marker))]
+            paths.reduce(:&).each { always << "#{path} #{_1}" }
+            paths.flatten.each { some << "#{path} #{_1}" }
+          end
+        end
+      end
+      contract.parts.each_value do |held|
+        held.each_value { |files| files.each { |path, markers| named.(markers.flatten).each { some << "#{path} #{_1}" } } }
+      end
+      some - always
     end
 
     # The shop's locked source of each file the contract stands on, by
@@ -384,8 +411,14 @@ module Contracts
       raise Refused, "#{folder.name} gives a type, and its member is read from the shop's locked gems: " \
                      "fill a cache with `ruby verification/dependencies/cache_shop.rb DIR` and run `#{COMMAND}`" unless cache
 
+      # A part whose lines the shop's lock does not hold has no member to
+      # read here: the pipeline leaves it out on this lock as well.
+      contract = folder.implementation
+      parts = contract.parts.values.select { |held| LockedFiles.evidence(lock, cache, files: held) }
       files = {}
-      stood(folder).each { |gem, path, markers| ((files[gem] ||= {})[path] ||= []).concat(markers) }
+      [contract.premises, *parts].each do |held|
+        held.each { |gem, paths| paths.each { |path, markers| ((files[gem] ||= {})[path] ||= []).concat(markers) } }
+      end
       locked = Inventory.packages(lock, cache).map { _1[:name] }
       absent = files.keys - locked
       unless absent.empty?

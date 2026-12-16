@@ -80,11 +80,13 @@ jobs:
     outputs:
       sha: ${{ steps.commit.outputs.sha }}
       run: ${{ steps.commit.outputs.run }}
+      ref: ${{ steps.commit.outputs.ref }}
     steps:
       - name: Resolve the ref to a commit
         id: commit
         env:
           REF: ${{ inputs.ref }}
+          BRANCH: ${{ github.ref != 'refs/heads/main' && github.ref_name || '' }}
           GH_TOKEN: ${{ github.token }}
         run: |
           sha=$GITHUB_SHA
@@ -96,6 +98,16 @@ jobs:
             echo "$REF is $sha"
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          # A run of main's head is a main run, whatever named it. Most
+          # runs are dispatched by a full commit, and GitHub fired no
+          # schedule here for a day, so keeping only runs with no ref as
+          # main rows left the index on a stale run.
+          ref=${REF:-$BRANCH}
+          if [[ -n $ref ]] && main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha 2> /dev/null) && [[ $sha == "$main" ]]; then
+            echo "$ref is main's head, so the run is a main run"
+            ref=
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
           # The folder of the run on the targets branch, named once, as the
           # run starts, since each target keeps its numbers in it on its own.
           echo "run=$(date -u +%Y-%m-%dT%H%MZ)-${sha::7}" >> "$GITHUB_OUTPUT"
@@ -160,7 +172,7 @@ jobs:
       sha: ${{ needs.resolve.outputs.sha }}
       run: ${{ needs.resolve.outputs.run }}
       # A run of main has no ref; any other is kept apart.
-      ref: ${{ inputs.ref || (github.ref != 'refs/heads/main' && github.ref_name || '') }}
+      ref: ${{ needs.resolve.outputs.ref }}
       modes: ${{ inputs.compare && '["shipped-off","shipped-on","bare-off","bare-on","templates"]' || '["shipped-off"]' }}
       results: kept
       compare: ${{ inputs.compare || false }}
@@ -201,7 +213,7 @@ jobs:
           ruby-version: "3.4"
       - name: Show the run against the targets branch
         env:
-          REF: ${{ inputs.ref || (github.ref != 'refs/heads/main' && github.ref_name || '') }}
+          REF: ${{ needs.resolve.outputs.ref }}
           RUN: ${{ needs.resolve.outputs.run }}
         run: |
           git fetch origin targets

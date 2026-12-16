@@ -12,7 +12,6 @@
 
 require "json"
 require "time"
-require_relative "../metrics/measure"
 require_relative "ledger"
 
 module Kpi
@@ -177,7 +176,11 @@ module Kpi
   # G: what the gem and verification/ stand on, read from the checkout of
   # sigfactory that the run measured. The premise counts are the ratchet's,
   # which premises.rb --check holds equal to the counts of the checkout.
+  #
+  # measure.rb loads the gem, which needs Steep, so it is required only
+  # here: keep_runs.rb reads a kept document with Ruby alone.
   def self.trust(root)
+    require_relative "../metrics/measure"
     verification = File.join(root, "verification")
     lean = Metrics.lean(verification)
     { "shipped_contracts" => JSON.parse(File.read(File.join(root, "lib/sigfactory/contracts.json"))).fetch("contracts").size,

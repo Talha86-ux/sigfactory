@@ -41,6 +41,8 @@ module Sigfactory
 
     @db: bool
 
+    @tasks: bool
+
     @scripts: bool
 
     @known: ^(String) -> bool
@@ -167,8 +169,9 @@ module Sigfactory
     # as the tests, as config/sigfactory.rb's check_scripts says. Whether it
     # changed what the checker reads.
     # @rbs on: bool
-    # : (bool) -> bool
-    def checking_scripts: (bool) -> bool
+    # @rbs tasks: bool
+    # : (bool, ?tasks: bool) -> bool
+    def checking_scripts: (bool, ?tasks: bool) -> bool
 
     # Reads the Steepfile with Steep's `implicitly_returns_nil!` in every
     # target, or as the app wrote it again. The rounds of types from bodies
@@ -301,8 +304,9 @@ module Sigfactory
     # folder and a Rake task or a script has no such extension. A path a
     # glob would read as a pattern is left out, since the Steepfile names
     # patterns.
-    # : () -> Array[String]
-    def scripts: () -> Array[String]
+    # @rbs pattern: String
+    # : (?String) -> Array[String]
+    def scripts: (?String) -> Array[String]
 
     # The target that checks test/ and spec/ where the test helpers' requires
     # mixed something in, and the signatures of what they mixed in, which

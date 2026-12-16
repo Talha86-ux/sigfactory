@@ -46,6 +46,7 @@ module Sigfactory
     :check_templates, #: bool
     :check_tests, #: bool
     :check_db, #: bool
+    :check_tasks, #: bool
     :check_scripts, #: bool
     :untyped_constants, #: Array[String]
     :anonymous_concerns, #: Array[Facts::AnonymousConcern]
@@ -56,7 +57,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 64 #: Integer
+    FORMAT = 65 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -848,6 +849,7 @@ end
         check_templates: check_templates,
         check_tests: check_tests,
         check_db: check_db,
+        check_tasks: check_tasks,
         check_scripts: check_scripts,
         untyped_constants: untyped_constants,
         anonymous_concerns: anonymous_concerns.map(&:to_h),
@@ -929,6 +931,7 @@ end
           check_templates: boolean("check_templates"),
           check_tests: boolean("check_tests"),
           check_db: boolean("check_db"),
+          check_tasks: boolean("check_tasks"),
           check_scripts: boolean("check_scripts"),
           untyped_constants: names("untyped_constants"),
           anonymous_concerns: each("anonymous_concerns") { AnonymousConcern.new(path: _1.fetch("path", String), line: _1.fetch("line", Integer), hosts: _1["hosts"].value.nil? ? nil : _1.names("hosts")) },

@@ -153,7 +153,7 @@ class SignaturesPropertyTest < Minitest::Test
       unloaded: [], outside: [], referenced: [], indexed: {}, views: [], controllers: [], templates: [], config_options: [], load_hooks: [], patches: [],
       bodies: nil, typed_methods: nil, expansions: nil,
       libraries: tc.draw(booleans) ? nil : Sigfactory::Facts::Libraries.new(asked: LIBRARIES, loaded: tc.draw(subsequences(LIBRARIES)), read: tc.draw(subsequences(LIBRARIES))),
-      answers: [], types_from_bodies: false, check_templates: false, check_tests: false, check_db: false, check_scripts: false, untyped_constants: [], constants: [], installations: {}, delegate_links: {}, anonymous_concerns: [], application_object: nil, test_libraries: nil, rake_files: nil
+      answers: [], types_from_bodies: false, check_templates: false, check_tests: false, check_db: false, check_tasks: false, check_scripts: false, untyped_constants: [], constants: [], installations: {}, delegate_links: {}, anonymous_concerns: [], application_object: nil, test_libraries: nil, rake_files: nil
     )
   end
 
@@ -424,7 +424,7 @@ class SignaturesPropertyTest < Minitest::Test
       ]
       facts = Sigfactory::Facts.new(read_from: "app", ruby: "4.0", rails: "8.1.4.1", inputs: Sigfactory::Inputs.new(digest: "0" * 64, patterns: ["db/schema.rb"], files: { "db/schema.rb" => "1" * 64 }),
                                  routes: [], route_extensions: [], route_helpers: [], namespaces: namespaces, models: [model], tableless: [], unloaded: [], outside: [],
-                                 referenced: [], indexed: {}, libraries: nil, bodies: nil, typed_methods: nil, expansions: nil, views: [], controllers: [], templates: [], config_options: [], load_hooks: [], patches: [], answers: [], types_from_bodies: false, check_templates: false, check_tests: false, check_db: false, check_scripts: false, untyped_constants: [], constants: [], installations: {}, delegate_links: {}, anonymous_concerns: [], application_object: nil, test_libraries: nil, rake_files: nil)
+                                 referenced: [], indexed: {}, libraries: nil, bodies: nil, typed_methods: nil, expansions: nil, views: [], controllers: [], templates: [], config_options: [], load_hooks: [], patches: [], answers: [], types_from_bodies: false, check_templates: false, check_tests: false, check_db: false, check_tasks: false, check_scripts: false, untyped_constants: [], constants: [], installations: {}, delegate_links: {}, anonymous_concerns: [], application_object: nil, test_libraries: nil, rake_files: nil)
       text = Sigfactory::Signatures.of(facts, Sigfactory::Declarations.new).fetch("order.rbs")
       decls = RBS::Parser.parse_signature(text)[2]
       record, unsaved = %w[_Record _Unsaved].map do |name|

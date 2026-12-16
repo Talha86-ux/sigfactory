@@ -178,8 +178,8 @@ class PlainProjectTest < Minitest::Test
   # The switches are read as they are written; anything else would take a
   # run of the file.
   def test_the_config_switches_are_read_not_run
-    assert_equal({ "types_from_bodies" => false, "check_templates" => false, "check_tests" => false, "check_db" => false, "check_scripts" => false }, Sigfactory::Plain.switches(nil))
-    assert_equal({ "types_from_bodies" => true, "check_templates" => false, "check_tests" => false, "check_db" => false, "check_scripts" => false },
+    assert_equal({ "types_from_bodies" => false, "check_templates" => false, "check_tests" => false, "check_db" => false, "check_tasks" => false, "check_scripts" => false }, Sigfactory::Plain.switches(nil))
+    assert_equal({ "types_from_bodies" => true, "check_templates" => false, "check_tests" => false, "check_db" => false, "check_tasks" => false, "check_scripts" => false },
                  Sigfactory::Plain.switches("Sigfactory.types_from_bodies = true\nSigfactory.attribute_type \"X\", reads: X, writes: [X]\n"))
     error = assert_raises(Sigfactory::Plain::Unreadable) { Sigfactory::Plain.switches("on = true\nSigfactory.types_from_bodies = on\n") }
     assert_equal "config/sigfactory.rb:2: types_from_bodies takes true or false as written, because sigfactory does not run a project's code", error.message

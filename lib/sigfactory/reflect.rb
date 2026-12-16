@@ -119,8 +119,10 @@ end
 def self.check_db = @check_db
 
 # @rbs!
+#   self.@check_tasks: bool
 #   self.@check_scripts: bool
 
+@check_tasks = false
 @check_scripts = false
 
 # Whether the checker reads the app's other Ruby too: config/ (the routes
@@ -142,6 +144,18 @@ end
 
 #: () -> bool
 def self.check_scripts = @check_scripts
+
+# A shop can check its tasks without reading boot scripts.
+# @rbs on: bool
+#: (bool) -> void
+def self.check_tasks=(on)
+  raise ArgumentError, "config/sigfactory.rb: check_tasks takes true or false, not #{on.inspect}" unless on == true || on == false
+
+  @check_tasks = on
+end
+
+#: () -> bool
+def self.check_tasks = @check_tasks
 
   # Turn on only for the boot where a tool wants to read the proof.
   # @rbs self.@trace_delegates: bool
@@ -363,7 +377,7 @@ def self.check_scripts = @check_scripts
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 64,
+        sigfactory: 65,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -400,6 +414,7 @@ def self.check_scripts = @check_scripts
         check_templates: Sigfactory.check_templates,
         check_tests: Sigfactory.check_tests,
         check_db: Sigfactory.check_db,
+        check_tasks: Sigfactory.check_tasks,
         check_scripts: Sigfactory.check_scripts,
         untyped_constants: untyped_constants,
         anonymous_concerns: anonymous_concerns(root, inputs),

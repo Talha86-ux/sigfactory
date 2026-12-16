@@ -7,6 +7,7 @@
 - With the integer cast checked, a model or relation accepts a string for one integer id in a lookup.
 
 - A test target made from the initial Steepfile now reads the test signatures that the app ignores. Other excluded paths stay out of both targets.
+- Set `Sigfactory.check_tasks = true` to check Ruby tasks under `lib/tasks` on their own. Refresh facts for format 65.
 
 - Set `Sigfactory.trace_delegates = true` to mark a public delegate to a collection proxy when the observed method and the checked generator agree. This is off by default. The facts format is now 64.
 

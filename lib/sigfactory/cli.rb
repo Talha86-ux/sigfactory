@@ -243,7 +243,7 @@ module Sigfactory
       project.reading(facts&.libraries&.loaded || [])
       tests = project.checking_tests(facts&.check_tests || false, apart: facts&.test_patches&.any? || false)
       db = project.checking_db(facts&.check_db || false)
-      scripts = project.checking_scripts(facts&.check_scripts || false)
+      scripts = project.checking_scripts(facts&.check_scripts || false, tasks: facts&.check_tasks || false)
       # The signatures declare RakeFiles::MAIN only where Reflect saw what
       # Rake extends main with.
       project.raking(!(facts&.rake_files&.extends || []).empty?)
@@ -1081,7 +1081,9 @@ module Sigfactory
                  *([[Init::STEEPFILE, Facts::Untyped.new(subject: "db/", reason: "#{reason}, so the checker does not read db/ although check_db is on",
                                                         fix: "add `check \"db\"` to the target that checks app/", library: nil)]] if facts.check_db),
                  *([[Init::STEEPFILE, Facts::Untyped.new(subject: "config/, Rake tasks, and scripts", reason: "#{reason}, so the checker does not read them although check_scripts is on",
-                                                        fix: "add `check \"config\"` and the other files to the target that checks app/", library: nil)]] if facts.check_scripts)]
+                                                        fix: "add `check \"config\"` and the other files to the target that checks app/", library: nil)]] if facts.check_scripts),
+                 *([[Init::STEEPFILE, Facts::Untyped.new(subject: "lib/tasks/", reason: "#{reason}, so the checker does not read the tasks although check_tasks is on",
+                                                        fix: "add the task files to the target that checks app/", library: nil)]] if facts.check_tasks && !facts.check_scripts)]
               else
                 []
               end #: Array[[String, Facts::Untyped]]

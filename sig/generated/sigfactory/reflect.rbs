@@ -82,6 +82,8 @@ module Sigfactory
   # : () -> bool
   def self.check_db: () -> bool
 
+  self.@check_tasks: bool
+
   self.@check_scripts: bool
 
   # Whether the checker reads the app's other Ruby too: config/ (the routes
@@ -99,6 +101,14 @@ module Sigfactory
 
   # : () -> bool
   def self.check_scripts: () -> bool
+
+  # A shop can check its tasks without reading boot scripts.
+  # @rbs on: bool
+  # : (bool) -> void
+  def self.check_tasks=: (bool) -> void
+
+  # : () -> bool
+  def self.check_tasks: () -> bool
 
   self.@trace_delegates: bool
 

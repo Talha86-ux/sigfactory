@@ -108,6 +108,8 @@ Where every database configuration names one adapter and the migration strategy 
 Elsewhere the statements are not declared, and each one is a check line.
 Off by default.
 
+`Sigfactory.check_tasks = true` adds only `lib/tasks/**/*.rake` to the target that checks the app. It is off by default.
+
 `Sigfactory.check_scripts = true` does the same for the other Ruby files of the app, in the same target.
 A Rake file is read as Rake runs it, on Ruby's main object with Rake's DSL, so `task` and `namespace` are calls on self there.
 These include `config/`, `lib/`, Rake tasks, the `Rakefile`, `config.ru`, and the scripts in `bin/` and `script/` that start with a Ruby shebang.

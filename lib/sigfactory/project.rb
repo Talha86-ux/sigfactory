@@ -67,6 +67,7 @@ module Sigfactory
     # @rbs @tests: bool
     # @rbs @apart: bool
     # @rbs @db: bool
+    # @rbs @tasks: bool
     # @rbs @scripts: bool
     # @rbs @known: ^(String) -> bool
     # @rbs @self_of: ^(String) -> String?
@@ -160,6 +161,7 @@ module Sigfactory
       @tests = false
       @apart = false
       @db = false
+      @tasks = false
       @scripts = false
       @tests_unread = nil
       @known = ->(_) { false } #: ^(String) -> bool
@@ -196,7 +198,7 @@ module Sigfactory
       shared = plain.targets.any? { _1.target_options.nil? } ? missing.call(plain.global_options) : [] #: Array[String]
       own = plain.targets.select(&:target_options).to_h { [_1.name.to_s, missing.call(_1.target_options)] }
       @steepfile = Steepfile.with_libraries(written, shared, own)
-      @steepfile = with_tests(@steepfile) if @tests || @db || @scripts
+      @steepfile = with_tests(@steepfile) if @tests || @db || @tasks || @scripts
       @steep = steep_of(@steepfile)
       @service = nil
       @loaded = false
@@ -245,11 +247,13 @@ module Sigfactory
     # as the tests, as config/sigfactory.rb's check_scripts says. Whether it
     # changed what the checker reads.
     # @rbs on: bool
-    #: (bool) -> bool
-    def checking_scripts(on)
-      return false if on == @scripts
+    # @rbs tasks: bool
+    #: (bool, ?tasks: bool) -> bool
+    def checking_scripts(on, tasks: false)
+      return false if on == @scripts && tasks == @tasks
 
       before = @steepfile
+      @tasks = tasks
       @scripts = on
       @tests_unread = nil
       reading(@libraries)
@@ -445,7 +449,14 @@ module Sigfactory
       wanted = [*(%w[test spec] if tests), *("db" if db)] #: Array[String]
       folders = wanted.select { |folder| File.directory?(File.join(@root, folder)) && checked.values.flatten.none? { _1.start_with?("#{folder}/") } }
       read = checked.values.flatten.to_set
-      files = scripts ? self.scripts.reject { read.include?(_1) } : [] #: Array[String]
+      files = if scripts
+                self.scripts
+              elsif @tasks
+                self.scripts("lib/tasks/**/*.rake")
+              else
+                []
+              end #: Array[String]
+      files = files.reject { read.include?(_1) }
       tests = folders & %w[test spec]
       return [Steepfile.with_checks(text, app.first, folders + files), nil] if tests.empty? || !@apart
 
@@ -475,9 +486,10 @@ module Sigfactory
     # folder and a Rake task or a script has no such extension. A path a
     # glob would read as a pattern is left out, since the Steepfile names
     # patterns.
-    #: () -> Array[String]
-    def scripts
-      Dir.glob("**/*", base: @root).sort.select do |path|
+    # @rbs pattern: String
+    #: (?String) -> Array[String]
+    def scripts(pattern = "**/*")
+      Dir.glob(pattern, base: @root).sort.select do |path|
         next false if NOT_SCRIPTS.include?(path.split("/").first) || TOOL_FILES.include?(path) || path.end_with?(".gemspec") || path.match?(/[*?\[\]{}\\]/)
 
         full = File.join(@root, path)

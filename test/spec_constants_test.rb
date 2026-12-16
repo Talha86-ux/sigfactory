@@ -30,6 +30,7 @@ class SpecConstantsTest < Minitest::Test
     ["SHOP_LABEL\n#{SOURCE}", "SHOP_LABEL = 1 if available\nSHOP_LABEL",
      "#{SOURCE}SHOP_LABEL = 2", "#{SOURCE}Object.const_set(key, 2)",
      "#{SOURCE}module Packing\n SHOP_LABEL\nend", "#{SOURCE}::SHOP_LABEL",
+     "Parcel = Data.define(:name)\nParcel.new(1)", "Box = ::Struct.new(:item)\nBox.new(1)",
      "SHOP_LABEL = SHOP_LABEL\nSHOP_LABEL", "#{SOURCE}BEGIN { SHOP_LABEL }"].each do |text|
       index = Sigfactory::SpecConstants.new
       index.read(FILE, text)

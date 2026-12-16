@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "outline"
 
 module Sigfactory
   # A root declaration in RBS is visible in every checked file. Give it
@@ -36,6 +37,9 @@ module Sigfactory
       writes = {} #: Hash[String, Integer]
       program.statements.body.each do |node|
         next unless node.is_a?(Prism::ConstantWriteNode)
+          # A record already has a class declaration. RBS rejects a
+          # second declaration of the same name as a value.
+          next if Outline.record_maker(node.value)
 
         writes[node.name.to_s] = node.location.end_offset
       end

@@ -55,6 +55,10 @@ module Sigfactory
 
     @known: ^(String) -> bool
 
+    @tests: bool
+
+    @libraries: Array[String]
+
     @steepfile: String
 
     # The diagnostics about a call's arguments. Any other diagnostic is about
@@ -113,6 +117,10 @@ module Sigfactory
     # that code calls or writes, so none of the file's answers are whole.
     attr_reader failed: Hash[String, String]
 
+    # Why the checker does not read test/ and spec/ although the app turns
+    # check_tests on, nil when it reads them or the switch is off.
+    attr_reader tests_unread: String?
+
     # @rbs root: String
     def initialize: (String root) -> void
 
@@ -126,6 +134,15 @@ module Sigfactory
     # @rbs libraries: Array[String]
     # : (Array[String]) -> void
     def reading: (Array[String]) -> void
+
+    # Reads the app's test/ and spec/ too, in the one target that checks
+    # app/, or as the Steepfile says again: config/sigfactory.rb turns
+    # check_tests on, so an app need not change its own Steepfile, which
+    # init writes once and never owns. Whether it changed what the checker
+    # reads.
+    # @rbs on: bool
+    # : (bool) -> bool
+    def checking_tests: (bool) -> bool
 
     # Reads the Steepfile with Steep's `implicitly_returns_nil!` in every
     # target, or as the app wrote it again. The rounds of types from bodies
@@ -199,6 +216,16 @@ module Sigfactory
     # @rbs path: String
     # : (String) -> String
     def source: (String) -> String
+
+    # The text with test/ and spec/ checked by the target that checks
+    # app/. A Steepfile with no such target, with two, or whose text does
+    # not show its block under its name gets none, with the reason: a
+    # guess could check the tests with the signatures of another target.
+    # A folder the app does not have, or one a target checks already, is
+    # left out.
+    # @rbs text: String
+    # : (String) -> String
+    def with_tests: (String) -> String
 
     # The project of the app at root, checked by scarp where its gem and
     # its binary are there, and by Steep anywhere else.

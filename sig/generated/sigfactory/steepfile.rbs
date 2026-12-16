@@ -32,6 +32,22 @@ module Sigfactory
     # : (String) -> String
     def self.with_implicit_nil: (String) -> String
 
+    # The text with a `check` call for the patterns given at the start of
+    # the block of the target named, so that target checks them too. It
+    # goes on the line the block opens on, so no line of the text moves.
+    # A target whose block the text does not show under its name gets
+    # none, and the text is as it was.
+    # @rbs text: String
+    # @rbs target: String
+    # @rbs patterns: Array[String]
+    # : (String, String, Array[String]) -> String
+    def self.with_checks: (String, String, Array[String]) -> String
+
+    # The names of the targets whose blocks the text shows under their names.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.shown: (String) -> Array[String]
+
     # @rbs names: Array[String]
     # : (Array[String]) -> String
     def self.call: (Array[String]) -> String

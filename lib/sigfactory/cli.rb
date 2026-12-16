@@ -131,10 +131,8 @@ module Sigfactory
                 read = @workspace.reflect(declared.claims, declared.names, @workspace.unknown_references(project.checked_files, declared), standard_libraries(project),
                                            checked: project.checked_files)
                 # The app is read again with the libraries it says it can
-                # call declared, as fresh_facts would.
-                added = project.added_libraries
-                project.reading(read.libraries&.loaded || [])
-                if project.added_libraries == added
+                # call declared and the tests it checks, as fresh_facts would.
+                if !read_as(project, read)
                   read
                 else
                   declared = declarations(project)
@@ -206,7 +204,7 @@ module Sigfactory
       project = Project.open(@workspace.root)
       return nil if project.missing_collection
 
-      project.reading(@workspace.facts&.libraries&.loaded || [])
+      read_as(project, @workspace.facts)
       [project, declarations(project)]
     end
 
@@ -219,15 +217,26 @@ module Sigfactory
     # @rbs project: Project
     #: (Project) -> [Declarations, Facts]
     def declared_facts(project)
-      project.reading(@workspace.facts&.libraries&.loaded || [])
+      read_as(project, @workspace.facts)
       declared = declarations(project)
       facts = fresh_facts(project, declared)
-      added = project.added_libraries
-      project.reading(facts.libraries&.loaded || [])
-      return [declared, facts] if project.added_libraries == added
+      return [declared, facts] unless read_as(project, facts)
 
       declared = declarations(project)
       [declared, fresh_facts(project, declared)]
+    end
+
+    # Reads the project as the facts say: with the standard libraries the
+    # app can call, and with its tests where check_tests is on. Whether that
+    # changed what the project reads, so facts read before it may not hold.
+    # @rbs project: Project
+    # @rbs facts: Facts?
+    #: (Project, Facts?) -> bool
+    def read_as(project, facts)
+      added = project.added_libraries
+      project.reading(facts&.libraries&.loaded || [])
+      tests = project.checking_tests(facts&.check_tests || false)
+      project.added_libraries != added || tests
     end
 
     # @rbs project: Project
@@ -384,7 +393,7 @@ module Sigfactory
       @err.puts "sigfactory: #{missing}; run bundle exec rbs collection install, then sigfactory baseline" if missing
 
       before = text_of(Workspace::FACTS)
-      project.reading(@workspace.facts&.libraries&.loaded || [])
+      read_as(project, @workspace.facts)
       declared = declarations(project)
       facts = fresh_facts(project, declared)
       # The config is an input of the facts, and so are the standard
@@ -397,7 +406,7 @@ module Sigfactory
       # plain Steep reads what sigfactory reads. One the app had stays as it
       # is: sigfactory reads the libraries the app can call all the same,
       # and sigfactory untyped names the ones a collection leaves out.
-      project.reading(facts.libraries&.loaded || [])
+      read_as(project, facts)
       libraries = missing.nil? ? (project.added_libraries | Signatures.standard_libraries(facts, declared)).sort : [] #: Array[String]
       if wrote_steepfile && !libraries.empty?
         File.write(File.join(root, Init::STEEPFILE), Init.steepfile(checked, libraries))
@@ -598,7 +607,7 @@ module Sigfactory
       if frozen
         # The committed facts name the standard libraries the signatures
         # were written with.
-        project.reading(@workspace.facts&.libraries&.loaded || [])
+        read_as(project, @workspace.facts)
         declared = declarations(project)
         facts = frozen_facts(declared.claims)
       else
@@ -972,13 +981,19 @@ module Sigfactory
         reason = template.unread or next
         [template.path, Facts::Untyped.new(subject: "template", reason: "#{reason}, so the checker does not read it", fix: nil, library: nil)]
       end #: Array[[String, Facts::Untyped]]
+      tests = if (reason = project.tests_unread)
+                [[Init::STEEPFILE, Facts::Untyped.new(subject: "test/ and spec/", reason: "#{reason}, so the checker does not read the tests although check_tests is on",
+                                                      fix: "add `check \"test\"` to the target that checks app/", library: nil)]]
+              else
+                []
+              end #: Array[[String, Facts::Untyped]]
       _, refusals = guarded_code(project, facts, declared, sources, [])
       guarding = refusals.map do |refusal|
         [refusal.callback.split("#").first.delete_prefix("::"),
          Facts::Untyped.new(subject: "callback #{refusal.callback.split("#").last} (#{refusal.path}:#{refusal.line})",
                             reason: "#{refusal.reason}, so the defs it runs before keep nil", fix: nil, library: nil)]
       end #: Array[[String, Facts::Untyped]]
-      entries = owned + unread + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files))
+      entries = owned + unread + tests + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files))
       sorted = entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.map(&:first)
       if json
         sorted.each { |owner, entry| @out.puts JSON.generate({ owner: owner, subject: entry.subject, reason: entry.reason, fix: entry.fix, library: entry.library }) }

@@ -1,0 +1,73 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# The check_tests switch of config/sigfactory.rb: the checker reads test/
+# and spec/ in the target that checks app/, from the Steepfile's text, and
+# the Steepfile on disk stays as the app wrote it.
+class CheckTestsTest < Minitest::Test
+  STEEPFILE = <<~RUBY
+    # frozen_string_literal: true
+
+    target :app do
+      signature "sig"
+      check "app"
+    end
+  RUBY
+
+  PROBE = <<~RUBY
+    # frozen_string_literal: true
+
+    require "test_helper"
+
+    class ProbeTest < ActiveSupport::TestCase
+      test "a misspelled column" do
+        Order.where(statsu: "pending")
+      end
+    end
+  RUBY
+
+  def test_the_switch_checks_the_tests_in_the_target_that_checks_app
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "Steepfile"), STEEPFILE)
+      File.write(File.join(dir, "test/models/probe_test.rb"), PROBE)
+
+      _, off, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_empty off.lines.grep(%r{\Atest/}), off
+
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
+      _, on, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal ["test/models/probe_test.rb:7:"], on.lines.grep(%r{\Atest/}).map { _1[/\A[^:]+:\d+:/] }, on
+      assert_includes on, "statsu"
+      assert_equal STEEPFILE, File.read(File.join(dir, "Steepfile"))
+      assert Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json"))).check_tests
+    end
+  end
+
+  # With two targets that check app/, the tests could be read with the
+  # signatures of either, so neither reads them, and untyped says why.
+  def test_no_target_reads_the_tests_when_two_check_app
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "Steepfile"), <<~RUBY)
+        target :models do
+          signature "sig"
+          check "app/models"
+        end
+
+        target :rest do
+          signature "sig"
+          check "app/mailers", "app/services"
+        end
+      RUBY
+      File.write(File.join(dir, "test/models/probe_test.rb"), PROBE)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
+
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_empty out.lines.grep(%r{\Atest/}), out
+      _, listed, = Shop.sigfactory(dir, "untyped")
+      assert_includes listed.lines, "Steepfile test/ and spec/: targets models and rest each check app/, so the checker does not read the tests although check_tests is on\n", listed
+    end
+  end
+end

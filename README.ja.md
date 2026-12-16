@@ -78,6 +78,12 @@ app/services/checkout.rb:17:37: [error] Order has no column staus. Did you mean 
 
 サンプルアプリは `test/fixture/shop` にあります。
 
+Steepfile を変えずにアプリのテストも検査するには、`config/sigfactory.rb` に `Sigfactory.check_tests = true` を書きます。
+すると型検査器は、`app/` を検査するターゲットで `test/` と `spec/` も読みます。
+これは Steepfile のテキストを読み替えるだけで、ファイルそのものは変えません。
+`app/` を検査するターゲットがない、2 つ以上ある、または Steepfile のテキストにそのターゲットのブロックが名前つきで見えないときは、どのターゲットもテストを読まず、`sigfactory untyped` が理由を表示します。
+sigfactory がまだ型をつけないヘルパーをテストが呼ぶので、既定ではオフです。
+
 ### Rails アプリのない gem
 
 `*.gemspec` がちょうど 1 つあり `bin/rails` がないフォルダでは、`init`、`rbs`、`check`、`untyped` がプロジェクトをテキストから読み、そのコードを一切実行しません。

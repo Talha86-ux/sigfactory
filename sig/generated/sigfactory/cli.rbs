@@ -69,6 +69,14 @@ module Sigfactory
     # : (Project) -> [Declarations, Facts]
     def declared_facts: (Project) -> [ Declarations, Facts ]
 
+    # Reads the project as the facts say: with the standard libraries the
+    # app can call, and with its tests where check_tests is on. Whether that
+    # changed what the project reads, so facts read before it may not hold.
+    # @rbs project: Project
+    # @rbs facts: Facts?
+    # : (Project, Facts?) -> bool
+    def read_as: (Project, Facts?) -> bool
+
     # @rbs project: Project
     # @rbs declared: Declarations
     # : (Project, Declarations) -> Facts

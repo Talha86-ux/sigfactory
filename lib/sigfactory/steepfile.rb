@@ -54,6 +54,30 @@ module Sigfactory
       bytes.force_encoding(text.encoding)
     end
 
+    # The text with a `check` call for the patterns given at the start of
+    # the block of the target named, so that target checks them too. It
+    # goes on the line the block opens on, so no line of the text moves.
+    # A target whose block the text does not show under its name gets
+    # none, and the text is as it was.
+    # @rbs text: String
+    # @rbs target: String
+    # @rbs patterns: Array[String]
+    #: (String, String, Array[String]) -> String
+    def self.with_checks(text, target, patterns)
+      return text if patterns.empty?
+
+      bytes = text.b
+      blocks(Prism.parse(text).value).select { |name, _| name == target }.sort_by(&:last).reverse_each do |_name, offset|
+        bytes.insert(offset, " check(#{patterns.map(&:inspect).join(", ")});".b)
+      end
+      bytes.force_encoding(text.encoding)
+    end
+
+    # The names of the targets whose blocks the text shows under their names.
+    # @rbs text: String
+    #: (String) -> Array[String]
+    def self.shown(text) = blocks(Prism.parse(text).value).map(&:first)
+
     # @rbs names: Array[String]
     #: (Array[String]) -> String
     def self.call(names) = "library(#{names.map(&:inspect).join(", ")})"

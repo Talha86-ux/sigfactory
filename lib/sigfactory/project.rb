@@ -62,6 +62,8 @@ module Sigfactory
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
     # @rbs @steepfile: String
+    # @rbs @libraries: Array[String]
+    # @rbs @tests: bool
     # @rbs @known: ^(String) -> bool
     # @rbs @self_of: ^(String) -> String?
     # @rbs @instance_of: ^(String) -> String?
@@ -134,6 +136,10 @@ module Sigfactory
     # that code calls or writes, so none of the file's answers are whole.
     attr_reader :failed #: Hash[String, String]
 
+    # Why the checker does not read test/ and spec/ although the app turns
+    # check_tests on, nil when it reads them or the switch is off.
+    attr_reader :tests_unread #: String?
+
     # @rbs root: String
     def initialize(root) #: void
       @root = File.expand_path(root)
@@ -144,6 +150,9 @@ module Sigfactory
       @steepfile = File.read(File.join(@root, "Steepfile"), encoding: "UTF-8")
       @steep = steep_of(@steepfile)
       @added_libraries = []
+      @libraries = []
+      @tests = false
+      @tests_unread = nil
       @known = ->(_) { false } #: ^(String) -> bool
       @self_of = ->(_) {} #: ^(String) -> String?
       @instance_of = ->(_) {} #: ^(String) -> String?
@@ -167,6 +176,7 @@ module Sigfactory
     # @rbs libraries: Array[String]
     #: (Array[String]) -> void
     def reading(libraries)
+      @libraries = libraries
       written = File.read(File.join(@root, "Steepfile"), encoding: "UTF-8")
       plain = steep_of(written)
       missing = lambda do |options|
@@ -176,12 +186,30 @@ module Sigfactory
       shared = plain.targets.any? { _1.target_options.nil? } ? missing.call(plain.global_options) : [] #: Array[String]
       own = plain.targets.select(&:target_options).to_h { [_1.name.to_s, missing.call(_1.target_options)] }
       @steepfile = Steepfile.with_libraries(written, shared, own)
+      @steepfile = with_tests(@steepfile) if @tests
       @steep = steep_of(@steepfile)
       @service = nil
       @loaded = false
       @checked.clear
       # A target the text does not show under its name got none.
       @added_libraries = (@steep.targets.flat_map { _1.options.libraries } - plain.targets.flat_map { _1.options.libraries }).uniq.sort
+    end
+
+    # Reads the app's test/ and spec/ too, in the one target that checks
+    # app/, or as the Steepfile says again: config/sigfactory.rb turns
+    # check_tests on, so an app need not change its own Steepfile, which
+    # init writes once and never owns. Whether it changed what the checker
+    # reads.
+    # @rbs on: bool
+    #: (bool) -> bool
+    def checking_tests(on)
+      return false if on == @tests
+
+      before = @steepfile
+      @tests = on
+      @tests_unread = nil
+      reading(@libraries)
+      @steepfile != before
     end
 
     # Reads the Steepfile with Steep's `implicitly_returns_nil!` in every
@@ -305,6 +333,33 @@ module Sigfactory
       held = @held_at[path]
       text = Implements.held(text, held) if held
       Implements.annotate(text, @known, @self_of, @instance_of, path)
+    end
+
+    # The text with test/ and spec/ checked by the target that checks
+    # app/. A Steepfile with no such target, with two, or whose text does
+    # not show its block under its name gets none, with the reason: a
+    # guess could check the tests with the signatures of another target.
+    # A folder the app does not have, or one a target checks already, is
+    # left out.
+    # @rbs text: String
+    #: (String) -> String
+    def with_tests(text)
+      steep = steep_of(text)
+      loader = Steep::Services::FileLoader.new(base_dir: Pathname(@root))
+      checked = steep.targets.to_h do |target|
+        [target.name.to_s, [*target.groups, target].flat_map { loader.each_path_in_patterns(_1.source_pattern).to_a }.select { target.possible_source_file?(_1) }.map(&:to_s)]
+      end
+      app = checked.select { |_, paths| paths.any? { _1.start_with?("app/") } }.keys
+      if app.size != 1
+        @tests_unread = app.empty? ? "no target of the Steepfile checks app/" : "targets #{app.join(" and ")} each check app/"
+        return text
+      end
+      unless Steepfile.shown(text).include?(app.first)
+        @tests_unread = "the Steepfile's text does not show the block of target #{app.first}, which checks app/"
+        return text
+      end
+      folders = %w[test spec].select { |folder| File.directory?(File.join(@root, folder)) && checked.values.flatten.none? { _1.start_with?("#{folder}/") } }
+      Steepfile.with_checks(text, app.first, folders)
     end
 
     # The project of the app at root, checked by scarp where its gem and

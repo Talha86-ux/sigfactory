@@ -527,6 +527,16 @@ module Sigfactory
         @found << Reference.new(path: node.name.to_s, nesting: @nesting.dup)
       end
 
+      # A call such as `ActiveRecord::Migration[8.0]` names the class it
+      # gives, which the booted app answers, as a superclass needs.
+      # @rbs node: Prism::CallNode
+      #: (Prism::CallNode) -> void
+      def visit_call_node(node)
+        path = Outline.indexed(node)
+        @found << Reference.new(path: path, nesting: @nesting.dup) if path
+        super
+      end
+
       # A path whose parent is not a constant, such as foo::Bar, names
       # nothing settled; its parent is still walked.
       # @rbs node: Prism::ConstantPathNode
@@ -571,6 +581,23 @@ module Sigfactory
 
         written(parent)&.then { "#{_1}::#{name}" }
       end
+    end
+
+    # A superclass written as a constant called with `[]` on one number,
+    # such as `ActiveRecord::Migration[8.0]`, as `Path[number]`; nil for
+    # anything else. Only the booted app can say which class the call
+    # gives, so Reflect makes the call (Reflect#resolve); a number is all
+    # it takes, since any other argument may run code of its own.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> String?
+    def self.indexed(node)
+      return nil unless node.is_a?(Prism::CallNode) && node.name == :[] && node.block.nil?
+
+      arguments = node.arguments&.arguments || []
+      number = arguments.first
+      return nil unless arguments.size == 1 && (number.is_a?(Prism::FloatNode) || number.is_a?(Prism::IntegerNode))
+
+      written(node.receiver)&.then { "#{_1}[#{number.slice}]" }
     end
 
     # "Struct" or "Data" as written when the node calls Struct.new or
@@ -1016,7 +1043,7 @@ module Sigfactory
         outer = frame&.nesting || []
         superclass = node.superclass if node.is_a?(Prism::ClassNode)
         if superclass && !record(superclass, builder, outer)
-          builder.superclass ||= Reference.new(path: constant_path(superclass) || superclass.slice, nesting: outer)
+          builder.superclass ||= Reference.new(path: constant_path(superclass) || Outline.indexed(superclass) || superclass.slice, nesting: outer)
         end
         statements(node.body, Frame.new(builder, false, [name, *outer]))
       end

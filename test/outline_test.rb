@@ -462,6 +462,27 @@ class OutlineTest < Minitest::Test
     assert_equal [], Sigfactory::Outline.references("class Shop\n  def broken(\nend\n")
   end
 
+  # Only the booted app can say which class `Migration[8.1]` gives, so the
+  # call is kept as written, with the number, for Reflect to make. Any
+  # other argument may run code of its own, and is no reference.
+  def test_a_constant_called_with_one_number_is_a_reference_and_a_superclass
+    text = <<~RUBY
+      module Shop
+        class AddNotes < ActiveRecord::Migration[ 8.1 ]
+        end
+        class Other < Base[version]
+        end
+        class Plain < Versions[8, 1]
+        end
+      end
+    RUBY
+    assert_equal ["ActiveRecord::Migration[8.1]", ["Shop"]], Sigfactory::Outline.references(text).map { [_1.path, _1.nesting] }.find { _1.first.end_with?("]") }
+    found = outline(text)
+    assert_equal "ActiveRecord::Migration[8.1]", found.fetch("Shop::AddNotes").superclass.path
+    assert_equal ["Base[version]", "Versions[8, 1]"], [found.fetch("Shop::Other").superclass.path, found.fetch("Shop::Plain").superclass.path]
+    assert_equal 1, Sigfactory::Outline.references(text).count { _1.path.end_with?("]") }
+  end
+
   def test_tags_are_the_names_called_on_the_tag_builder
     text = <<~RUBY
       module Badges

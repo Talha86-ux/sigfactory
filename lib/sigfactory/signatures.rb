@@ -507,7 +507,7 @@ module Sigfactory
       namespaces = facts.namespaces.to_h { [_1.name, _1] }
       outside = (facts.outside || []).select { _1.library && !declared.declared?(_1.namespace.name) }.to_h { [_1.namespace.name, _1] }
       outlines.group_by(&:name).each do |name, parts|
-        read = combine(parts.map { resolved(_1, known, routed) })
+        read = combine(parts.map { resolved(_1, known, routed, facts.indexed) })
         own = namespaces.fetch(name, nil)
         library = outside.fetch(name, nil)
         if own
@@ -600,12 +600,16 @@ module Sigfactory
     # A private constant is written as a constant: RBS has no private one,
     # and leaving it out refuses every use of it inside its own module,
     # while writing it lets only a use from outside pass.
+    # A superclass written as `Path[number]` (Outline.indexed) is the class
+    # the booted app gave for it (indexed), and none where it gave none.
     # @rbs outline: Outline::Namespace
     # @rbs known: ^(String) -> bool
     # @rbs routed: Array[String]
-    #: (Outline::Namespace, ^(String) -> bool, ?Array[String]) -> Facts::Namespace
-    def self.resolved(outline, known, routed = [])
+    # @rbs indexed: Hash[String, String]
+    #: (Outline::Namespace, ^(String) -> bool, ?Array[String], ?Hash[String, String]) -> Facts::Namespace
+    def self.resolved(outline, known, routed = [], indexed = {})
       superclass = outline.superclass&.then { resolve(_1, known) }
+      superclass = indexed.fetch(superclass.delete_prefix("::"), nil) if superclass&.end_with?("]")
       record = outline.record
       record = nil unless record && superclass == (record.kind == "data" ? "Data" : "Struct")
       Facts::Namespace.new(

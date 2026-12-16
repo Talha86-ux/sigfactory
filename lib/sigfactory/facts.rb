@@ -27,6 +27,7 @@ module Sigfactory
     :unloaded, #: Array[String]
     :outside, #: Array[Facts::Outside]?
     :referenced, #: Array[Facts::Reference]?
+    :indexed, #: Hash[String, String]
     :libraries, #: Facts::Libraries?
     :bodies, #: Array[Facts::Body]?
     :typed_methods, #: Array[Facts::TypedMethod]?
@@ -50,7 +51,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 50 #: Integer
+    FORMAT = 51 #: Integer
 
 
     # How the facts were read: by booting the app, or from the text alone.
@@ -731,6 +732,7 @@ module Sigfactory
         unloaded: unloaded,
         outside: outside&.map { { library: _1.library, namespace: Facts.namespace_value(_1.namespace), app_methods: _1.app_methods.map(&:to_json_value) } },
         referenced: referenced&.map(&:to_h),
+        indexed: indexed,
         libraries: libraries&.to_h,
         bodies: bodies&.map(&:to_h),
         typed_methods: typed_methods&.map { _1.to_json_value },
@@ -806,6 +808,7 @@ module Sigfactory
           unloaded: each("unloaded") { _1.as(String) },
           outside: self["outside"].value.nil? ? nil : each("outside") { Outside.new(library: _1.optional("library", String), namespace: _1["namespace"].namespace, app_methods: _1.each("app_methods") { |method| method.defined_method }) },
           referenced: self["referenced"].value.nil? ? nil : each("referenced") { Reference.new(path: _1.fetch("path", String), nesting: _1.each("nesting") { |name| name.as(String) }) },
+          indexed: fetch("indexed", Hash).to_h { |text, name| [text, Reader.new(name, "facts.indexed[#{text.inspect}]").as(String)] },
           libraries: self["libraries"].value.nil? ? nil : self["libraries"].then { |found| Libraries.new(asked: found.each("asked") { _1.as(String) }, loaded: found.each("loaded") { _1.as(String) }, read: found.each("read") { _1.as(String) }) },
           bodies: self["bodies"].value.nil? ? nil : each("bodies") { Body.new(gem: _1.fetch("gem", String), version: _1.optional("version", String), path: _1.fetch("path", String), key: _1.fetch("key", String),
                                                                            digest: _1.optional("digest", String), state: _1.one_of("state", BODY_STATES), detail: _1.optional("detail", String)) },

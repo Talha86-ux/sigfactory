@@ -345,6 +345,17 @@ module Sigfactory
     # : (Hash[String, Array[Hash[String, String]]]?) -> Array[String]
     def self.expanded_classes: (Hash[String, Array[Hash[String, String]]]?) -> Array[String]
 
+    # The class each `Path[number]` the checked code writes gives, as an
+    # ActiveRecord::Migration[8.0] superclass gives a class of
+    # Migration::Compatibility, by the path with its class or module
+    # resolved, as Signatures resolves it. A call that gives no named
+    # class, as ActiveRecord::Schema[8.1] gives a class of its own with no
+    # name, is left out, and the superclass stays unwritten.
+    # @rbs reader: Namespaces
+    # @rbs referenced: Array[Hash[String, untyped]]
+    # : (Namespaces, Array[Hash[String, untyped]]) -> Hash[String, String]
+    def self.indexed: (Namespaces, Array[Hash[String, untyped]]) -> Hash[String, String]
+
     # The name Signatures gives the singleton class of Rails.application
     # where the object answers methods of its own (Facts::APPLICATION_OBJECT).
     APPLICATION_OBJECT: String
@@ -1161,6 +1172,11 @@ module Sigfactory
       # A path that ends in a value, such as Options::DEFAULT, means the
       # module that holds the value, whose signature declares it. nil when
       # it means none, or something that is not a named class or module.
+      # A path that ends in `[number]`, as Outline.indexed writes a
+      # superclass such as `ActiveRecord::Migration[8.0]`, means the class
+      # the class it names gives for that number: the class statement makes
+      # the same call when its file loads, and only the booted app knows
+      # its answer (Active Record's is a class of Migration::Compatibility).
       # @rbs path: String
       # @rbs nesting: Array[String]
       # : (String, Array[String]) -> String?

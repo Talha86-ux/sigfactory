@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- A class whose superclass is a constant called with one number, as a migration's `ActiveRecord::Migration[8.1]`, now stands on the class the booted app gives for it, so its inherited methods, such as `create_table` and `say`, are found. The facts format is now 51.
 - `Sigfactory.check_db = true` in `config/sigfactory.rb` has the checker read `db/` too, the migrations and the schema files, in the target of the Steepfile that checks `app/`, as `check_tests` does for the tests. The Steepfile on disk stays as it is, and `sigfactory untyped` says why when no single target checks `app/`. Off by default: the schema statements a migration calls through `method_missing` are not declared yet, so each one is a check line. The facts format is now 50.
 - A call of `public_send`, `public_method`, `try`, or `try!` whose name is no literal no longer leaves the parameters of private methods and of `initialize` untyped. Those calls reach public methods alone, so the reason named the wrong call. They still leave a public method open, and `send`, `__send__`, and `method` still open every method they may reach.
 - A write of an instance variable in a helper module that only the views mix in, such as `@user = user` in a helper under `app/helpers`, no longer counts as a write on a controller's variable of the same name. Rails mixes the helpers into a view class of its own for each controller and mailer, so the write lands on the view. A helper that a controller includes itself still counts.

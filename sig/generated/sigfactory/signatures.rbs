@@ -406,11 +406,14 @@ module Sigfactory
     # A private constant is written as a constant: RBS has no private one,
     # and leaving it out refuses every use of it inside its own module,
     # while writing it lets only a use from outside pass.
+    # A superclass written as `Path[number]` (Outline.indexed) is the class
+    # the booted app gave for it (indexed), and none where it gave none.
     # @rbs outline: Outline::Namespace
     # @rbs known: ^(String) -> bool
     # @rbs routed: Array[String]
-    # : (Outline::Namespace, ^(String) -> bool, ?Array[String]) -> Facts::Namespace
-    def self.resolved: (Outline::Namespace, ^(String) -> bool, ?Array[String]) -> Facts::Namespace
+    # @rbs indexed: Hash[String, String]
+    # : (Outline::Namespace, ^(String) -> bool, ?Array[String], ?Hash[String, String]) -> Facts::Namespace
+    def self.resolved: (Outline::Namespace, ^(String) -> bool, ?Array[String], ?Hash[String, String]) -> Facts::Namespace
 
     # By each test of Action View the source defines, the helper module
     # Rails includes in it when the test is first made, which no text

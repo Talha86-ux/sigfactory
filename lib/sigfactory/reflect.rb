@@ -311,7 +311,7 @@ def self.check_db = @check_db
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 50,
+        sigfactory: 51,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -329,6 +329,7 @@ def self.check_db = @check_db
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
                                                                     typed + enclosing + expanded_classes(expansions) + [*object&.fetch(:superclass)]),
         referenced: referenced,
+        indexed: indexed(reader, referenced || []),
         libraries: libraries,
         bodies: nil,
         typed_methods: nil,
@@ -752,6 +753,26 @@ def self.check_db = @check_db
     #: (Hash[String, Array[Hash[String, String]]]?) -> Array[String]
     def self.expanded_classes(expansions)
       (expansions || {}).values.flatten.filter_map { _1["application"] }.uniq - [APPLICATION_OBJECT]
+    end
+
+    # The class each `Path[number]` the checked code writes gives, as an
+    # ActiveRecord::Migration[8.0] superclass gives a class of
+    # Migration::Compatibility, by the path with its class or module
+    # resolved, as Signatures resolves it. A call that gives no named
+    # class, as ActiveRecord::Schema[8.1] gives a class of its own with no
+    # name, is left out, and the superclass stays unwritten.
+    # @rbs reader: Namespaces
+    # @rbs referenced: Array[Hash[String, untyped]]
+    #: (Namespaces, Array[Hash[String, untyped]]) -> Hash[String, String]
+    def self.indexed(reader, referenced)
+      found = {} #: Hash[String, String]
+      referenced.each do |reference|
+        written = reference.fetch("path").match(/\A(?<path>.+)(?<index>\[[^\]]+\])\z/) or next
+        base = reader.resolve(written[:path], reference.fetch("nesting")) or next
+        given = reader.resolve(reference.fetch("path"), reference.fetch("nesting")) or next
+        found["#{base}#{written[:index]}"] = given
+      end
+      found
     end
 
     # The name Signatures gives the singleton class of Rails.application
@@ -2672,10 +2693,24 @@ def self.check_db = @check_db
       # A path that ends in a value, such as Options::DEFAULT, means the
       # module that holds the value, whose signature declares it. nil when
       # it means none, or something that is not a named class or module.
+      # A path that ends in `[number]`, as Outline.indexed writes a
+      # superclass such as `ActiveRecord::Migration[8.0]`, means the class
+      # the class it names gives for that number: the class statement makes
+      # the same call when its file loads, and only the booted app knows
+      # its answer (Active Record's is a class of Migration::Compatibility).
       # @rbs path: String
       # @rbs nesting: Array[String]
       #: (String, Array[String]) -> String?
       def resolve(path, nesting)
+        if (indexed = path.match(/\A(?<path>.+)\[(?<number>[0-9][0-9_]*(?:\.[0-9_]+)?)\]\z/))
+          base = resolve(indexed[:path], nesting) or return nil
+          klass = lookup(base)
+          number = indexed[:number]
+          return nil unless klass.is_a?(Class) && klass.respond_to?(:[])
+
+          given = klass.public_send(:[], number.include?(".") ? Float(number) : Integer(number)) #: untyped
+          return Class === given && (name = MODULE_NAME.bind_call(given)) ? name : nil
+        end
         head, *rest = path.delete_prefix("::").split("::")
         return nil unless head
 

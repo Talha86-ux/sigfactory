@@ -525,6 +525,7 @@
           "path": "lib/abstract_controller/helpers.rb",
           "key": "AbstractController::Helpers::ClassMethods#helper_method@0",
           "bodies": [
+            "106349123fa5c5254a9f7a08adf1d2532baa792c03935db2d985e0f352273ab5",
             "4f3a0d849cde78f2d80c7f547eccb2b88e7fe2e456d8928707403c6de28412e8"
           ]
         },

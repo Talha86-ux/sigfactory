@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A method that `helper_method` writes into a controller's `HelperMethods` module is now typed on the Rails 8.2 line too: its body there was read against what sigfactory takes from it.
+
 - A delegate whose target and called method are readers that change nothing, such as `delegate :email, to: :customer, allow_nil: true`, is now written `%a{pure}`, so the checker keeps a test of the delegate for the read right after it: `order.buyer_email.upcase if order.buyer_email` is no longer flagged as a call on nil. A delegate through a method the app defines is not pure, since that method can change anything.
 
 - A module that `config.include` names with `type:` and a literal symbol alone in `RSpec.configure`, such as `config.include SessionHelpers, type: :request`, is now included in each example group whose `describe` gives that type as a literal symbol, and in the groups inside it. A group whose type RSpec infers from its folder or from `RSpec.feature` does not get it yet, and where a checked file calls `define_derived_metadata`, no module chosen by type is read.

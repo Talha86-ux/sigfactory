@@ -18,4 +18,6 @@ interface ::Labelled::_Shared
   def order_ids=: (::Array[(::Order::Id | ::Integer | ::String)]) -> ::Array[(::Order::Id | ::Integer | ::String)]
   def orders=: (::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order]) -> (::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order])
   def restore_id!: () -> void
+  def save: (**untyped) ?{ (untyped) -> untyped } -> bool
+  def save!: (**untyped) ?{ (untyped) -> untyped } -> true
 end

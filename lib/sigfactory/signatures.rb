@@ -2165,6 +2165,14 @@ module Sigfactory
         return "the app has not answered for it" unless answer
         return "#{member.owner} does not define it itself" unless answer.state == "defined"
 
+        # The type of a member answered for a class made for each model is
+        # written in that class's own signature, where it stands in front
+        # of a def that a class ahead of the module holds, as a model's own
+        # `def save` is: the module's def is then not the one that answers.
+        if (ancestor = member.answered_by) && (ahead = answer.ahead.find { _1.kind == "class" })
+          return "#{ahead.name || "a class with no name"} answers the name ahead of #{ancestor}"
+        end
+
         # Ruby's own reader is made by a line it shares with every other,
         # as attr_internal's is: what it reads is the answer, not where.
         unless member.reads || (answer.gem == member.gem && answer.path == member.path)

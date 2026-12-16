@@ -115,6 +115,8 @@ class ::Coupon < ::ApplicationRecord
   def decrement!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> ::Coupon
   def increment: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> ::Coupon
   def increment!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> ::Coupon
+  def save: (**untyped) ?{ (untyped) -> untyped } -> bool
+  def save!: (**untyped) ?{ (untyped) -> untyped } -> true
   def toggle: (:id | :code | :percent | :expires_on | :type | ::String attribute) -> ::Coupon
   def toggle!: (:id | :code | :percent | :expires_on | :type | ::String attribute) -> bool
   def update: (?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order], ?issuing: untyped) -> bool

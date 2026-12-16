@@ -192,6 +192,8 @@ class ::Customer < ::ApplicationRecord
   def decrement!: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Customer
   def increment: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by) -> ::Customer
   def increment!: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Customer
+  def save: (**untyped) ?{ (untyped) -> untyped } -> bool
+  def save!: (**untyped) ?{ (untyped) -> untyped } -> true
   def toggle: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute) -> ::Customer
   def toggle!: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute) -> bool
   def update: (?id: (::Customer::Id | ::Integer | ::String), ?name: ::String, ?email: ::String?, ?preferences: untyped, ?settings: untyped, ?invite_token: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order], ?last_order: ::Order?, ?line_items: ::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem], ?comments: ::Comment::ActiveRecord_Associations_CollectionProxy | ::Array[::Comment], ?theme: untyped) -> bool

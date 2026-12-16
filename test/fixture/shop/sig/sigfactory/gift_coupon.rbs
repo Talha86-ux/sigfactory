@@ -112,6 +112,8 @@ class ::GiftCoupon < ::Coupon
   def decrement!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> ::GiftCoupon
   def increment: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> ::GiftCoupon
   def increment!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> ::GiftCoupon
+  def save: (**untyped) ?{ (untyped) -> untyped } -> bool
+  def save!: (**untyped) ?{ (untyped) -> untyped } -> true
   def toggle: (:id | :code | :percent | :expires_on | :type | ::String attribute) -> ::GiftCoupon
   def toggle!: (:id | :code | :percent | :expires_on | :type | ::String attribute) -> bool
   def update: (?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order]) -> bool

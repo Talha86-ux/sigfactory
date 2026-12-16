@@ -595,7 +595,11 @@ end
 
 # The members of typed that lose their type because a method their
 # `by` names is one another of the shipped members types and that one
-# has none in the app, each with the member it read through. typed
+# has none in the app, each with the member it read through. A member
+# of a class made for each value names the module's def it stands on,
+# as update stands on ActiveRecord::Suppressor#save, and so falls with
+# the member of the same class that def answers (`answered_by`), as
+# Customer#save: that class may answer the name with another def. typed
 # holds the members that have a type so far, and members every shipped
 # one; the caller drops the members given and asks again until none is
 # left, so a chain of members falls in as many rounds as it is long.
@@ -605,9 +609,11 @@ end
 def self.withdrawn(typed, members)
   kept = typed.to_set(&:method_name)
   shipped = members.to_h { [_1.method_name, _1] }
+  answering = members.filter_map { (ancestor = _1.answered_by) && [[_1.owner, "#{ancestor}##{_1.name}"], _1] }.to_h
   typed.filter_map do |member|
-    lost = member.by.find { _1 != member.method_name && shipped.key?(_1) && !kept.include?(_1) } or next
-    [member, shipped.fetch(lost)]
+    lost = member.by.filter_map { shipped[_1] || answering[[member.owner, _1]] }
+                    .find { _1.method_name != member.method_name && !kept.include?(_1.method_name) } or next
+    [member, lost]
   end
 end
 

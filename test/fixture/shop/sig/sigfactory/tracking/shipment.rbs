@@ -72,6 +72,8 @@ class ::Tracking::Shipment < ::Tracking::Record
   def decrement!: (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: untyped) -> ::Tracking::Shipment
   def increment: (:id | :number | :carrier | ::String attribute, ?untyped by) -> ::Tracking::Shipment
   def increment!: (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: untyped) -> ::Tracking::Shipment
+  def save: (**untyped) ?{ (untyped) -> untyped } -> bool
+  def save!: (**untyped) ?{ (untyped) -> untyped } -> true
   def toggle: (:id | :number | :carrier | ::String attribute) -> ::Tracking::Shipment
   def toggle!: (:id | :number | :carrier | ::String attribute) -> bool
   def update: (?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Array[::Tracking::Scan]) -> bool

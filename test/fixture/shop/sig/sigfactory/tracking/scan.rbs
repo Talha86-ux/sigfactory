@@ -97,6 +97,8 @@ class ::Tracking::Scan < ::Tracking::Record
   def decrement!: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Tracking::Scan
   def increment: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by) -> ::Tracking::Scan
   def increment!: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Tracking::Scan
+  def save: (**untyped) ?{ (untyped) -> untyped } -> bool
+  def save!: (**untyped) ?{ (untyped) -> untyped } -> true
   def toggle: (:id | :shipment_id | :place | :scanned_at | ::String attribute) -> ::Tracking::Scan
   def toggle!: (:id | :shipment_id | :place | :scanned_at | ::String attribute) -> bool
   def update: (?id: ::Integer, ?shipment_id: ::Integer, ?place: ::String, ?scanned_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?shipment: ::Tracking::Shipment?) -> bool

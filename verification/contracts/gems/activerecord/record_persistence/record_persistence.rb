@@ -7,7 +7,10 @@
 # model's writers or columns, and gives what the body gives: update the
 # save's status, update! true or a raise, assign_attributes nothing,
 # update_columns and update_column whether one row was written, the
-# counters and toggle the record itself, toggle! the save's status.
+# counters and toggle the record itself, toggle! the save's status. It
+# types save and save! as well, which update, update!, and toggle! give
+# the result of: where the app or a gem holds another save, save is
+# untyped, and the methods that give its result fall with it.
 # README.md beside this file says what it stands on.
 #
 # It gives the types to the gem alone, for a record of each model. The
@@ -22,7 +25,7 @@ require_relative "../../../contract"
 
 module Contracts
   class RecordPersistence < Contract
-    about "update, update!, assign_attributes, update_columns, update_column, increment, decrement, toggle, and their ! forms on a record: " \
+    about "save, update, update!, assign_attributes, update_columns, update_column, increment, decrement, toggle, and their ! forms on a record: " \
           "the arguments the registry builds from the model, and the result the body gives."
     after "record_finders"
 
@@ -46,6 +49,10 @@ module Contracts
         "ActiveRecord::Persistence#toggle!: toggle(attribute).update_attribute(attribute, self[attribute])",
         "ActiveRecord::Persistence#update_attribute: save(validate: false)"
       ],
+      "lib/active_record/suppressor.rb" => [
+        "ActiveRecord::Suppressor#save: Suppressor.registry[self.class.name] ? true : super",
+        "ActiveRecord::Suppressor#save!: Suppressor.registry[self.class.name] ? true : super"
+      ],
       "lib/active_record/validations.rb" => [
         "ActiveRecord::Validations#save: perform_validations(options) ? super : false",
         "ActiveRecord::Validations#save!: perform_validations(options) ? super : raise_validation_error"
@@ -66,17 +73,18 @@ module Contracts
       ]
     at_run_time "the model's validations and save callbacks",
       free: "a failed validation or a halted callback makes save false and save! raise, which the types say: update and toggle! give a bool, update! true"
+    at_run_time "the classes Suppressor.registry suppresses", free: "a suppressed class makes save and save! give true, which bool and true hold"
     at_run_time "the rows an update of columns finds", free: "update_columns gives whether it wrote one row, a bool either way"
     # It runs each method on a record of a table of its own in memory,
     # with a failed validation for update and update!, and on a row that
     # is gone for update_columns.
     observed_by "record_persistence_conformance"
-    assumes "a record answers these methods with Active Record's own defs, and its save and save! are Active Record's own: " \
-            "the gem withholds the type of a method the app holds another def of, not of a save the app redefines"
+    assumes "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, " \
+            "and the type of update, update!, and toggle! falls with save and save!"
 
-    SAVE = ["ActiveRecord::Transactions#save", "ActiveRecord::Validations#save", "ActiveRecord::Persistence#save",
+    SAVE = ["ActiveRecord::Suppressor#save", "ActiveRecord::Transactions#save", "ActiveRecord::Validations#save", "ActiveRecord::Persistence#save",
       "ActiveRecord::Callbacks#create_or_update", "ActiveRecord::Persistence#create_or_update"].freeze
-    SAVE_BANG = ["ActiveRecord::Transactions#save!", "ActiveRecord::Validations#save!", "ActiveRecord::Persistence#save!",
+    SAVE_BANG = ["ActiveRecord::Suppressor#save!", "ActiveRecord::Transactions#save!", "ActiveRecord::Validations#save!", "ActiveRecord::Persistence#save!",
       "ActiveRecord::Callbacks#create_or_update", "ActiveRecord::Persistence#create_or_update"].freeze
     ASSIGN = "ActiveModel::AttributeAssignment#assign_attributes"
     WRAP = "ActiveRecord::Transactions#with_transaction_returning_status"
@@ -106,6 +114,14 @@ module Contracts
     METHODS.each do |name, (answered_by, result, by)|
       gives "%{model}##{name}", "(?) -> #{result}", by:, expands: "models", answered_by:, registry: name
     end
+
+    # save and save! have no registry entry: they take the options of a
+    # save, untyped, and a block that Active Record yields the record to.
+    # update, update!, and toggle! stand on Suppressor's def of the same
+    # name, so where the app answers save with another def, they fall
+    # with it (Contracts.withdrawn).
+    gives "%{model}#save", "(**untyped) ?{ (untyped) -> untyped } -> bool", by: SAVE, expands: "models", answered_by: "ActiveRecord::Suppressor"
+    gives "%{model}#save!", "(**untyped) ?{ (untyped) -> untyped } -> true", by: SAVE_BANG, expands: "models", answered_by: "ActiveRecord::Suppressor"
 
     def self.write(page)
       page.observed

@@ -7,8 +7,11 @@
 # update_columns and update_column give true for the row they write, and
 # false where no row is left to write; increment, decrement, and toggle
 # give the record itself, increment! and decrement! give it too, with
-# touch and without; toggle! gives true. It also checks that a record
-# answers each with the def of the locked files. It runs in the bundle
+# touch and without; toggle! gives true; save gives true and false,
+# save! true or a raise, and true for a suppressed class. It also checks
+# that a record answers each with the def of the locked files, and that
+# save and save! run Suppressor, Transactions, Validations, and
+# Persistence, in that order. It runs in the bundle
 # that the conformances share, whose application gives Active Record.
 
 require_relative "../../../conformance"
@@ -29,6 +32,7 @@ Contracts::Conformance.run("record_persistence", database: :memory, plan: :requi
   root = Gem.loaded_specs.fetch("activerecord").full_gem_path
   persistence = File.join(root, "lib/active_record/persistence.rb")
   callbacks = File.join(root, "lib/active_record/callbacks.rb")
+  suppressor = File.join(root, "lib/active_record/suppressor.rb")
   assignment = File.join(Gem.loaded_specs.fetch("activemodel").full_gem_path, "lib/active_model/attribute_assignment.rb")
   answered = {
     update: [ActiveRecord::Persistence, persistence], update!: [ActiveRecord::Persistence, persistence],
@@ -36,12 +40,26 @@ Contracts::Conformance.run("record_persistence", database: :memory, plan: :requi
     update_columns: [ActiveRecord::Persistence, persistence], update_column: [ActiveRecord::Persistence, persistence],
     increment: [ActiveRecord::Persistence, persistence], decrement: [ActiveRecord::Persistence, persistence],
     toggle: [ActiveRecord::Persistence, persistence], toggle!: [ActiveRecord::Persistence, persistence],
-    increment!: [ActiveRecord::Callbacks, callbacks], decrement!: [ActiveRecord::Persistence, persistence]
+    increment!: [ActiveRecord::Callbacks, callbacks], decrement!: [ActiveRecord::Persistence, persistence],
+    save: [ActiveRecord::Suppressor, suppressor], save!: [ActiveRecord::Suppressor, suppressor]
   }
   answered.each do |name, (owner, file)|
     check.holds("a record answers #{name} with #{owner} of the locked file") do
       method = record.instance_method(name)
       method.owner == owner && method.source_location&.first == file
+    end
+  end
+
+  chain = [ActiveRecord::Suppressor, ActiveRecord::Transactions, ActiveRecord::Validations, ActiveRecord::Persistence]
+  %i[save save!].each do |name|
+    check.holds("#{name} runs Suppressor, Transactions, Validations, and Persistence") do
+      method = record.instance_method(name)
+      owners = []
+      while method
+        owners << method.owner
+        method = method.super_method
+      end
+      owners == chain
     end
   end
 
@@ -75,6 +93,18 @@ Contracts::Conformance.run("record_persistence", database: :memory, plan: :requi
     check.holds("toggle! gives true, and saves past a failing validation") do
       kept.update_column(:label, "")
       kept.toggle!(:open) == true && kept.reload.open == true
+    end
+    check.holds("save gives true where the record saves, and false where a validation fails") do
+      fresh = record.new(label: "fresh")
+      fresh.save == true && record.new(label: "").save == false
+    end
+    check.holds("save! gives true where the record saves, and raises where a validation fails") do
+      record.new(label: "bang").save! == true && (record.new(label: "").save! && false)
+    rescue ActiveRecord::RecordInvalid
+      true
+    end
+    check.holds("save and save! give true for a suppressed class") do
+      record.suppress { record.new(label: "").save == true && record.new(label: "").save! == true }
     end
     check.holds("update_columns and update_column give false where no row is left") do
       gone = record.create!(label: "gone")

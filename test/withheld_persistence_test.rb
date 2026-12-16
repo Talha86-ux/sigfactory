@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "tmpdir"
 require "sigfactory/contracts"
 
 # The methods of a record that write its attributes or its row are typed
@@ -44,6 +45,35 @@ class WithheldPersistenceTest < Minitest::Test
     assert_includes text(Shop.facts, contracts), "  def toggle: #{UNTYPED}"
     assert_equal ["sigfactory has a type for it, and the registry's toggle gives ::Order, and the bodies the contract read give bool, so it stays untyped"],
                  reasons(Shop.facts, contracts, "toggle")
+  end
+
+  # A model that answers save with a def of its own, which gives a Symbol,
+  # takes away the type of save, and with it the types of update and
+  # toggle!, which give what save gives. update!, which saves with save!,
+  # and toggle, which does not save, keep theirs.
+  def test_a_model_that_overrides_save_withholds_save_and_what_gives_its_result
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      model = File.join(dir, "app/models/order.rb")
+      text = File.read(model)
+      File.write(model, text.sub("class Order < ApplicationRecord\n", "class Order < ApplicationRecord\n  def save(**) = super && :saved\n\n"))
+      # The copy holds the committed facts, which the change of a model
+      # makes old: read the app again.
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      order = File.read(File.join(dir, "sig/sigfactory/order.rbs"))
+      %w[update toggle!].each { assert_includes order, "  def #{_1}: #{UNTYPED}" }
+      assert_match(/^  def update!: \(\?id: [^\n]*\) -> true\n/, order)
+      assert_match(/^  def toggle: \([^\n]*\) -> ::Order\n/, order)
+      assert_includes File.read(File.join(dir, "sig/sigfactory/customer.rbs")), "  def save: (**untyped) ?{ (untyped) -> untyped } -> bool\n"
+      _, out, = Shop.sigfactory(dir, "untyped")
+      lines = out.lines.grep(/\AOrder method (?:save|update|toggle!):/)
+      assert_match(/\AOrder method save: sigfactory has a type for it, and here /, lines.grep(/method save:/).first)
+      %w[update toggle!].each do |name|
+        assert_includes lines, "Order method #{name}: its type reads through `Order#save`, which stays untyped here, so it does not hold either\n"
+      end
+    end
   end
 
   # Without the contract, the registry writes the methods as before.

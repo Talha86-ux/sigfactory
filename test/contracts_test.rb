@@ -221,6 +221,13 @@ class ContractsTest < Minitest::Test
     assert_equal [[crease, fold]], C.withdrawn([crease, press], members)
     assert_equal [[press, crease]], C.withdrawn([press], members)
     assert_empty C.withdrawn([crease.with(by: ["Paper::Sheet#crease"])], members)
+    # A member of a class made for each value that stands on a module's
+    # def falls with the member of the same class that def answers.
+    piled = STACK.with(owner: "Clerk::Pile", name: "pile", by: ["Paper::Stacking#pile", "Paper::Stacking#stack"], expands: nil)
+    stack = STACK.with(owner: "Clerk::Pile", expands: nil)
+    other = STACK.with(owner: "Chief::Pile", expands: nil)
+    assert_empty C.withdrawn([piled, stack], [piled, stack, other])
+    assert_equal [[piled, stack]], C.withdrawn([piled, other], [piled, stack, other])
     # by reads back as it was written.
     assert_equal [FOLDS.with(typed: members)], C.read(C.dump([FOLDS.with(typed: members)]))
   end

@@ -81898,6 +81898,15 @@
     {
       "gem": "activemodel",
       "version": "8.1.4.1",
+      "path": "lib/active_model/attribute_assignment.rb",
+      "key": "ActiveModel::AttributeAssignment#assign_attributes@0",
+      "digest": "3fd789b33d66b845419f26df117b78198463dbc3fc80ec9ff713ef16062cd89a",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activemodel",
+      "version": "8.1.4.1",
       "path": "lib/active_model/attribute_set.rb",
       "key": "ActiveModel::AttributeSet#write_from_user@0",
       "digest": "99a27afe5b67ea8ec6918f8abea8368a3c38dab85e5e731e5aabd7147c7be1cd",
@@ -82024,6 +82033,24 @@
     {
       "gem": "activerecord",
       "version": "8.1.4.1",
+      "path": "lib/active_record/callbacks.rb",
+      "key": "ActiveRecord::Callbacks#create_or_update@0",
+      "digest": "6e5fbac837ab1fdd7c36d9a1130a250775095cf21c55fd0b63e86c5e8d027898",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/callbacks.rb",
+      "key": "ActiveRecord::Callbacks#increment!@0",
+      "digest": "6ec747481733305d80e526e5f1c82c222f5535712f5cc632e1a264e8c6ebd603",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
       "path": "lib/active_record/delegated_type.rb",
       "key": "ActiveRecord::DelegatedType#define_delegated_type_methods@0",
       "digest": "c496e89d1d351fe29819b7ea20852eabb83238cdf05775eeed1663740e7af4b7",
@@ -82072,6 +82099,132 @@
       "path": "lib/active_record/inheritance.rb",
       "key": "ActiveRecord::Inheritance::ClassMethods#polymorphic_class_for@0",
       "digest": "637fd29821ddd005ace493d66489e3336f0dbee6560b649982254aa5e68e6e44",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/persistence.rb",
+      "key": "ActiveRecord::Persistence#create_or_update@0",
+      "digest": "00462942451b271d55c77dd22fbc0585abacf2f45a46c7f3a2555f7385dcc184",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/persistence.rb",
+      "key": "ActiveRecord::Persistence#decrement!@0",
+      "digest": "741a9a0d56f44b0dae3deac48a55ae0dc9869cea5e5a44abf32e4936061cf6dd",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/persistence.rb",
+      "key": "ActiveRecord::Persistence#decrement@0",
+      "digest": "d714b808263f5708724bd4c34c41088ad8fb599c03db7723eeaa20c829d585a0",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/persistence.rb",
+      "key": "ActiveRecord::Persistence#increment!@0",
+      "digest": "3ba7e69d5332730989246fb9cc4714eb7451c5150c29cd6c55234b8eb0304080",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/persistence.rb",
+      "key": "ActiveRecord::Persistence#increment@0",
+      "digest": "4fe76c0efbf4fb3ce3c9c6b81270625201b90939e78edf87ae86686ae606aeef",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/persistence.rb",
+      "key": "ActiveRecord::Persistence#save!@0",
+      "digest": "33b2030ac759dac1c9510bf0a1435696003cbc2deb6bdaf460957afc6d9d4a0b",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/persistence.rb",
+      "key": "ActiveRecord::Persistence#save@0",
+      "digest": "cb16f8590662895bfca5bfd8c4abdf5a17398550c8ba9b17103a4d30c57176ad",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/persistence.rb",
+      "key": "ActiveRecord::Persistence#toggle!@0",
+      "digest": "2b7a1c8b86f0d6db5b601630fd2c7e489a9d363e973bd907a74e6f720fc045a7",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/persistence.rb",
+      "key": "ActiveRecord::Persistence#toggle@0",
+      "digest": "bad449049de2242278ba9db8a4b03f0c4cdd3553b31522a1c10e22edd5870268",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/persistence.rb",
+      "key": "ActiveRecord::Persistence#update!@0",
+      "digest": "d1a0d6333f9297eb2e41b9d8757757aae62bf66ccf45dad404879a5e1d3afa34",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/persistence.rb",
+      "key": "ActiveRecord::Persistence#update@0",
+      "digest": "cb6b8455ecd54e2f100a66e60265bbab9f2de2350a57083e8c88a2f90f49225e",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/persistence.rb",
+      "key": "ActiveRecord::Persistence#update_attribute@0",
+      "digest": "c316c96a8b7a86e94efa4015da31a64acb0a80b4dd3c1d146abda24d51cc21e3",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/persistence.rb",
+      "key": "ActiveRecord::Persistence#update_column@0",
+      "digest": "43e01fd610d00627f9afe459e36558b6530091b1597bd55fc76236352927fb45",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/persistence.rb",
+      "key": "ActiveRecord::Persistence#update_columns@0",
+      "digest": "8d32b9da8649dae5a62831847284ffda7d607e42ffc486ebdf0e84cfb07d4d34",
       "state": "active",
       "detail": null
     },
@@ -82222,6 +82375,24 @@
     {
       "gem": "activerecord",
       "version": "8.1.4.1",
+      "path": "lib/active_record/suppressor.rb",
+      "key": "ActiveRecord::Suppressor#save!@0",
+      "digest": "d67c3cba7ba36a3ab196bda26ce76c24fbc23fbd57fd5175f01ef7c126ed4852",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/suppressor.rb",
+      "key": "ActiveRecord::Suppressor#save@0",
+      "digest": "d66647e4887a03aee0f12b025df86d650dc45b41d681ba096b1e6eaed9d8bc5d",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
       "path": "lib/active_record/test_fixtures.rb",
       "key": "ActiveRecord::TestFixtures#access_fixture@0",
       "digest": "342e218697b661a901f3a401dd6bfe5288d6ddb5954a4bdb64601457ec3a0c40",
@@ -82261,6 +82432,51 @@
       "path": "lib/active_record/test_fixtures.rb",
       "key": "ActiveRecord::TestFixtures::ClassMethods#setup_fixture_accessors@0",
       "digest": "fba072b874c1214d06200c639611c8eb5c2aa5c2bd8d1c90935f4cea8855fa44",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/transactions.rb",
+      "key": "ActiveRecord::Transactions#save!@0",
+      "digest": "f3840869c933f65354cbbdcca77e9df7c21bb53f8ffa7c8e09dfea2fb73daf5c",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/transactions.rb",
+      "key": "ActiveRecord::Transactions#save@0",
+      "digest": "04ddc6372853042514824c6539be8f3ce6f857c08d86fbe0da1591a35e8b769a",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/transactions.rb",
+      "key": "ActiveRecord::Transactions#with_transaction_returning_status@0",
+      "digest": "f4482a3e1a42de97aa05d0f5dd1ebfd942da670630382825288fbc8cac75c81f",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/validations.rb",
+      "key": "ActiveRecord::Validations#save!@0",
+      "digest": "87e7f16ad4b30fd0f3ed5d114d95ee4c948861b2de8c60b7d433dd3f4e43fe52",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/validations.rb",
+      "key": "ActiveRecord::Validations#save@0",
+      "digest": "2b2130036ab378e6efb1315217804538732afc900a8a56e2a3cacb88e583ca61",
       "state": "active",
       "detail": null
     },
@@ -82932,6 +83148,2030 @@
     }
   ],
   "typed_methods": [
+    {
+      "owner": "Comment",
+      "name": "assign_attributes",
+      "state": "defined",
+      "gem": "activemodel",
+      "path": "lib/active_model/attribute_assignment.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "new_attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "Coupon",
+      "name": "assign_attributes",
+      "state": "defined",
+      "gem": "activemodel",
+      "path": "lib/active_model/attribute_assignment.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "new_attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "Customer",
+      "name": "assign_attributes",
+      "state": "defined",
+      "gem": "activemodel",
+      "path": "lib/active_model/attribute_assignment.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "new_attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "GiftCoupon",
+      "name": "assign_attributes",
+      "state": "defined",
+      "gem": "activemodel",
+      "path": "lib/active_model/attribute_assignment.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "new_attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "LineItem",
+      "name": "assign_attributes",
+      "state": "defined",
+      "gem": "activemodel",
+      "path": "lib/active_model/attribute_assignment.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "new_attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "Order",
+      "name": "assign_attributes",
+      "state": "defined",
+      "gem": "activemodel",
+      "path": "lib/active_model/attribute_assignment.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "new_attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Scan",
+      "name": "assign_attributes",
+      "state": "defined",
+      "gem": "activemodel",
+      "path": "lib/active_model/attribute_assignment.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "new_attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Shipment",
+      "name": "assign_attributes",
+      "state": "defined",
+      "gem": "activemodel",
+      "path": "lib/active_model/attribute_assignment.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "new_attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "Comment",
+      "name": "decrement",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ]
+      ]
+    },
+    {
+      "owner": "Coupon",
+      "name": "decrement",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ]
+      ]
+    },
+    {
+      "owner": "Customer",
+      "name": "decrement",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ]
+      ]
+    },
+    {
+      "owner": "GiftCoupon",
+      "name": "decrement",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ]
+      ]
+    },
+    {
+      "owner": "LineItem",
+      "name": "decrement",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ]
+      ]
+    },
+    {
+      "owner": "Order",
+      "name": "decrement",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Scan",
+      "name": "decrement",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Shipment",
+      "name": "decrement",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ]
+      ]
+    },
+    {
+      "owner": "Comment",
+      "name": "decrement!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "Coupon",
+      "name": "decrement!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "Customer",
+      "name": "decrement!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "GiftCoupon",
+      "name": "decrement!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "LineItem",
+      "name": "decrement!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "Order",
+      "name": "decrement!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Scan",
+      "name": "decrement!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Shipment",
+      "name": "decrement!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "Comment",
+      "name": "increment",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ]
+      ]
+    },
+    {
+      "owner": "Coupon",
+      "name": "increment",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ]
+      ]
+    },
+    {
+      "owner": "Customer",
+      "name": "increment",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ]
+      ]
+    },
+    {
+      "owner": "GiftCoupon",
+      "name": "increment",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ]
+      ]
+    },
+    {
+      "owner": "LineItem",
+      "name": "increment",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ]
+      ]
+    },
+    {
+      "owner": "Order",
+      "name": "increment",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Scan",
+      "name": "increment",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Shipment",
+      "name": "increment",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ]
+      ]
+    },
+    {
+      "owner": "Comment",
+      "name": "increment!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/callbacks.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "Coupon",
+      "name": "increment!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/callbacks.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "Customer",
+      "name": "increment!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/callbacks.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "GiftCoupon",
+      "name": "increment!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/callbacks.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "LineItem",
+      "name": "increment!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/callbacks.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "Order",
+      "name": "increment!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/callbacks.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Scan",
+      "name": "increment!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/callbacks.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Shipment",
+      "name": "increment!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/callbacks.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ],
+        [
+          "opt",
+          "by"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "Comment",
+      "name": "save",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/suppressor.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "keyrest",
+          "**"
+        ]
+      ]
+    },
+    {
+      "owner": "Coupon",
+      "name": "save",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/suppressor.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "keyrest",
+          "**"
+        ]
+      ]
+    },
+    {
+      "owner": "Customer",
+      "name": "save",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/suppressor.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "keyrest",
+          "**"
+        ]
+      ]
+    },
+    {
+      "owner": "GiftCoupon",
+      "name": "save",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/suppressor.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "keyrest",
+          "**"
+        ]
+      ]
+    },
+    {
+      "owner": "LineItem",
+      "name": "save",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/suppressor.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "keyrest",
+          "**"
+        ]
+      ]
+    },
+    {
+      "owner": "Order",
+      "name": "save",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/suppressor.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "keyrest",
+          "**"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Scan",
+      "name": "save",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/suppressor.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "keyrest",
+          "**"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Shipment",
+      "name": "save",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/suppressor.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "keyrest",
+          "**"
+        ]
+      ]
+    },
+    {
+      "owner": "Comment",
+      "name": "save!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/suppressor.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "keyrest",
+          "**"
+        ]
+      ]
+    },
+    {
+      "owner": "Coupon",
+      "name": "save!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/suppressor.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "keyrest",
+          "**"
+        ]
+      ]
+    },
+    {
+      "owner": "Customer",
+      "name": "save!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/suppressor.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "keyrest",
+          "**"
+        ]
+      ]
+    },
+    {
+      "owner": "GiftCoupon",
+      "name": "save!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/suppressor.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "keyrest",
+          "**"
+        ]
+      ]
+    },
+    {
+      "owner": "LineItem",
+      "name": "save!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/suppressor.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "keyrest",
+          "**"
+        ]
+      ]
+    },
+    {
+      "owner": "Order",
+      "name": "save!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/suppressor.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "keyrest",
+          "**"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Scan",
+      "name": "save!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/suppressor.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "keyrest",
+          "**"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Shipment",
+      "name": "save!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/suppressor.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "keyrest",
+          "**"
+        ]
+      ]
+    },
+    {
+      "owner": "Comment",
+      "name": "toggle",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ]
+      ]
+    },
+    {
+      "owner": "Coupon",
+      "name": "toggle",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ]
+      ]
+    },
+    {
+      "owner": "Customer",
+      "name": "toggle",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ]
+      ]
+    },
+    {
+      "owner": "GiftCoupon",
+      "name": "toggle",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ]
+      ]
+    },
+    {
+      "owner": "LineItem",
+      "name": "toggle",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ]
+      ]
+    },
+    {
+      "owner": "Order",
+      "name": "toggle",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Scan",
+      "name": "toggle",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Shipment",
+      "name": "toggle",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ]
+      ]
+    },
+    {
+      "owner": "Comment",
+      "name": "toggle!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ]
+      ]
+    },
+    {
+      "owner": "Coupon",
+      "name": "toggle!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ]
+      ]
+    },
+    {
+      "owner": "Customer",
+      "name": "toggle!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ]
+      ]
+    },
+    {
+      "owner": "GiftCoupon",
+      "name": "toggle!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ]
+      ]
+    },
+    {
+      "owner": "LineItem",
+      "name": "toggle!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ]
+      ]
+    },
+    {
+      "owner": "Order",
+      "name": "toggle!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Scan",
+      "name": "toggle!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Shipment",
+      "name": "toggle!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attribute"
+        ]
+      ]
+    },
+    {
+      "owner": "Comment",
+      "name": "update",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "Coupon",
+      "name": "update",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "Customer",
+      "name": "update",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "GiftCoupon",
+      "name": "update",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "LineItem",
+      "name": "update",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "Order",
+      "name": "update",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Scan",
+      "name": "update",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Shipment",
+      "name": "update",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "Comment",
+      "name": "update!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "Coupon",
+      "name": "update!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "Customer",
+      "name": "update!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "GiftCoupon",
+      "name": "update!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "LineItem",
+      "name": "update!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "Order",
+      "name": "update!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Scan",
+      "name": "update!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Shipment",
+      "name": "update!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "Comment",
+      "name": "update_column",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "name"
+        ],
+        [
+          "req",
+          "value"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "Coupon",
+      "name": "update_column",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "name"
+        ],
+        [
+          "req",
+          "value"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "Customer",
+      "name": "update_column",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "name"
+        ],
+        [
+          "req",
+          "value"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "GiftCoupon",
+      "name": "update_column",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "name"
+        ],
+        [
+          "req",
+          "value"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "LineItem",
+      "name": "update_column",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "name"
+        ],
+        [
+          "req",
+          "value"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "Order",
+      "name": "update_column",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "name"
+        ],
+        [
+          "req",
+          "value"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Scan",
+      "name": "update_column",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "name"
+        ],
+        [
+          "req",
+          "value"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Shipment",
+      "name": "update_column",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "name"
+        ],
+        [
+          "req",
+          "value"
+        ],
+        [
+          "key",
+          "touch"
+        ]
+      ]
+    },
+    {
+      "owner": "Comment",
+      "name": "update_columns",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "Coupon",
+      "name": "update_columns",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "Customer",
+      "name": "update_columns",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "GiftCoupon",
+      "name": "update_columns",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "LineItem",
+      "name": "update_columns",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "Order",
+      "name": "update_columns",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Scan",
+      "name": "update_columns",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Shipment",
+      "name": "update_columns",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "attributes"
+        ]
+      ]
+    },
     {
       "owner": "Comment::<<self",
       "name": "find_each",

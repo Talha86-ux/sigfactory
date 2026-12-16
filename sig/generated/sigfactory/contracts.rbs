@@ -532,7 +532,11 @@ module Sigfactory
 
     # The members of typed that lose their type because a method their
     # `by` names is one another of the shipped members types and that one
-    # has none in the app, each with the member it read through. typed
+    # has none in the app, each with the member it read through. A member
+    # of a class made for each value names the module's def it stands on,
+    # as update stands on ActiveRecord::Suppressor#save, and so falls with
+    # the member of the same class that def answers (`answered_by`), as
+    # Customer#save: that class may answer the name with another def. typed
     # holds the members that have a type so far, and members every shipped
     # one; the caller drops the members given and asks again until none is
     # left, so a chain of members falls in as many rounds as it is long.

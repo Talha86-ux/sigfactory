@@ -138,15 +138,17 @@ On stderr it prints the count, such as `36 reads taken as reads of a saved recor
 
 Read the list before code starts to call a model's methods on records that are not saved, or to see how much the check leans on this. To make one of the reads safe, check for `nil` there.
 
-## `sigfactory templates DIR`
+## `sigfactory templates DIR` and `sigfactory checked DIR`
 
-Writes the app's templates into `DIR` for a tool that renames methods, so it can tell which method a call in a template reaches. A path in `DIR` names a template by its path from the app's root.
+Write into `DIR` the texts the checker reads in place of the app's files, for a tool that renames methods, so it can tell which method a call reaches where the checker does not read the file as it is. A path in `DIR` names a file by its path from the app's root.
 
-- `templates.json`: `{"version": 1, "templates": [...], "forwards": {...}}`. Each template has `path` and `handler`, and `compiled`, the Ruby file its handler made of it (`<path>.rb`), or `reason` when the handler gave no Ruby without a render. `forwards` maps each method a view class declares in place of its owner's, as `helper_method` makes it, to the methods of the owners that answer it.
+- `templates.json`: `{"version": 1, "templates": [...], "forwards": {...}, "noted": [...]}`. Each template has `path` and `handler`, and `compiled`, the Ruby file its handler made of it (`<path>.rb`), or `reason` when the handler gave no Ruby without a render. `forwards` maps each method a view class declares in place of its owner's, as `helper_method` makes it, to the methods of the owners that answer it.
 - One Ruby file per compiled template. Line N is the template's line N. Line 1 opens the view class and the method before the template's own line 1, and one closing line follows the last line.
-- `calls.json`: `{"version": 1, "files": [...]}`, the calls the checker found in the compiled files, with the signatures `check` reads. Each call has its place, its kind, and for a typed call the declarations it reached. A file the Steepfile does not check has the status `unread`.
+- `noted` lists each Ruby file of the app that the checker reads with notes: `path`, the file; `text`, the noted text in `DIR` (`noted/<path>`); `original`, the SHA-256 of the file when sigfactory read it; and `digest`, the SHA-256 of the text. sigfactory adds the notes as comments at the ends of lines (`@type self`, `@implements`, `@type var`, `@type ivar`), so the text keeps every line and column of the file and the same code. A tool that runs the checker on the plain files reads none of the notes, so it cannot see the calls that only the notes resolve. Use a text only while the file still has the `original` digest.
+- `calls.json`: `{"version": 1, "files": [...]}`, the calls the checker found in the compiled files and the noted texts, with the signatures `check` reads. Each call has its place, its kind, and for a typed call the declarations it reached. A file the Steepfile does not check has the status `unread`.
 
-It reads the app again each time, as `check` does, and writes the folder whole. A rename tool runs it again after it writes a template, to compare the calls before and after. It refuses a folder that holds files it did not write, and the app's root. It works whether `check_templates` is on or off.
+They read the app again each time, as `check` does, and write the folder whole. A rename tool runs one again after it writes a file, to compare the calls before and after. They refuse a folder that holds files they did not write, and the app's root. `templates` writes the compiled templates whether `check_templates` is on or off; `checked` writes them only where it is on, as `check` reads them.
+
 
 ---
 

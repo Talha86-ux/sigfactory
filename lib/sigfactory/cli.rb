@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require "digest"
 require "fileutils"
 require "json"
 require "optparse"
@@ -28,6 +29,7 @@ module Sigfactory
              sigfactory untyped [--json] [--all]
              sigfactory assumed [--json] [PATH ...]
              sigfactory templates DIR
+             sigfactory checked DIR
     TEXT
 
     # @rbs @out: IO
@@ -65,7 +67,7 @@ module Sigfactory
         parser.on("--no-baseline") { options[:baseline] = false }
       end
       paths = parser.parse(args)
-      return usage unless paths.empty? || %w[check unchecked assumed].include?(command) || (command == "templates" && paths.size == 1)
+      return usage unless paths.empty? || %w[check unchecked assumed].include?(command) || (%w[templates checked].include?(command) && paths.size == 1)
 
       case command
       when "init" then init
@@ -76,7 +78,8 @@ module Sigfactory
       when "unchecked" then unchecked(paths, json: options.fetch(:json))
       when "untyped" then untyped(json: options.fetch(:json), all: options.fetch(:all))
       when "assumed" then assumed(paths, json: options.fetch(:json))
-      when "templates" then templates(paths.fetch(0))
+      when "templates" then templates(paths.fetch(0), compiled: true)
+      when "checked" then templates(paths.fetch(0), compiled: false)
       else usage
       end
     rescue OptionParser::ParseError => e
@@ -535,19 +538,29 @@ module Sigfactory
       0
     end
 
-    # Writes the app's templates as a rename tool reads them into the
-    # folder: templates.json lists each template with the compiled Ruby
-    # file the handler made of it, whose line N is the template's line N,
-    # or with the reason it has none, and forwards the methods a view
-    # declares in place of its owner's (helper_method), so a call that
-    # reaches one reaches those; calls.json is the checker's calls
-    # over those files, read with the signatures check reads. It reads the
-    # app again first, so after a rename writes a template it is the
-    # command the tool runs to compile them again. It writes the folder
-    # whole, and refuses a folder that holds something else.
+    # Writes the texts the checker reads in place of the app's files into
+    # the folder, as a rename tool reads them: templates.json lists each
+    # template with the compiled Ruby file the handler made of it, whose
+    # line N is the template's line N, or with the reason it has none, and
+    # forwards the methods a view declares in place of its owner's
+    # (helper_method), so a call that reaches one reaches those; it lists
+    # under `noted` each Ruby file of the app that the checker reads with
+    # notes (Implements and the notes of the check), with a digest of the
+    # file and of the text, which keeps every line and column of the file
+    # and adds only comments; calls.json is the checker's calls over those
+    # texts, read with the signatures check reads. A tool that runs the
+    # checker on the plain files reads none of the notes, so without the
+    # noted texts it cannot see the calls only they resolve.
+    # The templates command writes the compiled templates whatever
+    # config/sigfactory.rb says; the checked command writes them only where
+    # it turns them on, as check reads them. It reads the app again first,
+    # so after a rename writes a file it is the command the tool runs to
+    # write the texts again. It writes the folder whole, and refuses a
+    # folder that holds something else.
     # @rbs dir: String
-    #: (String) -> Integer
-    def templates(dir)
+    # @rbs compiled: bool
+    #: (String, compiled: bool) -> Integer
+    def templates(dir, compiled:)
       folder = File.expand_path(dir, @workspace.root)
       root = File.expand_path(@workspace.root)
       if root == folder || root.start_with?("#{folder}/")
@@ -561,11 +574,14 @@ module Sigfactory
 
       prepared = prepare(frozen: false) or return 1
       project, facts, _, _, declared, sources = prepared
-      reads = Templates.read(facts)
+      reads = compiled || facts.check_templates ? Templates.read(facts) : [] #: Array[Templates::Read]
       project.templating(reads)
       project.reread
-      files = project.call_files(reads.map(&:checked).sort)
-      entries = facts.templates.sort_by(&:path).map do |template|
+      noted = noted_texts(project)
+      files = project.call_files(reads.map(&:checked).sort + noted.keys)
+      files.each { |file| file["path"] = File.join(NOTED, file.fetch("path")) if noted.key?(file.fetch("path")) }
+      listed = compiled || facts.check_templates ? facts.templates : [] #: Array[Facts::Template]
+      entries = listed.sort_by(&:path).map do |template|
         entry = { "path" => template.path, "handler" => template.handler } #: Hash[String, String]
         template.code ? entry.merge("compiled" => "#{template.path}.rb") : entry.merge("reason" => template.unread || "the handler gave no Ruby")
       end
@@ -576,11 +592,37 @@ module Sigfactory
         FileUtils.mkdir_p(File.dirname(path))
         File.write(path, read.text)
       end
+      noted_entries = noted.map do |path, (original, text)|
+        written = File.join(folder, NOTED, path)
+        FileUtils.mkdir_p(File.dirname(written))
+        File.write(written, text)
+        { "path" => path, "text" => File.join(NOTED, path), "original" => Digest::SHA256.hexdigest(original), "digest" => Digest::SHA256.hexdigest(text) }
+      end
       forwards = Signatures::Writer.new(facts, declared, sources, @workspace.contracts).view_forwards
-      File.write(File.join(folder, COMPILED), "#{JSON.pretty_generate({ "version" => 1, "templates" => entries, "forwards" => forwards })}\n")
+      manifest = { "version" => 1, "templates" => entries, "forwards" => forwards, "noted" => noted_entries }
+      File.write(File.join(folder, COMPILED), "#{JSON.pretty_generate(manifest)}\n")
       File.write(File.join(folder, "calls.json"), "#{JSON.generate({ "version" => 1, "files" => files })}\n")
-      @out.puts "wrote #{reads.size} compiled templates and #{entries.size - reads.size} unread to #{dir}"
+      @out.puts "wrote #{reads.size} compiled templates, #{entries.size - reads.size} unread, and #{count(noted.size, "noted file")} to #{dir}"
       0
+    end
+
+    # The folder of the noted texts, in the folder the templates command
+    # writes.
+    NOTED = "noted" #: String
+
+    # Each checked Ruby file whose text the checker reads with notes, with
+    # the file as it is and that text.
+    # @rbs project: Project
+    #: (Project) -> Hash[String, [String, String]]
+    def noted_texts(project)
+      noted = {} #: Hash[String, [String, String]]
+      project.checked_files.select { _1.end_with?(".rb") }.each do |path|
+        original = File.read(File.join(@workspace.root, path), encoding: "UTF-8")
+        text = project.source(path)
+        noted[path] = [original, text] unless text == original
+      end
+      noted
+
     end
 
     # The list of a folder of compiled templates, which marks a folder the

@@ -198,19 +198,39 @@ module Sigfactory
     # : (Array[String], json: bool) -> Integer
     def assumed: (Array[String], json: bool) -> Integer
 
-    # Writes the app's templates as a rename tool reads them into the
-    # folder: templates.json lists each template with the compiled Ruby
-    # file the handler made of it, whose line N is the template's line N,
-    # or with the reason it has none, and forwards the methods a view
-    # declares in place of its owner's (helper_method), so a call that
-    # reaches one reaches those; calls.json is the checker's calls
-    # over those files, read with the signatures check reads. It reads the
-    # app again first, so after a rename writes a template it is the
-    # command the tool runs to compile them again. It writes the folder
-    # whole, and refuses a folder that holds something else.
+    # Writes the texts the checker reads in place of the app's files into
+    # the folder, as a rename tool reads them: templates.json lists each
+    # template with the compiled Ruby file the handler made of it, whose
+    # line N is the template's line N, or with the reason it has none, and
+    # forwards the methods a view declares in place of its owner's
+    # (helper_method), so a call that reaches one reaches those; it lists
+    # under `noted` each Ruby file of the app that the checker reads with
+    # notes (Implements and the notes of the check), with a digest of the
+    # file and of the text, which keeps every line and column of the file
+    # and adds only comments; calls.json is the checker's calls over those
+    # texts, read with the signatures check reads. A tool that runs the
+    # checker on the plain files reads none of the notes, so without the
+    # noted texts it cannot see the calls only they resolve.
+    # The templates command writes the compiled templates whatever
+    # config/sigfactory.rb says; the checked command writes them only where
+    # it turns them on, as check reads them. It reads the app again first,
+    # so after a rename writes a file it is the command the tool runs to
+    # write the texts again. It writes the folder whole, and refuses a
+    # folder that holds something else.
     # @rbs dir: String
-    # : (String) -> Integer
-    def templates: (String) -> Integer
+    # @rbs compiled: bool
+    # : (String, compiled: bool) -> Integer
+    def templates: (String, compiled: bool) -> Integer
+
+    # The folder of the noted texts, in the folder the templates command
+    # writes.
+    NOTED: String
+
+    # Each checked Ruby file whose text the checker reads with notes, with
+    # the file as it is and that text.
+    # @rbs project: Project
+    # : (Project) -> Hash[String, [String, String]]
+    def noted_texts: (Project) -> Hash[String, [ String, String ]]
 
     # The list of a folder of compiled templates, which marks a folder the
     # templates command wrote.

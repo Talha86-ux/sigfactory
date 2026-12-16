@@ -314,7 +314,7 @@ class TemplatesTest < Minitest::Test
       end
       status, out, err = Shop.sigfactory(dir, "templates", "tmp/compiled")
       assert_equal [0, ""], [status, err]
-      assert_equal "wrote 2 compiled templates and 1 unread to tmp/compiled\n", out
+      assert_equal "wrote 2 compiled templates, 1 unread, and 8 noted files to tmp/compiled\n", out
       folder = File.join(dir, "tmp/compiled")
 
       listed = JSON.parse(File.read(File.join(folder, "templates.json")))
@@ -323,14 +323,16 @@ class TemplatesTest < Minitest::Test
                      { "path" => "app/views/receipt_mailer/receipt.text.broken", "handler" => "broken",
                        "reason" => "its handler (broken) raised ArgumentError: this handler compiles nothing" },
                      { "path" => "app/views/receipt_mailer/receipt.text.ruby", "handler" => "ruby", "compiled" => "app/views/receipt_mailer/receipt.text.ruby.rb" }
-                   ] }, listed.except("forwards"))
+                   ] }, listed.except("forwards", "noted"))
       # helper_method makes the view class declare the mailer's method.
       assert_equal ["::ReceiptMailer#store_name"], listed.fetch("forwards").fetch("::Sigfactory::Views::ReceiptMailer#store_name")
       refute File.exist?(File.join(folder, "app/views/receipt_mailer/receipt.text.broken.rb"))
 
       calls = JSON.parse(File.read(File.join(folder, "calls.json")))
-      assert_equal %w[app/views/receipt_mailer/receipt.html.erb.rb app/views/receipt_mailer/receipt.text.ruby.rb], calls.fetch("files").map { _1.fetch("path") }
-      reached = calls.fetch("files").flat_map do |file|
+      compiled_files = calls.fetch("files").reject { _1.fetch("path").start_with?("noted/") }
+      assert_equal %w[app/views/receipt_mailer/receipt.html.erb.rb app/views/receipt_mailer/receipt.text.ruby.rb], compiled_files.map { _1.fetch("path") }
+      reached = compiled_files.flat_map do |file|
+
         compiled = File.read(File.join(folder, file.fetch("path"))).lines
         file.fetch("calls").select { %w[store_name order_mention].include?(_1.fetch("method_name")) }.map do |call|
           line = call.dig("start", "line")
@@ -359,7 +361,51 @@ class TemplatesTest < Minitest::Test
     end
   end
 
+  # The checker reads some Ruby files with notes that a tool running it
+  # on the plain files never sees. The checked command writes those texts,
+  # which keep every line and column and add only comments, with their
+  # calls, and the compiled templates only where the app turns them on.
+  def test_the_checked_command_writes_the_noted_texts_and_their_calls
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      status, out, err = Shop.sigfactory(dir, "checked", "tmp/checked")
+      assert_equal [0, ""], [status, err]
+      folder = File.join(dir, "tmp/checked")
+      listed = JSON.parse(File.read(File.join(folder, "templates.json")))
+      assert_empty listed.fetch("templates"), "the shop does not turn the templates on"
+      noted = listed.fetch("noted")
+      assert_equal "wrote 0 compiled templates, 0 unread, and #{noted.size} noted files to tmp/checked\n", out
+      assert_includes noted.map { _1.fetch("path") }, "app/models/coupon.rb"
+      noted.each do |entry|
+        original = File.read(File.join(dir, entry.fetch("path")))
+        text = File.read(File.join(folder, entry.fetch("text")))
+        assert_equal "noted/#{entry.fetch("path")}", entry.fetch("text")
+        assert_equal [Digest::SHA256.hexdigest(original), Digest::SHA256.hexdigest(text)], entry.values_at("original", "digest")
+        refute_equal original, text
+        # The same tree at the same lines and columns: only comments differ.
+        assert_equal Prism.parse(original).value.inspect, Prism.parse(text).value.inspect, entry.fetch("path")
+        assert_equal original.lines.size, text.lines.size, entry.fetch("path")
+        text.lines.zip(original.lines).each { |noted_line, line| assert noted_line.start_with?(line.chomp), entry.fetch("path") }
+      end
+      files = JSON.parse(File.read(File.join(folder, "calls.json"))).fetch("files")
+      assert_equal noted.map { _1.fetch("text") }.sort, files.map { _1.fetch("path") }.sort
+      assert_equal ["typed"], files.map { _1.fetch("status") }.uniq
+
+      RENAMED.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      assert_equal 0, Shop.sigfactory(dir, "checked", "tmp/checked").first
+      assert_empty JSON.parse(File.read(File.join(folder, "templates.json"))).fetch("templates"), "the templates are off"
+      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.check_templates = true\n", mode: "a")
+      assert_equal 0, Shop.sigfactory(dir, "checked", "tmp/checked").first
+
+      refute_empty JSON.parse(File.read(File.join(folder, "templates.json"))).fetch("templates")
+    end
+  end
+
   EAGER = {
+
     "app/views/receipt_mailer/receipt.html.erb" => <<~ERB,
       <p><%= amount(1) %> <%= total_line(2) %> <%= store_name %></p>
       <p><%= number_with_delimiter(1000) %> <%= link_to("Order", order_url(@order)) %></p>

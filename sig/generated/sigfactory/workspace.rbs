@@ -254,6 +254,19 @@ module Sigfactory
 
     TAG_PARAMETERS: Array[Facts::Parameter]
 
+    # The library method that writes the defs of helper_forwards.
+    HELPER_METHOD: String
+
+    # Each method that Rails' helper_method writes into a controller's or
+    # a mailer's HelperMethods module, with the method it calls: the
+    # module's def is `controller.send(:name, ...)`, so it returns what the
+    # controller's method of the name returns. That holds where a shipped
+    # contract that forwards helper_method stands; elsewhere each such
+    # method is in the second hash, with why it is not followed.
+    # @rbs facts: Facts
+    # : (Facts) -> [Hash[[String, String], [String, String]], Hash[[String, String], String]]
+    def helper_forwards: (Facts) -> [ Hash[[ String, String ], [ String, String ]], Hash[[ String, String ], String] ]
+
     # Whether the method is an element method the outlines add to the tag
     # builder (tag_builder), not one a file of the app defines: Rails
     # answers it, so it is no method of the app's to decide a result for.

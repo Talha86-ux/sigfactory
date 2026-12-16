@@ -222,11 +222,29 @@ module Sigfactory
     # leaves in place, by owner and name, to the instance variable it
     # returns, and variables are the round's decisions of those: such a
     # reader has no def for the checker to read, and returns its variable.
+    #
+    # forwards maps a method that calls another and returns its result,
+    # with no def the checker reads, to the method it calls: Rails'
+    # helper_method writes `controller.send(:name, ...)` into the
+    # controller's HelperMethods module. It gets the type decided for the
+    # method it calls, family included. unforwarded maps such a method to
+    # why it is not followed, as where the app holds a helper_method that
+    # nobody checked.
     # @rbs in_blocks: Array[String]
     # @rbs readers: Hash[[String, String], String]
     # @rbs variables: Array[Variable]
-    # : (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable]) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[ String, String ], String], ?variables: Array[Variable]) -> Array[Decision]
+    # @rbs forwards: Hash[[String, String], [String, String]]
+    # @rbs unforwarded: Hash[[String, String], String]
+    # : (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String]) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[ String, String ], String], ?variables: Array[Variable], ?forwards: Hash[[ String, String ], [ String, String ]], ?unforwarded: Hash[[ String, String ], String]) -> Array[Decision]
+
+    # A method that calls another and returns its result gets the type of
+    # the one it calls, or untyped for that one's reason.
+    # @rbs decision: Decision
+    # @rbs target: [String, String]
+    # @rbs called: Decision?
+    # : (Decision, [String, String], Decision?) -> Decision
+    def self.forwarded: (Decision, [ String, String ], Decision?) -> Decision
 
     # Ruby's own attribute reader returns its instance variable, so its
     # result is the type decided for the variable, or untyped for the

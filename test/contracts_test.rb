@@ -19,6 +19,16 @@ class ContractsTest < Minitest::Test
     Sigfactory::Facts::Body.new(gem: premise.gem, version: "1.0.0", path: premise.path, key: premise.key, digest: digest, state: state, detail: detail)
   end
 
+  def test_a_forwarding_method_is_followed_only_where_its_contract_stands
+    sends = C::Contract.new(name: "paper/sends", premises: [FOLD, CREASE], typed: [], guards: [], assumed: [], forwards: ["Paper::Sheet#fold"])
+    assert_nil C.unforwarded([FOLDS, sends], [body(FOLD), body(CREASE)], "Paper::Sheet#fold")
+    assert_equal "no contract sigfactory ships says what Paper::Sheet#crease defines", C.unforwarded([FOLDS, sends], [], "Paper::Sheet#crease")
+    assert_equal "sigfactory reads what Paper::Sheet#fold defines only while Paper::Sheet#crease of paper is the method it checked, " \
+                 "and here the app's paper 1.0.0 has a body of that method that sigfactory has not checked",
+                 C.unforwarded([sends], [body(FOLD), body(CREASE, digest: "zz")], "Paper::Sheet#fold")
+    assert_equal [sends], C.read(C.dump([sends]))
+  end
+
   def test_the_app_is_asked_about_each_method_once_by_its_file
     assert_equal [C::Asked.new(gem: "ink", path: "lib/ink.rb", keys: ["Ink.mix@0"]),
                   C::Asked.new(gem: "paper", path: "lib/paper/sheet.rb", keys: ["Paper::Sheet#crease@0", "Paper::Sheet#fold@0"])],
@@ -72,7 +82,7 @@ class ContractsTest < Minitest::Test
     good = JSON.parse(C.dump([FOLDS]))
     assert_match(/\Acontracts: not JSON/, refusal.("{"))
     assert_equal "contracts: expected object, got []", refusal.("[]")
-    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 9", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
+    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 10", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
     assert_equal %(contracts.digests: "tree-0", but this sigfactory writes tree-1), refusal.(JSON.generate(good.merge("digests" => "tree-0")))
     assert_equal "contracts.contracts[0].premises[1].bodies: expected string, got 3",
                  refusal.(JSON.generate(good.merge("contracts" => [good["contracts"][0].merge("premises" => [FOLD.to_h, CREASE.to_h.merge(bodies: [3])])])))

@@ -72,6 +72,7 @@ module Contracts
         contract.instance_variable_set(:@certified_with, [])
         contract.instance_variable_set(:@gives, [])
         contract.instance_variable_set(:@guards, [])
+        contract.instance_variable_set(:@forwards, [])
       end
 
       attr_reader :premises, :parts, :partial, :unloaded, :run_time_values, :observers, :assumptions, :derived, :questions, :certified_with
@@ -229,6 +230,24 @@ module Contracts
         raise ArgumentError, "guards #{method}: clears: and calls: name methods by their names" unless (clears + calls).all? { _1.is_a?(String) && _1.match?(/\A[a-z_]\w*[?!]?\z/) }
 
         @guards << { method:, reader:, test:, type:, shape:, keeps:, clears:, calls:, by:, values: Array(values), generator:, expands:, defined_by: }
+      end
+
+      # A method of a library that defines, for each name it is given, a
+      # def that passes every argument and the block to the same name of
+      # another object and returns what that returns, as Action Pack's
+      # `helper_method` does. The gem then types such a def of the app by
+      # the method it calls, where the app holds the reviewed bodies of
+      # `by:`, which names the method and every method that writes the def.
+      def forwards(method = nil, by: nil)
+        return @forwards if method.nil?
+
+        raise ArgumentError, "forwards #{method.inspect}: name the method as Owner#name" unless method.is_a?(String) && method.match?(INSTANCE_METHOD)
+        by = Array(by)
+        raise ArgumentError, "forwards #{method}: by: names the method and every method that writes the def, so it holds #{method}" unless by.include?(method)
+        wrong = by.reject { _1.is_a?(String) && _1.match?(PREMISE_METHOD) }
+        raise ArgumentError, "forwards #{method}: by: names each method as Owner#name or Owner.name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
+
+        @forwards << { method:, by: }
       end
 
       # A value that the reviewed methods read while they run, and how the

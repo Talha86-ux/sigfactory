@@ -91,6 +91,18 @@ module Contracts
           guarded.fetch(name) { raise Refused, "the committed file has no contract #{name}: run `#{COMMAND}`" }
         end
       end
+      # A method that forwards needs no file of the lock: what the app holds
+      # of it is its reviewed body, and nothing else is written from it.
+      contracts += Contracts.all(root).flat_map do |folder|
+        folder.implementation.forwards.map do |row|
+          method = row.fetch(:method)
+          raise Refused, "#{folder.folder}: a contract under shapes/ stands on no gem, so it forwards nothing" unless folder.gem
+
+          premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
+          Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: forwards #{method}", premises:, typed: [], guards: [], assumed: assumed(folder),
+                                              forwards: [method])
+        end
+      end
       Sigfactory::Contracts.dump(through(contracts, throughs))
     end
 

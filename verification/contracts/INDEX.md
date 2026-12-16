@@ -457,6 +457,18 @@ A controller's flash and session inside a request: flash is the request's FlashH
 - Takes for true: no middleware or application code replaces the session object with one of another class
 - Lean model: none
 
+### helper_methods
+
+A controller's helper method: helper_method writes into the controller's HelperMethods module a def of each name that calls the controller's method of the name with the same arguments and block, and returns what it returns.
+
+- Folder: [gems/actionpack/helper_methods](gems/actionpack/helper_methods/)
+- Reads the signatures after: `flash_and_session`
+- Stands on actionpack: 3 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: a controller's HelperMethods module is mixed only into the views of that controller and its subclasses
+- Takes for true: no file of the application defines a method of the same name on the HelperMethods module again
+- Lean model: none
+
 ### model_errors
 
 A model's errors: ActiveModel::Validations#errors gives the record's ActiveModel::Errors, never nil.

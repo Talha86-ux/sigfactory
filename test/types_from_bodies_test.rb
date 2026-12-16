@@ -165,9 +165,15 @@ class TypesFromBodiesTest < Minitest::Test
       assert_match(/-> ::String\z/, line_of(card, "heading"))
       assert_match(/-> nil\z/, line_of(card, "note"))
 
+      # helper_method writes a forward to the mailer's own method into its
+      # HelperMethods module.
+      helpers = File.read(File.join(dir, "sig/sigfactory/receipt_mailer/helper_methods.rbs"))
+      assert_match(/-> ::String\z/, line_of(helpers, "store_name"))
+
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal 0, status, err
       refute_match(/TagBuilder method section/, out)
+      refute_match(/HelperMethods method store_name/, out)
       # The app opens the gem's Tracking module, whose tracking_number the
       # gem defines: the skeleton declares it, and the rounds leave it be.
       refute_match(/Tracking method tracking_number/, out)

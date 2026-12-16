@@ -79487,6 +79487,33 @@
     {
       "gem": "actionpack",
       "version": "8.1.4.1",
+      "path": "lib/abstract_controller/helpers.rb",
+      "key": "AbstractController::Helpers::ClassMethods#_helpers_for_modification@0",
+      "digest": "b65b8bebd02f558d23dbe273567990357aec7c423a45a5b16f00f3b34b185cca",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/abstract_controller/helpers.rb",
+      "key": "AbstractController::Helpers::ClassMethods#define_helpers_module@0",
+      "digest": "c1baa478cfb12850ac41386de70d64b11e190d1dc0f506b019bdc5e4a03614ce",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/abstract_controller/helpers.rb",
+      "key": "AbstractController::Helpers::ClassMethods#helper_method@0",
+      "digest": "4f3a0d849cde78f2d80c7f547eccb2b88e7fe2e456d8928707403c6de28412e8",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
       "path": "lib/abstract_controller/rendering.rb",
       "key": "AbstractController::Rendering#render@0",
       "digest": "0786584f146cc20a0c953e32cc733d0cff39d3c64e41d27c547e66d615c3e3b3",

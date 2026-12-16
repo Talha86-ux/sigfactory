@@ -6,6 +6,8 @@
 
 - `Sigfactory.check_tests = true` in `config/sigfactory.rb` makes the checker read the app's `test/` and `spec/` in the Steepfile target that checks `app/`, so an app need not change its Steepfile to check its tests. The Steepfile on disk stays as it is. Where no target or several check `app/`, or the Steepfile's text does not show the target's block under its name, no target reads them, and `sigfactory untyped` says why. Off by default. The facts format is 44, so the first run of this version reads the app once.
 
+- When inferring types from bodies, a method that `helper_method` writes into a controller's or a mailer's `HelperMethods` module now gets the type decided for the controller's method of the name, which it calls and whose result it returns. It does so only where the app holds the bodies of `helper_method` and the methods that make the module that sigfactory checked; elsewhere the method stays untyped and says which body differs. It was always untyped with "the checker read no def of it".
+
 - A class that includes or extends `Rails.application.routes.url_helpers` now answers the app's named paths and URLs on the matching receiver, including when it uses `include` inside `class << self`. Read the app again for the new facts format.
 
 - A class or module that an autoloaded file defines at the top beside the one its name says, such as an error class above a controller, gets a skeleton, and a constant that the app's files set at the top to a value, in an autoloaded file or under `config/` such as an initializer, is declared untyped. The checker called each one unknown. The facts format is 42.

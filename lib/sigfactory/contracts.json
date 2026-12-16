@@ -1,5 +1,5 @@
 {
-  "sigfactory_contracts": 9,
+  "sigfactory_contracts": 10,
   "digests": "tree-1",
   "contracts": [
     {
@@ -37,7 +37,8 @@
       "guards": [],
       "assumed": [
         "a mailbox is made by Action Mailbox, by its router or its test helper, with an ActionMailbox::InboundEmail; a mailbox that the app makes with new holds whatever it was given; the app never writes @mail of an inbound email; and it never calls show of the conductor's controller or writes @inbound_email through a name built at run time, which sigfactory cannot see"
-      ]
+      ],
+      "forwards": []
     },
     {
       "name": "actionmailbox/mailbox_mail: ActionMailbox::Base#mail",
@@ -110,7 +111,8 @@
       "guards": [],
       "assumed": [
         "a mailbox is made by Action Mailbox, by its router or its test helper, with an ActionMailbox::InboundEmail; a mailbox that the app makes with new holds whatever it was given; the app never writes @mail of an inbound email; and it never calls show of the conductor's controller or writes @inbound_email through a name built at run time, which sigfactory cannot see"
-      ]
+      ],
+      "forwards": []
     },
     {
       "name": "actionpack/flash_and_session: ActionController::Base#flash",
@@ -172,7 +174,8 @@
         "the session is an ActionDispatch::Request::Session, which a session store or the disabled default gives, or the ActionController::TestSession of a controller test, which is a Rack::Session::Abstract::SessionHash",
         "a test that includes ActionDispatch::TestProcess holds the request it drives in @request, an ActionDispatch::Request, as ActionController::TestCase and ActionView::TestCase set it",
         "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
-      ]
+      ],
+      "forwards": []
     },
     {
       "name": "actionpack/flash_and_session: ActionController::Metal#session",
@@ -243,7 +246,8 @@
         "the session is an ActionDispatch::Request::Session, which a session store or the disabled default gives, or the ActionController::TestSession of a controller test, which is a Rack::Session::Abstract::SessionHash",
         "a test that includes ActionDispatch::TestProcess holds the request it drives in @request, an ActionDispatch::Request, as ActionController::TestCase and ActionView::TestCase set it",
         "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
-      ]
+      ],
+      "forwards": []
     },
     {
       "name": "actionpack/flash_and_session: ActionDispatch::TestProcess#flash",
@@ -292,7 +296,8 @@
         "the session is an ActionDispatch::Request::Session, which a session store or the disabled default gives, or the ActionController::TestSession of a controller test, which is a Rack::Session::Abstract::SessionHash",
         "a test that includes ActionDispatch::TestProcess holds the request it drives in @request, an ActionDispatch::Request, as ActionController::TestCase and ActionView::TestCase set it",
         "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
-      ]
+      ],
+      "forwards": []
     },
     {
       "name": "actionpack/flash_and_session: ActionDispatch::TestProcess#session",
@@ -350,7 +355,8 @@
         "the session is an ActionDispatch::Request::Session, which a session store or the disabled default gives, or the ActionController::TestSession of a controller test, which is a Rack::Session::Abstract::SessionHash",
         "a test that includes ActionDispatch::TestProcess holds the request it drives in @request, an ActionDispatch::Request, as ActionController::TestCase and ActionView::TestCase set it",
         "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
-      ]
+      ],
+      "forwards": []
     },
     {
       "name": "actionpack/flash_and_session: ActionView::Helpers::ControllerHelper#flash",
@@ -412,7 +418,8 @@
         "the session is an ActionDispatch::Request::Session, which a session store or the disabled default gives, or the ActionController::TestSession of a controller test, which is a Rack::Session::Abstract::SessionHash",
         "a test that includes ActionDispatch::TestProcess holds the request it drives in @request, an ActionDispatch::Request, as ActionController::TestCase and ActionView::TestCase set it",
         "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
-      ]
+      ],
+      "forwards": []
     },
     {
       "name": "actionpack/flash_and_session: ActionView::Helpers::ControllerHelper#session",
@@ -483,6 +490,44 @@
         "the session is an ActionDispatch::Request::Session, which a session store or the disabled default gives, or the ActionController::TestSession of a controller test, which is a Rack::Session::Abstract::SessionHash",
         "a test that includes ActionDispatch::TestProcess holds the request it drives in @request, an ActionDispatch::Request, as ActionController::TestCase and ActionView::TestCase set it",
         "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
+      ],
+      "forwards": []
+    },
+    {
+      "name": "actionpack/helper_methods: forwards AbstractController::Helpers::ClassMethods#helper_method",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/helpers.rb",
+          "key": "AbstractController::Helpers::ClassMethods#helper_method@0",
+          "bodies": [
+            "4f3a0d849cde78f2d80c7f547eccb2b88e7fe2e456d8928707403c6de28412e8"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/helpers.rb",
+          "key": "AbstractController::Helpers::ClassMethods#_helpers_for_modification@0",
+          "bodies": [
+            "b65b8bebd02f558d23dbe273567990357aec7c423a45a5b16f00f3b34b185cca"
+          ]
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/helpers.rb",
+          "key": "AbstractController::Helpers::ClassMethods#define_helpers_module@0",
+          "bodies": [
+            "c1baa478cfb12850ac41386de70d64b11e190d1dc0f506b019bdc5e4a03614ce"
+          ]
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "assumed": [
+        "a controller's HelperMethods module is mixed only into the views of that controller and its subclasses, so the view's controller is one of them; an app that mixes it into another class reaches another object"
+      ],
+      "forwards": [
+        "AbstractController::Helpers::ClassMethods#helper_method"
       ]
     },
     {
@@ -542,7 +587,8 @@
       "guards": [],
       "assumed": [
         "the controller runs inside a request that dispatch set, so request and response are there; in a class body, in initialize, or on a controller made with new they are nil; and the app never calls set_request!, request=, set_response!, response=, or dispatch through a name built at run time, which sigfactory cannot see"
-      ]
+      ],
+      "forwards": []
     },
     {
       "name": "actionpack/request_and_response: ActionController::Metal#response",
@@ -610,7 +656,8 @@
       "guards": [],
       "assumed": [
         "the controller runs inside a request that dispatch set, so request and response are there; in a class body, in initialize, or on a controller made with new they are nil; and the app never calls set_request!, request=, set_response!, response=, or dispatch through a name built at run time, which sigfactory cannot see"
-      ]
+      ],
+      "forwards": []
     },
     {
       "name": "actionpack/strong_parameters: ActionController::StrongParameters#params",
@@ -645,7 +692,8 @@
         }
       ],
       "guards": [],
-      "assumed": []
+      "assumed": [],
+      "forwards": []
     },
     {
       "name": "activemodel/model_errors: ActiveModel::Validations#errors",
@@ -700,7 +748,8 @@
       "guards": [],
       "assumed": [
         "only the library writes a record's @errors: errors builds an ActiveModel::Errors there, and initialize_dup and init_internals put nil there, which the next read replaces"
-      ]
+      ],
+      "forwards": []
     },
     {
       "name": "activerecord/delegated_types: %{model}#%{singular}",
@@ -756,7 +805,8 @@
       "guards": [],
       "assumed": [
         "a record's <role>_type and <role> are the column reader and the association reader that Active Record makes, and the model keeps store_full_class_name, so the column holds the full name of the class"
-      ]
+      ],
+      "forwards": []
     },
     {
       "name": "activerecord/delegated_types: %{model}#%{singular}?",
@@ -793,7 +843,8 @@
       "guards": [],
       "assumed": [
         "a record's <role>_type and <role> are the column reader and the association reader that Active Record makes, and the model keeps store_full_class_name, so the column holds the full name of the class"
-      ]
+      ],
+      "forwards": []
     },
     {
       "name": "devise/devise: Devise::Controllers::Helpers#%{scope}_signed_in?",
@@ -833,7 +884,8 @@
         "The registered helpers define each mapping and the controller and view hooks include them at boot.",
         "The user for a scope belongs to its mapped class or is absent. The test helpers clear that scope before replacing the session.",
         "The test proxy applies the queued login or logout to the next request."
-      ]
+      ],
+      "forwards": []
     },
     {
       "name": "devise/devise: guard Devise::Controllers::Helpers#authenticate_%{scope}!",
@@ -923,7 +975,8 @@
           "path": "lib/abstract_controller/rendering.rb",
           "key": "AbstractController::Rendering#render@0",
           "bodies": [
-            "0786584f146cc20a0c953e32cc733d0cff39d3c64e41d27c547e66d615c3e3b3"
+            "0786584f146cc20a0c953e32cc733d0cff39d3c64e41d27c547e66d615c3e3b3",
+            "a08c2dc5480f8d69c785eab3f21777edf1dadedb23117d909c1a74977c90cb2c"
           ]
         },
         {
@@ -992,7 +1045,8 @@
         "The registered helpers define each mapping and the controller and view hooks include them at boot.",
         "The user for a scope belongs to its mapped class or is absent. The test helpers clear that scope before replacing the session.",
         "The test proxy applies the queued login or logout to the next request."
-      ]
+      ],
+      "forwards": []
     },
     {
       "name": "railties/application_surface: Rails::<<self#application",
@@ -1035,7 +1089,8 @@
         "Boot and later code leave the literal configuration values used by the contract in place.",
         "The application keeps its configured route set with the helpers seen at boot.",
         "Each cached module still provides the helpers for the corresponding route set."
-      ]
+      ],
+      "forwards": []
     },
     {
       "name": "railties/application_surface: Rails::<<self#configuration",
@@ -1094,7 +1149,8 @@
         "Boot and later code leave the literal configuration values used by the contract in place.",
         "The application keeps its configured route set with the helpers seen at boot.",
         "Each cached module still provides the helpers for the corresponding route set."
-      ]
+      ],
+      "forwards": []
     },
     {
       "name": "railties/application_surface: Rails::Application#config",
@@ -1137,7 +1193,8 @@
         "Boot and later code leave the literal configuration values used by the contract in place.",
         "The application keeps its configured route set with the helpers seen at boot.",
         "Each cached module still provides the helpers for the corresponding route set."
-      ]
+      ],
+      "forwards": []
     }
   ]
 }

@@ -164,6 +164,13 @@ module Sigfactory
     # assumed holds what the type takes for granted and cannot show, each
     # as one sentence that `sigfactory assumed` prints for an app where a
     # member is written.
+    #
+    # forwards names the methods of the library, as `Owner#name`, that
+    # define for each name they are given a def that passes its arguments
+    # to the same name of another object and returns what that returns, as
+    # `helper_method` does: the contract stands where the app holds their
+    # reviewed bodies, and only there does the gem type such a def by the
+    # method it calls.
     class Contract < Data
       attr_reader name(): String
 
@@ -175,12 +182,25 @@ module Sigfactory
 
       attr_reader assumed(): Array[String]
 
-      def self.new: (String name, Array[Premise] premises, Array[Member] typed, Array[Guard] guards, Array[String] assumed) -> instance
-                  | (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String]) -> instance
+      attr_reader forwards(): Array[String]
 
-      def self.members: () -> [ :name, :premises, :typed, :guards, :assumed ]
+      def self.new: (String name, Array[Premise] premises, Array[Member] typed, Array[Guard] guards, Array[String] assumed, Array[String] forwards) -> instance
+                  | (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], forwards: Array[String]) -> instance
 
-      def members: () -> [ :name, :premises, :typed, :guards, :assumed ]
+      def self.members: () -> [ :name, :premises, :typed, :guards, :assumed, :forwards ]
+
+      def members: () -> [ :name, :premises, :typed, :guards, :assumed, :forwards ]
+    end
+
+    class Contract
+      # @rbs name: String
+      # @rbs premises: Array[Premise]
+      # @rbs typed: Array[Member]
+      # @rbs guards: Array[Guard]
+      # @rbs assumed: Array[String]
+      # @rbs forwards: Array[String]
+      # : (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String]) -> void
+      def initialize: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String]) -> void
     end
 
     # The methods of one file of a gem that the booted app is asked about.
@@ -219,6 +239,16 @@ module Sigfactory
       def self.members: () -> [ :premise, :state, :detail, :version ]
 
       def members: () -> [ :premise, :state, :detail, :version ]
+    end
+
+    class Broken
+      # What the app holds of the method, as the end of a sentence.
+      # : () -> String
+      def here: () -> String
+
+      # The method, as a person names it.
+      # : () -> String
+      def method_name: () -> String
     end
 
     # A contract in an app, with the premises that do not hold there.
@@ -300,6 +330,14 @@ module Sigfactory
     # @rbs bodies: Array[Facts::Body]?
     # : (Array[Contract], Array[Facts::Body]?) -> Array[Standing]
     def self.standing: (Array[Contract], Array[Facts::Body]?) -> Array[Standing]
+
+    # Why the app does not hold the defs that method (`Owner#name`) makes
+    # as the contracts that forward it say, nil when one of them stands.
+    # @rbs contracts: Array[Contract]
+    # @rbs bodies: Array[Facts::Body]?
+    # @rbs method: String
+    # : (Array[Contract], Array[Facts::Body]?, String) -> String?
+    def self.unforwarded: (Array[Contract], Array[Facts::Body]?, String) -> String?
 
     # Why a premise does not hold by the app's answer for its method, nil
     # when it holds.

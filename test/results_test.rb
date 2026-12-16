@@ -124,6 +124,30 @@ class ResultsTest < Minitest::Test
                  decide(%w[label weight stamp code].map { method_of(_1) }, [result("code", "::Integer")], readers: readers, variables: variables)
   end
 
+  def test_a_forward_gets_the_type_of_the_method_it_calls
+    helpers = "::Parcel::HelperMethods"
+    forwards = { [helpers, "label"] => [OWNER, "label"], [helpers, "weight"] => [OWNER, "weight"], [helpers, "made"] => [OWNER, "made"],
+                 [helpers, "code"] => [OWNER, "code"] }
+    methods = [method_of("label"), method_of("weight"), *%w[label weight made code].map { method_of(_1, owner: helpers) }]
+    results = [result("label", "::String"), result("weight", "bot"), result("code", "::Integer", owner: helpers)]
+    assert_equal [["label", "::String", nil],
+                  ["weight", nil, "its body never returns a value (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"],
+                  ["label", "::String", nil],
+                  ["weight", nil, "it returns what ::Parcel#weight returns, which stays untyped: its body never returns a value (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"],
+                  ["made", nil, "it returns what ::Parcel#made returns, for which sigfactory decides no type, so sigfactory leaves its result untyped"],
+                  ["code", "::Integer", nil]],
+                 decide(methods, results, forwards: forwards)
+  end
+
+  def test_a_forward_that_is_not_followed_stays_untyped_with_why
+    helpers = "::Parcel::HelperMethods"
+    why = "sigfactory reads what AbstractController::Helpers::ClassMethods#helper_method defines only while it is the method it checked"
+    methods = [method_of("label"), method_of("label", owner: helpers), method_of("code", owner: helpers)]
+    results = [result("label", "::String"), result("code", "::Integer", owner: helpers)]
+    assert_equal [["label", "::String", nil], ["label", nil, "#{why}, so sigfactory leaves its result untyped"], ["code", "::Integer", nil]],
+                 decide(methods, results, unforwarded: { [helpers, "label"] => why, [helpers, "code"] => why })
+  end
+
   def test_an_override_of_a_library_method_stays_untyped
     assert_equal [["to_s", nil, "it overrides Object#to_s, which a signature declares, so sigfactory leaves its result untyped"]],
                  decide([method_of("to_s", library: "Object")], [result("to_s", "::String")])

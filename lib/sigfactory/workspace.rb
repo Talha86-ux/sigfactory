@@ -518,6 +518,31 @@ module Sigfactory
       Facts::Parameter.new(kind: "keyrest", name: "options"), Facts::Parameter.new(kind: "block", name: "block")
     ].freeze #: Array[Facts::Parameter]
 
+    # The library method that writes the defs of helper_forwards.
+    HELPER_METHOD = "AbstractController::Helpers::ClassMethods#helper_method" #: String
+
+    # Each method that Rails' helper_method writes into a controller's or
+    # a mailer's HelperMethods module, with the method it calls: the
+    # module's def is `controller.send(:name, ...)`, so it returns what the
+    # controller's method of the name returns. That holds where a shipped
+    # contract that forwards helper_method stands; elsewhere each such
+    # method is in the second hash, with why it is not followed.
+    # @rbs facts: Facts
+    #: (Facts) -> [Hash[[String, String], [String, String]], Hash[[String, String], String]]
+    def helper_forwards(facts)
+      found = {} #: Hash[[String, String], [String, String]]
+      facts.views.each do |view|
+        owner = view.owner.delete_prefix("::")
+        helpers = facts.namespace("#{owner}::HelperMethods") or next
+        names = helpers.defined_methods.reject { _1.singleton || helpers.gem_method?(_1) }.map(&:name).to_set
+        view.helper_methods.each do |method|
+          found[["::#{owner}::HelperMethods", method.name]] = ["::#{owner}", method.name] if names.include?(method.name)
+        end
+      end
+      why = Contracts.unforwarded(@contracts, facts.bodies, HELPER_METHOD) or return [found, {}]
+      [{}, found.transform_values { why }]
+    end
+
     # Whether the method is an element method the outlines add to the tag
     # builder (tag_builder), not one a file of the app defines: Rails
     # answers it, so it is no method of the app's to decide a result for.
@@ -641,6 +666,7 @@ module Sigfactory
         text = File.read(File.join(@root, path), encoding: "UTF-8")
         Outline.attribute_writers(text, hooks: HOOKS)
       end
+      forwards, unforwarded = helper_forwards(facts)
       readers = checked.flat_map { |path| Outline.attribute_readers(File.read(File.join(@root, path), encoding: "UTF-8"), hooks: HOOKS) }
                        .to_h { |owner, name, variable| [[owner, name], variable] } #: Hash[[String, String], String]
       in_blocks = checked.flat_map { |path| Outline.block_defs(File.read(File.join(@root, path), encoding: "UTF-8"), once: RUNS_ONCE).map { "#{path}:#{_1}" } }
@@ -665,7 +691,7 @@ module Sigfactory
         known = written.select { |owner, name| !owner.empty? && writer.declares_variable?(owner.delete_prefix("::"), name) }
         variables = Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related, attributes: attributes, itself: itself, before: decisions.variables, unchecked: unchecked)
         found = Results::Decisions.new(
-          methods: Results.decide(methods, results, in_blocks: in_blocks, readers: readers, variables: variables),
+          methods: Results.decide(methods, results, in_blocks: in_blocks, readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded),
           variables: variables,
           parameters: Parameters.decide(takers, reached, names, unchecked: unchecked)
         )

@@ -22,7 +22,7 @@ module Sigfactory
   module Contracts
     # The layout of the shipped file. A change an older sigfactory cannot
     # read raises it.
-    FORMAT = 9 #: Integer
+    FORMAT = 10 #: Integer
 
     FILE = File.expand_path("contracts.json", File.dirname(__FILE__)) #: String
 
@@ -160,13 +160,32 @@ end
     # assumed holds what the type takes for granted and cannot show, each
     # as one sentence that `sigfactory assumed` prints for an app where a
     # member is written.
+    #
+    # forwards names the methods of the library, as `Owner#name`, that
+    # define for each name they are given a def that passes its arguments
+    # to the same name of another object and returns what that returns, as
+    # `helper_method` does: the contract stands where the app holds their
+    # reviewed bodies, and only there does the gem type such a def by the
+    # method it calls.
     Contract = Data.define(
       :name, #: String
       :premises, #: Array[Premise]
       :typed, #: Array[Member]
       :guards, #: Array[Guard]
-      :assumed #: Array[String]
+      :assumed, #: Array[String]
+      :forwards #: Array[String]
     )
+
+    class Contract
+      # @rbs name: String
+      # @rbs premises: Array[Premise]
+      # @rbs typed: Array[Member]
+      # @rbs guards: Array[Guard]
+      # @rbs assumed: Array[String]
+      # @rbs forwards: Array[String]
+      #: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String]) -> void
+      def initialize(name:, premises:, typed:, guards:, assumed:, forwards: []) = super
+    end
 
     # The methods of one file of a gem that the booted app is asked about.
     Asked = Data.define(
@@ -186,6 +205,23 @@ end
       :detail, #: String?
       :version #: String?
     )
+
+    class Broken
+      # What the app holds of the method, as the end of a sentence.
+      #: () -> String
+      def here
+        case state
+        when "changed" then "the app's #{[premise.gem, version].compact.join(" ")} has a body of that method that sigfactory has not checked"
+        when "unanswered" then "the app has not answered for that method"
+        when "unread" then "sigfactory cannot read that method in the app's #{premise.gem} (#{detail})"
+        else detail || state
+        end
+      end
+
+      # The method, as a person names it.
+      #: () -> String
+      def method_name = premise.key.sub(/@\d+\z/, "")
+    end
 
     # A contract in an app, with the premises that do not hold there.
     Standing = Data.define(
@@ -319,6 +355,21 @@ end
       end
     end
 
+    # Why the app does not hold the defs that method (`Owner#name`) makes
+    # as the contracts that forward it say, nil when one of them stands.
+    # @rbs contracts: Array[Contract]
+    # @rbs bodies: Array[Facts::Body]?
+    # @rbs method: String
+    #: (Array[Contract], Array[Facts::Body]?, String) -> String?
+    def self.unforwarded(contracts, bodies, method)
+      stood = standing(contracts.select { _1.forwards.include?(method) }, bodies)
+      return "no contract sigfactory ships says what #{method} defines" if stood.empty?
+      return nil if stood.any?(&:stands?)
+
+      broken = stood.first&.broken&.first or return nil
+      "sigfactory reads what #{method} defines only while #{broken.method_name} of #{broken.premise.gem} is the method it checked, and here #{broken.here}"
+    end
+
     # Why a premise does not hold by the app's answer for its method, nil
     # when it holds.
     # @rbs premise: Premise
@@ -368,7 +419,7 @@ end
     def self.dump(contracts)
       rows = contracts.sort_by(&:name).map do |contract|
         { name: contract.name, premises: contract.premises.map(&:to_h), typed: contract.typed.map(&:to_h), guards: contract.guards.map(&:to_h),
-          assumed: contract.assumed }
+          assumed: contract.assumed, forwards: contract.forwards }
       end
       "#{JSON.pretty_generate({ sigfactory_contracts: FORMAT, digests: TreeDigest.form_name, contracts: rows })}\n"
     end
@@ -427,7 +478,8 @@ end
             entry
           end,
           guards: list(contract["guards"], "#{at}.guards").each_with_index.map { |found, place| guard(found, "#{at}.guards[#{place}]") },
-          assumed: list(contract["assumed"], "#{at}.assumed").map { string(_1, "#{at}.assumed") }
+          assumed: list(contract["assumed"], "#{at}.assumed").map { string(_1, "#{at}.assumed") },
+          forwards: list(contract["forwards"], "#{at}.forwards").map { string(_1, "#{at}.forwards") }
         )
       end
     rescue JSON::ParserError => e

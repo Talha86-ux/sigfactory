@@ -152,11 +152,21 @@ module Sigfactory
     # leaves in place, by owner and name, to the instance variable it
     # returns, and variables are the round's decisions of those: such a
     # reader has no def for the checker to read, and returns its variable.
+    #
+    # forwards maps a method that calls another and returns its result,
+    # with no def the checker reads, to the method it calls: Rails'
+    # helper_method writes `controller.send(:name, ...)` into the
+    # controller's HelperMethods module. It gets the type decided for the
+    # method it calls, family included. unforwarded maps such a method to
+    # why it is not followed, as where the app holds a helper_method that
+    # nobody checked.
     # @rbs in_blocks: Array[String]
     # @rbs readers: Hash[[String, String], String]
     # @rbs variables: Array[Variable]
-    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable]) -> Array[Decision]
-    def self.decide(methods, results, in_blocks: [], readers: {}, variables: [])
+    # @rbs forwards: Hash[[String, String], [String, String]]
+    # @rbs unforwarded: Hash[[String, String], String]
+    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String]) -> Array[Decision]
+    def self.decide(methods, results, in_blocks: [], readers: {}, variables: [], forwards: {}, unforwarded: {})
       read = results.group_by { [_1.owner, _1.name, _1.singleton] }
       held = variables.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
       blocks = in_blocks.to_set
@@ -167,7 +177,7 @@ module Sigfactory
         [method, Decision.new(owner: method.owner, name: method.name, singleton: method.singleton, type: type, reason: reason)]
       end #: Array[[Method, Decision]]
       types = decided.to_h { |pair| [[pair[0].owner, pair[0].name, pair[0].singleton], pair[1].type] } #: Hash[[String, String, bool], String?]
-      decided.map do |pair|
+      kept = decided.map do |pair|
         method = pair[0]
         decision = pair[1]
         next decision if method.family.empty? || decision.type.nil?
@@ -177,7 +187,35 @@ module Sigfactory
         next decision if agreed.none?(&:nil?) && agreed.uniq.size == 1
 
         decision.with(type: nil, reason: "the methods of its family (#{family.join(", ")}) do not all get one result type, so sigfactory leaves its result untyped")
+      end #: Array[Decision]
+      return kept if forwards.empty? && unforwarded.empty?
+
+      final = kept.to_h { [[_1.owner, _1.name, _1.singleton], _1] } #: Hash[[String, String, bool], Decision]
+      kept.map do |decision|
+        key = [decision.owner, decision.name]
+        next decision if decision.singleton || read.key?([decision.owner, decision.name, false])
+
+        if (why = unforwarded[key])
+          next decision.with(type: nil, reason: "#{why}, so sigfactory leaves its result untyped")
+        end
+        target = forwards.fetch(key, nil) or next decision
+        forwarded(decision, target, final.fetch([target[0], target[1], false], nil))
       end
+    end
+
+    # A method that calls another and returns its result gets the type of
+    # the one it calls, or untyped for that one's reason.
+    # @rbs decision: Decision
+    # @rbs target: [String, String]
+    # @rbs called: Decision?
+    #: (Decision, [String, String], Decision?) -> Decision
+    def self.forwarded(decision, target, called)
+      name = "#{target[0]}##{target[1]}"
+      left = "so sigfactory leaves its result untyped"
+      return decision.with(type: nil, reason: "it returns what #{name} returns, for which sigfactory decides no type, #{left}") unless called
+      return decision.with(type: called.type, reason: nil) if called.type
+
+      decision.with(type: nil, reason: "it returns what #{name} returns, which stays untyped: #{called.reason}")
     end
 
     # Ruby's own attribute reader returns its instance variable, so its

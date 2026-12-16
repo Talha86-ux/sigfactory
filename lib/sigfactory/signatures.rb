@@ -1785,15 +1785,9 @@ module Sigfactory
       def withheld(stood, member, method, answer)
         broken = stood.broken.first
         if broken
-          premise = broken.premise
-          here = case broken.state
-                 when "changed" then "the app's #{[premise.gem, broken.version].compact.join(" ")} has a body of that method that sigfactory has not checked"
-                 when "unanswered" then "the app has not answered for that method"
-                 when "unread" then "sigfactory cannot read that method in the app's #{premise.gem} (#{broken.detail})"
-                 else broken.detail || broken.state
-                 end
-          return ["sigfactory types it only while #{premise.key.sub(/@\d+\z/, "")} of #{premise.gem} is the method it checked, and here #{here}, so it stays untyped",
-                  "update sigfactory; until it has checked this #{premise.gem}, the method stays untyped"]
+          gem = broken.premise.gem
+          return ["sigfactory types it only while #{broken.method_name} of #{gem} is the method it checked, and here #{broken.here}, so it stays untyped",
+                  "update sigfactory; until it has checked this #{gem}, the method stays untyped"]
         end
 
         # A method that reads the variable through the reader, as a

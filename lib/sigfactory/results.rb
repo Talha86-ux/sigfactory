@@ -470,7 +470,9 @@ module Sigfactory
 
     # A callback writes on the controller that runs it. Count all writes
     # that can reach that receiver, even those in another module or a
-    # subclass. An answer on the module remains separate.
+    # subclass. An answer on the module remains separate. With ancestors,
+    # as in variables, a class whose ancestor also runs such a callback for
+    # the name declares none: the ancestor's row holds the family's type.
     # @rbs decisions: Array[Variable]
     # @rbs assignments: Array[Assignment]
     # @rbs concerns: Array[Assigned::Concern]
@@ -478,16 +480,23 @@ module Sigfactory
     # @rbs declared: Array[[String, String]]
     # @rbs attributes: Array[[String, String]]
     # @rbs unchecked: Hash[String, String]
-    #: (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[String, String]], ?attributes: Array[[String, String]], ?unchecked: Hash[String, String]) -> Array[Variable]
-    def self.with_concerns(decisions, assignments, concerns, hierarchy, declared, attributes: [], unchecked: {})
+    # @rbs ancestors: Hash[String, Array[String]]?
+    #: (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[String, String]], ?attributes: Array[[String, String]], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?) -> Array[Variable]
+    def self.with_concerns(decisions, assignments, concerns, hierarchy, declared, attributes: [], unchecked: {}, ancestors: nil)
       return decisions if concerns.empty?
 
       rows = decisions.to_h { |row| [[row.owner, row.name], row] } #: Hash[[String, String], Variable]
       by_name = assignments.group_by(&:name)
+      run = concerns.to_set { [_1.owner, _1.name] }
       concerns.group_by { [_1.owner, _1.name] }.each_value do |callbacks|
         owner = callbacks.fetch(0).owner
         name = callbacks.fetch(0).name
         next if declared.include?([owner, name])
+
+        if ancestors&.fetch(owner, [])&.any? { run.include?([_1, name]) }
+          rows.delete([owner, name])
+          next
+        end
 
         writes = by_name.fetch(name, []).select do |write|
           writer = write.owner

@@ -245,6 +245,22 @@ class ResultsTest < Minitest::Test
     assert_equal [["::Box", "::Float | nil"], ["::Letter", "::Integer | nil"]], siblings.map { [_1.owner, _1.type] }
   end
 
+# A callback a concern adds runs on each class that includes it and on
+# each subclass. With the ancestors named, only the topmost of those
+# declares the variable.
+def test_a_concern_callback_declares_its_variable_on_the_topmost_class
+  hierarchy = Sigfactory::Receivers::Hierarchy.new(parents: { "Parcel" => nil, "Letter" => "Parcel" }, modules: Set["Signed"], mixins: { "Parcel" => ["Signed"] },
+                                                   closed: Set.new, open: Set.new, hosts: { "Signed" => ["Parcel"] })
+  concerns = [OWNER, "::Letter"].map do |owner|
+    Sigfactory::Assigned::Concern.new(owner:, name: "@signer", source: "::Signed", method_name: "sign", path: "app/models/parcel.rb", line: 5, reason: nil)
+  end
+  writes = [write("@signer", "::String", within: "sign", owner: "::Signed")]
+  rows = R.with_concerns([], writes, concerns, hierarchy, [], ancestors: { OWNER => [], "::Letter" => [OWNER] })
+  assert_equal [[OWNER, "::String"]], rows.map { [_1.owner, _1.type] }
+  rows = R.with_concerns([], writes, concerns, hierarchy, [])
+  assert_equal [OWNER, "::Letter"].sort, rows.map(&:owner).sort
+end
+
   def test_a_writer_can_change_even_a_variable_set_in_initialize
     writes = [write("@label", "nil", within: "initialize")]
     [OWNER, "::Box"].each do |owner|

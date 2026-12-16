@@ -358,7 +358,9 @@ module Sigfactory
 
     # A callback writes on the controller that runs it. Count all writes
     # that can reach that receiver, even those in another module or a
-    # subclass. An answer on the module remains separate.
+    # subclass. An answer on the module remains separate. With ancestors,
+    # as in variables, a class whose ancestor also runs such a callback for
+    # the name declares none: the ancestor's row holds the family's type.
     # @rbs decisions: Array[Variable]
     # @rbs assignments: Array[Assignment]
     # @rbs concerns: Array[Assigned::Concern]
@@ -366,8 +368,9 @@ module Sigfactory
     # @rbs declared: Array[[String, String]]
     # @rbs attributes: Array[[String, String]]
     # @rbs unchecked: Hash[String, String]
-    # : (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[String, String]], ?attributes: Array[[String, String]], ?unchecked: Hash[String, String]) -> Array[Variable]
-    def self.with_concerns: (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[ String, String ]], ?attributes: Array[[ String, String ]], ?unchecked: Hash[String, String]) -> Array[Variable]
+    # @rbs ancestors: Hash[String, Array[String]]?
+    # : (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[String, String]], ?attributes: Array[[String, String]], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?) -> Array[Variable]
+    def self.with_concerns: (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[ String, String ]], ?attributes: Array[[ String, String ]], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?) -> Array[Variable]
 
     # @rbs writes: Array[Assignment]
     # @rbs in_module: bool

@@ -37,5 +37,5 @@ ruby "$here/results_diff.rb" "$out/steep.json" "$out/scarp.json" --summary "$out
 ruby -rjson -e 'path, steep, scarp = ARGV; summary = JSON.parse(File.read(path))
   summary["seconds"] = { "steep" => steep.to_f.round(1), "scarp" => scarp.to_f.round(1) }
   File.write(path, "#{JSON.pretty_generate(summary)}\n")' "$out/summary.json" "${seconds[@]}"
-echo "rounds: steep ${seconds[0]} s, scarp ${seconds[1]} s, $(wc -l < "$out/diff.txt") decisions differ"
+echo "rounds: steep ${seconds[0]} s, scarp ${seconds[1]} s, $(wc -l < "$out/diff.txt") differences including reasons"
 head -n 40 "$out/diff.txt"

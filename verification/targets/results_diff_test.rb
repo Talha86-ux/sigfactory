@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
-# The run switches its rounds to scarp only when this finds nothing, so a
-# decision that differs, or that one side alone made, must always show.
+# Keep changes in the wording of a refusal separate from changes in type.
 require "minitest/autorun"
 require "tmpdir"
 require "json"
@@ -39,7 +38,7 @@ class ResultsDiffTest < Minitest::Test
       "only scarp methods Order#extra: bool",
       "only steep methods Order#gone: ::Symbol",
       "differs methods Order#label: steep ::String / scarp ::String?",
-      "differs variables Order @count: steep untyped (read first) / scarp untyped (never written)",
+      "reason variables Order @count: steep untyped (read first) / scarp untyped (never written)",
       "only scarp variables Order @new: ::Integer"
     ], lines
   end
@@ -52,8 +51,20 @@ class ResultsDiffTest < Minitest::Test
       assert_equal "differs methods Order#total: steep ::Integer / scarp ::Float\n", out
       summary = JSON.parse(File.read("#{dir}/summary.json"))
       refute summary["same"]
-      assert_equal({ "steep" => 1, "scarp" => 1, "differs" => 1, "only_steep" => 0, "only_scarp" => 0 }, summary.dig("counts", "methods"))
+      assert_equal({ "steep" => 1, "scarp" => 1, "differs" => 1, "reasons" => 0, "only_steep" => 0, "only_scarp" => 0 }, summary.dig("counts", "methods"))
       assert_equal 0, summary.dig("counts", "parameters", "steep")
+    end
+  end
+
+  def test_only_reasons_can_differ_when_decisions_match
+    left = document(methods: [method_row("total", nil, reason: "no call")])
+    right = document(methods: [method_row("total", nil, reason: "no body")])
+    summary = ResultsDiff.summary(left, right, ResultsDiff.differences(left, right))
+    assert summary["same"]
+    assert_equal 1, summary.dig("counts", "methods", "reasons")
+    assert_equal 0, summary.dig("counts", "methods", "differs")
+    [document, document(methods: [method_row("total", "::Integer")])].each do |other|
+      refute ResultsDiff.summary(left, other, ResultsDiff.differences(left, other))["same"]
     end
   end
 

@@ -19,6 +19,14 @@ class ConformanceServersTest < Minitest::Test
         [[ $7 != broken ]] || exit 1
         touch "$folder/ready"
         read -r command < "$folder/requests"
+        if [[ $7 == split ]]; then
+          printf 1 > "$command/reply"
+          sleep 1.3
+          printf '0\n' > "$command/reply"
+          read -r command < "$folder/requests"
+        elif [[ $7 == lost ]]; then
+          exit 1
+        fi
         [[ $command == stop && $7 != crash ]]
       SH
       File.chmod(0o755, bundle)
@@ -31,7 +39,11 @@ class ConformanceServersTest < Minitest::Test
         serving=conformance-$1
         start_server conformance "$1"
         folder=$servers/$serving
-        if [[ $1 == broken ]]; then
+        if [[ $1 == split || $1 == lost ]]; then
+          status=0
+          (run_conformance shop.rb) || status=$?
+          echo "$status"
+        elif [[ $1 == broken ]]; then
           (run_conformance shop.rb)
         else
           until [[ -f $folder/ready ]]; do sleep 0.01; done
@@ -59,5 +71,18 @@ class ConformanceServersTest < Minitest::Test
   def test_a_server_that_fails_after_boot_fails_the_run
     _, error, status = run_shop("crash")
     assert_equal 1, status.exitstatus, error
+  end
+
+  def test_a_timeout_after_the_first_digit_does_not_turn_ten_into_success
+    output, error, status = run_shop("split")
+    assert status.success?, error
+    assert_equal "10\n", output
+  end
+
+  def test_a_server_that_dies_during_a_request_does_not_leave_the_step_waiting
+    output, error, status = run_shop("lost")
+    assert_equal 1, status.exitstatus, error
+    assert_equal "1\n", output
+    assert_includes error, "ended before shop.rb did"
   end
 end

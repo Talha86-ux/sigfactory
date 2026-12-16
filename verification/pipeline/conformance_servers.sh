@@ -70,7 +70,15 @@ run_conformance() {
   exec {requests}<> "$dir/requests"
   echo "$request" >&"$requests"
   exec {requests}>&-
-  until read -r -t 1 -u "$reply" status; do
+  # A timed read keeps any digits it saw before the timeout. The next
+  # read may see only the newline, or the last zero of a failing code.
+  local part
+  while true; do
+    if read -r -t 1 -u "$reply" part; then
+      status+=$part
+      break
+    fi
+    status+=$part
     if ! kill -0 "$pid" 2> /dev/null; then
       status=1
       echo "the conformance server of $serving ended before $1 did" >&2

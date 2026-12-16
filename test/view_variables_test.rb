@@ -52,7 +52,7 @@ class ViewVariablesTest < Minitest::Test
   end
 
   def template(path, code, owners: ["::ParcelsController"], rendered_by: nil)
-    Sigfactory::Facts::Template.new(path:, handler: "erb", format: "html", owner: owners.first, owners:, rendered_by:, locals: nil, undeclared_locals: nil,
+    Sigfactory::Facts::Template.new(default_render: [], path:, handler: "erb", format: "html", owner: owners.first, owners:, rendered_by:, locals: nil, undeclared_locals: nil,
                                     streamed: nil, unrendered: nil, code:, unread: nil)
   end
 

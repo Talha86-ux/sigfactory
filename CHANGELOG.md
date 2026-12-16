@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- In a test class where the checked code runs `fixtures :all` in `ActiveSupport::TestCase`, in a file that requires `rails/test_help`, each fixture set now has its reader: `customers(:aki)` is a `Customer`, `customers(:aki, :bo)` and `customers` are an `Array[Customer]`, and a name in a variable stays untyped. sigfactory reads the names and the model from the text of each file under `test/fixtures` and runs none of its ERB. A reader stays untyped, with the reason in `sigfactory untyped`, where the file does not settle its names (ERB that can write a key, a `_fixture` key, a key such as `yes` that YAML reads as no String), where no model has the set's name, and where the checked code calls `set_fixture_class` or sets `fixture_paths`. The shipped contracts format is 13.
+
 - A delegate whose target is a model's association or column reader, such as `delegate :name, to: :customer`, now reads the type sigfactory writes for that reader and for the method it calls on the target's model. A `belongs_to` reader can be nil unless the database holds the row, so without `allow_nil` the delegate keeps the called method's type, and with it the type adds nil.
 
 - A query call that is not checked because its receiver is a block's parameter now says so: the method the block is passed to yields it untyped, or that method is called on an untyped receiver. It said only "is a local variable" before.

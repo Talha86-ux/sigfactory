@@ -557,6 +557,17 @@ The readers delegated_type makes for each listed class: <singular>? is a bool, a
 - Takes for true: no model with delegated_type sets store_full_class_name to false
 - Lean model: none
 
+### fixture_readers
+
+The reader of each fixture set that `fixtures :all` names: with a fixture's name it gives that record of the set's model, with none or several names an Array of them.
+
+- Folder: [gems/activerecord/fixture_readers](gems/activerecord/fixture_readers/)
+- Reads the signatures after: `delegated_types`
+- Stands on activerecord: 14 lines of 2 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: no code of the app defines method_missing on a test class ahead of TestFixtures
+- Lean model: none
+
 ## After the stage `routed`
 
 ### controller_responses

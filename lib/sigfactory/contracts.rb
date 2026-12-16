@@ -22,7 +22,7 @@ module Sigfactory
   module Contracts
     # The layout of the shipped file. A change an older sigfactory cannot
     # read raises it.
-    FORMAT = 12 #: Integer
+    FORMAT = 13 #: Integer
 
     FILE = File.expand_path("contracts.json", File.dirname(__FILE__)) #: String
 
@@ -167,6 +167,32 @@ end
       :expands #: String?
     )
 
+    # A name that a library's method_missing answers on the instances of a
+    # class, as Active Record's TestFixtures answers `users` once
+    # `fixtures :all` has named that set: no def holds it, so the gem
+    # declares it in the skeleton of owner, with type, where the app's
+    # checked code runs enabled_by in the body of owner and requires
+    # required, and the premises stand. by names the library's methods the
+    # answer stands on, answered_by the method_missing among them. name
+    # and type hold the keys of the values of expands, as a member's do.
+    # untyped, where the contract declares the name with no type, says
+    # why, as `sigfactory untyped` prints it. overridden_by names the
+    # methods that, called anywhere in the app's checked code, can change
+    # what the library answers, as set_fixture_class changes a set's
+    # class: such a call leaves the name untyped.
+    Answered = Data.define(
+      :owner, #: String
+      :name, #: String
+      :type, #: String
+      :answered_by, #: String
+      :enabled_by, #: String
+      :required, #: String?
+      :expands, #: String?
+      :by, #: Array[String]
+      :untyped, #: String?
+      :overridden_by #: Array[String]
+    )
+
     # assumed holds what the type takes for granted and cannot show, each
     # as one sentence that `sigfactory assumed` prints for an app where a
     # member is written.
@@ -191,7 +217,8 @@ end
       :guards, #: Array[Guard]
       :assumed, #: Array[String]
       :forwards, #: Array[String]
-      :renders #: Array[String]
+      :renders, #: Array[String]
+      :answered #: Array[Answered]
     )
 
     class Contract
@@ -202,8 +229,9 @@ end
       # @rbs assumed: Array[String]
       # @rbs forwards: Array[String]
       # @rbs renders: Array[String]
-      #: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?renders: Array[String]) -> void
-      def initialize(name:, premises:, typed:, guards:, assumed:, forwards: [], renders: []) = super
+      # @rbs answered: Array[Answered]
+      #: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?renders: Array[String], ?answered: Array[Answered]) -> void
+      def initialize(name:, premises:, typed:, guards:, assumed:, forwards: [], renders: [], answered: []) = super
     end
 
     # The methods of one file of a gem that the booted app is asked about.
@@ -308,9 +336,10 @@ end
     #: (Array[Contract], Hash[String, Array[Hash[String, String]]]?) -> Array[Contract]
     def self.expand(contracts, expansions)
       contracts.map do |contract|
-        next contract if contract.typed.none?(&:expands) && contract.guards.none?(&:expands)
+        next contract if contract.typed.none?(&:expands) && contract.guards.none?(&:expands) && contract.answered.none?(&:expands)
 
-        contract.with(typed: contract.typed.flat_map { filled(_1, expansions) }, guards: contract.guards.flat_map { filled_guard(_1, expansions) })
+        contract.with(typed: contract.typed.flat_map { filled(_1, expansions) }, guards: contract.guards.flat_map { filled_guard(_1, expansions) },
+                      answered: contract.answered.flat_map { filled_answer(_1, expansions) })
       end
     end
 
@@ -329,6 +358,31 @@ end
         guard.with(callback: format(guard.callback, **fill), reader: format(guard.reader, **fill), test: format(guard.test, **fill),
                    type: format(guard.type, **fill), kept: kept && format(kept, **fill), expands: nil)
       end
+    end
+
+    # The answered name once for each value of its expansion, filled with
+    # that value; one that is no template, as it is.
+    # @rbs answered: Answered
+    # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+    #: (Answered, Hash[String, Array[Hash[String, String]]]?) -> Array[Answered]
+    def self.filled_answer(answered, expansions)
+      source = answered.expands
+      return [answered] unless source
+
+      named = [answered.name, answered.type].join.scan(/%\{(\w+)\}/).flatten.uniq
+      (expansions&.fetch(source, nil) || []).filter_map do |value|
+        next unless named.all? { value.key?(_1) }
+
+        fill = value.to_h { [_1.to_sym, _2] }
+        answered.with(name: format(answered.name, **fill), type: format(answered.type, **fill), expands: nil)
+      end
+    end
+
+    # The names of the values the contracts' templates are filled with.
+    # @rbs contracts: Array[Contract]
+    #: (Array[Contract]) -> Array[String]
+    def self.expanded(contracts)
+      (contracts.flat_map(&:typed) + contracts.flat_map(&:guards) + contracts.flat_map(&:answered)).filter_map(&:expands).uniq.sort
     end
 
     # The member once for each value of its expansion, filled with that
@@ -363,7 +417,7 @@ end
     # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
     #: (Array[Contract], Array[Facts::Body]?, Array[Facts::TypedMethod]?, ?Hash[String, Array[Hash[String, String]]]?) -> bool
     def self.unanswered?(contracts, bodies, typed, expansions = nil)
-      return true if (contracts.flat_map(&:typed) + contracts.flat_map(&:guards)).any? { (source = _1.expands) && !expansions&.key?(source) }
+      return true if expanded(contracts).any? { !expansions&.key?(_1) }
 
       answered = (bodies || []).to_set { [_1.gem, _1.path, _1.key] }
       held = (typed || []).to_set { [_1.owner, _1.name] }
@@ -464,7 +518,7 @@ end
     def self.dump(contracts)
       rows = contracts.sort_by(&:name).map do |contract|
         { name: contract.name, premises: contract.premises.map(&:to_h), typed: contract.typed.map(&:to_h), guards: contract.guards.map(&:to_h),
-          assumed: contract.assumed, forwards: contract.forwards, renders: contract.renders }
+          answered: contract.answered.map(&:to_h), assumed: contract.assumed, forwards: contract.forwards, renders: contract.renders }
       end
       "#{JSON.pretty_generate({ sigfactory_contracts: FORMAT, digests: TreeDigest.form_name, contracts: rows })}\n"
     end
@@ -533,11 +587,31 @@ end
           guards: list(contract["guards"], "#{at}.guards").each_with_index.map { |found, place| guard(found, "#{at}.guards[#{place}]") },
           assumed: list(contract["assumed"], "#{at}.assumed").map { string(_1, "#{at}.assumed") },
           forwards: list(contract["forwards"], "#{at}.forwards").map { string(_1, "#{at}.forwards") },
-          renders: list(contract["renders"], "#{at}.renders").map { string(_1, "#{at}.renders") }
+          renders: list(contract["renders"], "#{at}.renders").map { string(_1, "#{at}.renders") },
+          answered: list(contract["answered"], "#{at}.answered").each_with_index.map { |found, place| answered(found, "#{at}.answered[#{place}]") }
         )
       end
     rescue JSON::ParserError => e
       raise Invalid, "contracts: not JSON (#{e.message})"
+    end
+
+    # An answered name as dump writes it.
+    # @rbs found: untyped
+    # @rbs at: String
+    #: (untyped, String) -> Answered
+    def self.answered(found, at)
+      row = hash(found, at)
+      entry = Answered.new(owner: string(row["owner"], "#{at}.owner"), name: string(row["name"], "#{at}.name"), type: string(row["type"], "#{at}.type"),
+                           answered_by: string(row["answered_by"], "#{at}.answered_by"), enabled_by: string(row["enabled_by"], "#{at}.enabled_by"),
+                           required: optional(row, "required", at), expands: optional(row, "expands", at),
+                           by: list(row["by"], "#{at}.by").map { string(_1, "#{at}.by") }, untyped: optional(row, "untyped", at),
+                           overridden_by: list(row["overridden_by"], "#{at}.overridden_by").map { string(_1, "#{at}.overridden_by") })
+      unless entry.expands.nil? == [entry.name, entry.type].none? { _1.include?("%{") }
+        raise Invalid, "#{at}: an answered name names the values it is filled with (expands) exactly when its name or type holds %{...}"
+      end
+      raise Invalid, "#{at}: by: holds answered_by" unless entry.by.include?(entry.answered_by)
+
+      entry
     end
 
     # A guard as dump writes it.

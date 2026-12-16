@@ -114,6 +114,21 @@ module Contracts
                                               renders: [method])
         end
       end
+      # A name a library answers in method_missing has no def of its own.
+      contracts += Contracts.all(root).flat_map do |folder|
+        folder.implementation.answers.map do |row|
+          raise Refused, "#{folder.folder}: a contract under shapes/ stands on no gem, so it answers no name" unless folder.gem
+
+          method = row.fetch(:method)
+          type(folder, row)
+          premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
+          owner, name = method.split("#", 2)
+          answered = Sigfactory::Contracts::Answered.new(owner:, name:, type: row.fetch(:type), answered_by: row.fetch(:answered_by), enabled_by: row.fetch(:enabled_by),
+                                                         required: row[:required], expands: row[:expands], by: row.fetch(:by), untyped: row[:untyped],
+                                                         overridden_by: row.fetch(:overridden_by))
+          Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: answers #{method}", premises:, typed: [], guards: [], assumed: assumed(folder), answered: [answered])
+        end
+      end
       Sigfactory::Contracts.dump(through(contracts, throughs))
     end
 
@@ -176,7 +191,7 @@ module Contracts
 
     # A name of each kind for each value an app fills a type with, so that
     # the type parses.
-    STAND_INS = { scope: "scope", model: "Model", listed: "Listed", singular: "singular", application: "Application" }.freeze
+    STAND_INS = { scope: "scope", model: "Model", listed: "Listed", singular: "singular", application: "Application", accessor: "accessor", names: ":name" }.freeze
 
     # The member of the methods that one def of the library makes for each
     # value the app holds. Its evidence is the generator's reviewed body:

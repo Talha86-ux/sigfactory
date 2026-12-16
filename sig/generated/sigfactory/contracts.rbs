@@ -172,6 +172,48 @@ module Sigfactory
       def members: () -> [ :owner, :gem, :path, :callback, :callback_shape, :reader, :test, :type, :clears, :calls, :kept, :generator, :expands ]
     end
 
+    # A name that a library's method_missing answers on the instances of a
+    # class, as Active Record's TestFixtures answers `users` once
+    # `fixtures :all` has named that set: no def holds it, so the gem
+    # declares it in the skeleton of owner, with type, where the app's
+    # checked code runs enabled_by in the body of owner and requires
+    # required, and the premises stand. by names the library's methods the
+    # answer stands on, answered_by the method_missing among them. name
+    # and type hold the keys of the values of expands, as a member's do.
+    # untyped, where the contract declares the name with no type, says
+    # why, as `sigfactory untyped` prints it. overridden_by names the
+    # methods that, called anywhere in the app's checked code, can change
+    # what the library answers, as set_fixture_class changes a set's
+    # class: such a call leaves the name untyped.
+    class Answered < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader type(): String
+
+      attr_reader answered_by(): String
+
+      attr_reader enabled_by(): String
+
+      attr_reader required(): String?
+
+      attr_reader expands(): String?
+
+      attr_reader by(): Array[String]
+
+      attr_reader untyped(): String?
+
+      attr_reader overridden_by(): Array[String]
+
+      def self.new: (String owner, String name, String type, String answered_by, String enabled_by, String? required, String? expands, Array[String] by, String? untyped, Array[String] overridden_by) -> instance
+                  | (owner: String, name: String, type: String, answered_by: String, enabled_by: String, required: String?, expands: String?, by: Array[String], untyped: String?, overridden_by: Array[String]) -> instance
+
+      def self.members: () -> [ :owner, :name, :type, :answered_by, :enabled_by, :required, :expands, :by, :untyped, :overridden_by ]
+
+      def members: () -> [ :owner, :name, :type, :answered_by, :enabled_by, :required, :expands, :by, :untyped, :overridden_by ]
+    end
+
     # assumed holds what the type takes for granted and cannot show, each
     # as one sentence that `sigfactory assumed` prints for an app where a
     # member is written.
@@ -204,12 +246,14 @@ module Sigfactory
 
       attr_reader renders(): Array[String]
 
-      def self.new: (String name, Array[Premise] premises, Array[Member] typed, Array[Guard] guards, Array[String] assumed, Array[String] forwards, Array[String] renders) -> instance
-                  | (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], forwards: Array[String], renders: Array[String]) -> instance
+      attr_reader answered(): Array[Answered]
 
-      def self.members: () -> [ :name, :premises, :typed, :guards, :assumed, :forwards, :renders ]
+      def self.new: (String name, Array[Premise] premises, Array[Member] typed, Array[Guard] guards, Array[String] assumed, Array[String] forwards, Array[String] renders, Array[Answered] answered) -> instance
+                  | (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], forwards: Array[String], renders: Array[String], answered: Array[Answered]) -> instance
 
-      def members: () -> [ :name, :premises, :typed, :guards, :assumed, :forwards, :renders ]
+      def self.members: () -> [ :name, :premises, :typed, :guards, :assumed, :forwards, :renders, :answered ]
+
+      def members: () -> [ :name, :premises, :typed, :guards, :assumed, :forwards, :renders, :answered ]
     end
 
     class Contract
@@ -220,8 +264,9 @@ module Sigfactory
       # @rbs assumed: Array[String]
       # @rbs forwards: Array[String]
       # @rbs renders: Array[String]
-      # : (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?renders: Array[String]) -> void
-      def initialize: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?renders: Array[String]) -> void
+      # @rbs answered: Array[Answered]
+      # : (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?renders: Array[String], ?answered: Array[Answered]) -> void
+      def initialize: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?renders: Array[String], ?answered: Array[Answered]) -> void
     end
 
     # The methods of one file of a gem that the booted app is asked about.
@@ -333,6 +378,18 @@ module Sigfactory
     # : (Guard, Hash[String, Array[Hash[String, String]]]?) -> Array[Guard]
     def self.filled_guard: (Guard, Hash[String, Array[Hash[String, String]]]?) -> Array[Guard]
 
+    # The answered name once for each value of its expansion, filled with
+    # that value; one that is no template, as it is.
+    # @rbs answered: Answered
+    # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+    # : (Answered, Hash[String, Array[Hash[String, String]]]?) -> Array[Answered]
+    def self.filled_answer: (Answered, Hash[String, Array[Hash[String, String]]]?) -> Array[Answered]
+
+    # The names of the values the contracts' templates are filled with.
+    # @rbs contracts: Array[Contract]
+    # : (Array[Contract]) -> Array[String]
+    def self.expanded: (Array[Contract]) -> Array[String]
+
     # The member once for each value of its expansion, filled with that
     # value; a member that is no template, as it is. A value that lacks a
     # key the template names fills nothing: no name can be made of it.
@@ -416,6 +473,12 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> Array[Contract]
     def self.read: (String) -> Array[Contract]
+
+    # An answered name as dump writes it.
+    # @rbs found: untyped
+    # @rbs at: String
+    # : (untyped, String) -> Answered
+    def self.answered: (untyped, String) -> Answered
 
     # A guard as dump writes it.
     # @rbs found: untyped

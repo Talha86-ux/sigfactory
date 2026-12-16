@@ -705,6 +705,7 @@ module Sigfactory
       # @rbs @before_enumerable: Hash[String, Array[[String, String]]]
       # @rbs @contracted: Hash[[String, String], String]
       # @rbs @answered: Array[[String, String]]
+      # @rbs @answered_names: Hash[String, Array[[String, String]]]
       # @rbs @guard_types: Hash[String, String]
       # @rbs @written: Hash[String, String]
       # @rbs @module_calls: Hash[String, Array[String]?]?
@@ -783,6 +784,7 @@ module Sigfactory
         # method a library made for each of them is one member of its own.
         standing = Contracts.standing(Contracts.expand(contracts, merged.expansions), merged.bodies)
         @contracted = contracted(standing, merged.typed_methods)
+        @answered_names = answered_names(standing, outlines)
         @guards = [] #: Array[Guards::Guard]
         @guard_types = {} #: Hash[String, String]
         guarded(standing, merged.typed_methods)
@@ -997,6 +999,12 @@ module Sigfactory
         found.sort
 
       end
+
+      # The names a library answers in method_missing on the class named
+      # (answered), each with its type.
+      # @rbs owner: String
+      #: (String) -> Array[[String, String]]
+      def answered_on(owner) = @answered_names.fetch(owner, [])
 
       # Whether the contract's type of the method is written pure: the
       # reader of a guard that stands, whose body the contract checked.
@@ -1837,6 +1845,62 @@ module Sigfactory
         nil
       end
 
+      # Why a contract's type stays untyped where a premise of it does not
+      # hold in the app, with the fix; nil where every premise holds.
+      # @rbs stood: Contracts::Standing
+      #: (Contracts::Standing) -> [String, String]?
+      def broken_premise(stood)
+        broken = stood.broken.first or return nil
+        gem = broken.premise.gem
+        ["sigfactory types it only while #{broken.method_name} of #{gem} is the method it checked, and here #{broken.here}, so it stays untyped",
+         "update sigfactory; until it has checked this #{gem}, the method stays untyped"]
+      end
+
+      # The names a library answers in method_missing on a class sigfactory
+      # writes the skeleton of, by that class, each with its type: where
+      # the app's checked code runs the statement that makes the library
+      # answer the name in the class's body, in a file that requires what
+      # the contract names. The name is declared there whatever else holds,
+      # since the library answers it, but it keeps the contract's type only
+      # where every premise stands and the type names classes the app's
+      # signatures know; else it takes any arguments and returns untyped,
+      # with the reason.
+      # @rbs standing: Array[Contracts::Standing]
+      # @rbs outlines: Array[Outline::Namespace]
+      #: (Array[Contracts::Standing], Array[Outline::Namespace]) -> Hash[String, Array[[String, String]]]
+      def answered_names(standing, outlines)
+        ran = {} #: Hash[String, Array[String]]
+        outlines.each { (ran[_1.name] ||= []).concat(_1.ran) }
+        found = {} #: Hash[String, Array[[String, String]]]
+        standing.each do |stood|
+          stood.contract.answered.each do |answer|
+            statements = ran.fetch(answer.owner, [])
+            next unless outside?(answer.owner) && statements.include?(answer.enabled_by)
+
+            subject = "method #{answer.name}"
+            reason, fix = broken_premise(stood)
+            if reason.nil? && (required = answer.required) && !statements.include?("require #{required.inspect}")
+              reason = "#{answer.answered_by} answers it once `#{answer.enabled_by}` has run, and the file that runs that in #{answer.owner} does not require #{required.inspect}, " \
+                       "which sigfactory takes as where #{answer.answered_by.split("#").first} comes from, so it stays untyped"
+              fix = "require #{required.inspect} in that file"
+            end
+            unknown = answer.type.scan(Contracts::NAMED).flatten.find { !known?(_1) }
+            if reason.nil? && unknown
+              reason = "its type names #{unknown}, which no signature the app reads declares, so it stays untyped"
+              fix = "declare #{unknown} in the app's own signature files"
+            end
+            if reason.nil? && (call = answer.overridden_by.find { @written.key?(_1) })
+              reason = "#{answer.answered_by} answers it as the library sets it up, and a file of the app calls #{call} (#{@written.fetch(call)}), which can change that, so it stays untyped"
+              fix = "declare #{answer.name} on #{answer.owner} in the app's own signature files if you know its type there"
+            end
+            reason ||= answer.untyped
+            leave(answer.owner, subject, reason, fix) if reason
+            (found[answer.owner] ||= []) << [answer.name, reason ? "(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped" : answer.type]
+          end
+        end
+        found
+      end
+
       # Why the app does not get the contract's type of the method, with
       # what the person can do, nil when it gets the type.
       # @rbs stood: Contracts::Standing
@@ -1845,12 +1909,8 @@ module Sigfactory
       # @rbs answer: Facts::TypedMethod?
       #: (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?) -> [String, String]?
       def withheld(stood, member, method, answer)
-        broken = stood.broken.first
-        if broken
-          gem = broken.premise.gem
-          return ["sigfactory types it only while #{broken.method_name} of #{gem} is the method it checked, and here #{broken.here}, so it stays untyped",
-                  "update sigfactory; until it has checked this #{gem}, the method stays untyped"]
-        end
+        broken = broken_premise(stood)
+        return broken if broken
 
         # A method that reads the variable through the reader, as a
         # delegate to it does, stands on the same writers.
@@ -2405,7 +2465,7 @@ module Sigfactory
       end
 
       #: () -> Array[String]
-      def members = [*constants, *variable_lines, *included_hook, *class_of_includers, *test_blocks, *spec_blocks, *controller_macros, *record_methods, *defined_methods, *generated_methods, *mailer_actions, *model_class_methods]
+      def members = [*constants, *variable_lines, *included_hook, *class_of_includers, *test_blocks, *spec_blocks, *controller_macros, *record_methods, *defined_methods, *generated_methods, *answered_methods, *mailer_actions, *model_class_methods]
 
       # The instance variables of a class that the checker's answers type.
       #: () -> Array[String]
@@ -2651,6 +2711,17 @@ module Sigfactory
         blocks = Specs::INSTANCE_BLOCKS.map { |name, parameters| [name, "#{parameters} ?{ (*untyped) [self: instance] -> untyped } -> untyped"] } #: Array[[String, String]]
         groups = Specs::GROUPS.map { [_1, "(*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped"] } #: Array[[String, String]]
         (blocks + groups).filter_map { |name, type| "def self.#{spell(name) || name}: #{type}" unless written?(true, name) }
+      end
+
+      # The names a library answers in method_missing on this class, which
+      # no def of it holds (Writer#answered): a def of the name, the
+      # class's own or a signature's, answers first.
+      #: () -> Array[String]
+      def answered_methods
+        @writer.answered_on(@name).filter_map do |name, type|
+          spelled = spell(name) or next
+          "def #{spelled}: #{type}" unless written?(false, name)
+        end
       end
 
       #: () -> Array[String]

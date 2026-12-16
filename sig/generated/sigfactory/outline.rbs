@@ -56,13 +56,43 @@ module Sigfactory
 
       attr_reader record(): Facts::Record?
 
-      def self.new: (String name, String kind, Reference? superclass, Array[Reference] includes, Array[Reference] extends, Array[String] constants, Array[String] private_constants, Array[Facts::Method] defined_methods, Facts::Record? record) -> instance
-                  | (name: String, kind: String, superclass: Reference?, includes: Array[Reference], extends: Array[Reference], constants: Array[String], private_constants: Array[String], defined_methods: Array[Facts::Method], record: Facts::Record?) -> instance
+      attr_reader ran(): Array[String]
 
-      def self.members: () -> [ :name, :kind, :superclass, :includes, :extends, :constants, :private_constants, :defined_methods, :record ]
+      def self.new: (String name, String kind, Reference? superclass, Array[Reference] includes, Array[Reference] extends, Array[String] constants, Array[String] private_constants, Array[Facts::Method] defined_methods, Facts::Record? record, Array[String] ran) -> instance
+                  | (name: String, kind: String, superclass: Reference?, includes: Array[Reference], extends: Array[Reference], constants: Array[String], private_constants: Array[String], defined_methods: Array[Facts::Method], record: Facts::Record?, ran: Array[String]) -> instance
 
-      def members: () -> [ :name, :kind, :superclass, :includes, :extends, :constants, :private_constants, :defined_methods, :record ]
+      def self.members: () -> [ :name, :kind, :superclass, :includes, :extends, :constants, :private_constants, :defined_methods, :record, :ran ]
+
+      def members: () -> [ :name, :kind, :superclass, :includes, :extends, :constants, :private_constants, :defined_methods, :record, :ran ]
     end
+
+    class Namespace
+      # ran holds each statement of the body that calls a method on self
+      # with literal arguments alone, as `fixtures :all`, and each
+      # `require "name"` at the top of a text that opens the class or
+      # module, each as Ran writes it: a library can answer names on a
+      # class once such a statement has run.
+      # @rbs name: String
+      # @rbs kind: String
+      # @rbs superclass: Reference?
+      # @rbs includes: Array[Reference]
+      # @rbs extends: Array[Reference]
+      # @rbs constants: Array[String]
+      # @rbs private_constants: Array[String]
+      # @rbs defined_methods: Array[Facts::Method]
+      # @rbs record: Facts::Record?
+      # @rbs ran: Array[String]
+      # : (name: String, kind: String, superclass: Reference?, includes: Array[Reference], extends: Array[Reference], constants: Array[String], private_constants: Array[String], defined_methods: Array[Facts::Method], record: Facts::Record?, ?ran: Array[String]) -> void
+      def initialize: (name: String, kind: String, superclass: Reference?, includes: Array[Reference], extends: Array[Reference], constants: Array[String], private_constants: Array[String], defined_methods: Array[Facts::Method], record: Facts::Record?, ?ran: Array[String]) -> void
+    end
+
+    # A call with literal arguments alone, as Namespace#ran holds it: the
+    # name and each argument as written, `fixtures :all`. nil for a call
+    # with a receiver, a block, or an argument that is no symbol, string,
+    # or number.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> String?
+    def self.ran: (Prism::CallNode) -> String?
 
     # Ruby makes these instance methods private wherever they are defined.
     ALWAYS_PRIVATE: Array[String]
@@ -329,6 +359,8 @@ module Sigfactory
       # its own, an attribute by its kind and name, and an alias or a
       # module function's copy the one it copies.
       attr_reader origins: Hash[[ bool, String ], Object]
+
+      attr_reader ran: Array[String]
 
       # @rbs name: String
       # @rbs kind: String

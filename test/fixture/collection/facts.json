@@ -6972,9 +6972,90 @@
     {
       "gem": "activerecord",
       "version": "8.1.4.1",
+      "path": "lib/active_record/fixtures.rb",
+      "key": "ActiveRecord::Fixture#find@0",
+      "digest": "4b8ac072a16f5595f76c0575f071f44478170d31f188d305ed278bbf68d56e7e",
+      "state": "unloaded",
+      "detail": "the app cannot load ActiveRecord::Fixture"
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/fixtures.rb",
+      "key": "ActiveRecord::FixtureSet#default_fixture_model_class@0",
+      "digest": "282158f5152df7a181beb35499523e94ca949e56562cc8e837cdc2d72fb3cbc1",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/fixtures.rb",
+      "key": "ActiveRecord::FixtureSet#read_fixture_files@0",
+      "digest": "28101429a8de80069fb8b94caa047bca4117224d10a43f6bfcbcdc23e6eb9dac",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/fixtures.rb",
+      "key": "ActiveRecord::FixtureSet::<<self#default_fixture_model_name@0",
+      "digest": "a579f4823f00beef3ee9eb658f548dcabf9d211b51249154351fb1a4f58b61de",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
       "path": "lib/active_record/inheritance.rb",
       "key": "ActiveRecord::Inheritance::ClassMethods#polymorphic_class_for@0",
       "digest": "637fd29821ddd005ace493d66489e3336f0dbee6560b649982254aa5e68e6e44",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/test_fixtures.rb",
+      "key": "ActiveRecord::TestFixtures#access_fixture@0",
+      "digest": "342e218697b661a901f3a401dd6bfe5288d6ddb5954a4bdb64601457ec3a0c40",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/test_fixtures.rb",
+      "key": "ActiveRecord::TestFixtures#active_record_fixture@0",
+      "digest": "7aadd47ab51619a8049881a59086f355ae6f37f91381bf337cc98f87ed992126",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/test_fixtures.rb",
+      "key": "ActiveRecord::TestFixtures#method_missing@0",
+      "digest": "525f51d28de988e3c541b74803653098cfd7806682b1c748a1f5443d5138e9a4",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/test_fixtures.rb",
+      "key": "ActiveRecord::TestFixtures::ClassMethods#fixtures@0",
+      "digest": "d7af142c62219807ebac9d1918248f3d620709d8067bfd988c844f625d2af6a4",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/test_fixtures.rb",
+      "key": "ActiveRecord::TestFixtures::ClassMethods#setup_fixture_accessors@0",
+      "digest": "fba072b874c1214d06200c639611c8eb5c2aa5c2bd8d1c90935f4cea8855fa44",
       "state": "active",
       "detail": null
     },
@@ -7548,11 +7629,13 @@
   "expansions": {
     "delegated_types": [],
     "devise_mappings": [],
+    "fixture_sets": [],
     "rails_application": [
       {
         "application": "Shop::Application"
       }
-    ]
+    ],
+    "unsettled_fixture_sets": []
   },
   "patches": [
     {

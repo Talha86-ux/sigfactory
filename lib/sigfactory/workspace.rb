@@ -156,9 +156,10 @@ module Sigfactory
         bodies = Contracts.asked(@contracts).map(&:to_h)
         answering = Contracts.answering(@contracts)
         typed = Contracts.typed(@contracts).map { |owner, name, expands| { owner: owner, name: name, expands: expands, answered_by: answering[[owner, name]] }.compact }
-
+        expanded = Contracts.expanded(@contracts)
         File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
-                                            bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?) }),
+                                            bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
+                                            expansions: (expanded unless expanded.empty?) }),
                    encoding: "UTF-8")
         output, status = unbundled { Open3.capture2e(RbConfig.ruby, rails, "runner", RUNNER, scratch, request, chdir: @root) }
         unless status.success? && File.file?(scratch)
@@ -431,7 +432,7 @@ module Sigfactory
       end
       # A guard's reader keeps its value in a variable the same way.
       expanded.flat_map(&:guards).each { |guard| (kept = guard.kept) && (readers[kept] ||= []) << guard.owner }
-      writers = typed.flat_map(&:writers).uniq
+      writers = (typed.flat_map(&:writers) + expanded.flat_map(&:answered).flat_map(&:overridden_by)).uniq
       return {} if readers.empty? && writers.empty?
 
       texts = checked.sort.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
@@ -614,7 +615,7 @@ module Sigfactory
     #: (Array[String]) -> Outline::Namespace
     def tag_builder(names)
       Outline::Namespace.new(
-        name: TAG_BUILDER, kind: "class", superclass: nil, includes: [], extends: [], constants: [], private_constants: [], record: nil,
+        name: TAG_BUILDER, kind: "class", superclass: nil, includes: [], extends: [], constants: [], private_constants: [], record: nil, ran: [],
         defined_methods: names.map { Facts::Method.new(name: _1, singleton: false, visibility: "public", parameters: TAG_PARAMETERS) }
       )
     end

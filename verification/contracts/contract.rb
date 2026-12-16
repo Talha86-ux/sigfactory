@@ -74,6 +74,7 @@ module Contracts
         contract.instance_variable_set(:@guards, [])
         contract.instance_variable_set(:@forwards, [])
         contract.instance_variable_set(:@renders, [])
+        contract.instance_variable_set(:@answers, [])
       end
 
       attr_reader :premises, :parts, :partial, :unloaded, :run_time_values, :observers, :assumptions, :derived, :questions, :certified_with
@@ -199,6 +200,34 @@ module Contracts
         raise ArgumentError, "gives #{method}: the type holds %{...} exactly when expands: names where the app reads the values" unless (named || type.include?("%{")) == !expands.nil?
 
         @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands: }
+      end
+
+      # A name that a library's method_missing answers on the instances of
+      # a class, given as `Owner#name`, where the app's code runs the
+      # statement `enabled_by` in the class's body, as `fixtures :all`
+      # makes Active Record's TestFixtures answer each fixture set. No def
+      # holds it, so the gem declares it in the skeleton of the owner.
+      # `answered_by:` names the method_missing, which is in `by:`, the
+      # methods the answer stands on. `required:` names what the file that
+      # runs the statement requires, where the module that answers comes
+      # from. A name made for each value of the app holds it as
+      # `%{accessor}`, with `expands:`. `untyped:` declares the name with
+      # no type, and says why. `overridden_by:` names the methods whose
+      # call anywhere in the app's code can change what the library
+      # answers, which leaves the name untyped.
+      def answers(method = nil, type = nil, by: nil, answered_by: nil, enabled_by: nil, required: nil, expands: nil, untyped: nil, overridden_by: [])
+        return @answers if method.nil?
+
+        raise ArgumentError, "answers #{method.inspect}: name an instance method as Owner#name" unless method.is_a?(String) && method.match?(MADE_METHOD)
+        raise ArgumentError, "answers #{method}: the type is a String of RBS" unless type.is_a?(String)
+        by = Array(by)
+        raise ArgumentError, "answers #{method}: by: names the methods the answer stands on, answered_by: among them" unless answered_by.is_a?(String) && by.include?(answered_by)
+        wrong = by.reject { _1.is_a?(String) && _1.match?(PREMISE_METHOD) }
+        raise ArgumentError, "answers #{method}: by: names each method as Owner#name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
+        raise ArgumentError, "answers #{method}: enabled_by: is the statement the class body runs, as \"fixtures :all\"" unless enabled_by.is_a?(String) && !enabled_by.strip.empty?
+        raise ArgumentError, "answers #{method}: the name or type holds %{...} exactly when expands: names where the app reads the values" unless (method + type).include?("%{") == !expands.nil?
+
+        @answers << { method:, type:, by:, answered_by:, enabled_by:, required:, expands:, untyped:, overridden_by: Array(overridden_by) }
       end
 
       # A before callback of a library that stops the request unless a

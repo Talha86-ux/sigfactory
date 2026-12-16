@@ -43,8 +43,45 @@ module Sigfactory
       :constants, #: Array[String]
       :private_constants, #: Array[String]
       :defined_methods, #: Array[Facts::Method]
-      :record #: Facts::Record?
+      :record, #: Facts::Record?
+      :ran #: Array[String]
     )
+
+    class Namespace
+      # ran holds each statement of the body that calls a method on self
+      # with literal arguments alone, as `fixtures :all`, and each
+      # `require "name"` at the top of a text that opens the class or
+      # module, each as Ran writes it: a library can answer names on a
+      # class once such a statement has run.
+      # @rbs name: String
+      # @rbs kind: String
+      # @rbs superclass: Reference?
+      # @rbs includes: Array[Reference]
+      # @rbs extends: Array[Reference]
+      # @rbs constants: Array[String]
+      # @rbs private_constants: Array[String]
+      # @rbs defined_methods: Array[Facts::Method]
+      # @rbs record: Facts::Record?
+      # @rbs ran: Array[String]
+      #: (name: String, kind: String, superclass: Reference?, includes: Array[Reference], extends: Array[Reference], constants: Array[String], private_constants: Array[String], defined_methods: Array[Facts::Method], record: Facts::Record?, ?ran: Array[String]) -> void
+      def initialize(name:, kind:, superclass:, includes:, extends:, constants:, private_constants:, defined_methods:, record:, ran: []) = super
+    end
+
+    # A call with literal arguments alone, as Namespace#ran holds it: the
+    # name and each argument as written, `fixtures :all`. nil for a call
+    # with a receiver, a block, or an argument that is no symbol, string,
+    # or number.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> String?
+    def self.ran(node)
+      return nil unless node.receiver.nil? && node.block.nil?
+
+      arguments = node.arguments&.arguments || []
+      literal = arguments.all? { _1.is_a?(Prism::SymbolNode) || (_1.is_a?(Prism::StringNode) && !_1.heredoc?) || _1.is_a?(Prism::IntegerNode) }
+      return nil unless literal
+
+      [node.name.to_s, arguments.map(&:slice).join(", ")].reject(&:empty?).join(" ")
+    end
 
     # Ruby makes these instance methods private wherever they are defined.
     ALWAYS_PRIVATE = %w[initialize initialize_copy initialize_clone initialize_dup respond_to_missing?].freeze #: Array[String]
@@ -668,6 +705,7 @@ module Sigfactory
       # its own, an attribute by its kind and name, and an alias or a
       # module function's copy the one it copies.
       attr_reader :origins #: Hash[[bool, String], Object]
+      attr_reader :ran #: Array[String]
 
       # @rbs name: String
       # @rbs kind: String
@@ -683,6 +721,7 @@ module Sigfactory
         @private_constants = []
         @defined = {}
         @origins = {}
+        @ran = []
       end
 
       #: () -> Namespace
@@ -692,7 +731,7 @@ module Sigfactory
           constants: (constants - private_constants).uniq.sort,
           private_constants: (constants & private_constants).uniq.sort,
           defined_methods: defined.values.sort_by { [_1.singleton ? 1 : 0, _1.name] },
-          record: record
+          record: record, ran: ran.uniq
         )
       end
     end
@@ -743,6 +782,8 @@ module Sigfactory
       #: (Prism::ProgramNode) -> Array[Namespace]
       def read(program)
         statements(program.statements, nil)
+        required = program.statements.body.filter_map { Outline.ran(_1) if _1.is_a?(Prism::CallNode) }.select { _1.start_with?("require ") }
+        @found.each_value { _1.ran.concat(required) }
         @found.values.map(&:to_namespace)
       end
 
@@ -812,7 +853,11 @@ module Sigfactory
         case node
         when Prism::SingletonClassNode then singleton_class(node, frame)
         when Prism::DefNode then define(node, frame)
-        when Prism::CallNode then macro(node, frame) if node.receiver.nil?
+        when Prism::CallNode
+          if node.receiver.nil?
+            macro(node, frame)
+            (said = Outline.ran(node)) && !frame.singleton && frame.builder.ran << said
+          end
         when Prism::AliasMethodNode then alias_of(node.new_name, node.old_name, frame)
         when Prism::UndefNode then node.names.each { remove(literal(_1), frame) }
         end

@@ -185,12 +185,50 @@ module Sigfactory
     # template's names are the ones it made for them.
     EXPANSIONS: Hash[String, ^() -> Array[Hash[String, String]]]
 
-    # The values of each expansion a row of the request names, nil when
-    # it names none. A value that does not fit the forms is left out: no
-    # name or type can be made of it.
+    # The fixture sets of an app, as `fixtures :all` names them, each with
+    # the name a test reads it by and, where the text settles them, its
+    # model and the names of its fixtures. It reads each file as text and
+    # never as YAML or ERB: a fixture file may run the app's code.
+    module FixtureSets
+      # A fixture's name in the forms a test passes it, `:one` and "one".
+      NAME: Regexp
+
+      # Each set under the root's test/fixtures, sorted by its name. A set
+      # with its model and names fills "fixture_sets"; one that the text
+      # does not settle fills "unsettled_fixture_sets" with its name alone,
+      # so its reader is still declared, untyped.
+      # @rbs root: String
+      # : (String) -> Array[Hash[String, String]]
+      def self.read: (String) -> Array[Hash[String, String]]
+
+      # The names of a fixture file's fixtures, nil where the text does not
+      # settle them: ERB that writes at the start of a line can make a key,
+      # a key may be in no form a test can name, and `_fixture` can name
+      # the class or fixtures to ignore. A line that is one ERB tag that
+      # writes nothing, as `<% digest = ... %>`, makes no key. A key under
+      # an ERB condition may not be there, and reading it then raises,
+      # which is no other type. DEFAULTS is never a fixture.
+      # @rbs text: String
+      # : (String) -> Array[String]?
+      def self.names: (String) -> Array[String]?
+
+      # The class Active Record gives the set when the file names none:
+      # its name, singular where the tables are plural, when that is a
+      # model. Fixture#find raises for a set with no model.
+      # @rbs set: String
+      # : (String) -> String?
+      def self.model: (String) -> String?
+    end
+
+    # The values of each expansion a row of the request names, or the
+    # request names alone, as it does for a name a library answers in
+    # method_missing, which has no def to ask about; nil when it names
+    # none. A value that does not fit the forms is left out: no name or
+    # type can be made of it.
     # @rbs request: Array[Hash[String, untyped]]?
-    # : (Array[Hash[String, untyped]]?) -> Hash[String, Array[Hash[String, String]]]?
-    def self.expansions: (Array[Hash[String, untyped]]?) -> Hash[String, Array[Hash[String, String]]]?
+    # @rbs named: Array[String]?
+    # : (Array[Hash[String, untyped]]?, ?Array[String]?) -> Hash[String, Array[Hash[String, String]]]?
+    def self.expansions: (Array[Hash[String, untyped]]?, ?Array[String]?) -> Hash[String, Array[Hash[String, String]]]?
 
     # The classes an expansion's values name that a filled type returns,
     # as the app's own subclass of Rails::Application: the app has to

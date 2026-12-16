@@ -636,4 +636,12 @@ class OutlineTest < Minitest::Test
     assert_equal [6, 10, 15], Sigfactory::Outline.block_defs(text, once: ["ActiveSupport::Concern#class_methods"])
     assert_equal [4, 5, 6, 10, 15], Sigfactory::Outline.block_defs(text.sub("extend ActiveSupport::Concern", "extend Stamping"), once: ["ActiveSupport::Concern#class_methods"])
   end
+
+  # The statements a class body runs with literal arguments, and the
+  # files the text requires at its top, which every class of the text
+  # notes as run where it is written.
+  def test_a_class_notes_the_literal_statements_it_runs_and_the_requires_of_its_file
+    text = "require \"rails/test_help\"\n\nclass Stamp\n  fixtures :all\n  fixtures name\n  helper(:a, \"b\", 1) { nil }\n  self.fixture_paths = [\"x\"]\n  setup :prepare\nend\n"
+    assert_equal ["fixtures :all", "require \"rails/test_help\"", "setup :prepare"], outline(text).fetch("Stamp").ran.sort
+  end
 end

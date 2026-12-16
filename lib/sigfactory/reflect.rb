@@ -3,6 +3,7 @@
 
 require "json"
 require "ripper"
+require "yaml"
 require_relative "inputs"
 
 # Reads the facts of a booted Rails app: its models, each attribute's Ruby
@@ -285,7 +286,7 @@ def self.check_tests = @check_tests
       enclosing = untyped_constants.flat_map { |name| parts = name.split("::"); (1...parts.size).map { parts.take(_1).join("::") } }
       # Devise's mappings and the like are made when the routes load, so the
       # app holds them by now.
-      expansions = expansions(asked["typed_methods"])
+      expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
         sigfactory: 46,
@@ -337,7 +338,8 @@ def self.check_tests = @check_tests
     EXPANSION_FORMS = {
       "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/,
-      "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
+      "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,
+      "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/
     }.freeze #: Hash[String, Regexp]
 
     # The keys each value of an expansion fills, which a template of it
@@ -347,7 +349,9 @@ def self.check_tests = @check_tests
       "delegated_types" => %w[listed model singular],
       "models" => %w[model],
 
-      "rails_application" => %w[application]
+      "rails_application" => %w[application],
+      "fixture_sets" => %w[accessor model names],
+      "unsettled_fixture_sets" => %w[accessor]
     }.freeze #: Hash[String, Array[String]]
 
     # The values a template of a shipped contract is filled with, by the
@@ -412,16 +416,104 @@ def self.check_tests = @check_tests
         next [] unless name
 
         [{ "application" => application_object ? APPLICATION_OBJECT : name }]
-      end
+      end,
+      # `fixtures :all` names a set for each YAML file under the paths of
+      # ActiveSupport::TestCase, which rails/test_help.rb starts with
+      # test/fixtures, and a test reads a set by the name with `/` made
+      # `_` (FixtureSets.read).
+      "fixture_sets" => -> { FixtureSets.read(Rails.root.to_s).select { _1.key?("names") } },
+      "unsettled_fixture_sets" => -> { FixtureSets.read(Rails.root.to_s).reject { _1.key?("names") } }
     }.freeze #: Hash[String, ^() -> Array[Hash[String, String]]]
 
-    # The values of each expansion a row of the request names, nil when
-    # it names none. A value that does not fit the forms is left out: no
-    # name or type can be made of it.
+    # The fixture sets of an app, as `fixtures :all` names them, each with
+    # the name a test reads it by and, where the text settles them, its
+    # model and the names of its fixtures. It reads each file as text and
+    # never as YAML or ERB: a fixture file may run the app's code.
+    module FixtureSets
+      # A fixture's name in the forms a test passes it, `:one` and "one".
+      NAME = /\A[a-z_]\w*\z/ #: Regexp
+
+      # Each set under the root's test/fixtures, sorted by its name. A set
+      # with its model and names fills "fixture_sets"; one that the text
+      # does not settle fills "unsettled_fixture_sets" with its name alone,
+      # so its reader is still declared, untyped.
+      # @rbs root: String
+      #: (String) -> Array[Hash[String, String]]
+      def self.read(root)
+        folder = File.join(root, "test", "fixtures")
+        return [] unless File.directory?(folder)
+
+        Dir.glob("{**,*}/*.yml", base: folder).uniq.sort.filter_map do |file|
+          # rails/test_help.rb makes test/fixtures/files the folder of
+          # file fixtures, which `fixtures :all` leaves out.
+          next if file.start_with?("files/")
+
+          set = file.delete_suffix(".yml")
+          accessor = set.tr("/", "_")
+          next unless accessor.match?(NAME)
+
+          # FixtureSet reads a folder of the set's name too.
+          own = File.directory?(File.join(folder, set)) ? nil : names(File.read(File.join(folder, file), encoding: "UTF-8"))
+          model = own && model(set)
+          next { "accessor" => accessor } unless own && model && !own.empty?
+
+          { "accessor" => accessor, "model" => model, "names" => own.flat_map { [":#{_1}", "\"#{_1}\""] }.join(" | ") }
+        end
+      end
+
+      # The names of a fixture file's fixtures, nil where the text does not
+      # settle them: ERB that writes at the start of a line can make a key,
+      # a key may be in no form a test can name, and `_fixture` can name
+      # the class or fixtures to ignore. A line that is one ERB tag that
+      # writes nothing, as `<% digest = ... %>`, makes no key. A key under
+      # an ERB condition may not be there, and reading it then raises,
+      # which is no other type. DEFAULTS is never a fixture.
+      # @rbs text: String
+      #: (String) -> Array[String]?
+      def self.names(text)
+        keys = [] #: Array[String]
+        text.each_line do |line|
+          next if line.match?(/\A\s*(#|\z)/) || line.start_with?(" ", "\t") || line.match?(/\A<%(?![=%])[^%]*%>\s*\z/)
+          return nil if line.start_with?("<%", "-", "?", "{", "[", "&", "*", "!", "%", "'", "\"")
+
+          key = line[/\A([^:\s]+):(?:\s|\z)/, 1] or return nil
+          return nil if key == "_fixture"
+          next if key == "DEFAULTS"
+          return nil unless key.match?(NAME)
+          # YAML reads some words as no String, as `yes` and `null`, and
+          # the fixture then has another name.
+          return nil unless YAML.safe_load("#{key}: 0").keys == [key]
+
+          keys << key
+        end
+        keys.uniq
+      end
+
+      # The class Active Record gives the set when the file names none:
+      # its name, singular where the tables are plural, when that is a
+      # model. Fixture#find raises for a set with no model.
+      # @rbs set: String
+      #: (String) -> String?
+      def self.model(set)
+        base = ActiveRecord::Base #: untyped
+        text = set #: untyped
+        name = base.pluralize_table_names ? text.singularize.camelize : text.camelize #: String
+        typed = name #: untyped
+        found = typed.safe_constantize #: untyped
+        found.is_a?(Class) && found < base && found.name == name ? name : nil
+      end
+    end
+
+    # The values of each expansion a row of the request names, or the
+    # request names alone, as it does for a name a library answers in
+    # method_missing, which has no def to ask about; nil when it names
+    # none. A value that does not fit the forms is left out: no name or
+    # type can be made of it.
     # @rbs request: Array[Hash[String, untyped]]?
-    #: (Array[Hash[String, untyped]]?) -> Hash[String, Array[Hash[String, String]]]?
-    def self.expansions(request)
-      names = (request || []).filter_map { _1["expands"] }.uniq.sort
+    # @rbs named: Array[String]?
+    #: (Array[Hash[String, untyped]]?, ?Array[String]?) -> Hash[String, Array[Hash[String, String]]]?
+    def self.expansions(request, named = nil)
+      names = ((request || []).filter_map { _1["expands"] } + (named || [])).uniq.sort
       return nil if names.empty?
 
       names.to_h do |name|

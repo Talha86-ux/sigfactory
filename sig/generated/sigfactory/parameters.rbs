@@ -209,6 +209,16 @@ module Sigfactory
     # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool) -> String?
     def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool) -> String?
 
+    # Whether an unresolved call of new is written on a constant whose type
+    # the checker still knows as one class that is none of the callers. Such
+    # a call builds that class, so it cannot reach a caller's initialize
+    # even when the checker refused its arguments. A receiver of any other
+    # shape may hold a caller class at run time, and stays open.
+    # @rbs call: Call
+    # @rbs callers: Set[String]
+    # : (Call, Set[String]) -> bool
+    def self.builds_another?: (Call, Set[String]) -> bool
+
     # Whether the call hands a method name that is no literal to the send
     # family on a receiver that may be an instance of one of the callers.
     # A call on self or with no receiver is read from the text instead.

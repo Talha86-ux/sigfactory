@@ -228,6 +228,7 @@ module Sigfactory
         # A private method is reached through self alone; another receiver's
         # call of the name is not this method.
         next unless initialize || any_receiver || on_self
+        next if initialize && builds_another?(call, callers)
 
         return "the checker could not resolve the call at #{call.path}:#{call.line} (#{call.kind}), which may reach it, #{left}"
       end
@@ -238,6 +239,19 @@ module Sigfactory
       return "no call the checker read reaches it, #{left}" if reaching(method, by_name).empty?
 
       nil
+    end
+
+    # Whether an unresolved call of new is written on a constant whose type
+    # the checker still knows as one class that is none of the callers. Such
+    # a call builds that class, so it cannot reach a caller's initialize
+    # even when the checker refused its arguments. A receiver of any other
+    # shape may hold a caller class at run time, and stays open.
+    # @rbs call: Call
+    # @rbs callers: Set[String]
+    #: (Call, Set[String]) -> bool
+    def self.builds_another?(call, callers)
+      built = call.receiver_type.to_s[/\Asingleton\((::[A-Z]\w*(?:::[A-Z]\w*)*)\)\z/, 1]
+      call.receiver == "const" && !built.nil? && !callers.include?(built)
     end
 
     # Whether the call hands a method name that is no literal to the send

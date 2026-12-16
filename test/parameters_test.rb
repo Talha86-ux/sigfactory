@@ -147,6 +147,18 @@ class ParametersTest < Minitest::Test
                  decide(found, calls))
   end
 
+  def test_an_unresolved_new_on_a_constant_of_another_class_leaves_initialize_closed
+    found = method("initialize", callers: ["::Crate", "::Tin"])
+    calls = [call("new", reached: ["::Crate.new"], receiver: "const")]
+    refused = call("new", [["lvar", "untyped"]], line: 5, kind: "error", reached: [], receiver: "const", receiver_type: "singleton(::IPAddr)")
+    assert_equal({ "item" => "::Integer" }, decide(found, calls + [refused]))
+    opened = "the checker could not resolve the call at app/models/crate.rb:5 (error), which may reach it, so sigfactory leaves its parameters untyped"
+    assert_equal({ "item" => opened }, decide(found, calls + [refused.with(receiver_type: "singleton(::Tin)")]), "a caller class itself")
+    assert_equal({ "item" => opened }, decide(found, calls + [refused.with(receiver: "lvar")]), "a local may hold any class")
+    assert_equal({ "item" => opened }, decide(found, calls + [refused.with(receiver_type: "(singleton(::IPAddr) | singleton(::Tin))")]), "a union may be a caller")
+    assert_equal({ "item" => opened.sub("(error)", "(untyped)") }, decide(found, calls + [refused.with(kind: "untyped", receiver_type: "untyped")]))
+  end
+
   def test_a_class_made_from_it_or_an_instance_allocated_opens_its_initialize
     found = method("initialize", callers: ["::Crate", "::Tin"])
     made = call("new", [["const", "singleton(::Tin)"]], line: 6, reached: ["::Class.new"], receiver: "const", receiver_type: "singleton(::Class)")

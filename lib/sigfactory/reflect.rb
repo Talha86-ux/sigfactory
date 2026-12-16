@@ -313,7 +313,7 @@ def self.check_db = @check_db
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 54,
+        sigfactory: 55,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -333,6 +333,7 @@ def self.check_db = @check_db
                                                                     typed + enclosing + expanded_classes(expansions) + [*object&.fetch(:superclass)]),
         referenced: referenced,
         indexed: indexed(reader, referenced || []),
+        installations: installations(root, inputs),
         libraries: libraries,
         bodies: nil,
         typed_methods: nil,
@@ -970,6 +971,57 @@ def self.check_db = @check_db
         settled = found.all?(Class) && names.all?
         { path: path, line: line, hosts: settled ? names.uniq.sort : nil }
       end.sort_by { [_1[:path], _1[:line]] }
+    end
+
+    # A macro can install the same block on unrelated classes. Only the
+    # methods Ruby still holds at the block's own line count, including
+    # private ones. A second owner, even an anonymous one, rules it out.
+    # @rbs root: String
+    # @rbs inputs: Inputs
+    #: (String, Inputs) -> Hash[String, String]
+    def self.installations(root, inputs)
+      names = Set.new #: Set[Symbol]
+      sites = Set.new #: Set[String]
+      inputs.files.each_key do |path|
+        next unless path.end_with?(".rb") && inputs.autoloaded?(path)
+
+        File.foreach(File.join(root, path), mode: "rb").with_index(1) do |line, number|
+          name = line[/\A[ \t]*define_method[ \t]+:([a-zA-Z_]\w*[!?=]?)[ \t]+do\b/, 1] or next
+          names << name.to_sym
+          sites << "#{path}:#{number}:#{name}"
+        end
+      end
+      return {} if names.empty?
+
+      found = {} #: Hash[String, Array[Module]]
+      ObjectSpace.each_object(Module) do |mod|
+        methods = Module.instance_method(:instance_methods).bind_call(mod, false)
+        methods.concat(Module.instance_method(:private_instance_methods).bind_call(mod, false))
+        methods.each do |name|
+          next unless names.include?(name)
+
+          method = Module.instance_method(:instance_method).bind_call(mod, name)
+          method = method.super_method while method && !method.owner.equal?(mod)
+          next unless method
+
+          at = place(method.source_location, root) or next
+          next unless inputs.files.key?(at.fetch(:path))
+
+          key = "#{at.fetch(:path)}:#{at.fetch(:line)}:#{name}"
+          (found[key] ||= []) << mod if sites.include?(key)
+        end
+      end
+      result = {} #: Hash[String, String]
+      found.keys.sort.each do |key|
+        owners = found.fetch(key)
+        owner = owners.first
+        next unless owners.one? && Class === owner && public_constant?(owner)
+        next unless Module.instance_method(:instance_method).bind_call(owner.singleton_class, :define_method).owner.equal?(Module)
+
+        name = Namespaces::MODULE_NAME.bind_call(owner)
+        result[key] = name if name
+      end
+      result
     end
 
     # The options the app sets on Rails.application.config that no class

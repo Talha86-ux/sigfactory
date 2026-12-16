@@ -1,5 +1,5 @@
 {
-  "sigfactory": 54,
+  "sigfactory": 55,
   "read_from": "app",
   "ruby": "4.0",
   "rails": "8.1.4.1",
@@ -8264,6 +8264,7 @@
     }
   ],
   "indexed": {},
+  "installations": {},
   "libraries": {
     "asked": [
       "abbrev",

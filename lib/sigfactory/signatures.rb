@@ -459,6 +459,10 @@ module Sigfactory
       # concern's included block, the one model or library class that takes
       # the concern, or else its self type joined with the concern.
       instance_of = lambda do |name|
+        if (key = name[/\A<installed:(.+)>\z/, 1])
+          owner = facts.installations[key]
+          next owner && known.call(owner) ? writer.instance(owner) : nil
+        end
         if (hook = name[/\A<on_load:(.*)>\z/, 1])
           base = facts.load_hooks.find { _1.name == hook }&.base
           next base && known.call(base) ? "singleton(::#{base})" : nil

@@ -422,6 +422,14 @@ module Sigfactory
     # : (String, Inputs) -> Array[Hash[Symbol, untyped]]
     def self.anonymous_concerns: (String, Inputs) -> Array[Hash[Symbol, untyped]]
 
+    # A macro can install the same block on unrelated classes. Only the
+    # methods Ruby still holds at the block's own line count, including
+    # private ones. A second owner, even an anonymous one, rules it out.
+    # @rbs root: String
+    # @rbs inputs: Inputs
+    # : (String, Inputs) -> Hash[String, String]
+    def self.installations: (String, Inputs) -> Hash[String, String]
+
     # The options the app sets on Rails.application.config that no class
     # defines, such as `config.app_version = ...`: Rails keeps them in one
     # table and answers each by method_missing.

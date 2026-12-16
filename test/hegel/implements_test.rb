@@ -14,6 +14,7 @@ class ImplementsPropertyTest < Minitest::Test
 
   PIECES = [
     "class_methods do\n  def count_all(x = 1)\n    where(x).count\n  end\nend\n",
+    "define_method :label do\n  total\nend\n",
     "class_methods do\n  def short = 1\nend\n",
     "class_methods do # said already\n  def long\n  end\nend\n",
     "Point = Data.define(:x) do |klass|\n  def sum = x\nend\n",
@@ -36,7 +37,7 @@ class ImplementsPropertyTest < Minitest::Test
     Hegel.test(**SETTINGS) do |tc|
       text = draw_text(tc, self)
       known = tc.draw(booleans)
-      noted = Sigfactory::Implements.annotate(text, ->(_) { known }, ->(_) { "Order" })
+      noted = Sigfactory::Implements.annotate(text, ->(_) { known }, ->(_) { "Order" }, ->(_) { "::Order" }, "app/models/order.rb")
       assert_equal text.lines.size, noted.lines.size, text
       text.lines.zip(noted.lines).each { |before, after| assert after.start_with?(before.chomp), text }
       assert Prism.parse(noted).success?, noted

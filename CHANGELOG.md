@@ -8,6 +8,8 @@
 
 - For an untyped method result, `sigfactory untyped` now names the call or receiver the checker found untyped in the final expression.
 
+- A literal `define_method` block gets the instance type of the one class that holds the method at that line. An unknown or shared owner leaves the block as it was. Facts format 55 records where the method was installed.
+
 - Calling `none` on a model, relation or collection keeps the model's relation type, so later calls still check column names.
 
 - A class or module that a test names and that answers only once a test helper requires a gem file, such as `Capybara::DSL` after `require "capybara/rails"`, now has its methods in the signatures, untyped, in a Minitest test too. So `visit`, `page`, and `click_on` in such a test are no longer reported. The facts format is 52, so the first run of this version reads the app once.

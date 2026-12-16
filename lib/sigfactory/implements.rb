@@ -128,6 +128,23 @@ module Sigfactory
           notes[line] = "@type self: #{selfish}" if selfish && !notes.key?(line)
         end
       end
+      # A method installed by a class macro runs on an instance. The
+      # enclosing def's self is the class that calls the macro.
+      if path && text.include?("define_method")
+        result.value.breadth_first_search do |node|
+          if node.is_a?(Prism::CallNode) && node.receiver.nil? && node.name == :define_method
+            args = node.arguments&.arguments || []
+            key = args.first
+            line = do_line(node.block)
+            if line && args.one? && key.is_a?(Prism::SymbolNode) && node.location.start_line == line &&
+                lines.fetch(line - 1).match?(/\A[ \t]*define_method[ \t]+:[a-zA-Z_]\w*[!?=]?[ \t]+do\b/)
+              owner = instance_of.call("<installed:#{path}:#{line}:#{key.unescaped}>")
+              notes[line] ||= "@type self: #{owner}" if owner
+            end
+          end
+          false
+        end
+      end
       callbacks.each do |each|
         next if notes.key?(each.line) || !(each.owner.start_with?(ON_LOAD, VIEW_TEST) || known.call(each.owner))
 

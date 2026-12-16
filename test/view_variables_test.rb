@@ -11,6 +11,7 @@ require "sigfactory/view_variables"
 class ViewVariablesTest < Minitest::Test
   VIEW = "::Sigfactory::Views::ParcelsController"
   LEFT = "so sigfactory leaves it untyped"
+  NILABLE = "it can be nil (`::Parcel | nil`), and the checker does not narrow it after a test in a template, #{LEFT}"
 
   PARCELS = <<~RUBY
     class ParcelsController < ApplicationController
@@ -152,12 +153,12 @@ def test_the_view_drops_the_nil_of_a_read_before_any_write
   assert_equal ["::Parcel", nil], decide(show, rows: [row("::Parcel | nil")], writes: [write("::Parcel")]).fetch([VIEW, "@parcel"])
 end
 
-def test_the_view_keeps_the_nil_of_a_written_value
+def test_a_value_that_can_be_nil_stays_untyped
   show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
   rows = [row("::Parcel | nil")]
 
-  assert_equal ["::Parcel | nil", nil], decide(show, rows:, writes: [write("::Parcel"), write("::Parcel?", line: 9)]).fetch([VIEW, "@parcel"])
-  assert_equal ["::Parcel | nil", nil], decide(show, rows:).fetch([VIEW, "@parcel"])
+  assert_equal [nil, NILABLE], decide(show, rows:, writes: [write("::Parcel"), write("::Parcel?", line: 9)]).fetch([VIEW, "@parcel"])
+  assert_equal [nil, NILABLE], decide(show, rows:).fetch([VIEW, "@parcel"])
 end
 
   def test_a_mailer_renders_at_mail

@@ -241,7 +241,13 @@ module Sigfactory
         end
         return [nil, "no controller renders a template of #{view.delete_prefix("::")} that reads it, #{left}"] if types.empty?
 
-        Results.typed(Results.union(types), "its type", ", #{left}")
+        type = Results.union(types)
+        # The checker narrows no instance variable, and a template has no
+        # place for the note that narrows one in a def, so a guarded read
+        # of a value that can be nil would be flagged.
+        return [nil, "it can be nil (`#{type}`), and the checker does not narrow it after a test in a template, #{left}"] if Results.arms(type).include?("nil")
+
+        Results.typed(type, "its type", ", #{left}")
       end
 
       # The first helper of a view that the members run in which writes

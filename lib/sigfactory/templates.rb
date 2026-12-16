@@ -81,7 +81,7 @@ module Sigfactory
     def self.read(facts, contracts)
       viewed(facts, contracts).filter_map do |template|
         code = template.code or next
-        header = "class #{view_class(template.owners, facts.views)}; def #{METHOD}(#{parameters(template.locals)}); #{undeclared(template.undeclared_locals)}"
+        header = "class #{view_class(template.owners, facts.views)}; def #{METHOD}(#{parameters(template.locals, code)}); #{undeclared(template.undeclared_locals)}"
         Read.new(path: template.path, checked: "#{template.path}.rb", text: "#{header}#{code}\nend; end\n", lines: [code.lines.size, 1].max)
       end
     end
@@ -89,13 +89,19 @@ module Sigfactory
     # The parameters Action View gives the method of a template: the locals
     # by name, and those a strict locals comment names besides. The comment
     # can span lines; it goes on line 1, so it is joined into one.
+    # Steep tries to narrow the block at block_given? and stops when
+    # its name is _. Where the template cannot read that name, leave
+    # the block anonymous and keep the first line's columns with a space.
     # @rbs locals: String?
-    #: (String?) -> String
-    def self.parameters(locals)
+    # @rbs code: String
+    #: (String?, String) -> String
+    def self.parameters(locals, code)
       named = locals&.gsub(/\s*\n\s*/, " ")&.strip
-      return "local_assigns, output_buffer, &_" if named.nil? || named.empty?
+      anonymous = code.include?("block_given?") && !code.match?(/\b_\b/) && !named&.match?(/\b_\b/)
+      block = anonymous ? "& " : "&_"
+      return "local_assigns, output_buffer, #{block}" if named.nil? || named.empty?
 
-      named.include?("&") ? "local_assigns, output_buffer, #{named}" : "local_assigns, output_buffer, #{named}, &_"
+      named.include?("&") ? "local_assigns, output_buffer, #{named}" : "local_assigns, output_buffer, #{named}, #{block}"
     end
 
     # The locals of a partial with no strict locals, as Action View makes

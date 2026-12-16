@@ -167,7 +167,7 @@ class TemplatesTest < Minitest::Test
     "app/views/receipt_mailer/receipt.html.erb" => "<%= order_url(1) %>\n",
     "app/views/layouts/mailer.html.erb" => <<~ERB
       <a href="<%= order_url(1) %>">Shop</a>
-      <%= yield %>
+      <%= yield if block_given? %>
     ERB
   }.freeze
 

@@ -79,9 +79,13 @@ module Sigfactory
     # The parameters Action View gives the method of a template: the locals
     # by name, and those a strict locals comment names besides. The comment
     # can span lines; it goes on line 1, so it is joined into one.
+    # Steep tries to narrow the block at block_given? and stops when
+    # its name is _. Where the template cannot read that name, leave
+    # the block anonymous and keep the first line's columns with a space.
     # @rbs locals: String?
-    # : (String?) -> String
-    def self.parameters: (String?) -> String
+    # @rbs code: String
+    # : (String?, String) -> String
+    def self.parameters: (String?, String) -> String
 
     # The locals of a partial with no strict locals, as Action View makes
     # them from what a render passes: each read from local_assigns, which

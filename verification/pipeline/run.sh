@@ -79,92 +79,7 @@ fi
 # Rails from that write: a conformance never writes the app's files.
 secret=$(printf "c%.0s" {1..128})
 evidence=(SIGFACTORY_RUN_EVIDENCE="$output/evidence" SIGFACTORY_REACHED="$output/reached" SIGFACTORY_INVENTORY="$output/gems.json" SECRET_KEY_BASE="$secret")
-# A conformance that boots the shop as every other of its kind does (the
-# word boots-memory or boots-plain of contracts/list.rb) runs in a child of
-# a process that booted the shop once for that kind
-# (dependencies/conformance_server.rb): the boot was most of its time. The
-# server is started as such a conformance is, in the same folder, bundle,
-# and environment, with the same evidence, and each child takes the
-# conformance's name, its own output, and its own evidence, from a parent
-# that only booted. A step names its kind in `serving`; with none, or when
-# the server did not boot, the conformance runs alone as before, so a boot
-# that fails says why in the conformance's own output.
-servers=$(mktemp -d)
-serving=
-start_server() {
-  local bundle=$1 kind=$2 dir=$servers/$1-$2
-  [[ ! -d $dir ]] || return 0
-  mkdir "$dir"
-  mkfifo "$dir/requests"
-  # Started twice in the background, so it is no job of this shell: `wait`
-  # and the count of running steps do not see it.
-  (
-    (
-      if [[ $bundle == target ]]; then target_bundle; else conformance_bundle; fi
-      exec env "${evidence[@]}" bundle exec ruby -r "$root/verification/dependencies/run_evidence.rb" \
-        "$root/verification/dependencies/conformance_server.rb" "$dir" "$kind"
-    ) > "$dir/boot.out" 2> "$dir/boot.err" < /dev/null &
-    echo $! > "$dir/pid"
-  )
-}
-# Ends each server once its children have ended, and prints what a server
-# said of its own.
-stop_servers() {
-  local dir pid requests
-  for dir in "$servers"/*/; do
-    [[ -f $dir/pid ]] || continue
-    pid=$(cat "$dir/pid")
-    if kill -0 "$pid" 2> /dev/null; then
-      exec {requests}<> "$dir/requests"
-      echo stop >&"$requests"
-      exec {requests}>&-
-      while kill -0 "$pid" 2> /dev/null; do sleep 0.1; done
-    fi
-    [[ ! -s $dir/server.err ]] || cat "$dir/server.err" >&2
-  done
-  rm -rf "$servers"
-}
-alone() {
-  env "${evidence[@]}" bundle exec ruby -r "$root/verification/dependencies/run_evidence.rb" "$@"
-}
-# Runs the conformance in a child of the server of its kind, or alone.
-run_conformance() {
-  local dir=$servers/$serving pid request reply status=
-  if [[ -z $serving || ! -f $dir/pid ]]; then
-    alone "$@"
-    return
-  fi
-  pid=$(cat "$dir/pid")
-  until [[ -f $dir/ready ]]; do
-    if ! kill -0 "$pid" 2> /dev/null; then
-      alone "$@"
-      return
-    fi
-    sleep 0.05
-  done
-  request=$(mktemp -d)
-  mkfifo "$request/reply"
-  printf '%s\0' "${SIGFACTORY_OBSERVED:-}" "$(pwd -P)" "${BUNDLE_GEMFILE:-$(pwd -P)/Gemfile}" "$@" > "$request/request"
-  # Opened for reading and writing, so neither open waits for the other
-  # side, and a server that died is seen below.
-  exec {reply}<> "$request/reply"
-  local requests
-  exec {requests}<> "$dir/requests"
-  echo "$request" >&"$requests"
-  exec {requests}>&-
-  until read -r -t 1 -u "$reply" status; do
-    if ! kill -0 "$pid" 2> /dev/null; then
-      status=1
-      echo "the conformance server of $serving ended before $1 did" >&2
-      break
-    fi
-  done
-  exec {reply}<&-
-  [[ ! -f $request/stdout ]] || cat "$request/stdout"
-  [[ ! -f $request/stderr ]] || cat "$request/stderr" >&2
-  rm -rf "$request"
-  return "$status"
-}
+source "$root/verification/pipeline/conformance_servers.sh"
 conformance() {
   if [[ -z ${SIGFACTORY_CONFORMANCE_CACHE:-} ]]; then
     run_conformance "$@"
@@ -395,7 +310,6 @@ app_facts_read() {
     bundle exec ruby "$root/verification/pipeline/app_facts.rb"
   ) > "$output/app_facts.json"
 }
-job "application facts" app_facts_read
 while IFS=$'\t' read -r -u 3 contract folder model reads; do
   if [[ ,$reads, =~ ,boots-([a-z]+), ]]; then
     if [[ ,$reads, == *,target,* ]]; then
@@ -405,14 +319,6 @@ while IFS=$'\t' read -r -u 3 contract folder model reads; do
     fi
   fi
 done 3< "$output/contracts.txt"
-contracts=()
-while IFS=$'\t' read -r -u 3 contract folder model reads; do
-  contracts+=("conformance $contract")
-  mkdir -p "$output/contracts/$contract"
-  if [[ -f $folder/${contract}_conformance.rb ]]; then
-    job "conformance $contract" observed "$contract" "$folder" "$model" "$reads"
-  fi
-done 3< "$output/contracts.txt"
 model_queries_observed() {
   bundle exec ruby verification/queries/portable_model_queries.rb "$app/Gemfile.lock" "$cache" > "$output/model_query_plan.json"
   (
@@ -420,7 +326,6 @@ model_queries_observed() {
     conformance "$root"/verification/queries/model_query_conformance.rb "$output/model_query_plan.json"
   ) > "$output/model_query_observations.json"
 }
-job "conformance model queries" model_queries_observed
 # The writers a model's own class and mixins define above Active Record, read
 # from a booted copy of the target; without one, no column writer is typed
 # on a model whose Model.new is not.
@@ -435,7 +340,6 @@ writers_observed() {
     fi
   ) > "$output/writer_observations.json"
 }
-job "conformance writers" writers_observed
 gem_constants_observed() {
   bundle exec ruby verification/dependencies/portable_gem_constants.rb "$app" > "$output/gem_constant_plan.json"
   (
@@ -443,7 +347,6 @@ gem_constants_observed() {
     conformance "$root"/verification/dependencies/gem_constant_conformance.rb "$output/gem_constant_plan.json"
   ) > "$output/gem_constant_observations.json"
 }
-job "conformance gem constants" gem_constants_observed
 library_surface_observed() {
   bundle exec ruby verification/pipeline/standard_libraries.rb > "$output/standard_library_plan.json"
   (
@@ -451,10 +354,26 @@ library_surface_observed() {
     conformance "$root"/verification/pipeline/library_surface_conformance.rb "$app/Gemfile.lock" "$app" "$output/standard_library_plan.json"
   ) > "$output/library_surface_observations.json"
 }
-job "conformance library surface" library_surface_observed
-joined
+# Only the steps belong to this shell, so its job limit and wait
+# leave the servers to the parent that started them.
+(
+  job "application facts" app_facts_read
+  contracts=()
+  while IFS=$'\t' read -r -u 3 contract folder model reads; do
+    contracts+=("conformance $contract")
+    mkdir -p "$output/contracts/$contract"
+    if [[ -f $folder/${contract}_conformance.rb ]]; then
+      job "conformance $contract" observed "$contract" "$folder" "$model" "$reads"
+    fi
+  done 3< "$output/contracts.txt"
+  job "conformance model queries" model_queries_observed
+  job "conformance writers" writers_observed
+  job "conformance gem constants" gem_constants_observed
+  job "conformance library surface" library_surface_observed
+  joined
+  staged "${contracts[@]}" "conformance model queries" "conformance writers" "conformance gem constants" "conformance library surface"
+)
 stop_servers
-staged "${contracts[@]}" "conformance model queries" "conformance writers" "conformance gem constants" "conformance library surface"
 if [[ ${#candidate_paths[@]} -gt 0 ]]; then
   stage "conformance candidates"
   bundle exec ruby verification/signatures/candidates.rb plan "${candidate_paths[@]}" > "$output/candidate_plan.json"

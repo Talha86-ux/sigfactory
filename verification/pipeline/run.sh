@@ -402,15 +402,26 @@ stage "validate contracts"
 validated() {
   bundle exec rbs -I "$1" validate
 }
+# A contract that adds nothing writes the signatures it was given, so many
+# files are the same bytes; `rbs validate` reads nothing but the file, so
+# each text is validated once, under the first path that holds it.
+declare -A validated_texts=()
+validate_once() {
+  local digest
+  digest=$(sha256sum "$1" | cut -d' ' -f1)
+  [[ -z ${validated_texts[$digest]:-} ]] || return 0
+  validated_texts[$digest]=$1
+  job "validate contracts" validated "$1"
+}
 while IFS=$'\t' read -r -u 3 contract folder model reads; do
   # A contract at a place the chain calls open wrote signatures that name
   # what a later stage declares; application_surface.rbs, validated
   # above, holds them.
   if [[ -f $output/contracts/$contract/signature.rbs && ! -f $output/contracts/$contract/open ]]; then
-    job "validate contracts" validated "$output/contracts/$contract/signature.rbs"
+    validate_once "$output/contracts/$contract/signature.rbs"
   fi
 done 3< "$output/contracts.txt"
-job "validate contracts" validated "$output/model_queries.rbs"
+validate_once "$output/model_queries.rbs"
 joined
 unset 'took[validate contracts]'
 # The certificate of each folder contract: its writer reads the contract's

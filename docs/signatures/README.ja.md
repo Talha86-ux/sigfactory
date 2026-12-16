@@ -236,6 +236,14 @@ end
 test/models/order_test.rb:16:29: [error] Order has no column staus. Did you mean status? (columns: id, customer_id, coupon_id, status, total, placed_at, note, created_at, updated_at)
 ```
 
+RSpec はサンプルグループ(`describe`・`context` と、その `x`・`f` つきの形。`RSpec.` があってもなくても)のブロックを新しいクラスの上で動かし、その中の example・フック・`let` のブロックをそのクラスのインスタンスを self にして動かします。
+オートローダーが読み込まないチェック対象のファイルでは、sigfactory はグループごとに 1 つのクラス `Sigfactory::Specs::<パス>L<行>` として読みます。
+親は外側のグループで、いちばん外側では `RSpec::Core::ExampleGroup` です。
+グループの中の `def` と、`let`・`let!`・`subject` の名前は、そのクラスの型なしのメソッドになるので、ヘルパー名の打ち間違いは書いた場所で報告されます。
+sigfactory はグループの DSL をそのクラスの特異クラスに書き、`it`・`before`・`let` などのブロックの self をグループのインスタンスにします。
+さらにグループのブロックを開く行に `# @implements` を足すので、Steep も scarp もそのブロックをクラスの本体として読みます。
+ブロックを波かっこで書いたグループや `do` の後ろに同じ行で何かが続くグループ、`shared_examples` のブロック、ほかのブロックの中のグループは、これまでの self のままです。
+
 **テストで残りやすい診断**
 読み込み済みの RBS に定義がないヘルパー（コレクションに型定義がないシステムテストの `visit` や `assert_text` など）の呼び出しは未定義メソッドのエラーになります。
 `ActionDispatch::IntegrationTest` と `ActionDispatch::SystemTestCase` のサブクラスではルートヘルパーが利用できます。

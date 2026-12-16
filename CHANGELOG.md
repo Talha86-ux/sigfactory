@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- In a checked file that the autoloaders do not load, each RSpec example group is now read as a class of its own, with its `def`s and `let` names as untyped methods and its example blocks run on an instance of it, so Steep and scarp report a misspelled helper in a spec where it is written.
+
 - The defs of a module that several models alone include are now checked with self as the union of those models, so a call there reaches each model's own method. `<Module>::_Shared` and `<Model>::_Unsaved` now carry `%a{implemented_by: ...}`, which names the classes behind them, so a tool that reads the signatures alone sees them too. Both let a tool that follows a call, such as a rename, see which methods it can reach.
 
 - With types from bodies on, `sigfactory untyped` shows the first unknown input it finds in a value written to an instance variable.

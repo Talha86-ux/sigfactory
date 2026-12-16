@@ -76,6 +76,18 @@ class LedgerTest < Minitest::Test
     end
   end
 
+  # A template's place with no known line is keyed by its whole file.
+  def test_a_place_with_no_line_stands_on_the_whole_file
+    Dir.mktmpdir do |dir|
+      shop(dir)
+      _, refused = add(dir, comment(row(line: 0, column: 0, source: "[unmapped] grams.round", verdict: "unsure")))
+      assert_empty refused
+      assert_equal 1, count(dir, [diagnostic(0, column: 0)])["unsure"]
+      shop(dir, "#{CRATE}# packed\n")
+      assert_equal 1, count(dir, [diagnostic(0, column: 0)])["ungraded"], "a change anywhere in the file"
+    end
+  end
+
   def test_a_place_graded_again_takes_the_new_verdict
     Dir.mktmpdir do |dir|
       shop(dir)

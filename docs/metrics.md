@@ -40,6 +40,7 @@ The goal is that every line `sigfactory check` prints is true: false lines are z
 The ledger is `ledger/<target>.jsonl` on the targets branch (`verification/targets/ledger.rb`).
 A place keeps its verdict while its file, its diagnostic, its column from the first non-blank character, and the text of its line and the lines on each side stay the same; the line number is not part of it.
 So a line that moved keeps its verdict, and a place whose code changed is `ungraded` until someone grades it again.
+A place in a template at line 0, whose line the template's handler did not give, stands on the text of the whole file.
 To grade, list the ungraded places of a run's `full_check.json` with `ledger.rb ungraded`, fill in `verdict` (`real`, `false`, or `unsure`), `cause`, and `ticket`, and load the table with `ledger.rb add`.
 
 ## C. Hand-written signatures (`hand_written`)

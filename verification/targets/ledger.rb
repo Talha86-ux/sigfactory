@@ -35,15 +35,20 @@ module Ledger
   # The key of one place. lines: the file's lines, or nil when the file is
   # not in the checkout. line is 1-based; column is the place on the line
   # as `check --json` gives it, taken from the line's first non-blank
-  # character, so a change of indentation keeps the key.
+  # character, so a change of indentation keeps the key. Line 0 is a place
+  # in a template whose line the handler did not give: it is keyed by the
+  # whole file, so any change to the file ungrades it.
   def self.key(target:, path:, code:, message:, line:, column:, lines:)
-    return nil unless lines && line.between?(1, lines.size)
+    return nil unless lines && line.between?(0, lines.size)
+    return digest([target, path, code, message, column, lines.map(&:strip)]) if line.zero?
 
     near = (line - 1..line + 1).map { |at| at.between?(1, lines.size) ? lines[at - 1].strip : "" }
     indent = lines[line - 1][/\A\s*/].size
     from_text = column && (column - indent)
-    Digest::SHA256.hexdigest(JSON.generate([target, path, code, message, from_text, near])).slice(0, 16)
+    digest([target, path, code, message, from_text, near])
   end
+
+  def self.digest(parts) = Digest::SHA256.hexdigest(JSON.generate(parts)).slice(0, 16)
 
   # The lines of a file of the checkout, cached by path.
   class Checkout
@@ -92,7 +97,7 @@ module Ledger
       column = row["column"].to_s.empty? ? nil : Integer(row["column"])
       key = checkout.key(target:, path: row.fetch("path"), code: row.fetch("code"), message: row.fetch("message"), line:, column:)
       { "key" => key, "target" => target, "path" => row.fetch("path"), "line" => line, "column" => column,
-        "code" => row.fetch("code"), "message" => row.fetch("message"), "source" => checkout.lines(row.fetch("path"))[line - 1].strip,
+        "code" => row.fetch("code"), "message" => row.fetch("message"), "source" => line.zero? ? nil : checkout.lines(row.fetch("path"))[line - 1].strip,
         "verdict" => row.fetch("verdict"), "cause" => blank(row["cause"]), "ticket" => blank(row["ticket"]),
         "graded_by" => by, "graded_at" => at }
     end
@@ -102,7 +107,7 @@ module Ledger
   def self.refusal(row, target, checkout)
     return "another target" unless row.fetch("target") == target
     return "verdict #{row["verdict"].inspect} is not one of #{VERDICTS.join(", ")}" unless VERDICTS.include?(row["verdict"])
-    return "line #{row["line"].inspect} is not a number" unless row["line"].to_s.match?(/\A[1-9]\d*\z/)
+    return "line #{row["line"].inspect} is not a number" unless row["line"].to_s.match?(/\A(0|[1-9]\d*)\z/)
     return "column #{row["column"].inspect} is not a number" unless row["column"].to_s.match?(/\A\d*\z/)
 
     lines = checkout.lines(row.fetch("path"))
@@ -110,7 +115,7 @@ module Ledger
     return "the checkout's #{row["path"]} has no line #{row["line"]}" unless Integer(row["line"]) <= lines.size
 
     source = row["source"].to_s
-    return nil if source.empty? || source.strip == lines[Integer(row["line"]) - 1].strip
+    return nil if source.empty? || Integer(row["line"]).zero? || source.strip == lines[Integer(row["line"]) - 1].strip
 
     "the checkout's line is not the graded source"
   end
@@ -156,7 +161,7 @@ module Ledger
   def self.ungraded(diagnostics, target:, checkout:, entries:)
     known = verdicts(entries, target)
     rows = places(diagnostics, target:, checkout:).reject { |_, key| known.key?(key) }.map do |row, _|
-      source = checkout.lines(row["path"])&.[](row["line"] - 1).to_s.strip
+      source = row["line"].zero? ? "" : checkout.lines(row["path"])&.[](row["line"] - 1).to_s.strip
       [target, row["path"], row["line"], row["id"], row["message"], "", "", "", row["column"], source].join("\t")
     end
     "```tsv\n#{COLUMNS.join("\t")}\n#{rows.map { "#{_1}\n" }.join}```\n"

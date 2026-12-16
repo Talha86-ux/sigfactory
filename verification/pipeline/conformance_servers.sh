@@ -39,6 +39,10 @@ stop_servers() {
     # A failed boot already sent the steps through alone.
     wait "$pid" || [[ ! -f $dir/ready ]]
     [[ ! -s $dir/server.err ]] || cat "$dir/server.err" >&2
+    # A server that refused its boot says why on the boot's error output,
+    # and each conformance of its kind ran alone: say it once here, so a
+    # run shows which hook or open database kept the kind from one boot.
+    [[ -f $dir/ready ]] || grep '^conformance_server: ' "$dir/boot.err" >&2 || true
   done
   rm -rf "$servers"
 }

@@ -18,6 +18,7 @@ class ConformanceServersTest < Minitest::Test
         echo "$PPID" > "$folder/parent"
         if [[ $7 == broken ]]; then
           until [[ -f $folder/group ]]; do sleep 0.01; done
+          echo "conformance_server: a child would run Interceptor" >&2
           exit 1
         fi
         touch "$folder/ready"
@@ -69,6 +70,7 @@ class ConformanceServersTest < Minitest::Test
     output, error, status = run_shop("broken")
     assert status.success?, error
     assert_equal "alone\n", output
+    assert_includes error, "conformance_server: a child would run Interceptor"
   end
 
   def test_a_server_that_fails_after_boot_fails_the_run

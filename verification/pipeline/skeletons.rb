@@ -190,7 +190,7 @@ module Pipeline
 
     def self.additions(files, text, helpers)
       readable = files.select { |path, _| path.start_with?("app/", "lib/", "test/") }
-      outlines = readable.flat_map { |_, source| Sigfactory::Outline.of(source) }.group_by(&:name)
+      outlines = outlines_of(readable)
       decls = RBS::Parser.parse_signature(text).last
       kinds = {}
       taken = Hash.new { _1[_2] = Set.new }
@@ -269,7 +269,7 @@ module Pipeline
       end
       # A def outside any class or module is a private method of Object. One
       # Ruby itself already answers keeps its core type.
-      top = readable.flat_map { |_, source| top_level_defs(source) }
+      top = readable.flat_map { |_, source| top_level_defs(source).map(&:slice) }
       unless top.empty?
         methods = Sigfactory::Outline.of("class Object\n  private\n#{top.join("\n")}\nend\n").flat_map(&:defined_methods)
           .reverse.uniq(&:name).reverse
@@ -297,10 +297,26 @@ module Pipeline
         .map { |dirs| dirs.map { |dir| dir.split("_").map(&:capitalize).join }.join("::") }
     end
 
+    # The outlines of the files by name. Outline reads a def at the top of a
+    # file as a private method of Object, as Ruby makes it; here those defs
+    # have one writer, at the end of additions, which keeps the core type of
+    # a method Ruby itself answers. So Object keeps only what a reopened
+    # `class Object` defines.
+    def self.outlines_of(files)
+      top = files.flat_map { |_, source| top_level_defs(source).map { _1.name.to_s } }.to_set
+      files.flat_map { |_, source| Sigfactory::Outline.of(source) }.filter_map do |outline|
+        next outline unless outline.name == "Object" && !top.empty?
+        kept = outline.defined_methods.reject { !_1.singleton && top.include?(_1.name) }
+        next if kept.empty? && outline.constants.empty? && outline.private_constants.empty? && outline.includes.empty? &&
+          outline.extends.empty? && outline.superclass.nil?
+        outline.with(defined_methods: kept)
+      end.group_by(&:name)
+    end
+
     def self.top_level_defs(source)
       result = Prism.parse(source)
       return [] unless result.success?
-      result.value.statements.body.grep(Prism::DefNode).reject(&:receiver).map(&:slice)
+      result.value.statements.body.grep(Prism::DefNode).reject(&:receiver)
     end
 
     # ActionView::TestCase includes the helper module its name gives,
@@ -370,7 +386,7 @@ module Pipeline
     # later, which an app class may inherit.
     def self.render(files, text, gem_classes = [])
       own = files.select { |path, _| path.start_with?("app/", "lib/") }
-      outlines = own.flat_map { |_, source| Sigfactory::Outline.of(source) }.group_by(&:name)
+      outlines = outlines_of(own)
       settled, nested, needs, attributes = bodies(own)
       declared = text.scan(/^\s*(?:class|module) ::([\w:]+)/).flatten.to_set
       # Every class the signatures so far declare, nested ones included, as

@@ -175,6 +175,23 @@ class SkeletonsTest < Minitest::Test
     assert_includes rbs, "class ::Object\n  private def shelf_path: (untyped name, ?root: untyped) ?{ (?) -> untyped } -> untyped\nend\n"
     refute_includes rbs, "def puts"
   end
+  # Where an earlier contract declares Object, the defs at the top of a file
+  # still have one writer, and a def a reopened Object writes is not written
+  # again: RBS refuses a method defined twice.
+  def test_a_top_level_def_is_written_once_where_object_is_declared
+    files = {
+      "test/test_helper.rb" => "def shelf_path(name) = name\ndef puts(x) = x\n",
+      "lib/core_ext.rb" => "class Object\n  def shelved? = true\nend\ndef shelved? = false\n"
+    }
+    ["", "class ::Object\nend\n"].each do |text|
+      rbs, = render(files.merge("lib/memory.rb" => "def memory_path = 1\ndef warn(x) = x\n"), text)
+      %w[shelf_path shelved? memory_path].each { assert_equal 1, rbs.scan(/def #{Regexp.escape(_1)}:/).size, rbs }
+      refute_match(/def (puts|warn):/, rbs)
+      env = RBS::Environment.from_loader(RBS::EnvironmentLoader.new)
+      env.add_source(RBS::Source::RBS.new(*RBS::Parser.parse_signature(text + rbs)))
+      RBS::DefinitionBuilder.new(env: env.resolve_type_names).build_instance(RBS::TypeName.parse("::Object"))
+    end
+  end
   def test_a_directory_with_no_file_of_its_own_is_an_implicit_module
     files = {
       "app/controllers/shelves/racks_controller.rb" => "class Shelves::RacksController\n  def index = 1\nend\n",

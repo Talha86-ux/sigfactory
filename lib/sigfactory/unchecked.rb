@@ -7,8 +7,8 @@ require_relative "signatures"
 require_relative "workspace"
 
 module Sigfactory
-  # A call to a query method that only Active Record answers, with at least
-  # one argument, as Steep typed it. receiver is Steep's type of the
+  # A call as the checker typed it. The query report selects only
+  # Active Record queries. The root report takes all sends. receiver is Steep's type of the
   # receiver, with self resolved, such as singleton(::Order) or untyped;
   # text is the receiver as written, on one line, or self when the call
   # names none; origin says where an untyped receiver's type was lost, and
@@ -114,6 +114,49 @@ module Sigfactory
         names = Unchecked.listed(calls || [])
         found.size == 1 ? "#{found.first} is the only model that answers #{names}" : "#{Unchecked.listed(found)} answer #{names}"
       end
+    end
+
+    # A count measures where a receiver chain lost its type. A type written
+    # there may still leave later calls unchecked. A local with no known
+    # binding stays at its own place, even if another has the same name.
+    Root = Data.define(
+      :root, #: String
+      :kind, #: String
+      :reason, #: String
+      :fix, #: String
+      :count #: Integer
+    )
+
+    # @rbs queries: Array[Query]
+    #: (Array[Query]) -> Array[Root]
+    def self.roots(queries)
+      counts = Hash.new(0) #: Hash[[String, String, String, String], Integer]
+      queries.each do |query|
+        origin = query.origin or next
+        owner = origin.owner&.gsub(/(?<![\w:])::/, "")
+        name = origin.name
+        category = kind(origin)
+        root = "#{query.path}:#{query.line}:#{query.column} #{name}"
+        fix = "trace the value at this call to its declaration"
+        if owner
+          case origin.kind
+          when "call"
+            root = owner
+            fix = "give the method a return type in sig/"
+          when "parameter"
+            root = "#{owner} (#{name})"
+            fix = "give the parameter a type in sig/"
+          when "instance_variable"
+            root = "#{owner} #{name}"
+            fix = "declare the variable in sig/"
+          end
+        end
+        pattern = REASONS.fetch(category) { "the checker has no type for this receiver" }
+        reason = format(pattern, name:, owner:)
+        counts[[root, category, reason, fix]] += 1
+      end
+      counts.map { |(root, category, reason, fix), count| Root.new(root:, kind: category, reason:, fix:, count:) }
+            .sort_by { [-_1.count, _1.root, _1.kind] }
     end
 
     # checked counts the calls sigfactory checks; entries are the ones it

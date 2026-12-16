@@ -26,7 +26,7 @@ module Sigfactory
              sigfactory check [--json | --format json] [--frozen] [--no-baseline] [PATH ...]
              sigfactory baseline
              sigfactory unchecked [--json] [PATH ...]
-             sigfactory untyped [--json] [--all]
+             sigfactory untyped [--json] [--all | --roots]
              sigfactory assumed [--json] [PATH ...]
              sigfactory templates DIR
              sigfactory checked DIR
@@ -63,6 +63,7 @@ module Sigfactory
       parser.on("--format FORMAT", %w[json]) { options[:json] = true } if command == "check"
       parser.on("--json") { options[:json] = true } if %w[facts check unchecked untyped assumed].include?(command)
       parser.on("--all") { options[:all] = true } if command == "untyped"
+      parser.on("--roots") { options[:roots] = true } if command == "untyped"
       if command == "check"
         parser.on("--frozen") { options[:frozen] = true }
         parser.on("--no-baseline") { options[:baseline] = false }
@@ -77,7 +78,10 @@ module Sigfactory
       when "check" then check(paths, json: options.fetch(:json), frozen: options.fetch(:frozen), baseline: options.fetch(:baseline))
       when "baseline" then baseline
       when "unchecked" then unchecked(paths, json: options.fetch(:json))
-      when "untyped" then untyped(json: options.fetch(:json), all: options.fetch(:all))
+      when "untyped"
+        return usage if options[:roots] && options[:all]
+
+        options[:roots] ? roots(json: options.fetch(:json)) : untyped(json: options.fetch(:json), all: options.fetch(:all))
       when "assumed" then assumed(paths, json: options.fetch(:json))
       when "templates" then templates(paths.fetch(0), compiled: true)
       when "checked" then templates(paths.fetch(0), compiled: false)
@@ -1018,6 +1022,20 @@ module Sigfactory
         return nil
       end
       facts
+    end
+
+    # Only this report needs the origins of non-query calls.
+    # @rbs json: bool
+    #: (json: bool) -> Integer
+    def roots(json:)
+      prepared = prepare(frozen: false) or return 2
+      project = prepared.first
+      ranked = Unchecked.roots(project.queries(roots: true))
+      ranked.each do |row|
+        @out.puts(json ? JSON.generate(row.to_h) : "#{row.count}  #{row.root}  #{row.reason}. #{row.fix}")
+      end
+      @err.puts "#{count(ranked.sum(&:count), "call")} by first untyped receiver in the chain"
+      0
     end
 
     # What the facts leave untyped and what the signatures leave out, by

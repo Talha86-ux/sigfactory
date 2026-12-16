@@ -287,8 +287,9 @@ module Sigfactory
     # argument: a call with none names nothing sigfactory checks. Each comes
     # with what Steep knows of its receiver.
     # @rbs paths: Array[String]
-    # : (?Array[String]) -> Array[Query]
-    def queries: (?Array[String]) -> Array[Query]
+    # @rbs roots: bool
+    # : (?Array[String], ?roots: bool) -> Array[Query]
+    def queries: (?Array[String], ?roots: bool) -> Array[Query]
 
     # The diagnostics with each one in a template at the template's place,
     # or at line 0 and saying so where the handler did not keep the line.
@@ -405,8 +406,9 @@ module Sigfactory
     def owner_of: (String) -> String
 
     # @rbs path: Pathname
-    # : (Pathname) -> Array[Query]
-    def source_queries: (Pathname) -> Array[Query]
+    # @rbs roots: bool
+    # : (Pathname, roots: bool) -> Array[Query]
+    def source_queries: (Pathname, roots: bool) -> Array[Query]
 
     # @rbs node: untyped
     # : (untyped) -> bool

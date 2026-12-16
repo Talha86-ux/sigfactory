@@ -462,12 +462,13 @@ module Sigfactory
     # argument: a call with none names nothing sigfactory checks. Each comes
     # with what Steep knows of its receiver.
     # @rbs paths: Array[String]
-    #: (?Array[String]) -> Array[Query]
-    def queries(paths = [])
+    # @rbs roots: bool
+    #: (?Array[String], ?roots: bool) -> Array[Query]
+    def queries(paths = [], roots: false)
       load.keys.sort.flat_map do |path|
         next [] unless path.extname == ".rb" && (paths.empty? || paths.include?(path.to_s))
 
-        source_queries(path)
+        source_queries(path, roots:)
       end.map { in_template(_1) }
     end
 
@@ -676,8 +677,9 @@ module Sigfactory
     end
 
     # @rbs path: Pathname
-    #: (Pathname) -> Array[Query]
-    def source_queries(path)
+    # @rbs roots: bool
+    #: (Pathname, roots: bool) -> Array[Query]
+    def source_queries(path, roots:)
       target = @steep.target_for_source_path(path) or return []
       typecheck(path, target)
       file = service.source_files.fetch(path)
@@ -687,7 +689,10 @@ module Sigfactory
 
       parents = parents_of(root)
       context = ->(node) { context_at(path, target, file.content, node) } #: ^(untyped) -> untyped
-      calls = [root, *parents.keys].select { query?(_1) }.sort_by { [_1.location.selector.line, _1.location.selector.column] }
+      calls = [root, *parents.keys].select { roots ? %i[send csend].include?(_1.type) : query?(_1) }.sort_by do |call|
+        location = call.location.selector || call.location.expression
+        [location.line, location.column]
+      end
       calls.filter_map { query_of(path, _1, typing, parents, context) }
     end
 
@@ -707,7 +712,7 @@ module Sigfactory
       receiver = typing.call_of(node: node).receiver_type.to_s
       receiver = context.call(node)&.self_type&.to_s || receiver if receiver == "self"
       subject = node.children[0]
-      selector = node.location.selector
+      selector = node.location.selector || node.location.expression
       Query.new(
         path: path.to_s, line: selector.line, column: selector.column, method: node.children[1].to_s,
         receiver: receiver, text: subject ? one_line(subject) : "self",

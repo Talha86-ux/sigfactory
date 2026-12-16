@@ -89,6 +89,7 @@ Run each command from the app's root. See [Commands](docs/commands/README.md) fo
 | `sigfactory baseline` | Record existing unrewritten diagnostics and untyped calls in `.sigfactory/baseline.json` |
 | `sigfactory unchecked [PATH ...]` | List query calls sigfactory could not check because the receiver is `untyped`, with candidate models |
 | `sigfactory untyped` | List what sigfactory leaves `untyped`, why, and how to fix it. The classes of gems that no signature declares are counted by gem; `--all` lists each |
+| `sigfactory untyped --roots` | Rank first causes by the number of calls with an untyped receiver. Each call counts once, at the first loss of type in its receiver chain. This does not predict how many calls a signature would fix. Use `--json` for one object per row. |
 | `sigfactory assumed [PATH ...]` | List what `check` let pass on something it took for granted, such as that a method of a model runs on a saved record |
 | `sigfactory templates DIR` | Write the app's templates as Ruby, each line at its template line, and the Ruby files the checker reads with notes, with the calls the checker found in them, for a rename tool to read (`templates.json`, the compiled files, `noted/`, `calls.json`) |
 | `sigfactory checked DIR` | The same, with the templates only where `check_templates` is on: what `check` reads in place of the files |

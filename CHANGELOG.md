@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `sigfactory untyped --roots` ranks the first untyped receivers in call chains.
 - With types from bodies on, a guard at the start of a chain of `&&` tests also covers later operands and the true branch until a write can change the variable.
 
 - A class whose superclass is a constant called with one number, as a migration's `ActiveRecord::Migration[8.1]`, now stands on the class the booted app gives for it, so its inherited methods, such as `create_table` and `say`, are found. The facts format is now 51.

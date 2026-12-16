@@ -9,6 +9,20 @@ class CLITest < Minitest::Test
     Dir.mktmpdir { yield Shop.copy(_1) }
   end
 
+  def test_roots_count_each_call_in_the_receiver_chain_once
+    in_copy do |dir|
+      File.write(File.join(dir, "app/parcel.rb"), "class Parcel\n  def label(box)\n    box.wrap.print\n  end\nend\n")
+      File.write(File.join(dir, "sig/parcel.rbs"), "class Parcel\n  def label: (untyped) -> untyped\nend\n")
+      status, out, err = Shop.sigfactory(dir, "untyped", "--roots", "--json")
+      assert_equal 0, status, err
+      assert_includes err, "first untyped receiver"
+      rows = out.lines.map { JSON.parse(_1) }
+      row = rows.find { _1["root"].include?("Parcel") }
+      assert_equal 2, row.fetch("count")
+      assert_includes row.fetch("fix"), "sig/"
+    end
+  end
+
   def test_check_frozen_fails_when_a_model_changed_since_the_facts
     in_copy do |dir|
       File.write(File.join(dir, "app/models/order.rb"), "# a change\n", mode: "a")

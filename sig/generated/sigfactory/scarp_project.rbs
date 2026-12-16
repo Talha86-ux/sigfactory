@@ -80,8 +80,9 @@ module Sigfactory
     def diagnostics: (?Array[String], ?untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # @rbs paths: Array[String]
-    # : (?Array[String]) -> Array[Query]
-    def queries: (?Array[String]) -> Array[Query]
+    # @rbs roots: bool
+    # : (?Array[String], ?roots: bool) -> Array[Query]
+    def queries: (?Array[String], ?roots: bool) -> Array[Query]
 
     # @rbs paths: Array[String]
     # : (?Array[String]) -> Array[Results::Result]

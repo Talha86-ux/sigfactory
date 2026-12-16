@@ -425,6 +425,11 @@ module Sigfactory
     # : (FalseSignatures::Claims) -> Facts?
     def frozen_facts: (FalseSignatures::Claims) -> Facts?
 
+    # Only this report needs the origins of non-query calls.
+    # @rbs json: bool
+    # : (json: bool) -> Integer
+    def roots: (json: bool) -> Integer
+
     # What the facts leave untyped and what the signatures leave out, by
     # the class or module each belongs to. A library's class or module that
     # no signature the app reads declares is counted by its library, after

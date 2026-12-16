@@ -170,8 +170,9 @@ module Sigfactory
     end
 
     # @rbs paths: Array[String]
-    #: (?Array[String]) -> Array[Query]
-    def queries(paths = [])
+    # @rbs roots: bool
+    #: (?Array[String], ?roots: bool) -> Array[Query]
+    def queries(paths = [], roots: false)
       files = @files || check
       files.keys.sort.flat_map do |path|
         file = files.fetch(path)
@@ -180,7 +181,10 @@ module Sigfactory
         root, parents = tree(path)
         next [] unless root
 
-        calls = [root, *parents.keys].select { query?(_1) }.sort_by { [_1.location.selector.line, _1.location.selector.column] }
+        calls = [root, *parents.keys].select { roots ? %i[send csend].include?(_1.type) : query?(_1) }.sort_by do |call|
+          location = call.location.selector || call.location.expression
+          [location.line, location.column]
+        end
         calls.filter_map { query_of(file, _1, parents) }
       end.map { in_template(_1) }
     end
@@ -708,7 +712,7 @@ module Sigfactory
 
       receiver = receiver_in(entry)
       subject = node.children[0]
-      selector = node.location.selector
+      selector = node.location.selector || node.location.expression
       Query.new(
         path: file.fetch("path"), line: selector.line, column: selector.column, method: node.children[1].to_s,
         receiver: receiver, text: subject ? one_line(subject) : "self",

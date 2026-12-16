@@ -1,8 +1,8 @@
 # Generated from lib/sigfactory/unchecked.rb with RBS::Inline
 
 module Sigfactory
-  # A call to a query method that only Active Record answers, with at least
-  # one argument, as Steep typed it. receiver is Steep's type of the
+  # A call as the checker typed it. The query report selects only
+  # Active Record queries. The root report takes all sends. receiver is Steep's type of the
   # receiver, with self resolved, such as singleton(::Order) or untyped;
   # text is the receiver as written, on one line, or self when the call
   # names none; origin says where an untyped receiver's type was lost, and
@@ -118,6 +118,32 @@ module Sigfactory
       # : () -> String?
       def answering: () -> String?
     end
+
+    # A count measures where a receiver chain lost its type. A type written
+    # there may still leave later calls unchecked. A local with no known
+    # binding stays at its own place, even if another has the same name.
+    class Root < Data
+      attr_reader root(): String
+
+      attr_reader kind(): String
+
+      attr_reader reason(): String
+
+      attr_reader fix(): String
+
+      attr_reader count(): Integer
+
+      def self.new: (String root, String kind, String reason, String fix, Integer count) -> instance
+                  | (root: String, kind: String, reason: String, fix: String, count: Integer) -> instance
+
+      def self.members: () -> [ :root, :kind, :reason, :fix, :count ]
+
+      def members: () -> [ :root, :kind, :reason, :fix, :count ]
+    end
+
+    # @rbs queries: Array[Query]
+    # : (Array[Query]) -> Array[Root]
+    def self.roots: (Array[Query]) -> Array[Root]
 
     # checked counts the calls sigfactory checks; entries are the ones it
     # could not, in the order of the queries.

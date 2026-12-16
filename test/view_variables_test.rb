@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "hegel"
 require "sigfactory/view_variables"
 
 # The type of an instance variable a template reads, from the type decided
@@ -9,6 +10,7 @@ require "sigfactory/view_variables"
 # controller's type, and each render the text does not settle, or one that
 # can come before a write, keeps the variable untyped with the reason.
 class ViewVariablesTest < Minitest::Test
+  include Hegel::Syntax::Methods
   VIEW = "::Sigfactory::Views::ParcelsController"
   LEFT = "so sigfactory leaves it untyped"
   NILABLE = "it can be nil (`::Parcel | nil`), and the checker does not narrow it after a test in a template, #{LEFT}"
@@ -81,6 +83,29 @@ class ViewVariablesTest < Minitest::Test
     found = decide([template("app/views/parcels/edit.html.erb", "@parcel.weight\n")])
 
     assert_equal ["::Parcel", nil], found.fetch([VIEW, "@parcel"])
+  end
+
+  def test_a_return_to_the_action_needs_a_write
+    page = template("app/views/parcels/edit.html.erb", "@parcel.weight")
+    write = "@parcel = Parcel.find(params[:id])"
+    Hegel.test(test_cases: 32, seed: 7) do |tc|
+      helper = tc.draw(booleans)
+      written = tc.draw(booleans)
+      other = tc.draw(booleans)
+      body = [written ? write : nil, "return if closed?", written ? nil : write, other ? "render :show" : nil].compact
+      body.unshift("load_item", "end", "def load_item") if helper
+      text = PARCELS.sub("def find_parcel\n    #{write}", "def find_parcel\n    #{body.join("\n    ")}")
+      found = decide([page], text:)
+      assert_equal written, found.fetch([VIEW, "@parcel"]).first == "::Parcel", text
+    end
+  end
+
+  def test_the_callback_write_must_come_from_the_method_rails_found
+    page = template("app/views/parcels/edit.html.erb", "@parcel.weight")
+    current = controller(PARCELS, %w[edit update])
+    places = current.defined.merge("find_parcel" => place(PARCELS, "index"))
+    found = decide([page], controllers: [current.with(defined: places)])
+    assert_nil found.fetch([VIEW, "@parcel"]).first
   end
 
   def test_an_action_that_ends_with_no_write_keeps_it_untyped

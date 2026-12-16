@@ -492,7 +492,16 @@ module Sigfactory
 
         @memo[key] = false
         found = @code.find(klass, name) or return false
-        @memo[key] = Flow.new(self, klass, @name, halts:).run(found.last.node.body, false) != false
+        if halts
+          controller = @controllers.find { _1.name == klass } or return false
+          place = controller.defined[name.to_s] or return false
+          return false unless place.path == found.last.path && place.line == found.last.node.location.start_line
+        end
+
+        # A return ends this method but its caller can still read the
+        # variable. The paths that reach the last statement are not enough.
+        flow = Flow.new(self, klass, @name, halts:)
+        @memo[key] = flow.run(found.last.node.body, false) != false && !flow.early_return
       end
 
       # The def a call on self reaches, by where it is written.

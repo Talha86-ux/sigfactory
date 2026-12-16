@@ -201,8 +201,9 @@ module Renamable
     File.write("#{output}/time.txt", "#{methods.size} methods in #{(Time.now - started).round} seconds\n")
   end
 
-  # The folder `sigfactory templates` wrote for the templates setting, nil
-  # for the others.
+  # The folder `sigfactory checked` or, in the templates setting,
+  # `sigfactory templates` wrote, nil when it holds no manifest.
+
   def self.compiled_templates(run_folder)
     folder = File.join(run_folder, "compiled")
     File.file?(File.join(folder, "templates.json")) ? folder : nil
@@ -346,8 +347,11 @@ module Renamable
     if (folder = compiled_templates(run_folder))
       listed = JSON.parse(File.read(File.join(folder, "templates.json"))).fetch("templates")
       files = JSON.parse(File.read(File.join(folder, "calls.json"))).fetch("files")
+      manifest = JSON.parse(File.read(File.join(folder, "templates.json")))
+      texts = Array(manifest["noted"]).map { _1["text"] }
       counts["compiled_templates"] = listed.count { _1["compiled"] }
-      counts["checked_templates"] = files.count { _1["status"] == "typed" }
+      counts["checked_templates"] = files.count { _1["status"] == "typed" && !texts.include?(_1["path"]) }
+      counts["noted_files"] = texts.size
     end
     # The comparison needs examples of an interface replacing an untyped
     # receiver. Keep locations in the job artifact, out of the public table.

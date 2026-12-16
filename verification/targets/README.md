@@ -163,6 +163,9 @@ It sets `Sigfactory.check_templates = true`, writes the folder of `sigfactory te
 The table gives the checked and compiled file counts, the rename share and the number of template refusal lines.
 The rename tool still searches the original text in both runs, so a typed call alone need not remove a refusal.
 
+Every setting also hands tydy the noted texts: the Ruby files with the notes the gem adds for its own checker (`@type self` and the like), which `sigfactory checked` writes (and `sigfactory templates` in the templates setting), with the checker's calls over them. tydy reads those calls in place of the plain files' calls, so a call that only a note resolves is decided as the gem's check decides it. `noted_files` counts them. A bare setting writes them with no shipped contracts, as its signatures are written.
+
+
 The shipped-on comparison also records `check`. Its `places` count includes every JSON entry before a baseline, `lines` counts the printed lines after folding, and `groups` counts first reads with at least one later read.
 The job runs the gem on its own copy before and after it turns on body inference. `check.before` gives the same counts with the switch off. `check.added` and `check.removed` count unmatched JSON entries. Each path, diagnostic id and message matches once per occurrence, even if the line moved. For the actual rows, open `changes.json` in the seven-day `comparison-<target>-shipped-on` artifact.
 The same summary gives `parameters.typed`, `parameters.untyped` and the ten most frequent reasons for an untyped parameter under `parameters.reasons`. These come from the body rounds, separate from the probe.

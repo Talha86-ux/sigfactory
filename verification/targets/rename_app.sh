@@ -47,8 +47,20 @@ cp "$app/config/sigfactory.rb" "$checked/config/"
 # Copying over them would leave files that the gem removed.
 if [[ -e $checked/sig ]]; then mv "$checked/sig" "$run/before"; fi
 cp -R "$app/sig" "$checked/sig"
-# The templates setting hands tydy each template compiled, with the calls
-# the checker finds in it, as `sigfactory templates` writes them.
-if [[ $mode == templates ]]; then
-  (cd "$app" && bundle exec sigfactory templates "$run/compiled")
-fi
+# tydy reads, in place of the plain files, each text the gem's checker
+# reads that is not the file on disk: the Ruby files with the notes the gem
+# adds (`@type self` and the like), and, in the templates setting, each
+# template compiled. Without them a call that only a note resolves stays
+# unresolved for tydy, so a rename counts a blocker the gem's own check
+# never sees.
+(
+  cd "$app"
+  if [[ $mode == templates ]]; then
+    bundle exec sigfactory templates "$run/compiled"
+  elif [[ $mode == bare-* ]]; then
+    bundle exec ruby -rsigfactory -e 'exit Sigfactory::CLI.new(contracts: []).run(ARGV)' checked "$run/compiled"
+  else
+    bundle exec sigfactory checked "$run/compiled"
+  fi
+)
+

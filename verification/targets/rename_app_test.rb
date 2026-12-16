@@ -18,11 +18,6 @@ class RenameAppTest < Minitest::Test
       system("git", "init", "-q", pin, exception: true)
       system("git", "-C", pin, "add", ".", exception: true)
       system("git", "-C", pin, "-c", "user.name=Shop", "-c", "user.email=shop@localhost", "commit", "-qm", "Set up shop", exception: true)
-      system("bash", File.join(__dir__, "rename_app.sh"), pin, app, "#{dir}/run", "shipped-off", exception: true)
-      assert_equal ["order.rbs"], Dir.children("#{checked}/sig")
-      assert File.file?("#{checked}/app/views/order.html.erb")
-      assert_includes IO.popen(["git", "-C", checked, "ls-files"], &:read), "app/views/order.html.erb"
-
       # Record the environment at the command boundary without booting Rails.
       File.write("#{dir}/bundle", <<~'SH')
         #!/bin/sh
@@ -31,14 +26,22 @@ class RenameAppTest < Minitest::Test
       SH
       File.chmod(0o755, "#{dir}/bundle")
       env = { "PATH" => "#{dir}:#{ENV.fetch('PATH')}", "SIGFACTORY_CHECKER" => nil, "SCARP_EXECUTABLE" => nil }
+
+      system(env, "bash", File.join(__dir__, "rename_app.sh"), pin, app, "#{dir}/run", "shipped-off", exception: true)
+      assert_equal ["order.rbs"], Dir.children("#{checked}/sig")
+      assert File.file?("#{checked}/app/views/order.html.erb")
+      assert_includes IO.popen(["git", "-C", checked, "ls-files"], &:read), "app/views/order.html.erb"
+      # Every setting writes the texts the gem's checker reads.
+      assert_equal ["#{dir}/run/compiled default default"], File.readlines("#{app}/calls", chomp: true)
+
       %w[shipped-on bare-on bare-off templates].each do |mode|
         File.write("#{app}/calls", "")
         system(env, "bash", File.join(__dir__, "rename_app.sh"), pin, app, "#{dir}/#{mode}", mode, "#{dir}/scarp", exception: true)
         checker = mode == "shipped-on" ? "scarp #{dir}/scarp" : "default default"
-        expected = ["facts default default", "rbs #{checker}"]
-        expected << "#{dir}/templates/compiled default default" if mode == "templates"
+        expected = ["facts default default", "rbs #{checker}", "#{dir}/#{mode}/compiled default default"]
         assert_equal expected, File.readlines("#{app}/calls", chomp: true), mode
       end
+
     end
   end
 end

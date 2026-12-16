@@ -1082,6 +1082,7 @@ def self.check_db = @check_db
         end
         next if app.is_a?(ActionDispatch::Routing::Redirect)
         next if defined?(ActionCable::Server::Base) && app.is_a?(ActionCable::Server::Base)
+        next if !route.dispatcher? && library_endpoint?(app, root)
 
         file, _, number = route.source_location.to_s.rpartition(":")
         location = place([File.expand_path(file, root), number.to_i], root) if number.to_i.positive? && !file.empty?
@@ -1105,6 +1106,23 @@ def self.check_db = @check_db
         found << { path: location&.fetch(:path), line: location&.fetch(:line), lines:, controller: owner, action:, reason: }
       end
       found
+    end
+
+    # Whether a library defines the code a Rack endpoint runs, as
+    # `mount Sidekiq::Web` gives: nothing hands that code the app's action
+    # names, so it reaches no action of the app, and the route needs no
+    # reason that holds every controller's names fixed. A Proc or a call
+    # the app defines can reach any action, and so can one whose code has
+    # no source location, so those keep the reason.
+    # @rbs app: untyped
+    # @rbs root: String
+    #: (untyped, String) -> bool
+    def self.library_endpoint?(app, root)
+      code = app.is_a?(Proc) ? app : app.method(:call)
+      file, = code.source_location
+      !file.nil? && place([file, 1], root).nil?
+    rescue NameError
+      false
     end
 
     # The _path and _url helpers of the app's routes: one of each for every

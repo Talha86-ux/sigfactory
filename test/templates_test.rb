@@ -565,6 +565,7 @@ class TemplatesTest < Minitest::Test
           get "/choose", to: ->(_) { raise "must not run" }
           draw :extra
           get "/up", to: "rails/health#show"
+          mount Rack::Files.new(Dir.pwd) => "/files"
         end
       RUBY
       Probe.write(dir, "config/routes/extra.rb", <<~RUBY)
@@ -577,6 +578,8 @@ class TemplatesTest < Minitest::Test
       listed = JSON.parse(File.read("#{folder}/templates.json"))
       assert_equal ["::OrdersController#show"], listed.fetch("templates").find { _1["path"].include?("/orders/show.") }.fetch("default_render")
       assert_equal %w[config/routes.rb config/routes/extra.rb], listed.fetch("routes").map { _1.fetch("path") }.sort
+      # The app's lambda may call any action; Rack::Files, a library's
+      # Rack app, reaches none, so its mount on line 10 holds no name.
       assert_equal [[6, ["::OrdersController"]], [7, ["*"]], [9, ["::Rails::HealthController"]]],
                    listed.fetch("unsettled_routes").select { _1["path"] }.map { [_1.fetch("line"), _1.fetch("controllers")] }
       calls = JSON.parse(File.read("#{folder}/calls.json")).fetch("files")

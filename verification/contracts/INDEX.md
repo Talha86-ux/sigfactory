@@ -1270,6 +1270,17 @@ Rails includes its matchers in every group and the module for its type in each t
 - Takes for true: the application does not replace RSpec's configuration or change the module filters after the helper loads
 - Lean model: none
 
+### store_fields
+
+A typed store yields its builder. Its string, boolean and integer declarations return field definitions.
+
+- Folder: [gems/activerecord-typedstore/store_fields](gems/activerecord-typedstore/store_fields/)
+- Reads the signatures after: `with_application`
+- Stands on activerecord-typedstore: 3 lines of 3 files
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: the standard constructors of the store builder and field
+- Lean model: none
+
 ### stream_partials
 
 A partial a Turbo stream action renders: an action called on turbo_stream with a target, no content, no block, and partial:, renders the partial with the view that called turbo_stream.

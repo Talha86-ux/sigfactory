@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A typed store block receives its builder. Its string, boolean and integer declarations return field definitions. Stored values stay untyped.
+
 - With types from bodies on, a method can use the type of a direct write or an action callback write when every read sees that value. The class keeps the union.
 
 - For an untyped method result, `sigfactory untyped` now names the call or receiver the checker found untyped in the final expression.

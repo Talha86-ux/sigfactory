@@ -7995,6 +7995,18 @@
   ],
   "referenced": [
     {
+      "path": "::ActiveRecord::TypedStore::DSL",
+      "nesting": []
+    },
+    {
+      "path": "::ActiveRecord::TypedStore::Extension",
+      "nesting": []
+    },
+    {
+      "path": "::ActiveRecord::TypedStore::Field",
+      "nesting": []
+    },
+    {
       "path": "::ActiveRecord_Relation",
       "nesting": []
     },
@@ -9369,6 +9381,33 @@
       "digest": "fba072b874c1214d06200c639611c8eb5c2aa5c2bd8d1c90935f4cea8855fa44",
       "state": "active",
       "detail": null
+    },
+    {
+      "gem": "activerecord-typedstore",
+      "version": null,
+      "path": "lib/active_record/typed_store/dsl.rb",
+      "key": "ActiveRecord::TypedStore::DSL#initialize@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "activerecord-typedstore",
+      "version": null,
+      "path": "lib/active_record/typed_store/extension.rb",
+      "key": "ActiveRecord::TypedStore::Extension#typed_store@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "activerecord-typedstore",
+      "version": null,
+      "path": "lib/active_record/typed_store/field.rb",
+      "key": "ActiveRecord::TypedStore::Field#initialize@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
     },
     {
       "gem": "activesupport",
@@ -14244,6 +14283,50 @@
       "gem": "activemodel",
       "path": "lib/active_model/validations.rb",
       "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActiveRecord::TypedStore::DSL",
+      "name": "boolean",
+      "state": "unloaded",
+      "gem": null,
+      "path": null,
+      "defined_as": "none",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActiveRecord::TypedStore::DSL",
+      "name": "integer",
+      "state": "unloaded",
+      "gem": null,
+      "path": null,
+      "defined_as": "none",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActiveRecord::TypedStore::DSL",
+      "name": "string",
+      "state": "unloaded",
+      "gem": null,
+      "path": null,
+      "defined_as": "none",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActiveRecord::TypedStore::Extension",
+      "name": "typed_store",
+      "state": "unloaded",
+      "gem": null,
+      "path": null,
+      "defined_as": "none",
       "defined_by": null,
       "reads": null,
       "ahead": []

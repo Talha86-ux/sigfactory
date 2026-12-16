@@ -1738,6 +1738,222 @@
       "routed_tests": []
     },
     {
+      "name": "activerecord-typedstore/store_fields: ActiveRecord::TypedStore::DSL#boolean",
+      "premises": [
+        {
+          "gem": "activerecord-typedstore",
+          "path": "lib/active_record/typed_store/dsl.rb",
+          "key": "ActiveRecord::TypedStore::DSL#initialize@0",
+          "bodies": [
+            "0ed62a32de328dc76497c19568d62d94d9f508d0bfe13eaad9fdee39cd70e5ae"
+          ]
+        },
+        {
+          "gem": "activerecord-typedstore",
+          "path": "lib/active_record/typed_store/field.rb",
+          "key": "ActiveRecord::TypedStore::Field#initialize@0",
+          "bodies": [
+            "a77a0d1a4e6ee4f84c890b8eb81fd4cf648d669a8258fd53505279c176da00aa"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::TypedStore::DSL",
+          "name": "boolean",
+          "gem": "activerecord-typedstore",
+          "path": "lib/active_record/typed_store/dsl.rb",
+          "shape": "(untyped name, **untyped options)",
+          "type": "(untyped name, **untyped options) -> ::ActiveRecord::TypedStore::Field",
+          "defined_by": "c56f1e06dcf68301e7de2dc68aae03a645a58dc13762c99254019111f7baede6",
+          "statement": "define_method(type) do |name, **options|\n        @fields[name] = Field.new(name, type, options)\n      end",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::TypedStore::DSL#initialize",
+            "ActiveRecord::TypedStore::Field#initialize"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord-typedstore/store_fields: ActiveRecord::TypedStore::DSL#integer",
+      "premises": [
+        {
+          "gem": "activerecord-typedstore",
+          "path": "lib/active_record/typed_store/dsl.rb",
+          "key": "ActiveRecord::TypedStore::DSL#initialize@0",
+          "bodies": [
+            "0ed62a32de328dc76497c19568d62d94d9f508d0bfe13eaad9fdee39cd70e5ae"
+          ]
+        },
+        {
+          "gem": "activerecord-typedstore",
+          "path": "lib/active_record/typed_store/field.rb",
+          "key": "ActiveRecord::TypedStore::Field#initialize@0",
+          "bodies": [
+            "a77a0d1a4e6ee4f84c890b8eb81fd4cf648d669a8258fd53505279c176da00aa"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::TypedStore::DSL",
+          "name": "integer",
+          "gem": "activerecord-typedstore",
+          "path": "lib/active_record/typed_store/dsl.rb",
+          "shape": "(untyped name, **untyped options)",
+          "type": "(untyped name, **untyped options) -> ::ActiveRecord::TypedStore::Field",
+          "defined_by": "c56f1e06dcf68301e7de2dc68aae03a645a58dc13762c99254019111f7baede6",
+          "statement": "define_method(type) do |name, **options|\n        @fields[name] = Field.new(name, type, options)\n      end",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::TypedStore::DSL#initialize",
+            "ActiveRecord::TypedStore::Field#initialize"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord-typedstore/store_fields: ActiveRecord::TypedStore::DSL#string",
+      "premises": [
+        {
+          "gem": "activerecord-typedstore",
+          "path": "lib/active_record/typed_store/dsl.rb",
+          "key": "ActiveRecord::TypedStore::DSL#initialize@0",
+          "bodies": [
+            "0ed62a32de328dc76497c19568d62d94d9f508d0bfe13eaad9fdee39cd70e5ae"
+          ]
+        },
+        {
+          "gem": "activerecord-typedstore",
+          "path": "lib/active_record/typed_store/field.rb",
+          "key": "ActiveRecord::TypedStore::Field#initialize@0",
+          "bodies": [
+            "a77a0d1a4e6ee4f84c890b8eb81fd4cf648d669a8258fd53505279c176da00aa"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::TypedStore::DSL",
+          "name": "string",
+          "gem": "activerecord-typedstore",
+          "path": "lib/active_record/typed_store/dsl.rb",
+          "shape": "(untyped name, **untyped options)",
+          "type": "(untyped name, **untyped options) -> ::ActiveRecord::TypedStore::Field",
+          "defined_by": "c56f1e06dcf68301e7de2dc68aae03a645a58dc13762c99254019111f7baede6",
+          "statement": "define_method(type) do |name, **options|\n        @fields[name] = Field.new(name, type, options)\n      end",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::TypedStore::DSL#initialize",
+            "ActiveRecord::TypedStore::Field#initialize"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord-typedstore/store_fields: ActiveRecord::TypedStore::Extension#typed_store",
+      "premises": [
+        {
+          "gem": "activerecord-typedstore",
+          "path": "lib/active_record/typed_store/extension.rb",
+          "key": "ActiveRecord::TypedStore::Extension#typed_store@0",
+          "bodies": [
+            "585a029a66787d024c1f2b0d729a29d775184cf45a753da74b49aee9e46268e4"
+          ]
+        },
+        {
+          "gem": "activerecord-typedstore",
+          "path": "lib/active_record/typed_store/dsl.rb",
+          "key": "ActiveRecord::TypedStore::DSL#initialize@0",
+          "bodies": [
+            "0ed62a32de328dc76497c19568d62d94d9f508d0bfe13eaad9fdee39cd70e5ae"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::TypedStore::Extension",
+          "name": "typed_store",
+          "gem": "activerecord-typedstore",
+          "path": "lib/active_record/typed_store/extension.rb",
+          "shape": "(untyped store_attribute, ?untyped options)",
+          "type": "(untyped store_attribute, ?untyped options) { (::ActiveRecord::TypedStore::DSL) -> untyped } -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::TypedStore::Extension#typed_store",
+            "ActiveRecord::TypedStore::DSL#initialize"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "activerecord/column_writes: writes ActiveRecord::AttributeMethods::Write#_write_attribute",
       "premises": [
         {

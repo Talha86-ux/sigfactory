@@ -43,6 +43,16 @@ def test_every_app_method_root_is_listed_with_the_methods_it_blocks
   assert_equal({ "app method ::Parcel#cost returns untyped" => { "frees" => 0, "blocks" => ["::Parcel#price"] } }, counts["app_method_roots"])
 end
 
+def test_every_parameter_root_is_listed_with_the_methods_it_blocks
+  first = row(UNTYPED, 1)
+  second = row(UNTYPED, 2)
+  answers = [answer("::Parcel#weight", [first], { first => "parameter box of ::Parcel#pack" }),
+             answer("::Parcel#size", [second, row(TEMPLATE)], { second => "parameter box of ::Parcel#pack" })]
+  counts = RefusalSets.count(answers, top: 15)
+  assert_equal({ "parameter box of ::Parcel#pack" => { "frees" => 1, "blocks" => ["::Parcel#size", "::Parcel#weight"] } }, counts["parameter_roots"])
+  assert_empty counts["app_method_roots"]
+end
+
   def test_a_template_place_is_a_call_only_in_the_code_of_the_line
     assert_equal "call", RefusalSets.template_use("<%= parcel.price %>", "price")
     assert_equal "call", RefusalSets.template_use("<% if price(1) %>", "price")

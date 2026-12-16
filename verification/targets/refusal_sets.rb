@@ -29,6 +29,12 @@ module RefusalSets
 
   def self.kind(reason) = KINDS.find { reason.match?(_2) }&.first || "other"
 
+  # Every root of one kind, each with the methods it blocks, so the work
+  # on that kind can read each method rather than a count.
+  def self.listed(roots, prefix)
+    roots.select { |root, _| root.start_with?(prefix) }.sort.to_h { |root, row| [root, { "frees" => row[:frees], "blocks" => row[:blocks].sort }] }
+  end
+
   # How a template line names the method: as a call in its Ruby code, as a
   # symbol or a string there, or only in the markup around the code. Only
   # the first is a use a type could decide; the other two are places a
@@ -125,7 +131,8 @@ module RefusalSets
       # Every app method whose untyped result blocks a method, with the
       # methods it blocks, since the top cut above hides most of them and
       # each needs its own reason from `sigfactory untyped`.
-      "app_method_roots" => roots.select { |root, _| root.start_with?("app method") }.sort.to_h { |root, row| [root, { "frees" => row[:frees], "blocks" => row[:blocks].sort }] },
+      "app_method_roots" => listed(roots, "app method"),
+      "parameter_roots" => listed(roots, "parameter"),
       "template_places" => uses.sort.to_h,
       "template_only" => template_only,
       "unread_folders" => folders.sort_by { |name, row| [-row[:frees], -row[:blocks].size, name] }.to_h { |name, row| [name, { "frees" => row[:frees], "blocks" => row[:blocks].size, "examples" => row[:examples] }] }

@@ -8,6 +8,11 @@ require "test_helper"
 # whose handler fails is kept with the reason, and a file no handler reads
 # is no template.
 class TemplatesTest < Minitest::Test
+  # A contract that says Action View's render renders a partial in the
+  # view that renders it, standing on no premise, so it stands anywhere.
+  RENDERS = Sigfactory::Contracts::Contract.new(name: "actionview/partial_renders", premises: [], typed: [], guards: [], assumed: [],
+                                                renders: [Sigfactory::Templates::RENDER])
+
   VIEWS = {
     "app/views/layouts/mailer.html.erb" => <<~ERB,
       <html>
@@ -107,7 +112,7 @@ class TemplatesTest < Minitest::Test
       facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
       project = Sigfactory::Project.open(dir)
       project.reading(facts.libraries&.loaded || [])
-      project.templating(Sigfactory::Templates.read(facts, []))
+      project.templating(Sigfactory::Templates.read(facts, [RENDERS]))
 
       found = project.diagnostics.map(&:first)
       assert_empty found.select { _1.path == "sig/sigfactory/_views.rbs" }
@@ -152,7 +157,7 @@ class TemplatesTest < Minitest::Test
 
       project = Sigfactory::Project.open(dir)
       project.reading(facts.libraries&.loaded || [])
-      project.templating(Sigfactory::Templates.read(facts, []))
+      project.templating(Sigfactory::Templates.read(facts, [RENDERS]))
       assert_empty project.diagnostics.map(&:first).select { _1.path.start_with?("app/views/") }
     end
   end
@@ -191,7 +196,7 @@ class TemplatesTest < Minitest::Test
       facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
       project = Sigfactory::Project.open(dir)
       project.reading(facts.libraries&.loaded || [])
-      project.templating(Sigfactory::Templates.read(facts, []))
+      project.templating(Sigfactory::Templates.read(facts, [RENDERS]))
       assert_empty project.diagnostics.map(&:first).select { _1.path.start_with?("app/views/") }
     end
   end
@@ -259,13 +264,26 @@ class TemplatesTest < Minitest::Test
       assert_equal [nil, %w[::CartsController ::OrdersController], %w[app/views/carts/show.html.erb app/views/orders/show.html.erb]],
                    [links.owner, links.owners, links.rendered_by]
       assert_equal %w[::OrdersController ::ReceiptMailer], templates.fetch("app/views/shared/_mailed.html.erb").owners
+      # Where no render counts, the partial runs in the view of no one
+      # owner, and its locals are the names that view does not answer.
+      assert_equal [[], nil], [links.unrendered&.owners, links.unrendered&.rendered_by]
+      assert_nil templates.fetch("app/views/orders/show.html.erb").unrendered
 
       project = Sigfactory::Project.open(dir)
       project.reading(facts.libraries&.loaded || [])
-      project.templating(Sigfactory::Templates.read(facts, []))
+      project.templating(Sigfactory::Templates.read(facts, [RENDERS]))
       found = project.diagnostics.map(&:first).select { _1.path.start_with?("app/views/") }
       assert_equal [["app/views/shared/_mailed.html.erb", 1]], found.map { [_1.path, _1.line] }, found.map(&:message).inspect
       assert_includes found.first.message, "badge"
+
+      # Where no contract says what Action View's render renders, a
+      # partial is read in the view of no one owner, with the reason.
+      project.templating(Sigfactory::Templates.read(facts, []))
+      found = project.diagnostics.map(&:first).select { _1.path.start_with?("app/views/") }
+      assert_equal [["app/views/shared/_links.html.erb", 1], ["app/views/shared/_mailed.html.erb", 1]], found.map { [_1.path, _1.line] }.sort
+      _, out, = Shop.sigfactory(dir, "untyped", contracts: [])
+      assert_includes out, "template app/views/shared/_links.html.erb: no contract sigfactory ships says what ActionView::Helpers::RenderingHelper#render renders, " \
+                           "so it runs in the view of no one owner, which answers only what every view answers"
     end
   end
 
@@ -315,16 +333,18 @@ class TemplatesTest < Minitest::Test
         project.templating(Sigfactory::Templates.read(facts, contracts))
         project.diagnostics.map(&:first).select { _1.path.start_with?("app/views/shared/") }.map { [_1.path, _1.line] }
       end
-      assert_equal [["app/views/shared/_links.html.erb", 1], ["app/views/shared/_quoted.html.erb", 1]], partials.([])
+      assert_equal [["app/views/shared/_links.html.erb", 1], ["app/views/shared/_quoted.html.erb", 1]], partials.([RENDERS])
       renders = Sigfactory::Contracts::Contract.new(name: "turbo-rails/stream_partials", premises: [], typed: [], guards: [], assumed: [],
                                                     renders: [Sigfactory::Templates::STREAM])
-      assert_equal [["app/views/shared/_quoted.html.erb", 1]], partials.([renders])
+      assert_equal [["app/views/shared/_quoted.html.erb", 1]], partials.([RENDERS, renders])
+      # Where Action View's render is not known, the stream is not read either.
+      assert_equal [["app/views/shared/_links.html.erb", 1], ["app/views/shared/_quoted.html.erb", 1]], partials.([renders])
 
-      _, out, = Shop.sigfactory(dir, "untyped", contracts: [])
+      _, out, = Shop.sigfactory(dir, "untyped", contracts: [RENDERS])
       assert_includes out, "template app/views/shared/_links.html.erb: no contract sigfactory ships says what Turbo::StreamsHelper#turbo_stream renders, " \
                            "so it runs in the view of no one owner, which answers only what every view answers"
       assert_includes out, "template app/views/shared/_quoted.html.erb: no controller, mailer, or template renders it by a name sigfactory reads"
-      _, out, = Shop.sigfactory(dir, "untyped", contracts: [renders])
+      _, out, = Shop.sigfactory(dir, "untyped", contracts: [RENDERS, renders])
       refute_includes out, "_links.html.erb"
     end
   end

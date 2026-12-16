@@ -289,7 +289,7 @@ def self.check_tests = @check_tests
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 46,
+        sigfactory: 47,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -1040,7 +1040,10 @@ def self.check_tests = @check_tests
       # contract on turbo-rails says it renders in the view it is called
       # from, and whether that contract stands is decided after the app
       # answers. So the views those renders give are kept beside the
-      # others, for each template whose views they change.
+      # others, for each template whose views they change. Action View's
+      # own render is the same: a shipped contract on actionview says a
+      # partial runs in the view that renders it, so the view a partial
+      # has where no render counts, the view of no one owner, is kept too.
       streamed = renderers(root, facts, places, owners, streams: true)
       facts.each do |fact|
         place = places.fetch(fact[:path])
@@ -1049,6 +1052,7 @@ def self.check_tests = @check_tests
         other = in_views(fact, place, partial, facts, places, streamed, contexts)
         same = other == [fact[:owners], fact[:rendered_by], fact[:undeclared_locals]]
         fact[:streamed] = same ? nil : { owners: other[0], rendered_by: other[1], undeclared_locals: other[2] }
+        fact[:unrendered] = unrendered(fact, partial, contexts) if fact[:rendered_by] || fact[:streamed]&.[](:rendered_by)
       end
       facts
     end
@@ -1070,6 +1074,18 @@ def self.check_tests = @check_tests
       owners = given || [fact[:owner]].compact
       locals = undeclared_locals(fact[:code], owners, contexts) if fact[:code] && partial && fact[:locals].nil?
       [owners, by, locals]
+    end
+
+    # The views of a partial whose owners come from what renders it, where
+    # no render counts: the view of no one owner, and the locals of a
+    # partial with no strict locals there.
+    # @rbs fact: Hash[Symbol, untyped]
+    # @rbs partial: bool
+    # @rbs contexts: Hash[String, untyped]
+    #: (Hash[Symbol, untyped], bool, Hash[String, untyped]) -> Hash[Symbol, untyped]
+    def self.unrendered(fact, partial, contexts)
+      locals = undeclared_locals(fact[:code], [], contexts) if fact[:code] && partial && fact[:locals].nil?
+      { owners: [], rendered_by: nil, undeclared_locals: locals }
     end
 
     # Who renders each partial by a name written as a literal, by the
@@ -1278,7 +1294,7 @@ def self.check_tests = @check_tests
     def self.template_fact(file, path, parsed, handler_name, owners)
       prefix = parsed.path.prefix
       owner = prefix == "layouts" ? owners[parsed.path.name] : owners[prefix]
-      fact = { path:, handler: handler_name.to_s, format: parsed.details.format&.to_s, owner:, owners: [], rendered_by: nil, locals: nil, undeclared_locals: nil, streamed: nil, code: nil, unread: nil } #: Hash[Symbol, untyped]
+      fact = { path:, handler: handler_name.to_s, format: parsed.details.format&.to_s, owner:, owners: [], rendered_by: nil, locals: nil, undeclared_locals: nil, streamed: nil, unrendered: nil, code: nil, unread: nil } #: Hash[Symbol, untyped]
       source = File.binread(file).force_encoding(Encoding::UTF_8)
       return fact.merge(unread: "it is not UTF-8") unless source.valid_encoding?
 

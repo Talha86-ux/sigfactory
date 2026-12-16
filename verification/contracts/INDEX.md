@@ -1119,6 +1119,33 @@ Devise's helpers for each literal devise_for in the routes, and the test helpers
 
 ## After the stage `with_application`
 
+### column_writes
+
+A column writer of Active Record changes what the column's reader gives and what the reader of a belongs_to whose key is the column gives, and no other reader of the record.
+
+- Folder: [gems/activerecord/column_writes](gems/activerecord/column_writes/)
+- Reads the signatures after: `with_application`
+- Stands on activerecord: 7 lines of 6 files
+- Stands on activemodel: 1 line of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: no file of the app defines the column writer, _write_attribute, or the belongs_to reader again, and no module the app or a gem puts in front of Active Record's does
+- Takes for true: the reader of a has_one, which can read through a belongs_to of the record, is taken as changed by every column writer
+- Lean model: none
+
+### partial_renders
+
+A partial Action View renders by a name written as a literal: `render "name"` and `render partial: "name"`, with or without object: and collection:, in a template, a controller, or a mailer, runs with the view that renders it, or with the view context of the controller or the mailer that does.
+
+- Folder: [gems/actionview/partial_renders](gems/actionview/partial_renders/)
+- Reads the signatures after: `with_application`
+- Stands on actionview: 27 lines of 9 files
+- Stands on actionpack: 6 lines of 5 files
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: the name of the partial is a literal the code writes, so Reflect reads the partial it renders
+- Takes for true: a render given a layout: or a block renders the partial in the same view, which the conformance does not see
+- Takes for true: no file of the application defines render, render_to_body, or view_context again
+- Lean model: none
+
 ### saved_belongs_to_readers
 
 The reader of a belongs_to whose key column is NOT NULL and has a foreign key to the target's table gives the target on a saved record: it is nil only until the record is saved.

@@ -473,6 +473,15 @@ module Sigfactory
     # : (Hash[Symbol, untyped], untyped, bool, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, Array[String?]], Hash[String, untyped]) -> [Array[String], Array[String]?, Array[String]?]
     def self.in_views: (Hash[Symbol, untyped], untyped, bool, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, Array[String?]], Hash[String, untyped]) -> [ Array[String], Array[String]?, Array[String]? ]
 
+    # The views of a partial whose owners come from what renders it, where
+    # no render counts: the view of no one owner, and the locals of a
+    # partial with no strict locals there.
+    # @rbs fact: Hash[Symbol, untyped]
+    # @rbs partial: bool
+    # @rbs contexts: Hash[String, untyped]
+    # : (Hash[Symbol, untyped], bool, Hash[String, untyped]) -> Hash[Symbol, untyped]
+    def self.unrendered: (Hash[Symbol, untyped], bool, Hash[String, untyped]) -> Hash[Symbol, untyped]
+
     # Who renders each partial by a name written as a literal, by the
     # partial's virtual path: the path of each template that renders it,
     # the controller or mailer that does in its own file, or nil where a

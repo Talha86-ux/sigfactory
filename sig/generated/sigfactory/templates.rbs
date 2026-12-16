@@ -46,11 +46,19 @@ module Sigfactory
     # so the partial runs in the views of the templates that call it.
     STREAM: String
 
+    # The method a template or a controller calls to render a partial by
+    # its name, as `render "name"` or `render partial: "name"`. Action View
+    # renders the partial with the view that calls it, or with the view of
+    # the controller that does, so the partial runs in those views.
+    RENDER: String
+
     # The templates of the facts, each with the views the app renders it
-    # in. A partial that a template renders only through STREAM is in that
-    # template's views where a contract sigfactory ships says what STREAM
-    # renders and stands in the app, and in the view of no one owner
-    # elsewhere: Reflect cannot tell the method of Turbo the app runs.
+    # in. A partial that a template or a controller renders is in their
+    # views where a contract sigfactory ships says what RENDER renders and
+    # stands in the app, and in the view of no one owner elsewhere. A
+    # partial that a template renders only through STREAM is in that
+    # template's views where the contract on STREAM stands too. Reflect
+    # cannot tell the methods of Action View and Turbo the app runs.
     # @rbs facts: Facts
     # @rbs contracts: Array[Contracts::Contract]
     # : (Facts, Array[Contracts::Contract]) -> Array[Facts::Template]

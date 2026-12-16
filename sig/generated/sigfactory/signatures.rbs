@@ -927,11 +927,16 @@ module Sigfactory
 
       # Each compiled template that runs in the view of no one owner, with
       # why: the view answers only what every view of the app answers.
-      # unstreamed says why a partial that a template renders through
-      # Turbo's stream is not read in that template's views, nil when it is.
+      # unrendered says why a partial that a template or a controller
+      # renders is not read in their views, and unstreamed why a partial
+      # that a template renders through Turbo's stream is not read in that
+      # template's views, each nil when it is. merged holds the templates
+      # as Reflect read them, before either is decided.
+      # @rbs merged: Facts
+      # @rbs unrendered: String?
       # @rbs unstreamed: String?
-      # : (String?) -> void
-      def anywhere: (String?) -> void
+      # : (Facts, String?, String?) -> void
+      def anywhere: (Facts, String?, String?) -> void
 
       # @rbs owner: String
       # @rbs subject: String

@@ -854,6 +854,9 @@ module Sigfactory
     # template has once the partials Turbo's stream actions render are
     # counted, where those differ: they hold only where the shipped
     # contract on turbo-rails stands, which the app's answers decide.
+    # unrendered holds the views of a partial whose owners come from what
+    # renders it, where no render counts: they hold where the shipped
+    # contract on actionview does not stand.
     class Template < Data
       attr_reader path(): String
 
@@ -871,22 +874,26 @@ module Sigfactory
 
       attr_reader undeclared_locals(): Array[String]?
 
-      attr_reader streamed(): Streamed?
+      attr_reader streamed(): Reading?
+
+      attr_reader unrendered(): Reading?
 
       attr_reader code(): String?
 
       attr_reader unread(): String?
 
-      def self.new: (String path, String handler, String? format, String? owner, Array[String] owners, Array[String]? rendered_by, String? locals, Array[String]? undeclared_locals, Streamed? streamed, String? code, String? unread) -> instance
-                  | (path: String, handler: String, format: String?, owner: String?, owners: Array[String], rendered_by: Array[String]?, locals: String?, undeclared_locals: Array[String]?, streamed: Streamed?, code: String?, unread: String?) -> instance
+      def self.new: (String path, String handler, String? format, String? owner, Array[String] owners, Array[String]? rendered_by, String? locals, Array[String]? undeclared_locals, Reading? streamed, Reading? unrendered, String? code, String? unread) -> instance
+                  | (path: String, handler: String, format: String?, owner: String?, owners: Array[String], rendered_by: Array[String]?, locals: String?, undeclared_locals: Array[String]?, streamed: Reading?, unrendered: Reading?, code: String?, unread: String?) -> instance
 
-      def self.members: () -> [ :path, :handler, :format, :owner, :owners, :rendered_by, :locals, :undeclared_locals, :streamed, :code, :unread ]
+      def self.members: () -> [ :path, :handler, :format, :owner, :owners, :rendered_by, :locals, :undeclared_locals, :streamed, :unrendered, :code, :unread ]
 
-      def members: () -> [ :path, :handler, :format, :owner, :owners, :rendered_by, :locals, :undeclared_locals, :streamed, :code, :unread ]
+      def members: () -> [ :path, :handler, :format, :owner, :owners, :rendered_by, :locals, :undeclared_locals, :streamed, :unrendered, :code, :unread ]
     end
 
-    # The views of a template once Turbo's stream actions count as renders.
-    class Streamed < Data
+    # The views of a template where other renders count than the ones
+    # Reflect reads by default: once Turbo's stream actions count, or once
+    # no render does.
+    class Reading < Data
       attr_reader owners(): Array[String]
 
       attr_reader rendered_by(): Array[String]?
@@ -909,6 +916,11 @@ module Sigfactory
       # they are called from.
       # : () -> Template
       def streaming: () -> Template
+
+      # The template as it is where no render counts: a partial whose
+      # owners come from what renders it runs in the view of no one owner.
+      # : () -> Template
+      def unrendering: () -> Template
     end
 
     # The class or module whose method a model's class answers a name with:
@@ -1075,9 +1087,9 @@ module Sigfactory
       # : () -> Template
       def template: () -> Template
 
-      # A template's views once the stream actions count.
-      # : () -> Streamed
-      def streamed: () -> Streamed
+      # A template's views under another reading of its renders.
+      # : () -> Reading
+      def reading: () -> Reading
 
       # Where each method is written, by its name.
       # : () -> Hash[String, Place]

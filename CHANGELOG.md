@@ -4,6 +4,8 @@
 
 - A write of a column between the test of a reader and its read, such as `self.note = text` after `return unless coupon`, no longer counts as a change of `coupon`. A column writer that Rails generates changes only that column, its aliases, each `belongs_to` whose key is the column (the reader loads the target again), and each other singular association. This holds where the app holds the bodies of Active Record's writer and `belongs_to` reader that the shipped contract `activerecord/column_writes` checked; elsewhere any call can change the record, as before. The shipped contracts format is 14, with a `writes` list on each contract.
 
+- A partial that a template, a controller, or a mailer renders by a literal name is now read in their views only where the app holds the bodies of Action View's render, its partial, object, and collection renderers, and a controller's render path that sigfactory checked. Elsewhere it runs in the view of no one owner, `sigfactory untyped` says which method the app holds another body of, and a partial a Turbo stream renders is not read in its caller's view either. The facts format is 47.
+
 - `find_each` and `find_in_batches` on a model, its relation, and its association proxy yield the model's records (an array of them for `find_in_batches`) to a block and return nil, and without a block return an `Enumerator` of them. The block took untyped before, so a misspelled column or method on a record there was not found. Where the app holds another def of either method, it stays untyped and `sigfactory untyped` says why.
 
 - Steep can check a template that calls `block_given?` when it does not use the name `_` for its block.

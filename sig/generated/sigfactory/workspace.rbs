@@ -246,6 +246,15 @@ module Sigfactory
 
     TAG_PARAMETERS: Array[Facts::Parameter]
 
+    # Whether the method is an element method the outlines add to the tag
+    # builder (tag_builder), not one a file of the app defines: Rails
+    # answers it, so it is no method of the app's to decide a result for.
+    # @rbs facts: Facts
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs method: Results::Method
+    # : (Facts, Array[Outline::Namespace], Results::Method) -> bool
+    def tag_element?: (Facts, Array[Outline::Namespace], Results::Method) -> bool
+
     # @rbs names: Array[String]
     # : (Array[String]) -> Outline::Namespace
     def tag_builder: (Array[String]) -> Outline::Namespace

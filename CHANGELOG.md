@@ -8,6 +8,8 @@
 
 - When inferring types from bodies, an attribute reader (`attr_reader`, `attr_accessor`, or an `alias_method` of one) now gets the type sigfactory decides for its instance variable, and `sigfactory untyped` gives the variable's reason where it stays untyped. Such a reader has no def for the checker to read, so it was always untyped with "the checker read no def of it".
 
+- When inferring types from bodies, the element methods of Action View's tag builder (`tag.section`), which sigfactory declares for the checked code's calls, are no longer taken for the app's own methods, so `sigfactory untyped` no longer lists them with "the checker read no def of it".
+
 - The defs of a module that several models alone include are now checked with self as the union of those models, so a call there reaches each model's own method. `<Module>::_Shared` and `<Model>::_Unsaved` now carry `%a{implemented_by: ...}`, which names the classes behind them, so a tool that reads the signatures alone sees them too. Both let a tool that follows a call, such as a rename, see which methods it can reach.
 
 - With types from bodies on, `sigfactory untyped` shows the first unknown input it finds in a value written to an instance variable.

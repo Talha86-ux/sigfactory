@@ -492,6 +492,20 @@ module Sigfactory
       Facts::Parameter.new(kind: "keyrest", name: "options"), Facts::Parameter.new(kind: "block", name: "block")
     ].freeze #: Array[Facts::Parameter]
 
+    # Whether the method is an element method the outlines add to the tag
+    # builder (tag_builder), not one a file of the app defines: Rails
+    # answers it, so it is no method of the app's to decide a result for.
+    # @rbs facts: Facts
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs method: Results::Method
+    #: (Facts, Array[Outline::Namespace], Results::Method) -> bool
+    def tag_element?(facts, outlines, method)
+      return false unless method.owner == "::#{TAG_BUILDER}" && !method.singleton
+      return false if facts.namespace(TAG_BUILDER)&.defined_methods&.any? { !_1.singleton && _1.name == method.name }
+
+      outlines.any? { _1.name == TAG_BUILDER && _1.defined_methods.any? { |made| made.name == method.name && made.parameters.equal?(TAG_PARAMETERS) } }
+    end
+
     # @rbs names: Array[String]
     #: (Array[String]) -> Outline::Namespace
     def tag_builder(names)
@@ -592,7 +606,7 @@ module Sigfactory
       end
 
       writer = Signatures::Writer.new(facts, declared, outlines, @contracts, written: writes, calls:)
-      methods = writer.own_methods
+      methods = writer.own_methods.reject { tag_element?(facts, outlines, _1) }
       takers = writer.own_parameters(templates: project.reads_templates?)
       names = checked.flat_map { |path| Parameters.names_in(path, File.read(File.join(@root, path), encoding: "UTF-8")) }
       modules = writer.own_modules

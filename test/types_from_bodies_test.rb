@@ -135,6 +135,42 @@ class TypesFromBodiesTest < Minitest::Test
     end
   end
 
+  CARD = <<~RUBY
+    class ShelfCard
+      attr_reader :title, :note
+      alias_method :heading, :title
+
+      def initialize
+        @title = "card"
+        @note = nil
+      end
+    end
+  RUBY
+
+  # Ruby's attribute reader has no def for the checker, and returns its
+  # variable. An element method of the tag builder is Rails', not the
+  # app's, so the rounds decide nothing for it.
+  def test_an_attribute_reader_takes_its_variable_and_a_tag_element_is_not_the_apps
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "app/models/shelf_card.rb", CARD)
+      Probe.write(dir, "app/helpers/shelf_cards_helper.rb", "module ShelfCardsHelper\n  def shelf_card = tag.section(\"card\")\nend\n")
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+
+      status, _out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, err
+      card = File.read(File.join(dir, "sig/sigfactory/shelf_card.rbs"))
+      assert_match(/-> ::String\z/, line_of(card, "title"))
+      assert_match(/-> ::String\z/, line_of(card, "heading"))
+      assert_match(/-> nil\z/, line_of(card, "note"))
+
+      status, out, err = Shop.sigfactory(dir, "untyped")
+      assert_equal 0, status, err
+      refute_match(/TagBuilder method section/, out)
+    end
+  end
+
   def test_with_types_from_bodies_off_the_signatures_stay_as_the_skeleton_writes_them
     Shop.require!(self)
     Dir.mktmpdir do |dir|

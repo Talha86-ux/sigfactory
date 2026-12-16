@@ -76,7 +76,8 @@ jobs:
   # What an installed RBS collection changes for the shop. The collection
   # of test/fixture/collection is installed there, the tests lay it over
   # copies of the shop, and SIGFACTORY_COLLECTION=required fails a test
-  # that would skip without it.
+  # that would skip without it. Only the files that may read the collection
+  # run here (test/collection_readers.rb); the test job runs the rest the same.
   collection:
     runs-on: ubuntu-latest
     strategy:
@@ -105,7 +106,7 @@ jobs:
         run: bundle exec rbs collection install --frozen
         env:
           BUNDLE_GEMFILE: ${{ github.workspace }}/Gemfile
-      - run: bundle exec bin/test
+      - run: bundle exec bin/test --collection
 
   # The generated signatures match the comments in lib/, and lib/ checks
   # against them.

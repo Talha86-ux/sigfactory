@@ -7,6 +7,7 @@ require "json"
 require "open3"
 require "rbconfig"
 require "tmpdir"
+require_relative "collection_readers"
 
 # The invented app under test/fixture/shop, its committed facts, and the
 # ways a test reaches it: as files, as a booted app, or through exe/sigfactory.
@@ -141,6 +142,7 @@ module Shop
     # Skips a test that type checks against the installed collection, or
     # fails it when SIGFACTORY_COLLECTION=required says it must be there.
     def self.require!(test)
+      CollectionReaders.reached!
       Shop.require!(test)
       return if File.directory?(INSTALLED)
 
@@ -154,6 +156,7 @@ module Shop
     # The facts and signatures in the copy stay those of the shop with no
     # collection, as in an app that has just added one.
     def self.name_in(dir)
+      CollectionReaders.reached!
       FILES.each { FileUtils.cp(File.join(DIR, _1), dir) }
       File.symlink(INSTALLED, File.join(dir, ".gem_rbs_collection")) if File.directory?(INSTALLED)
     end

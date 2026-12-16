@@ -1045,7 +1045,10 @@ module Sigfactory
           variables: variables,
           parameters: Parameters.decide(takers, reached, names, unchecked: unchecked)
         )
-        break if Results.settled?(decisions, found)
+        if Results.settled?(decisions, found)
+          decisions = decisions.with(variables: Results.explain_concerns(decisions.variables, assignments, concerns))
+          break
+        end
 
         if rounds == ROUNDS
           # The types that still moved are not ones the checker accepted

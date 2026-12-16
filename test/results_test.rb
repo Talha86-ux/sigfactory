@@ -287,6 +287,29 @@ def test_a_concern_callback_declares_its_variable_on_the_topmost_class
   assert_equal [OWNER, "::Letter"].sort, rows.map(&:owner).sort
 end
 
+  def test_a_callback_explains_only_its_own_receivers_write
+    wrong = write("@signer", "untyped", owner: "::Box").with(path: "app/models/box.rb", input: "@label")
+    actual = write("@signer", "untyped", owner: "::Signed", within: "sign").with(input: "current_customer")
+    callback = Sigfactory::Assigned::Concern.new(owner: OWNER, name: "@signer", source: "::Signed",
+                                                 method_name: "sign", path: actual.path, line: actual.line, reason: nil)
+    hierarchy = Sigfactory::Receivers.hierarchy(parents: { "Parcel" => "Controller", "Box" => "Controller" },
+                                               modules: Set["Signed"], mixins: { "Parcel" => ["Signed"] })
+    writes = [wrong, actual]
+    rows = R.with_concerns([], writes, [callback], hierarchy, [])
+    assert_nil rows.first.type
+    assert_includes rows.first.reason, "box.rb"
+    result = R.explain_concerns(rows, writes, [callback])
+    assert_equal [rows.first.with(reason: R.write_reason(actual))], result
+
+    # Even a matching line in another method does not identify self.
+    other = actual.with(within: "stamp")
+    unknown = R.explain_concerns(rows, [wrong, other], [callback]).first
+    assert_nil unknown.type
+    assert_includes unknown.reason, "cannot tell"
+    refute_includes unknown.reason, "@label"
+    assert_equal rows, R.explain_concerns(rows, writes, [])
+  end
+
 # A helper that only the views mix in writes on a view, not on the
 # controller whose concern's callback writes the variable, so an untyped
 # write of the helper does not leave the controller's variable untyped.

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The untyped list no longer blames a different controller for a write to an instance variable in a callback.
+
 - With test checks on, a custom matcher can call its own helpers in match and failure message blocks.
 
 - With both `check_tests` and `spec_constants` on, a spec can read a root constant it sets before use. Its value stays untyped. Records keep their class declarations.

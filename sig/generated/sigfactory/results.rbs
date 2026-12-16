@@ -426,6 +426,19 @@ module Sigfactory
     # : (Array[Assignment], bool, bool, ?later: Array[Assignment]) -> [String?, String?]
     def self.variable: (Array[Assignment], bool, bool, ?later: Array[Assignment]) -> [ String?, String? ]
 
+    # @rbs write: Assignment
+    # : (Assignment) -> String?
+    def self.write_reason: (Assignment) -> String?
+
+    # An open hierarchy keeps possible writes in the type decision. Only
+    # a write on this class or in its actual callback can explain it by
+    # name. Do this after convergence: reasons also take part in a round.
+    # @rbs variables: Array[Variable]
+    # @rbs assignments: Array[Assignment]
+    # @rbs concerns: Array[Assigned::Concern]
+    # : (Array[Variable], Array[Assignment], Array[Assigned::Concern]) -> Array[Variable]
+    def self.explain_concerns: (Array[Variable], Array[Assignment], Array[Assigned::Concern]) -> Array[Variable]
+
     # Whether a round changed nothing: the same decisions, variables, and
     # parameters, in any order.
     # @rbs before: Decisions

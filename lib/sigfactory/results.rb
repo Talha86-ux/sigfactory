@@ -644,9 +644,8 @@ module Sigfactory
 
       writes -= later
       writes.each do |write|
-        refusal = unwritten(write.type) or next
-        input = write.input ? " (first unknown: `#{write.input}`)" : ""
-        return [nil, "the value written at #{write.path}:#{write.line} is #{refusal}#{input}, #{left}"]
+        reason = write_reason(write) or next
+        return [nil, reason]
       end
       types = writes.map(&:type)
       lost = writes.find { _1.built && keys_lost?(_1.type) }
@@ -655,6 +654,48 @@ module Sigfactory
       # Only Assigned sees whether a write in initialize can be skipped.
       types << "nil" unless settled
       typed(union(types), "its type", ", #{left}")
+    end
+
+    # @rbs write: Assignment
+    #: (Assignment) -> String?
+    def self.write_reason(write)
+      refusal = unwritten(write.type) or return
+      input = write.input ? " (first unknown: `#{write.input}`)" : ""
+      "the value written at #{write.path}:#{write.line} is #{refusal}#{input}, so sigfactory leaves it untyped"
+    end
+
+    # An open hierarchy keeps possible writes in the type decision. Only
+    # a write on this class or in its actual callback can explain it by
+    # name. Do this after convergence: reasons also take part in a round.
+    # @rbs variables: Array[Variable]
+    # @rbs assignments: Array[Assignment]
+    # @rbs concerns: Array[Assigned::Concern]
+    #: (Array[Variable], Array[Assignment], Array[Assigned::Concern]) -> Array[Variable]
+    def self.explain_concerns(variables, assignments, concerns)
+      return variables if concerns.empty?
+
+      by_name = assignments.group_by(&:name)
+      by_owner = concerns.group_by { [_1.owner, _1.name] }
+      variables.map do |row|
+        callbacks = by_owner[[row.owner, row.name]]
+        next row if row.type || !row.reason || !callbacks
+
+        writes = by_name.fetch(row.name, []).select { _1.within && !_1.singleton }
+        next row unless writes.any? { write_reason(_1) == row.reason }
+
+        reasons = writes.filter_map do |write|
+          next unless write.owner == row.owner || callbacks.any? do |callback|
+            callback.source == write.owner && callback.method_name == write.within &&
+              callback.path == write.path && callback.line == write.line
+          end
+
+          write_reason(write)
+        end.uniq
+        next row if reasons.include?(row.reason)
+
+        reason = reasons.one? ? reasons.fetch(0) : "the checker cannot tell which write reaches #{row.owner}, so sigfactory leaves it untyped"
+        row.with(reason: reason)
+      end
     end
 
     # Whether a round changed nothing: the same decisions, variables, and

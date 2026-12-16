@@ -194,4 +194,22 @@ end
       assert_equal plain, written
     end
   end
+
+  def test_the_order_of_other_writes_cannot_choose_a_controller_for_a_shared_callback
+    owners = %w[::BoxesController ::OrdersController]
+    callbacks = owners.map do |owner|
+      Sigfactory::Assigned::Concern.new(owner:, name: "@item", source: "::Items", method_name: "load_item",
+                                       path: "items.rb", line: 3, reason: nil)
+    end
+    write = R::Assignment.new(owner: "::Items", path: "items.rb", line: 3, name: "@item", type: "untyped",
+                              within: "load_item", singleton: false, input: "current_customer")
+    Hegel.test(test_cases: 25, seed: 45) do |tc|
+      other = write.with(owner: tc.draw(sampled_from(["::Shop", nil])), path: "a.rb", line: tc.draw(integers(min_value: 1, max_value: 40)))
+      rows = owners.map { |owner| R::Variable.new(owner:, name: "@item", type: nil, reason: R.write_reason(other)) }
+      expected = rows.map { _1.with(reason: R.write_reason(write)) }
+      [write, other].permutation.each do |writes|
+        assert_equal expected, R.explain_concerns(rows, writes, callbacks)
+      end
+    end
+  end
 end

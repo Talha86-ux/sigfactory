@@ -64,6 +64,7 @@ class SteepfileTest < Minitest::Test
     folders = %w[app lib]
     target :app do
       signature "sig"
+      ignore_signature "sig/sigfactory/_tests", "sig/old"
       library "json"
       configure_code_diagnostics(Steep::Diagnostic::Ruby.strict)
       check(*folders)
@@ -87,6 +88,7 @@ class SteepfileTest < Minitest::Test
     refute app.possible_signature_file?(Pathname("sig/sigfactory/_tests/object.rbs"))
     assert tests.possible_signature_file?(Pathname("sig/sigfactory/_tests/object.rbs"))
     assert tests.possible_signature_file?(Pathname("sig/order.rbs"))
+    refute tests.possible_signature_file?(Pathname("sig/old/order.rbs"))
     assert_equal [app.options.libraries, app.code_diagnostics_config], [tests.options.libraries, tests.code_diagnostics_config]
   end
 

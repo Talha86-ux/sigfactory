@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A test target made from the initial Steepfile now reads the test signatures that the app ignores. Other excluded paths stay out of both targets.
+
 - With `check_scripts` on, Steep now checks queries in Rake tasks, Rack files and Ruby scripts without a file extension.
 - Mailer action links also check the helper that collects action names as symbols.
 

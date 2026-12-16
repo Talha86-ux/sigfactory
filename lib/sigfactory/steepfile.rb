@@ -117,8 +117,29 @@ module Sigfactory
       ].compact
       bytes = text.b
       bytes << "\n".b unless bytes.end_with?("\n".b)
-      bytes << "target(#{name.to_sym.inspect}) do #{text.b.byteslice(body.first...body.last)}\n#{calls.join("; ")}\nend\n".b
+      bytes << "target(#{name.to_sym.inspect}) do #{copy_body(text.byteslice(body.first...body.last).to_s, signatures)}\n#{calls.join("; ")}\nend\n".b
       bytes.force_encoding(text.encoding)
+    end
+
+    # The initial Steepfile keeps test signatures out of the app. The
+    # copied block must read those same signatures. Drop only their
+    # literal arguments, leaving other filters and the original intact.
+    # @rbs source: String
+    # @rbs signatures: Array[String]
+    #: (String, Array[String]) -> String
+    def self.copy_body(source, signatures)
+      bytes = source.b
+      Prism.parse(source).value.statements.body.reverse_each do |node|
+        next unless node.is_a?(Prism::CallNode) && node.receiver.nil? && node.name == :ignore_signature
+
+        node.arguments&.arguments&.reverse_each do |argument|
+          next unless argument.is_a?(Prism::StringNode) && signatures.include?(argument.unescaped)
+
+          place = argument.location
+          bytes[place.start_offset...place.end_offset] = "*[]"
+        end
+      end
+      bytes
     end
 
     # The names of the targets whose blocks the text shows under their names.

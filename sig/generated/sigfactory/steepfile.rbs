@@ -71,6 +71,14 @@ module Sigfactory
     # : (String, String, String, ignored: Array[String], checks: Array[String], signatures: Array[String]) -> String
     def self.with_copy: (String, String, String, ignored: Array[String], checks: Array[String], signatures: Array[String]) -> String
 
+    # The initial Steepfile keeps test signatures out of the app. The
+    # copied block must read those same signatures. Drop only their
+    # literal arguments, leaving other filters and the original intact.
+    # @rbs source: String
+    # @rbs signatures: Array[String]
+    # : (String, Array[String]) -> String
+    def self.copy_body: (String, Array[String]) -> String
+
     # The names of the targets whose blocks the text shows under their names.
     # @rbs text: String
     # : (String) -> Array[String]

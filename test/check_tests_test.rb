@@ -149,7 +149,7 @@ class CheckTestsTest < Minitest::Test
   def test_what_a_test_helper_mixes_in_reaches_the_tests_and_not_the_app
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      File.write(File.join(dir, "Steepfile"), STEEPFILE)
+      File.write(File.join(dir, "Steepfile"), STEEPFILE.sub('signature "sig"', 'signature "sig"' + "\n" + '  ignore_signature "sig/sigfactory/_tests"'))
       File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
       File.write(File.join(dir, "app/models/stubbed.rb"), "class Stubbed\n  def self.total = Order.new.stubs(:total)\nend\n")
       File.write(File.join(dir, "test/models/stubbed_test.rb"), "class StubbedTest\n  def self.total = Order.new.stubs(:total)\nend\n")

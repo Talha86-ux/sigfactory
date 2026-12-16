@@ -248,6 +248,13 @@ module Sigfactory
     PARAMETERIZED = "ActionMailer::Parameterized::Mailer" #: String
     PARAMETERIZED_DELIVERY = "ActionMailer::Parameterized::MessageDelivery" #: String
 
+    # The class the app's mailers descend from, and the classes of Action
+    # Mailer and Mail that a mailer's signature names. Where the signatures
+    # the app reads declare none of them, the booted app is asked for each
+    # once the checked code defines a mailer.
+    MAILER_BASE = "ActionMailer::Base" #: String
+    MAILER_CLASSES = [DELIVERY, MESSAGE, PARAMETERIZED, PARAMETERIZED_DELIVERY].freeze #: Array[String]
+
     # The modules that hold the app's route helpers, by what a class or
     # module includes: a mailer's url helpers have no _path methods. Rails
     # generates the helpers in a module with no name, so RBS needs a name of

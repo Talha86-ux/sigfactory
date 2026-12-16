@@ -16,6 +16,7 @@
 - A request spec group answers `request` and `response`, as an integration test does. Both come from the integration runner they include, and stay untyped.
 - A request or controller spec group now has the test modules that rspec-rails's group module brings in through Active Support's concerns, such as `get`, `post`, `flash`, and `session` of a controller test. They come only where the app holds the body of `ActiveSupport::Concern#append_features` that sigfactory checked. The facts format is 56.
 - A class that mixes in the integration runner, as a request spec group does through rspec-rails's group module, now answers the route helpers, as an integration test does.
+- An app with a mailer and no RBS collection now gets the delivery its actions return on the class, `(ActionMailer::MessageDelivery & Mail::Message)`, and `with`. sigfactory asks the booted app for those classes as it does for a relation. Before, the actions returned untyped there.
 
 - With types from bodies on, a writer gets its return type from its body. An assignment still has the type of the value on the right.
 - The types of `first!`, `last!` and `take!` now depend on the finder bodies in the installed Active Record.

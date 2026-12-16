@@ -25570,6 +25570,158 @@
     {
       "library": "actionmailer",
       "namespace": {
+        "name": "ActionMailer::MessageDelivery",
+        "kind": "class",
+        "superclass": "Delegator",
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "__getobj__",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "__setobj__",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "mail_message"
+              ]
+            ]
+          },
+          {
+            "name": "action",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "args",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "deliver_later",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "deliver_later!",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "opt",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "deliver_now",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "deliver_now!",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "enqueue_delivery",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "delivery_method"
+              ],
+              [
+                "opt",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "initialize",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "mailer_class"
+              ],
+              [
+                "req",
+                "action"
+              ],
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "keyrest",
+                "**"
+              ]
+            ]
+          },
+          {
+            "name": "mailer_class",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "message",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "params",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "processed?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "processed_mailer",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "actionmailer",
+      "namespace": {
         "name": "ActionMailer::Parameterized",
         "kind": "module",
         "superclass": null,
@@ -25610,6 +25762,153 @@
                 "params"
               ]
             ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "actionmailer",
+      "namespace": {
+        "name": "ActionMailer::Parameterized::Mailer",
+        "kind": "class",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "initialize",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "mailer"
+              ],
+              [
+                "req",
+                "params"
+              ]
+            ]
+          },
+          {
+            "name": "method_missing",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "method_name"
+              ],
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "respond_to_missing?",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "method"
+              ],
+              [
+                "opt",
+                "include_all"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "actionmailer",
+      "namespace": {
+        "name": "ActionMailer::Parameterized::MessageDelivery",
+        "kind": "class",
+        "superclass": "ActionMailer::MessageDelivery",
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "enqueue_delivery",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "delivery_method"
+              ],
+              [
+                "opt",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "initialize",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "mailer_class"
+              ],
+              [
+                "req",
+                "action"
+              ],
+              [
+                "req",
+                "params"
+              ],
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "processed_mailer",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
           }
         ],
         "record": null,
@@ -83969,6 +84268,18 @@
       "nesting": []
     },
     {
+      "path": "ActionMailer::MessageDelivery",
+      "nesting": []
+    },
+    {
+      "path": "ActionMailer::Parameterized::Mailer",
+      "nesting": []
+    },
+    {
+      "path": "ActionMailer::Parameterized::MessageDelivery",
+      "nesting": []
+    },
+    {
       "path": "ActiveModel::Errors",
       "nesting": []
     },
@@ -84051,6 +84362,10 @@
       "nesting": [
         "ReceiptFooter"
       ]
+    },
+    {
+      "path": "Mail::Message",
+      "nesting": []
     },
     {
       "path": "PREFIX",

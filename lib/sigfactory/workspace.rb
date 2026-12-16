@@ -394,7 +394,8 @@ module Sigfactory
     #: (Array[String], Declarations) -> Array[Facts::Reference]
     def unknown_references(checked, declared)
       sources = checked.select { _1.end_with?(".rb") }.sort.map { File.read(File.join(@root, _1), encoding: "UTF-8") }
-      outlined = sources.flat_map { Outline.of(_1, hooks: HOOKS).map(&:name) }.uniq
+      outlines = sources.flat_map { Outline.of(_1, hooks: HOOKS) }
+      outlined = outlines.map(&:name).uniq
       defined = Set.new(outlined)
       known = ->(name) { defined.include?(name) || declared.declared?(name) } #: ^(String) -> bool
       written = sources.flat_map { Outline.references(_1) }.uniq.filter_map do |reference|
@@ -403,7 +404,13 @@ module Sigfactory
         Facts::Reference.new(path: reference.path, nesting: reference.nesting)
       end
       none = [] #: Array[String]
-      named = Signatures::LIBRARY_CLASSES.reject { declared.declared?(_1) }.map { Facts::Reference.new(path: _1, nesting: none) }
+      # A mailer's action called on the class returns the delivery, which
+      # no checked code names. Without a declaration Signatures writes the
+      # action untyped, so the booted app is asked for the delivery and the
+      # message it hands calls to, as for the classes a model names.
+      mailer = outlines.any? { _1.superclass&.path&.delete_prefix("::") == Signatures::MAILER_BASE }
+      library = mailer ? Signatures::LIBRARY_CLASSES + Signatures::MAILER_CLASSES : Signatures::LIBRARY_CLASSES
+      named = library.reject { declared.declared?(_1) }.map { Facts::Reference.new(path: _1, nesting: none) }
       opened = outlined.reject { declared.declared?(_1) }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
       members = @contracts.flat_map(&:typed)
       # A member made for each value of the app names its owner with a key,

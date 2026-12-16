@@ -1098,6 +1098,14 @@ module Sigfactory
 
       end
 
+      # The methods a contract would give such a class, where it stands
+      # nowhere here: a contract that does not stand takes the type away,
+      # so the model's signature writes them untyped, with nothing else
+      # answering them, as the query methods sigfactory writes itself would.
+      # @rbs owner: String
+      #: (String) -> Array[String]
+      def unanswered(owner) = @answered.filter_map { |at, name| name if at == owner && !@contracted.key?([at, name]) }.uniq.sort
+
       # The names a library answers in method_missing on the class named
       # (answered), each with its type.
       # @rbs owner: String
@@ -2551,6 +2559,12 @@ module Sigfactory
       # @rbs owner: String
       #: (String) -> Array[[String, String]]
       def answered(owner) = @writer.answered(owner)
+
+      # The methods a contract withholds from the class a library made for
+      # a model, or from the model's own object (Writer#unanswered).
+      # @rbs owner: String
+      #: (String) -> Array[String]
+      def unanswered(owner) = @writer.unanswered(owner)
       # The result type the checker's answers give the class method that a
       # relation of this model answers a name with: the owner's method, a
       # singleton one or one of a module the model extends.
@@ -4041,15 +4055,18 @@ module Sigfactory
           end
         end
         # A contract's type of a method the class answers with an ancestor's
-        # def comes first, so the registry does not write it. in_batches is
-        # the batches contract's alone: where it stays untyped, Active
-        # Record's own skeleton answers it.
-        answered = @skeleton.answered(singleton ? "#{owner}#{SINGLETON}" : owner)
+        # def comes first, so the registry does not write it. Where the
+        # contract does not stand, the method is untyped: the registry's
+        # type stands on the same bodies.
+        key = singleton ? "#{owner}#{SINGLETON}" : owner
+        answered = @skeleton.answered(key)
         methods += answered.map { |name, type| define(name, [type], singleton: singleton, owner: owner) }
+        withheld = @skeleton.unanswered(key)
+        methods += withheld.map { define(_1, ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"], singleton: singleton, owner: owner) }
         entries = Registry::METHODS.select { _1.receivers.include?(receiver) }
         methods += entries.map { define(_1.name, overloads(_1), singleton: singleton, owner: owner) }
 
-        methods + delegated(receiver, scope_names + entries.map(&:name) + answered.map(&:first) + ["in_batches"]) + before_enumerable(receiver)
+        methods + delegated(receiver, scope_names + entries.map(&:name) + answered.map(&:first) + withheld + ["in_batches"]) + before_enumerable(receiver)
 
       end
 

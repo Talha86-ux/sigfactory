@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `first`, `last`, and `take` on a model, its relation, and its collection keep their types only where the app holds the bodies of Active Record that sigfactory checked for them. Where it holds others, or defines one of these methods itself, the method is untyped, and `sigfactory untyped` says why.
 - `sigfactory untyped --roots` ranks the first untyped receivers in call chains.
 - With types from bodies on, a guard at the start of a chain of `&&` tests also covers later operands and the true branch until a write can change the variable.
 

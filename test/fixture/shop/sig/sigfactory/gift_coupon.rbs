@@ -130,13 +130,10 @@ class ::GiftCoupon < ::Coupon
   def self.newest_first: (*untyped, **untyped) -> ::GiftCoupon::ActiveRecord_Relation
   def self.find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::GiftCoupon) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::GiftCoupon, nil]
   def self.find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::GiftCoupon]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::GiftCoupon], nil]
+  def self.first: () -> ::GiftCoupon? | (::Integer) -> ::Array[::GiftCoupon]
   def self.in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::GiftCoupon::ActiveRecord_Relation) -> void } -> nil | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
-  def self.first: () -> ::GiftCoupon?
-                | (::Integer) -> ::Array[::GiftCoupon]
-  def self.last: () -> ::GiftCoupon?
-               | (::Integer) -> ::Array[::GiftCoupon]
-  def self.take: () -> ::GiftCoupon?
-               | (::Integer) -> ::Array[::GiftCoupon]
+  def self.last: () -> ::GiftCoupon? | (::Integer) -> ::Array[::GiftCoupon]
+  def self.take: () -> ::GiftCoupon? | (::Integer) -> ::Array[::GiftCoupon]
   def self.find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::GiftCoupon?
   def self.first!: () -> ::GiftCoupon
   def self.last!: () -> ::GiftCoupon
@@ -243,13 +240,10 @@ class ::GiftCoupon::ActiveRecord_Relation < ::ActiveRecord::Relation
   def newest_first: (*untyped, **untyped) -> ::GiftCoupon::ActiveRecord_Relation
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::GiftCoupon) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::GiftCoupon, nil]
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::GiftCoupon]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::GiftCoupon], nil]
+  def first: () -> ::GiftCoupon? | (::Integer) -> ::Array[::GiftCoupon]
   def in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::GiftCoupon::ActiveRecord_Relation) -> void } -> nil | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
-  def first: () -> ::GiftCoupon?
-           | (::Integer) -> ::Array[::GiftCoupon]
-  def last: () -> ::GiftCoupon?
-          | (::Integer) -> ::Array[::GiftCoupon]
-  def take: () -> ::GiftCoupon?
-          | (::Integer) -> ::Array[::GiftCoupon]
+  def last: () -> ::GiftCoupon? | (::Integer) -> ::Array[::GiftCoupon]
+  def take: () -> ::GiftCoupon? | (::Integer) -> ::Array[::GiftCoupon]
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::GiftCoupon?
   def first!: () -> ::GiftCoupon
   def last!: () -> ::GiftCoupon
@@ -371,13 +365,10 @@ class ::GiftCoupon::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::
   def newest_first: (*untyped, **untyped) -> ::GiftCoupon::ActiveRecord_Relation
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::GiftCoupon) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::GiftCoupon, nil]
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::GiftCoupon]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::GiftCoupon], nil]
+  def first: () -> ::GiftCoupon? | (::Integer) -> ::Array[::GiftCoupon]
   def in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (untyped) -> void } -> nil | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
-  def first: () -> ::GiftCoupon?
-           | (::Integer) -> ::Array[::GiftCoupon]
-  def last: () -> ::GiftCoupon?
-          | (::Integer) -> ::Array[::GiftCoupon]
-  def take: () -> ::GiftCoupon?
-          | (::Integer) -> ::Array[::GiftCoupon]
+  def last: () -> ::GiftCoupon? | (::Integer) -> ::Array[::GiftCoupon]
+  def take: () -> ::GiftCoupon? | (::Integer) -> ::Array[::GiftCoupon]
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::GiftCoupon?
   def first!: () -> ::GiftCoupon
   def last!: () -> ::GiftCoupon

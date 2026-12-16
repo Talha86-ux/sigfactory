@@ -643,6 +643,43 @@ class BootedContractsTest < Minitest::Test
     end
   end
 
+NOTICE_MAILER = <<~RUBY
+  class NoticeMailer < ActionMailer::Base
+    def notice
+      mail(to: "customer@example.com", subject: "Notice").subjectt
+    end
+  end
+RUBY
+
+# The shipped mail of a mailer action, in a copy of the shop, and the
+# same with a file of the app that calls process, which can write a
+# NullMail where message reads.
+def test_the_shipped_contracts_type_a_mailers_mail
+  Shop.require!(self)
+  Dir.mktmpdir do |dir|
+    Shop.copy(dir, database: true)
+    Probe.write(dir, "app/mailers/notice_mailer.rb", NOTICE_MAILER)
+    base = File.join(dir, "sig/sigfactory/action_mailer/base.rbs")
+    assert_equal 0, Shop.sigfactory(dir, "facts").first
+    assert_equal 0, Shop.sigfactory(dir, "rbs").first
+    assert_includes File.read(base), "  def mail: (?untyped headers) ?{ (untyped) -> untyped } -> ::Mail::Message\n"
+    assert_includes File.read(base), "  def message: () -> ::Mail::Message\n"
+    status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/mailers/notice_mailer.rb")
+    assert_equal 1, status
+    assert_equal ["app/mailers/notice_mailer.rb:3:56: [error] Type `::Mail::Message` does not have method `subjectt`\n"],
+                 out.lines.grep(/notice_mailer/)
+    _, out, = Shop.sigfactory(dir, "assumed")
+    assert_includes out, "ActionMailer::Base#mail: the app reads mail and message of a mailer inside its action"
+
+    Probe.write(dir, "app/models/preview.rb", "class Preview\n  def show(mailer) = mailer.process(:notice)\nend\n")
+    assert_equal 0, Shop.sigfactory(dir, "rbs").first
+    assert_match(/^  def mail: \(\?untyped headers\) .*-> untyped$/, File.read(base))
+    _, out, = Shop.sigfactory(dir, "untyped")
+    assert_includes out, "ActionMailer::Base method mail: sigfactory has a type for it as a method that reads @_message, " \
+                         "and a file of the app calls process (app/models/preview.rb), which writes any value it is given there, so it stays untyped\n"
+  end
+end
+
   def test_a_module_ahead_of_strong_parameters_keeps_params_untyped
     Shop.require!(self)
     Dir.mktmpdir do |dir|

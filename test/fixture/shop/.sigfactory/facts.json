@@ -83669,6 +83669,10 @@
       "nesting": []
     },
     {
+      "path": "::ActionMailer::Base",
+      "nesting": []
+    },
+    {
       "path": "::ActionView::Helpers::ControllerHelper",
       "nesting": []
     },
@@ -84287,6 +84291,33 @@
       "digest": "a036e07131e09100cb0c11d4c34c03621a5b9625dbaf3443fa2ea8504fe9bc19",
       "state": "displaced",
       "detail": "Mail does not answer the name"
+    },
+    {
+      "gem": "actionmailer",
+      "version": "8.1.4.1",
+      "path": "lib/action_mailer/base.rb",
+      "key": "ActionMailer::Base#initialize@0",
+      "digest": "7a59295981d081ffbf9ef740fd8000732b8f1fa4f28fc3e18fa6c2ca7144f20b",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionmailer",
+      "version": "8.1.4.1",
+      "path": "lib/action_mailer/base.rb",
+      "key": "ActionMailer::Base#mail@0",
+      "digest": "652a745ce7a33f8a5b8503b16a066594247d29ee9205bfa9c95531a5abf59075",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionmailer",
+      "version": "8.1.4.1",
+      "path": "lib/action_mailer/base.rb",
+      "key": "ActionMailer::Base#process@0",
+      "digest": "4f1ae47b1a08192539be419f34199d0431098c40251545792126273556ac173e",
+      "state": "active",
+      "detail": null
     },
     {
       "gem": "actionpack",
@@ -93915,6 +93946,28 @@
       "defined_as": "none",
       "defined_by": null,
       "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActionMailer::Base",
+      "name": "mail",
+      "state": "defined",
+      "gem": "actionmailer",
+      "path": "lib/action_mailer/base.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActionMailer::Base",
+      "name": "message",
+      "state": "defined",
+      "gem": "activesupport",
+      "path": "lib/active_support/core_ext/module/attr_internal.rb",
+      "defined_as": "generated",
+      "defined_by": "Module#attr_internal_define@0",
+      "reads": "@_message",
       "ahead": []
     },
     {

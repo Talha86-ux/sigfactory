@@ -195,7 +195,7 @@ class CLITest < Minitest::Test
           fix: add the missing methods to the library's signature
         ActionCable::Connection::Base library methods: the library defines 6 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
-        ActionMailer::Base library methods: the library defines 87 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
+        ActionMailer::Base library methods: the library defines 86 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
         ActionMailer::TrackedDelivery methods: the signatures the app reads do not declare ActionMailer::TrackedDelivery, so sigfactory writes its methods untyped, as the booted app reports them
           fix: declare it in a signature file under sig/

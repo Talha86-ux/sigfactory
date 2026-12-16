@@ -123,6 +123,15 @@ RBS コレクションがそのメソッドを宣言しているアプリでは�
 別のクラスで同じ名前の変数に書き込む `show` を呼んでも、メールボックスの型は残ります。
 `sigfactory assumed` は、Action Mailbox が振り分ける inbound email でメールボックスを作ること、アプリが inbound email の `@mail` に書かないことを前提として出します。
 
+メーラーでは、`message` が `() -> ::Mail::Message`、`mail` が `(?untyped headers) ?{ (untyped) -> untyped } -> ::Mail::Message` です。
+`message` は `@_message` を読む Ruby 自身のアクセサで、メーラーは `initialize` で作った `Mail.new` をそこに持ちます。
+`mail` はそのメッセージを埋めて返します。
+アプリの検査するコードのファイルが `@_message` に書くか、`process` か `message=` という名前のメソッドを呼ぶときは、どちらも `untyped` になります。
+Action Mailer の `process` は、`mail` を呼ばなかったアクションのあとで `NullMail` をそこに書くからです。
+`sigfactory assumed` は、アプリが `mail` と `message` をメーラーのアクションの中で読むことを前提として出します。
+`deliver_now` と `deliver_later` は `untyped` のままです。
+`rescue_from` のハンドラー、止められたコールバック、設定された配信のジョブが、それぞれの返す値を決めるからです。
+
 `Rails.application` は `() -> ::Shop::Application` です。
 これは起動したアプリが答える、アプリ自身の `Rails::Application` のサブクラスです。
 Railties はそのインスタンスを `@application` に持ちます。

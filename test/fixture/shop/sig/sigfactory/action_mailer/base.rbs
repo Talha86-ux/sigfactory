@@ -118,9 +118,9 @@ class ::ActionMailer::Base < ::AbstractController::Base
   def javascripts_dir=: (untyped arg) ?{ (untyped) -> untyped } -> untyped
   def logger: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def logger=: (untyped arg) ?{ (untyped) -> untyped } -> untyped
-  def mail: (?untyped headers) ?{ (untyped) -> untyped } -> untyped
+  def mail: (?untyped headers) ?{ (untyped) -> untyped } -> ::Mail::Message
   def mailer_name: () ?{ (untyped) -> untyped } -> untyped
-  def message: () ?{ (untyped) -> untyped } -> untyped
+  def message: () -> ::Mail::Message
   def message=: (untyped) ?{ (untyped) -> untyped } -> untyped
   def params: () ?{ (untyped) -> untyped } -> untyped
   def params=: (untyped) ?{ (untyped) -> untyped } -> untyped

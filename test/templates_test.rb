@@ -343,14 +343,18 @@ class TemplatesTest < Minitest::Test
       assert_equal [["app/views/shared/_mailed.html.erb", 1]], found.map { [_1.path, _1.line] }, found.map(&:message).inspect
       assert_includes found.first.message, "badge"
 
-      # Where no contract says what Action View's render renders, a
-      # partial is read in the view of no one owner, with the reason.
-      project.templating(Sigfactory::Templates.read(facts, []))
+      # Where no contract says what Action View's render renders, the
+      # views of a partial that something renders are not known, so the
+      # checker does not read it, and untyped says why.
+      reads = Sigfactory::Templates.read(facts, [])
+      refute_includes reads.map(&:path), "app/views/shared/_links.html.erb"
+      assert_includes reads.map(&:path), "app/views/orders/show.html.erb"
+      project.templating(reads)
       found = project.diagnostics.map(&:first).select { _1.path.start_with?("app/views/") }
-      assert_equal [["app/views/shared/_links.html.erb", 1], ["app/views/shared/_mailed.html.erb", 1]], found.map { [_1.path, _1.line] }.sort
+      assert_equal [], found.map { [_1.path, _1.line] }, found.map(&:message).inspect
       _, out, = Shop.sigfactory(dir, "untyped", contracts: [])
       assert_includes out, "template app/views/shared/_links.html.erb: no contract sigfactory ships says what ActionView::Helpers::RenderingHelper#render renders, " \
-                           "so it runs in the view of no one owner, which answers only what every view answers"
+                           "so the views that render it are not known, so the checker does not read it"
     end
   end
 
@@ -372,8 +376,8 @@ class TemplatesTest < Minitest::Test
 
   # Turbo renders the partial of a stream action in the view that calls
   # turbo_stream, so that partial runs in the caller's view where a
-  # contract on turbo-rails stands, and in the view of no one owner, with
-  # the reason, elsewhere. An action given content renders the content,
+  # contract on turbo-rails stands. Elsewhere the checker does not read
+  # it, and untyped says why. An action given content renders the content,
   # not the partial.
   def test_a_partial_a_stream_renders_runs_in_the_view_of_its_caller_where_the_contract_stands
     Dir.mktmpdir do |dir|
@@ -400,16 +404,18 @@ class TemplatesTest < Minitest::Test
         project.templating(Sigfactory::Templates.read(facts, contracts))
         project.diagnostics.map(&:first).select { _1.path.start_with?("app/views/shared/") }.map { [_1.path, _1.line] }
       end
-      assert_equal [["app/views/shared/_links.html.erb", 1], ["app/views/shared/_quoted.html.erb", 1]], partials.([RENDERS])
+      # Only the stream renders _links, so where the stream is not known
+      # its views are not known and the checker does not read it.
+      assert_equal [["app/views/shared/_quoted.html.erb", 1]], partials.([RENDERS])
       renders = Sigfactory::Contracts::Contract.new(name: "turbo-rails/stream_partials", premises: [], typed: [], guards: [], assumed: [],
                                                     renders: [Sigfactory::Templates::STREAM])
       assert_equal [["app/views/shared/_quoted.html.erb", 1]], partials.([RENDERS, renders])
       # Where Action View's render is not known, the stream is not read either.
-      assert_equal [["app/views/shared/_links.html.erb", 1], ["app/views/shared/_quoted.html.erb", 1]], partials.([renders])
+      assert_equal [["app/views/shared/_quoted.html.erb", 1]], partials.([renders])
 
       _, out, = Shop.sigfactory(dir, "untyped", contracts: [RENDERS])
       assert_includes out, "template app/views/shared/_links.html.erb: no contract sigfactory ships says what Turbo::StreamsHelper#turbo_stream renders, " \
-                           "so it runs in the view of no one owner, which answers only what every view answers"
+                           "so the views that render it are not known, so the checker does not read it"
       assert_includes out, "template app/views/shared/_quoted.html.erb: no controller, mailer, or template renders it by a name sigfactory reads"
       _, out, = Shop.sigfactory(dir, "untyped", contracts: [RENDERS, renders])
       refute_includes out, "_links.html.erb"

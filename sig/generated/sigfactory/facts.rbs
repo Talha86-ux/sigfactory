@@ -957,10 +957,13 @@ module Sigfactory
       # : () -> Template
       def streaming: () -> Template
 
-      # The template as it is where no render counts: a partial whose
-      # owners come from what renders it runs in the view of no one owner.
-      # : () -> Template
-      def unrendering: () -> Template
+      # The template as it is where no render counts: a partial that a
+      # template or a controller renders runs in views that are not known,
+      # so the checker does not read it, for the reason why. The view of no
+      # one owner would refuse each method that only those views answer.
+      # @rbs why: String
+      # : (String) -> Template
+      def unrendering: (String) -> Template
     end
 
     # The class or module whose method a model's class answers a name with:

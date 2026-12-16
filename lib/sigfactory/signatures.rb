@@ -843,7 +843,7 @@ module Sigfactory
                 "the app leans on #{tops.join(", ")}, which RBS's #{library} library declares, and the Steepfile does not read it",
                 "add library \"#{library}\" to the Steepfile's target; RBS ships its signatures")
         end
-        anywhere(merged, Contracts.unrendered(contracts, merged.bodies, Templates::RENDER), Contracts.unrendered(contracts, merged.bodies, Templates::STREAM))
+        anywhere(merged)
         @written = written
         @assumed = []
         # A template is filled with the values the booted app gave, so a
@@ -1542,30 +1542,24 @@ module Sigfactory
       end
 
       # Each compiled template that runs in the view of no one owner, with
-      # why: the view answers only what every view of the app answers.
-      # unrendered says why a partial that a template or a controller
-      # renders is not read in their views, and unstreamed why a partial
-      # that a template renders through Turbo's stream is not read in that
-      # template's views, each nil when it is. merged holds the templates
-      # as Reflect read them, before either is decided.
+      # why: the view answers only what every view of the app answers. And
+      # each that Reflect compiled and the checker does not read, because
+      # the views that render it are not known. merged holds the templates
+      # as Reflect read them, before the contracts decide their views.
       # @rbs merged: Facts
-      # @rbs unrendered: String?
-      # @rbs unstreamed: String?
-      #: (Facts, String?, String?) -> void
-      def anywhere(merged, unrendered, unstreamed)
+      #: (Facts) -> void
+      def anywhere(merged)
         read = merged.templates.to_h { [_1.path, _1] }
         @facts.templates.each do |template|
+          if template.code.nil? && read[template.path]&.code && (unread = template.unread)
+            leave(Templates::ANY.delete_prefix("::"), "template #{template.path}", "#{unread}, so the checker does not read it")
+            next
+          end
           next unless template.code && template.owners.empty?
 
-          found = read[template.path]
-          why = if unrendered && (found&.unrendered || found&.streamed&.owners&.any?)
-                  unrendered
-                elsif unstreamed && template.streamed&.owners&.any?
-                  unstreamed
-                else
-                  "no controller, mailer, or template renders it by a name sigfactory reads, and its folder is no controller's or mailer's"
-                end
-          leave(Templates::ANY.delete_prefix("::"), "template #{template.path}", "#{why}, so it runs in the view of no one owner, which answers only what every view answers")
+          leave(Templates::ANY.delete_prefix("::"), "template #{template.path}",
+                "no controller, mailer, or template renders it by a name sigfactory reads, and its folder is no controller's or mailer's, " \
+                "so it runs in the view of no one owner, which answers only what every view answers")
         end
       end
 

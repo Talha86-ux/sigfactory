@@ -614,12 +614,17 @@ module Sigfactory
         with(owners: found.owners, rendered_by: found.rendered_by, undeclared_locals: found.undeclared_locals, streamed: nil, unrendered: nil)
       end
 
-      # The template as it is where no render counts: a partial whose
-      # owners come from what renders it runs in the view of no one owner.
-      #: () -> Template
-      def unrendering
-        found = unrendered or return with(streamed: nil)
-        with(owners: found.owners, rendered_by: found.rendered_by, undeclared_locals: found.undeclared_locals, streamed: nil, unrendered: nil)
+      # The template as it is where no render counts: a partial that a
+      # template or a controller renders runs in views that are not known,
+      # so the checker does not read it, for the reason why. The view of no
+      # one owner would refuse each method that only those views answer.
+      # @rbs why: String
+      #: (String) -> Template
+      def unrendering(why)
+        return with(streamed: nil) unless unrendered
+
+        with(owners: [], rendered_by: nil, undeclared_locals: nil, streamed: nil, unrendered: nil, code: nil,
+             unread: "#{why}, so the views that render it are not known")
       end
     end
 

@@ -932,17 +932,13 @@ module Sigfactory
       def undeclared_fix: (String) -> String
 
       # Each compiled template that runs in the view of no one owner, with
-      # why: the view answers only what every view of the app answers.
-      # unrendered says why a partial that a template or a controller
-      # renders is not read in their views, and unstreamed why a partial
-      # that a template renders through Turbo's stream is not read in that
-      # template's views, each nil when it is. merged holds the templates
-      # as Reflect read them, before either is decided.
+      # why: the view answers only what every view of the app answers. And
+      # each that Reflect compiled and the checker does not read, because
+      # the views that render it are not known. merged holds the templates
+      # as Reflect read them, before the contracts decide their views.
       # @rbs merged: Facts
-      # @rbs unrendered: String?
-      # @rbs unstreamed: String?
-      # : (Facts, String?, String?) -> void
-      def anywhere: (Facts, String?, String?) -> void
+      # : (Facts) -> void
+      def anywhere: (Facts) -> void
 
       # @rbs owner: String
       # @rbs subject: String

@@ -57,11 +57,19 @@ module Sigfactory
     # @rbs contracts: Array[Contracts::Contract]
     #: (Facts, Array[Contracts::Contract]) -> Array[Facts::Template]
     def self.viewed(facts, contracts)
-      return facts.templates.map(&:unrendering) if Contracts.unrendered(contracts, facts.bodies, RENDER)
+      if (why = Contracts.unrendered(contracts, facts.bodies, RENDER))
+        return facts.templates.map { _1.unrendering(why) }
+      end
       return facts.templates if facts.templates.none?(&:streamed)
-      return facts.templates if Contracts.unrendered(contracts, facts.bodies, STREAM)
 
-      facts.templates.map(&:streaming)
+      unstreamed = Contracts.unrendered(contracts, facts.bodies, STREAM)
+      facts.templates.map do |template|
+        next template.streaming unless unstreamed
+        next template unless template.owners.empty? && template.streamed&.owners&.any?
+
+        # Only the stream renders it, in views that are not known.
+        template.with(streamed: nil, code: nil, unread: "#{unstreamed}, so the views that render it are not known")
+      end
     end
 
     # The namespace of the views a partial of several owners runs in.

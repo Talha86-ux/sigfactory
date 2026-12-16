@@ -290,6 +290,8 @@ def self.check_db = @check_db
       # models it is asked about, as their first record would.
       answers = Answers.new(asked.fetch("answers")).read
       referenced = asked["referenced"] #: Array[Hash[String, untyped]]?
+      # What the checked code names that the booted app does not answer yet.
+      unresolved = (referenced || []).reject { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) }
       patches = declared ? reader.patches(namespaces, declared) : [] #: Array[Hash[Symbol, untyped]]
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
       view_classes = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
@@ -355,9 +357,16 @@ def self.check_db = @check_db
       facts[:typed_methods] = typed_methods(filled(asked["typed_methods"], expansions), root)
       # Last: it loads library code the boot did not, which may add to
       # Ruby's own classes, as rspec-expectations adds `should`.
-      # The names the checked code writes that the boot does not answer,
-      # as a test helper's require may define them.
-      missing = (referenced || []).reject { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) }
+      # A name the checked code writes can answer by now, as a library
+      # file the reads above loaded defines it: it is described as the
+      # boot's own. The rest may be defined by a test helper's require.
+      late = unresolved.filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) }.uniq
+      if declared && !late.empty?
+        outside = (_ = facts[:outside]) || [] #: Array[Hash[Symbol, untyped]]
+        known = outside.to_set { _1.dig(:namespace, :name) }
+        facts[:outside] = [*outside, *reader.outside([], declared, late).reject { known.include?(_1.dig(:namespace, :name)) }]
+      end
+      missing = unresolved.reject { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) }
       facts[:test_libraries] = declared && test_libraries(asked["test_libraries"], reader, declared, (_ = facts[:outside]) || [], missing)
       File.write(path, JSON.generate(facts))
     end

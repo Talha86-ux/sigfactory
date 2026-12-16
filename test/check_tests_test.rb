@@ -139,4 +139,39 @@ class CheckTestsTest < Minitest::Test
       assert_includes listed.lines, "Steepfile test/ and spec/: targets models and rest each check app/, so the checker does not read the tests although check_tests is on\n", listed
     end
   end
+
+  # What a test helper's require mixes into a class that was there before
+  # it, as Mocha mixes its stubs into Object, holds in the tests only: the
+  # tests get a target of their own that reads it, and app/ still does
+  # not. Reflect finds it by requiring the helper's gem; a stand-in for
+  # such a gem's facts goes into the facts here, since no gem in the
+  # shop's bundle mixes into a class when it is required.
+  def test_what_a_test_helper_mixes_in_reaches_the_tests_and_not_the_app
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "Steepfile"), STEEPFILE)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
+      File.write(File.join(dir, "app/models/stubbed.rb"), "class Stubbed\n  def self.total = Order.new.stubs(:total)\nend\n")
+      File.write(File.join(dir, "test/models/stubbed_test.rb"), "class StubbedTest\n  def self.total = Order.new.stubs(:total)\nend\n")
+      File.write(File.join(dir, "test/test_helper.rb"), "require \"stubbing\"\n", mode: "a")
+      status, _, err = Shop.sigfactory(dir, "facts")
+      assert_equal 0, status, err
+      facts_path = File.join(dir, ".sigfactory/facts.json")
+      facts = JSON.parse(File.read(facts_path))
+      stubbing = { "name" => "Stubbing", "kind" => "module", "superclass" => nil, "includes" => [], "extends" => [], "self_type" => "BasicObject", "constants" => [],
+                   "defined_methods" => [{ "name" => "stubs", "singleton" => false, "visibility" => "public", "parameters" => [%w[req name]] }],
+                   "record" => nil, "url_helpers" => nil, "generated_methods" => [], "mailer_actions" => [], "prepends" => [], "gem_methods" => [] }
+      patch = { "name" => "Object", "kind" => "class", "library" => nil, "includes" => ["Stubbing"], "extends" => [], "prepends" => [], "methods" => [], "library_methods" => [],
+                "ruby" => true, "ancestors" => %w[Object Kernel BasicObject], "superclasses" => %w[Object BasicObject], "extended" => %w[Kernel] }
+      required = facts["test_libraries"].find { _1["feature"] == "stubbing" }
+      required.merge!("gem" => "stubbing", "skipped" => nil, "named" => [{ "library" => "stubbing", "namespace" => stubbing, "app_methods" => [] }], "patches" => [patch])
+      File.write(facts_path, JSON.generate(facts))
+
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal ["app/models/stubbed.rb:2:"], out.lines.grep(/stubbed/).map { _1[/\A[^:]+:\d+:/] }, out
+      assert_includes out, "does not have method `stubs`"
+      assert_equal "class ::Object\n  include ::Stubbing\nend\n", File.read(File.join(dir, "sig/sigfactory/_tests/object.rbs")).lines.drop(1).join
+      assert_equal STEEPFILE, File.read(File.join(dir, "Steepfile"))
+    end
+  end
 end

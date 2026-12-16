@@ -15,7 +15,7 @@ module Sigfactory
     CHECKED = %w[app lib].freeze #: Array[String]
 
     # One target that reads every signature under sig/, sigfactory's
-    # included, and checks the given directories. It reads the standard
+    # included but for what only the tests may see, and checks the given directories. It reads the standard
     # libraries given, whose signatures RBS ships: sigfactory writes none
     # for them.
     # @rbs directories: Array[String]
@@ -31,6 +31,10 @@ module Sigfactory
         # sigfactory writes, for the app and for the gems it leans on.
         target :app do
           signature "sig"
+          # What a test helper's require mixes in, as Mocha's stubs on every
+          # object, is true in tests only: sigfactory checks the tests with
+          # these signatures in a target of their own.
+          ignore_signature "sig/sigfactory/_tests"
         #{library}#{check}end
       RUBY
     end

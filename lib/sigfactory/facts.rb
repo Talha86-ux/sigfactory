@@ -54,7 +54,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 58 #: Integer
+    FORMAT = 59 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -473,7 +473,8 @@ module Sigfactory
       :group_bodies, #: Array[Body]
       :group_dependencies, #: Hash[String, Array[String]]
       :outside, #: Array[Outside]
-      :named #: Array[Outside]
+      :named, #: Array[Outside]
+      :patches #: Array[Patch]
     )
 
     # The facts with the outside classes and modules of the test libraries
@@ -492,6 +493,11 @@ module Sigfactory
     # The modules the test libraries answer for, in their order.
     #: () -> Array[String]
     def test_modules = (test_libraries || []).flat_map(&:modules)
+
+    # What the test libraries' requires mixed into classes that were there
+    # before them, in their order.
+    #: () -> Array[Patch]
+    def test_patches = (test_libraries || []).flat_map(&:patches)
 
     # A class of a library the app stands on, with the modules a gem mixes
     # into it, by name, that no signature declares: the ones it includes,
@@ -518,6 +524,15 @@ module Sigfactory
       :superclasses, #: Array[String]
       :extended #: Array[String]
     )
+
+    class Patch
+      # The patch as facts.json writes it.
+      #: () -> Hash[Symbol, untyped]
+      def to_json_value
+        { name: name, kind: kind, library: library, includes: includes, extends: extends, prepends: prepends, methods: defined_methods.map(&:to_json_value),
+          library_methods: library_methods.map(&:to_json_value), ruby: ruby, ancestors: ancestors, superclasses: superclasses, extended: extended }
+      end
+    end
     
     # What the views of a controller or a mailer answer besides ActionView::Base:
     # the app's helper modules they mix in, by name, nearest first, and the
@@ -771,8 +786,7 @@ module Sigfactory
         bodies: bodies&.map(&:to_h),
         typed_methods: typed_methods&.map { _1.to_json_value },
         expansions: expansions,
-        patches: patches.map { { name: _1.name, kind: _1.kind, library: _1.library, includes: _1.includes, extends: _1.extends, prepends: _1.prepends, methods: _1.defined_methods.map(&:to_json_value),
-                                     library_methods: _1.library_methods.map(&:to_json_value), ruby: _1.ruby, ancestors: _1.ancestors, superclasses: _1.superclasses, extended: _1.extended } },
+        patches: patches.map(&:to_json_value),
         config_options: config_options,
         load_hooks: load_hooks.map(&:to_h),
         views: views.map { { owner: _1.owner, helpers: _1.helpers, helper_methods: _1.helper_methods.map(&:to_json_value) } },
@@ -787,7 +801,7 @@ module Sigfactory
         untyped_constants: untyped_constants,
         anonymous_concerns: anonymous_concerns.map(&:to_h),
         application_object: application_object && { superclass: application_object.superclass, methods: application_object.defined_methods.map(&:to_json_value) },
-        test_libraries: test_libraries&.map { { feature: _1.feature, helper: _1.helper, gem: _1.gem, skipped: _1.skipped, error: _1.error, modules: _1.modules, group_modules: _1.group_modules, group_bodies: _1.group_bodies.map(&:to_h), group_dependencies: _1.group_dependencies, outside: _1.outside.map { |found| Facts.outside_value(found) }, named: _1.named.map { |found| Facts.outside_value(found) } } }
+        test_libraries: test_libraries&.map { { feature: _1.feature, helper: _1.helper, gem: _1.gem, skipped: _1.skipped, error: _1.error, modules: _1.modules, group_modules: _1.group_modules, group_bodies: _1.group_bodies.map(&:to_h), group_dependencies: _1.group_dependencies, outside: _1.outside.map { |found| Facts.outside_value(found) }, named: _1.named.map { |found| Facts.outside_value(found) }, patches: _1.patches.map(&:to_json_value) } }
       }
     end
 
@@ -856,9 +870,7 @@ module Sigfactory
                                                                                                           parameters: _1.optional("parameters", Array) && _1.each("parameters") { |found| found.parameter }) },
 
           expansions: self["expansions"].value.nil? ? nil : expansions,
-          patches: each("patches") { Patch.new(name: _1.fetch("name", String), kind: _1.fetch("kind", String), library: _1.optional("library", String), includes: _1.each("includes") { |name| name.as(String) }, extends: _1.each("extends") { |name| name.as(String) }, prepends: _1.each("prepends") { |name| name.as(String) }, defined_methods: _1.each("methods") { |method| method.defined_method },
-                                         library_methods: _1.each("library_methods") { |method| method.defined_method }, ruby: _1.boolean("ruby"), ancestors: _1.each("ancestors") { |name| name.as(String) },
-                                         superclasses: _1.each("superclasses") { |name| name.as(String) }, extended: _1.each("extended") { |name| name.as(String) }) },
+          patches: each("patches") { _1.patch },
           config_options: each("config_options") { _1.as(String) },
           load_hooks: each("load_hooks") { LoadHook.new(name: _1.fetch("name", String), base: _1.fetch("base", String)) },
           views: each("views") { View.new(owner: _1.fetch("owner", String), helpers: _1.each("helpers") { |name| name.as(String) }, helper_methods: _1.each("helper_methods") { |method| method.defined_method }) },
@@ -874,7 +886,7 @@ module Sigfactory
           anonymous_concerns: each("anonymous_concerns") { AnonymousConcern.new(path: _1.fetch("path", String), line: _1.fetch("line", Integer), hosts: _1["hosts"].value.nil? ? nil : _1.names("hosts")) },
           application_object: self["application_object"].value.nil? ? nil : self["application_object"].then { |found| ApplicationObject.new(superclass: found.fetch("superclass", String), defined_methods: found.each("methods") { _1.defined_method }) },
           test_libraries: self["test_libraries"].value.nil? ? nil : each("test_libraries") { TestLibrary.new(feature: _1.fetch("feature", String), helper: _1.fetch("helper", String), gem: _1.optional("gem", String), skipped: _1.optional("skipped", String), error: _1.optional("error", String), modules: _1.names("modules"), group_modules: _1.names("group_modules"), group_bodies: _1.each("group_bodies") { |item| Body.new(gem: item.fetch("gem", String), version: item.optional("version", String), path: item.fetch("path", String), key: item.fetch("key", String),
-                                                                           digest: item.optional("digest", String), state: item.one_of("state", BODY_STATES), detail: item.optional("detail", String)) }, group_dependencies: _1.dependencies("group_dependencies"), outside: _1.each("outside") { |found| found.test_outside }, named: _1.each("named") { |found| found.test_outside }) }
+                                                                           digest: item.optional("digest", String), state: item.one_of("state", BODY_STATES), detail: item.optional("detail", String)) }, group_dependencies: _1.dependencies("group_dependencies"), outside: _1.each("outside") { |found| found.test_outside }, named: _1.each("named") { |found| found.test_outside }, patches: _1.each("patches") { |found| found.patch }) }
         )
       end
 
@@ -932,6 +944,13 @@ module Sigfactory
       #: () -> Outside
       def test_outside
         Outside.new(library: optional("library", String), namespace: self["namespace"].namespace, app_methods: each("app_methods") { |method| method.defined_method })
+      end
+
+      #: () -> Patch
+      def patch
+        Patch.new(name: fetch("name", String), kind: fetch("kind", String), library: optional("library", String), includes: names("includes"), extends: names("extends"), prepends: names("prepends"),
+                  defined_methods: each("methods") { _1.defined_method }, library_methods: each("library_methods") { _1.defined_method }, ruby: boolean("ruby"),
+                  ancestors: names("ancestors"), superclasses: names("superclasses"), extended: names("extended"))
       end
 
       #: () -> Namespace

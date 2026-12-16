@@ -297,6 +297,11 @@ module Sigfactory
     # The interfaces a def that runs only after a library's guard reads
     # self through (Guards).
     GUARDS_PATH = "_guards.rbs" #: String
+    # What a test helper's require mixes into a class that was there before
+    # it, which holds in the test process only. Only the target that checks
+    # the tests reads this folder (Project#with_tests). No class name maps
+    # to a path that starts with an underscore, so no skeleton lands here.
+    TESTS_PATH = "_tests" #: String
     # Where the singleton class of Rails.application is declared, for an
     # application object with methods of its own.
     APPLICATION_OBJECT_PATH = "_application_object.rbs" #: String
@@ -2333,6 +2338,12 @@ module Sigfactory
         @facts.patches.each do |patch|
           text = patched(patch)
           (texts[Signatures.path_of(patch.name)] ||= []) << text if text
+        end
+        if @facts.check_tests
+          @facts.test_patches.each do |patch|
+            text = patched(patch)
+            (texts[File.join(TESTS_PATH, Signatures.path_of(patch.name))] ||= []) << text if text
+          end
         end
         @facts.untyped_constants.each do |name|
           text = untyped_constant(name)

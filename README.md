@@ -97,6 +97,10 @@ To check the app's tests too without changing the Steepfile, add `Sigfactory.che
 The checker then reads `test/` and `spec/` in the target that checks `app/`, from the Steepfile's text, and the file on disk stays as it is.
 Where no target or several check `app/`, or the Steepfile's text does not show the target's block under its name, no target reads them, and `sigfactory untyped` says why.
 Off by default, because a test calls helpers that sigfactory does not type yet.
+A gem that a test helper requires can mix its methods into classes that were there before it, as Mocha mixes `stubs` and `expects` into every object.
+That is true in the test process only, so sigfactory writes it under `sig/sigfactory/_tests/`, and the tests are then checked in a target of their own, a copy of the one that checks `app/` that reads that folder too.
+The target that checks `app/` never reads it.
+A Steepfile that `sigfactory init` writes ignores that folder, so a plain `steep check` of `app/` does not read it either.
 
 `Sigfactory.check_db = true` does the same for `db/`, the migrations and the schema files, in the same target.
 A migration calls the schema statements through `method_missing`, which sends them to the connection.

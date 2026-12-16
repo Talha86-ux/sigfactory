@@ -338,7 +338,7 @@ def self.check_scripts = @check_scripts
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 58,
+        sigfactory: 59,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -436,7 +436,7 @@ def self.check_scripts = @check_scripts
       none = [] #: Array[untyped]
       no_dependencies = {} #: Hash[String, Array[String]]
       unless Process.respond_to?(:fork)
-        return requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: "this Ruby cannot fork a process that keeps the database away", error: nil, modules: none, group_modules: none, group_bodies: none, group_dependencies: no_dependencies, outside: none, named: none } }
+        return requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: "this Ruby cannot fork a process that keeps the database away", error: nil, modules: none, group_modules: none, group_bodies: none, group_dependencies: no_dependencies, outside: none, named: none, patches: none } }
       end
 
       from, to = IO.pipe
@@ -446,7 +446,7 @@ def self.check_scripts = @check_scripts
           refuse_databases
           helper_requires(requires, asked.fetch("modules"), reader, declared, known, missing, asked)
         rescue Exception => e # rubocop:disable Lint/RescueException
-          requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: nil, error: e.class.name, modules: none, group_modules: none, group_bodies: none, group_dependencies: no_dependencies, outside: none, named: none } }
+          requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: nil, error: e.class.name, modules: none, group_modules: none, group_bodies: none, group_dependencies: no_dependencies, outside: none, named: none, patches: none } }
         end
         to.write(JSON.generate(found))
         to.close
@@ -516,9 +516,10 @@ def self.check_scripts = @check_scripts
       seen = booted.dup
       given = [] #: Array[String]
       named = [] #: Array[String]
+      mixed = reader.mixed(declared)
       requires.map do |wanted|
         feature = wanted.fetch("feature")
-        entry = { feature: feature, helper: wanted.fetch("helper"), gem: nil, skipped: nil, error: nil, modules: [], group_modules: [], group_bodies: [], group_dependencies: {}, outside: [], named: [] } #: Hash[Symbol, untyped]
+        entry = { feature: feature, helper: wanted.fetch("helper"), gem: nil, skipped: nil, error: nil, modules: [], group_modules: [], group_bodies: [], group_dependencies: {}, outside: [], named: [], patches: [] } #: Hash[Symbol, untyped]
         spec = Gem.loaded_specs.each_value.find { |gem| gem.full_require_paths.any? { File.file?(File.join(_1, "#{feature}.rb")) } }
         next entry.merge(skipped: "it is no lib file of a gem in the app's bundle") unless spec
         next entry.merge(gem: spec.name, skipped: "it is a file of a Rails component, whose test parts come from contracts, not from a require") if RAILS_GEMS.include?(spec.name)
@@ -530,6 +531,12 @@ def self.check_scripts = @check_scripts
         rescue ScriptError, StandardError, SystemExit => e
           next entry.merge(gem: spec.name, error: e.class.name)
         end
+        # What the require mixed into a class or module that a signature
+        # declares and that was there before it, as Mocha's test helper
+        # mixes its stubs into Object: true in the test process only.
+        now = reader.mixed(declared)
+        patches = now.filter_map { |name, found| (before = mixed[name]) && (added = found - before).any? ? reader.patch_of(name, declared, added) : nil }
+        mixed = now
         answering = modules.select { reader.holds?(_1) } - given
         if feature == "rspec/core/mocking_adapters/rspec" && !reader.rspec_mocks?
           next entry.merge(gem: spec.name, skipped: "the adapter does not include the mock methods")
@@ -578,11 +585,12 @@ def self.check_scripts = @check_scripts
         described = reader.outside([], declared, answering + groups + depended).reject { seen.include?(_1.dig(:namespace, :name)) }
         seen.merge(described.map { _1.dig(:namespace, :name) })
         answered = missing.filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) }.uniq - named
+        answered |= patches.flat_map { _1[:includes] + _1[:extends] + _1[:prepends] } - named
         named.concat(answered)
         # A name may also be a module asked about, which the rows of the
         # modules describe only where a spec group can include it.
         found = reader.outside([], declared, answered).reject { booted.include?(_1.dig(:namespace, :name)) }
-        entry.merge(gem: spec.name, modules: answering, outside: described, named: found)
+        entry.merge(gem: spec.name, modules: answering, outside: described, named: found, patches: patches)
       end
     end
 
@@ -2863,54 +2871,87 @@ def self.check_scripts = @check_scripts
         end
         bases.concat(mixed)
         bases.concat(rubys(declared, own))
-        bases.uniq.sort.filter_map do |name|
-          klass = lookup(name)
-          next unless klass.is_a?(Module) && declared.include?(name)
+        bases.uniq.sort.filter_map { patch_of(_1, declared) }
+      end
 
-          parent = klass.is_a?(Class) ? klass.superclass : nil
-          # A module of the class's own library that no signature declares
-          # is the library's inside, not a patch: writing it would only add
-          # an untyped skeleton under a namespace the signatures may not
-          # declare. A declared one is kept, since a signature can leave out
-          # the mixin, as railties' does for Rails::Railtie's
-          # `extend Rails::Initializable::ClassMethods`; Signatures drops the
-          # ones the signatures already mix in. Reflect's own recorders are
-          # mixed in only while it reads the app.
-          # Another gem's module under the same root, such as the
-          # ActiveJob::ConcurrencyControls that Solid Queue mixes into
-          # ActiveJob::Base, is a patch all the same.
-          root = "#{name.split("::").first}::"
-          owner_library = library(klass)
-          ruby = ruby?(name)
-          skip = lambda do |mixin|
-            mixin.start_with?("Sigfactory::") ||
-              # What Ruby mixes into its own classes is its signatures' to
-              # say, as Kernel in Object is.
-              (ruby && ruby?(mixin)) ||
-              (!declared.include?(mixin) && mixin.start_with?(root) && !app_module?(mixin) && ((found = lookup(mixin)).nil? || library(found) == owner_library))
-          end
-          # A class that prepends a module comes after it among its own
-          # ancestors.
-          includes = direct(klass.ancestors.drop_while { !_1.equal?(klass) }.drop(1) - (parent&.ancestors || [])).reject(&skip)
-          # A module prepended to the singleton comes before it.
-          # The class above BasicObject's singleton is Class, and a
-          # module's is Module: what those mix in is theirs.
-          above = klass.is_a?(Class) ? parent ? parent.singleton_class.ancestors : Class.ancestors : Module.ancestors
-          extends = direct(klass.singleton_class.ancestors - [klass.singleton_class] - above).reject(&skip)
-          prepends = direct(prepended(klass)).reject(&skip)
-          methods = app_methods(klass)
-          library = library_methods(klass)
-          next if [includes, extends, prepends, methods, library].all?(&:empty?)
+      # Each loaded class and module a signature declares, by name, with
+      # the names of what it and its singleton class are built from. Read
+      # before and after a require, it says what the require mixed in.
+      # @rbs declared: Set[String]
+      #: (Set[String]) -> Hash[String, Set[String]]
+      def mixed(declared)
+        found = {} #: Hash[String, Set[String]]
+        ObjectSpace.each_object(Module) do |mod|
+          next if mod.singleton_class?
 
-          { name: name, kind: klass.is_a?(Class) ? "class" : "module", library: library(klass), includes: includes, extends: extends, prepends: prepends, methods: methods, library_methods: library,
-            # A class of Ruby's own has no library to name: what it has
-            # beyond Ruby's is what libraries added.
-            ruby: ruby,
-            # Where a signature may declare one of those methods: Ruby's
-            # ancestors for an instance method; for a class method, the
-            # classes above it and the modules it extends.
-            ancestors: names_of(klass.ancestors), superclasses: names_of(klass.is_a?(Class) ? klass.ancestors.grep(Class) : [klass]), extended: names_of(klass.singleton_class.ancestors.grep_v(Class)) }
+          name = MODULE_NAME.bind_call(mod)
+          next unless name && declared.include?(name)
+
+          found[name] = Set.new([*mod.ancestors, *mod.singleton_class.ancestors].filter_map { MODULE_NAME.bind_call(_1) })
         end
+        found
+      end
+
+      # The patch of the class or module named, which a signature declares,
+      # or nil when it has none. With added, only the mixins among those,
+      # and no methods: what one require added after the boot.
+      # @rbs name: String
+      # @rbs declared: Set[String]
+      # @rbs added: Set[String]?
+      #: (String, Set[String], ?Set[String]?) -> Hash[Symbol, untyped]?
+      def patch_of(name, declared, added = nil)
+        klass = lookup(name)
+        return nil unless klass.is_a?(Module) && declared.include?(name)
+
+        parent = klass.is_a?(Class) ? klass.superclass : nil
+        # A module of the class's own library that no signature declares
+        # is the library's inside, not a patch: writing it would only add
+        # an untyped skeleton under a namespace the signatures may not
+        # declare. A declared one is kept, since a signature can leave out
+        # the mixin, as railties' does for Rails::Railtie's
+        # `extend Rails::Initializable::ClassMethods`; Signatures drops the
+        # ones the signatures already mix in. Reflect's own recorders are
+        # mixed in only while it reads the app.
+        # Another gem's module under the same root, such as the
+        # ActiveJob::ConcurrencyControls that Solid Queue mixes into
+        # ActiveJob::Base, is a patch all the same.
+        root = "#{name.split("::").first}::"
+        owner_library = library(klass)
+        ruby = ruby?(name)
+        skip = lambda do |mixin|
+          mixin.start_with?("Sigfactory::") ||
+            # What Ruby mixes into its own classes is its signatures' to
+            # say, as Kernel in Object is.
+            (ruby && ruby?(mixin)) ||
+            (!declared.include?(mixin) && mixin.start_with?(root) && !app_module?(mixin) && ((found = lookup(mixin)).nil? || library(found) == owner_library))
+        end
+        # A class that prepends a module comes after it among its own
+        # ancestors.
+        includes = direct(klass.ancestors.drop_while { !_1.equal?(klass) }.drop(1) - (parent&.ancestors || [])).reject(&skip)
+        # A module prepended to the singleton comes before it.
+        # The class above BasicObject's singleton is Class, and a
+        # module's is Module: what those mix in is theirs.
+        above = klass.is_a?(Class) ? parent ? parent.singleton_class.ancestors : Class.ancestors : Module.ancestors
+        extends = direct(klass.singleton_class.ancestors - [klass.singleton_class] - above).reject(&skip)
+        prepends = direct(prepended(klass)).reject(&skip)
+        none = [] #: Array[Hash[Symbol, untyped]]
+        methods = added ? none : app_methods(klass)
+        library = added ? none : library_methods(klass)
+        if added
+          includes = includes.select { added.include?(_1) }
+          extends = extends.select { added.include?(_1) }
+          prepends = prepends.select { added.include?(_1) }
+        end
+        return nil if includes.empty? && extends.empty? && prepends.empty? && methods.empty? && library.empty?
+
+        { name: name, kind: klass.is_a?(Class) ? "class" : "module", library: library(klass), includes: includes, extends: extends, prepends: prepends, methods: methods, library_methods: library,
+          # A class of Ruby's own has no library to name: what it has
+          # beyond Ruby's is what libraries added.
+          ruby: ruby,
+          # Where a signature may declare one of those methods: Ruby's
+          # ancestors for an instance method; for a class method, the
+          # classes above it and the modules it extends.
+          ancestors: names_of(klass.ancestors), superclasses: names_of(klass.is_a?(Class) ? klass.ancestors.grep(Class) : [klass]), extended: names_of(klass.singleton_class.ancestors.grep_v(Class)) }
       end
 
       # The loaded classes and modules of Ruby's own that a signature

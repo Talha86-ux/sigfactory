@@ -728,12 +728,14 @@ module Sigfactory
 
       attr_reader named(): Array[Outside]
 
-      def self.new: (String feature, String helper, String? gem, String? skipped, String? error, Array[String] modules, Array[String] group_modules, Array[Body] group_bodies, Hash[String, Array[String]] group_dependencies, Array[Outside] outside, Array[Outside] named) -> instance
-                  | (feature: String, helper: String, gem: String?, skipped: String?, error: String?, modules: Array[String], group_modules: Array[String], group_bodies: Array[Body], group_dependencies: Hash[String, Array[String]], outside: Array[Outside], named: Array[Outside]) -> instance
+      attr_reader patches(): Array[Patch]
 
-      def self.members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :group_modules, :group_bodies, :group_dependencies, :outside, :named ]
+      def self.new: (String feature, String helper, String? gem, String? skipped, String? error, Array[String] modules, Array[String] group_modules, Array[Body] group_bodies, Hash[String, Array[String]] group_dependencies, Array[Outside] outside, Array[Outside] named, Array[Patch] patches) -> instance
+                  | (feature: String, helper: String, gem: String?, skipped: String?, error: String?, modules: Array[String], group_modules: Array[String], group_bodies: Array[Body], group_dependencies: Hash[String, Array[String]], outside: Array[Outside], named: Array[Outside], patches: Array[Patch]) -> instance
 
-      def members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :group_modules, :group_bodies, :group_dependencies, :outside, :named ]
+      def self.members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :group_modules, :group_bodies, :group_dependencies, :outside, :named, :patches ]
+
+      def members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :group_modules, :group_bodies, :group_dependencies, :outside, :named, :patches ]
     end
 
     # The facts with the outside classes and modules of the test libraries
@@ -747,6 +749,11 @@ module Sigfactory
     # The modules the test libraries answer for, in their order.
     # : () -> Array[String]
     def test_modules: () -> Array[String]
+
+    # What the test libraries' requires mixed into classes that were there
+    # before them, in their order.
+    # : () -> Array[Patch]
+    def test_patches: () -> Array[Patch]
 
     # A class of a library the app stands on, with the modules a gem mixes
     # into it, by name, that no signature declares: the ones it includes,
@@ -790,6 +797,12 @@ module Sigfactory
       def self.members: () -> [ :name, :kind, :library, :includes, :extends, :prepends, :defined_methods, :library_methods, :ruby, :ancestors, :superclasses, :extended ]
 
       def members: () -> [ :name, :kind, :library, :includes, :extends, :prepends, :defined_methods, :library_methods, :ruby, :ancestors, :superclasses, :extended ]
+    end
+
+    class Patch
+      # The patch as facts.json writes it.
+      # : () -> Hash[Symbol, untyped]
+      def to_json_value: () -> Hash[Symbol, untyped]
     end
 
     # What the views of a controller or a mailer answer besides ActionView::Base:
@@ -1154,6 +1167,9 @@ module Sigfactory
       # An outside class or module a test library answers for.
       # : () -> Outside
       def test_outside: () -> Outside
+
+      # : () -> Patch
+      def patch: () -> Patch
 
       # : () -> Namespace
       def namespace: () -> Namespace

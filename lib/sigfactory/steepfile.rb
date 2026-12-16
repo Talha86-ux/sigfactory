@@ -73,10 +73,78 @@ module Sigfactory
       bytes.force_encoding(text.encoding)
     end
 
+    # The text with `ignore_signature` for the patterns given at the start
+    # of the block of the target named, so it does not read them. Like
+    # with_checks, it moves no line.
+    # @rbs text: String
+    # @rbs target: String
+    # @rbs patterns: Array[String]
+    #: (String, String, Array[String]) -> String
+    def self.with_ignored_signatures(text, target, patterns)
+      return text if patterns.empty?
+
+      bytes = text.b
+      blocks(Prism.parse(text).value).select { |name, _| name == target }.sort_by(&:last).reverse_each do |_name, offset|
+        bytes.insert(offset, " ignore_signature(#{patterns.map(&:inspect).join(", ")});".b)
+      end
+      bytes.force_encoding(text.encoding)
+    end
+
+    # The text with a new target at its end, named name, whose block is the
+    # body of the block of the target from, followed by calls that ignore
+    # what that target checks, check the patterns given, and read the
+    # signatures given too. The new target is unreferenced: Steep loads the
+    # signatures of every target into each other one unless the target they
+    # belong to says so. The copy reads the same libraries, signatures,
+    # and diagnostics settings as the target it is made from, whatever
+    # Ruby its block holds; a local variable the block reads is still in
+    # scope at the end of the text. Nothing is added when the text does not
+    # show the block of from under its name. No line moves.
+    # @rbs text: String
+    # @rbs from: String
+    # @rbs name: String
+    # @rbs ignored: Array[String]
+    # @rbs checks: Array[String]
+    # @rbs signatures: Array[String]
+    #: (String, String, String, ignored: Array[String], checks: Array[String], signatures: Array[String]) -> String
+    def self.with_copy(text, from, name, ignored:, checks:, signatures:)
+      body = bodies(Prism.parse(text).value)[from] or return text
+      calls = [
+        ("ignore(#{ignored.map(&:inspect).join(", ")})" unless ignored.empty?),
+        "check(#{checks.map(&:inspect).join(", ")})",
+        "unreferenced!",
+        ("signature(#{signatures.map(&:inspect).join(", ")})" unless signatures.empty?)
+      ].compact
+      bytes = text.b
+      bytes << "\n".b unless bytes.end_with?("\n".b)
+      bytes << "target(#{name.to_sym.inspect}) do #{text.b.byteslice(body.first...body.last)}\n#{calls.join("; ")}\nend\n".b
+      bytes.force_encoding(text.encoding)
+    end
+
     # The names of the targets whose blocks the text shows under their names.
     # @rbs text: String
     #: (String) -> Array[String]
     def self.shown(text) = blocks(Prism.parse(text).value).map(&:first)
+
+    # Each `target` call with a literal name and a block, by its name, with
+    # the byte range of its block's body.
+    # @rbs node: untyped
+    #: (untyped) -> Hash[String, [Integer, Integer]]
+    def self.bodies(node)
+      found = {} #: Hash[String, [Integer, Integer]]
+      queue = [node]
+      while (current = queue.shift)
+        queue.concat(current.compact_child_nodes)
+        next unless current.is_a?(Prism::CallNode) && current.name == :target && current.receiver.nil?
+
+        block = current.block
+        name = current.arguments&.arguments&.first
+        next unless block.is_a?(Prism::BlockNode) && (name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)) && block.parameters.nil?
+
+        found[name.unescaped] = [block.opening_loc.end_offset, block.closing_loc.start_offset]
+      end
+      found
+    end
 
     # @rbs names: Array[String]
     #: (Array[String]) -> String

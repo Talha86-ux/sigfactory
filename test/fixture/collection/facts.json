@@ -1,5 +1,5 @@
 {
-  "sigfactory": 58,
+  "sigfactory": 59,
   "read_from": "app",
   "ruby": "4.0",
   "rails": "8.1.4.1",
@@ -35361,7 +35361,8 @@
       "group_bodies": [],
       "group_dependencies": {},
       "outside": [],
-      "named": []
+      "named": [],
+      "patches": []
     }
   ]
 }

@@ -59,4 +59,39 @@ class SteepfileTest < Minitest::Test
     text = "# 店\ntarget(:app) { check \"app\" }\n"
     assert_equal "# 店\ntarget(:app) { library(\"json\"); check \"app\" }\n", Sigfactory::Steepfile.with_libraries(text, [], { "app" => %w[json] })
   end
+
+  APP = <<~RUBY
+    folders = %w[app lib]
+    target :app do
+      signature "sig"
+      library "json"
+      configure_code_diagnostics(Steep::Diagnostic::Ruby.strict)
+      check(*folders)
+    end
+  RUBY
+
+  # The tests' target is the app's block again, at the end of the text, so
+  # it reads what the app's target reads, and Steep keeps its signatures
+  # from the app's target. No line of the text moves.
+  def test_a_copy_of_a_target_checks_the_tests_with_more_signatures
+    text = Sigfactory::Steepfile.with_copy(APP, "app", "sigfactory_tests", ignored: %w[app lib], checks: %w[test], signatures: %w[sig/sigfactory/_tests])
+    text = Sigfactory::Steepfile.with_ignored_signatures(text, "app", %w[sig/sigfactory/_tests])
+    assert_equal APP.lines.first(6), text.lines.first(6).map { _1.sub(' ignore_signature("sig/sigfactory/_tests");', "") }
+    project = Steep::Project.new(steepfile_path: Pathname("/shop/Steepfile"))
+    Steep::Project::DSL.parse(project, text)
+    app, tests = project.targets
+    assert_equal ["sigfactory_tests", true, false], [tests.name.to_s, tests.unreferenced, app.unreferenced]
+    assert app.possible_source_file?(Pathname("lib/a.rb"))
+    refute tests.possible_source_file?(Pathname("lib/a.rb"))
+    assert tests.possible_source_file?(Pathname("test/a_test.rb"))
+    refute app.possible_signature_file?(Pathname("sig/sigfactory/_tests/object.rbs"))
+    assert tests.possible_signature_file?(Pathname("sig/sigfactory/_tests/object.rbs"))
+    assert tests.possible_signature_file?(Pathname("sig/order.rbs"))
+    assert_equal [app.options.libraries, app.code_diagnostics_config], [tests.options.libraries, tests.code_diagnostics_config]
+  end
+
+  def test_no_copy_of_a_target_the_text_does_not_show
+    looped = "%i[app lib].each do |name|\n  target(name) { check name.to_s }\nend\n"
+    assert_same looped, Sigfactory::Steepfile.with_copy(looped, "app", "sigfactory_tests", ignored: [], checks: %w[test], signatures: [])
+  end
 end

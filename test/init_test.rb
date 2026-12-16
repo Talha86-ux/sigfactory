@@ -34,10 +34,14 @@ class InitTest < Minitest::Test
       # sigfactory writes, for the app and for the gems it leans on.
       target :app do
         signature "sig"
+        # What a test helper's require mixes in, as Mocha's stubs on every
+        # object, is true in tests only: sigfactory checks the tests with
+        # these signatures in a target of their own.
+        ignore_signature "sig/sigfactory/_tests"
         check "app", "lib"
       end
     RUBY
-    assert_includes Sigfactory::Init.steepfile(%w[app], %w[ipaddr net-http]), %(  signature "sig"\n  library "ipaddr", "net-http"\n  check "app"\nend\n)
+    assert_includes Sigfactory::Init.steepfile(%w[app], %w[ipaddr net-http]), %(  ignore_signature "sig/sigfactory/_tests"\n  library "ipaddr", "net-http"\n  check "app"\nend\n)
     assert_equal <<~RUBY, Sigfactory::Init.steepfile([])
       # frozen_string_literal: true
 
@@ -45,6 +49,10 @@ class InitTest < Minitest::Test
       # sigfactory writes, for the app and for the gems it leans on.
       target :app do
         signature "sig"
+        # What a test helper's require mixes in, as Mocha's stubs on every
+        # object, is true in tests only: sigfactory checks the tests with
+        # these signatures in a target of their own.
+        ignore_signature "sig/sigfactory/_tests"
       end
     RUBY
   end

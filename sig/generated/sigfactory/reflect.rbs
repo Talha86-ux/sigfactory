@@ -1207,6 +1207,22 @@ module Sigfactory
       # : (Array[Hash[Symbol, untyped]], Set[String]) -> Array[Hash[Symbol, untyped]]
       def patches: (Array[Hash[Symbol, untyped]], Set[String]) -> Array[Hash[Symbol, untyped]]
 
+      # Each loaded class and module a signature declares, by name, with
+      # the names of what it and its singleton class are built from. Read
+      # before and after a require, it says what the require mixed in.
+      # @rbs declared: Set[String]
+      # : (Set[String]) -> Hash[String, Set[String]]
+      def mixed: (Set[String]) -> Hash[String, Set[String]]
+
+      # The patch of the class or module named, which a signature declares,
+      # or nil when it has none. With added, only the mixins among those,
+      # and no methods: what one require added after the boot.
+      # @rbs name: String
+      # @rbs declared: Set[String]
+      # @rbs added: Set[String]?
+      # : (String, Set[String], ?Set[String]?) -> Hash[Symbol, untyped]?
+      def patch_of: (String, Set[String], ?Set[String]?) -> Hash[Symbol, untyped]?
+
       # The loaded classes and modules of Ruby's own that a signature
       # declares, by name. A gem adds methods to them, as Active Support
       # does to Integer and to Module, and the app can too. Ruby's own

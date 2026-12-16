@@ -37,6 +37,8 @@ module Sigfactory
 
     @tests: bool
 
+    @apart: bool
+
     @db: bool
 
     @scripts: bool
@@ -143,11 +145,14 @@ module Sigfactory
     # Reads the app's test/ and spec/ too, in the one target that checks
     # app/, or as the Steepfile says again: config/sigfactory.rb turns
     # check_tests on, so an app need not change its own Steepfile, which
-    # init writes once and never owns. Whether it changed what the checker
+    # init writes once and never owns. With apart, the facts hold what a
+    # test helper's require mixes in, and the tests get a target of their
+    # own that reads it (with_tests). Whether it changed what the checker
     # reads.
     # @rbs on: bool
-    # : (bool) -> bool
-    def checking_tests: (bool) -> bool
+    # @rbs apart: bool
+    # : (bool, ?apart: bool) -> bool
+    def checking_tests: (bool, ?apart: bool) -> bool
 
     # Reads the app's db/ too, in the same target as the tests, as
     # config/sigfactory.rb's check_db says. Whether it changed what the
@@ -284,6 +289,13 @@ module Sigfactory
     # patterns.
     # : () -> Array[String]
     def scripts: () -> Array[String]
+
+    # The target that checks test/ and spec/ where the test helpers' requires
+    # mixed something in, and the signatures of what they mixed in, which
+    # only that target reads.
+    TESTS_TARGET: String
+
+    TEST_SIGNATURES: String
 
     # The project of the app at root, checked by scarp where its gem and
     # its binary are there, and by Steep anywhere else.

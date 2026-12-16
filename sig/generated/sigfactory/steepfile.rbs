@@ -43,10 +43,44 @@ module Sigfactory
     # : (String, String, Array[String]) -> String
     def self.with_checks: (String, String, Array[String]) -> String
 
+    # The text with `ignore_signature` for the patterns given at the start
+    # of the block of the target named, so it does not read them. Like
+    # with_checks, it moves no line.
+    # @rbs text: String
+    # @rbs target: String
+    # @rbs patterns: Array[String]
+    # : (String, String, Array[String]) -> String
+    def self.with_ignored_signatures: (String, String, Array[String]) -> String
+
+    # The text with a new target at its end, named name, whose block is the
+    # body of the block of the target from, followed by calls that ignore
+    # what that target checks, check the patterns given, and read the
+    # signatures given too. The new target is unreferenced: Steep loads the
+    # signatures of every target into each other one unless the target they
+    # belong to says so. The copy reads the same libraries, signatures,
+    # and diagnostics settings as the target it is made from, whatever
+    # Ruby its block holds; a local variable the block reads is still in
+    # scope at the end of the text. Nothing is added when the text does not
+    # show the block of from under its name. No line moves.
+    # @rbs text: String
+    # @rbs from: String
+    # @rbs name: String
+    # @rbs ignored: Array[String]
+    # @rbs checks: Array[String]
+    # @rbs signatures: Array[String]
+    # : (String, String, String, ignored: Array[String], checks: Array[String], signatures: Array[String]) -> String
+    def self.with_copy: (String, String, String, ignored: Array[String], checks: Array[String], signatures: Array[String]) -> String
+
     # The names of the targets whose blocks the text shows under their names.
     # @rbs text: String
     # : (String) -> Array[String]
     def self.shown: (String) -> Array[String]
+
+    # Each `target` call with a literal name and a block, by its name, with
+    # the byte range of its block's body.
+    # @rbs node: untyped
+    # : (untyped) -> Hash[String, [Integer, Integer]]
+    def self.bodies: (untyped) -> Hash[String, [ Integer, Integer ]]
 
     # @rbs names: Array[String]
     # : (Array[String]) -> String

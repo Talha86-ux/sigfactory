@@ -241,7 +241,7 @@ module Sigfactory
     def read_as(project, facts)
       added = project.added_libraries
       project.reading(facts&.libraries&.loaded || [])
-      tests = project.checking_tests(facts&.check_tests || false)
+      tests = project.checking_tests(facts&.check_tests || false, apart: facts&.test_patches&.any? || false)
       db = project.checking_db(facts&.check_db || false)
       scripts = project.checking_scripts(facts&.check_scripts || false)
       project.added_libraries != added || tests || db || scripts

@@ -64,6 +64,7 @@ module Sigfactory
     # @rbs @steepfile: String
     # @rbs @libraries: Array[String]
     # @rbs @tests: bool
+    # @rbs @apart: bool
     # @rbs @db: bool
     # @rbs @scripts: bool
     # @rbs @known: ^(String) -> bool
@@ -155,6 +156,7 @@ module Sigfactory
       @added_libraries = []
       @libraries = []
       @tests = false
+      @apart = false
       @db = false
       @scripts = false
       @tests_unread = nil
@@ -203,15 +205,19 @@ module Sigfactory
     # Reads the app's test/ and spec/ too, in the one target that checks
     # app/, or as the Steepfile says again: config/sigfactory.rb turns
     # check_tests on, so an app need not change its own Steepfile, which
-    # init writes once and never owns. Whether it changed what the checker
+    # init writes once and never owns. With apart, the facts hold what a
+    # test helper's require mixes in, and the tests get a target of their
+    # own that reads it (with_tests). Whether it changed what the checker
     # reads.
     # @rbs on: bool
-    #: (bool) -> bool
-    def checking_tests(on)
-      return false if on == @tests
+    # @rbs apart: bool
+    #: (bool, ?apart: bool) -> bool
+    def checking_tests(on, apart: false)
+      return false if on == @tests && apart == @apart
 
       before = @steepfile
       @tests = on
+      @apart = apart
       @tests_unread = nil
       reading(@libraries)
       @steepfile != before
@@ -415,7 +421,16 @@ module Sigfactory
       folders = wanted.select { |folder| File.directory?(File.join(@root, folder)) && checked.values.flatten.none? { _1.start_with?("#{folder}/") } }
       read = checked.values.flatten.to_set
       files = scripts ? self.scripts.reject { read.include?(_1) } : [] #: Array[String]
-      [Steepfile.with_checks(text, app.first, folders + files), nil]
+      tests = folders & %w[test spec]
+      return [Steepfile.with_checks(text, app.first, folders + files), nil] if tests.empty? || !@apart
+
+      # What a test helper's require mixes in holds in the test process
+      # only, so the tests get a target of their own, a copy of the one
+      # that checks app/ that reads those signatures too, and app/ does
+      # not see them. Each target loads the signatures on its own.
+      target = steep.targets.find { _1.name.to_s == app.first } or return [text, nil]
+      copied = Steepfile.with_copy(text, app.first, TESTS_TARGET, ignored: target.source_pattern.patterns, checks: tests, signatures: [TEST_SIGNATURES])
+      [Steepfile.with_ignored_signatures(Steepfile.with_checks(copied, app.first, folders - tests + files), app.first, [TEST_SIGNATURES]), nil]
     end
 
     # Folders at the top that hold no Ruby of the app's own, or Ruby another
@@ -452,6 +467,12 @@ module Sigfactory
         end
       end
     end
+
+    # The target that checks test/ and spec/ where the test helpers' requires
+    # mixed something in, and the signatures of what they mixed in, which
+    # only that target reads.
+    TESTS_TARGET = "sigfactory_tests" #: String
+    TEST_SIGNATURES = "sig/sigfactory/#{Signatures::TESTS_PATH}" #: String
 
     # The project of the app at root, checked by scarp where its gem and
     # its binary are there, and by Steep anywhere else.

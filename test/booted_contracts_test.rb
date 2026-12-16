@@ -622,8 +622,11 @@ class BootedContractsTest < Minitest::Test
     assert_equal asked.sort, Shop.facts.bodies.map { [_1.gem, _1.path, _1.key] }.sort
     # A member made for each value of an app is asked about once filled.
     # The shop holds no Devise, no delegated_type, and no fixture file, so
-    # it fills none; its application is the one Rails.application returns.
-    assert_equal({ "delegated_types" => [], "devise_mappings" => [], "fixture_sets" => [], "rails_application" => [{ "application" => "Shop::Application" }], "unsettled_fixture_sets" => [] }, Shop.facts.expansions)
+    # it fills none; its application is the one Rails.application returns,
+    # and each of its models with a table fills the members Active Record
+    # makes for it.
+    models = Shop.facts.models.map { { "model" => _1.name } }.sort_by { _1.fetch("model") }
+    assert_equal({ "delegated_types" => [], "devise_mappings" => [], "fixture_sets" => [], "models" => models, "rails_application" => [{ "application" => "Shop::Application" }], "unsettled_fixture_sets" => [] }, Shop.facts.expansions)
     assert_equal C.typed(C.expand(C.shipped, Shop.facts.expansions)).map { _1.take(2) }, Shop.facts.typed_methods.map { [_1.owner, _1.name] }.sort
     assert_equal Sigfactory::Facts::FORMAT, JSON.parse(File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS))).fetch("sigfactory")
   end

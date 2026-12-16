@@ -131,6 +131,8 @@ class ::Comment < ::ApplicationRecord
   def toggle!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute) -> bool
   def method_missing: (untyped method, *untyped, **untyped) ?{ (?) -> untyped } -> untyped
 
+  def self.find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Comment) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Comment, nil]
+  def self.find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Comment]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Comment], nil]
   def self.first: () -> ::Comment?
                 | (::Integer) -> ::Array[::Comment]
   def self.last: () -> ::Comment?
@@ -236,6 +238,8 @@ end
 class ::Comment::ActiveRecord_Relation < ::ActiveRecord::Relation
   include ::Enumerable[::Comment]
 
+  def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Comment) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Comment, nil]
+  def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Comment]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Comment], nil]
   def first: () -> ::Comment?
            | (::Integer) -> ::Array[::Comment]
   def last: () -> ::Comment?
@@ -348,6 +352,8 @@ end
 class ::Comment::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Associations::CollectionProxy
   include ::Enumerable[::Comment]
 
+  def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Comment) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Comment, nil]
+  def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Comment]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Comment], nil]
   def first: () -> ::Comment?
            | (::Integer) -> ::Array[::Comment]
   def last: () -> ::Comment?

@@ -185,6 +185,12 @@ module Sigfactory
     # template's names are the ones it made for them.
     EXPANSIONS: Hash[String, ^() -> Array[Hash[String, String]]]
 
+    # Whether a model is a concrete class with a table in the app's
+    # database. A model whose table cannot be asked about has none.
+    # @rbs klass: untyped
+    # : (untyped) -> bool
+    def self.tabled?: (untyped) -> bool
+
     # The fixture sets of an app, as `fixtures :all` names them, each with
     # the name a test reads it by and, where the text settles them, its
     # model and the names of its fixtures. It reads each file as text and

@@ -32,10 +32,11 @@ class PortableModelSheet
   # The families in the order their members stand in each declaration.
   ORDER = {
     model: %i[types macros aliases virtual_attributes nested_attributes validations enums aggregates pluck select where joins create
-      construction writers index predicates dirty order last],
-    collection: %i[where create pluck select aggregates each joins query_methods order last subquery],
+      construction writers index predicates dirty order last batches],
+
+    collection: %i[where create pluck select aggregates each batches joins query_methods order last subquery],
     chain: %i[where],
-    relation: %i[where finders pluck select aggregates each distinct joins includes order last class_methods subquery],
+    relation: %i[where finders pluck select aggregates each batches distinct joins includes order last class_methods subquery],
     left: %i[where distinct pluck subquery]
   }.freeze
 

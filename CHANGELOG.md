@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `find_each` and `find_in_batches` on a model, its relation, and its association proxy yield the model's records (an array of them for `find_in_batches`) to a block and return nil, and without a block return an `Enumerator` of them. The block took untyped before, so a misspelled column or method on a record there was not found. Where the app holds another def of either method, it stays untyped and `sigfactory untyped` says why.
+
 - A method that `helper_method` writes into a controller's `HelperMethods` module is now typed on the Rails 8.2 line too: its body there was read against what sigfactory takes from it.
 
 - A delegate whose target and called method are readers that change nothing, such as `delegate :email, to: :customer, allow_nil: true`, is now written `%a{pure}`, so the checker keeps a test of the delegate for the read right after it: `order.buyer_email.upcase if order.buyer_email` is no longer flagged as a call on nil. A delegate through a method the app defines is not pure, since that method can change anything.

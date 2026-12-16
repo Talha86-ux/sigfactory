@@ -128,6 +128,8 @@ class ::GiftCoupon < ::Coupon
   def self.has_many: (:orders, ?untyped, **untyped) ?{ () -> untyped } -> void
                    | ...
   def self.newest_first: (*untyped, **untyped) -> ::GiftCoupon::ActiveRecord_Relation
+  def self.find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::GiftCoupon) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::GiftCoupon, nil]
+  def self.find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::GiftCoupon]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::GiftCoupon], nil]
   def self.first: () -> ::GiftCoupon?
                 | (::Integer) -> ::Array[::GiftCoupon]
   def self.last: () -> ::GiftCoupon?
@@ -234,6 +236,8 @@ class ::GiftCoupon::ActiveRecord_Relation < ::ActiveRecord::Relation
   include ::Enumerable[::GiftCoupon]
 
   def newest_first: (*untyped, **untyped) -> ::GiftCoupon::ActiveRecord_Relation
+  def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::GiftCoupon) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::GiftCoupon, nil]
+  def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::GiftCoupon]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::GiftCoupon], nil]
   def first: () -> ::GiftCoupon?
            | (::Integer) -> ::Array[::GiftCoupon]
   def last: () -> ::GiftCoupon?
@@ -355,6 +359,8 @@ class ::GiftCoupon::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::
   include ::Enumerable[::GiftCoupon]
 
   def newest_first: (*untyped, **untyped) -> ::GiftCoupon::ActiveRecord_Relation
+  def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::GiftCoupon) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::GiftCoupon, nil]
+  def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::GiftCoupon]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::GiftCoupon], nil]
   def first: () -> ::GiftCoupon?
            | (::Integer) -> ::Array[::GiftCoupon]
   def last: () -> ::GiftCoupon?

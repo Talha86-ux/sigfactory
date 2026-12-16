@@ -54,6 +54,10 @@ module Contracts
     # method, a method of `class << self` as `Owner::<<self#name`, or a
     # method that `def self.name` defines as `Owner.name`.
     PREMISE_METHOD = /\A[A-Z]\w*(?:::[A-Z]\w*)*(?:(?:::<<self)?#|\.)[^\s#.]+\z/
+    # A method of a class the library makes for each value the app holds,
+    # as `%{model}::ActiveRecord_Relation#find_each`, or of the value's own
+    # object, as `%{model}::<<self#find_each`.
+    ANSWERED_METHOD = /\A%\{\w+\}(?:::[A-Z]\w*)*(?:::<<self)?#[^\s#.%]+\z/
 
     class << self
       def inherited(contract)
@@ -167,10 +171,25 @@ module Contracts
       # method's name, its type, and `keeps:` hold them as `%{scope}`.
       # `defined_by:` is then the text of the def line inside the
       # generator's body, and `shape:` its parameters.
-      def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil)
+      # For a method of a class the library makes for each value, as
+      # Active Record makes `Model::ActiveRecord_Relation` for each model,
+      # which answers it with the def of a module it has, the owner holds
+      # the value, as `%{model}::ActiveRecord_Relation#find_each`,
+      # `answered_by:` names that module, as `ActiveRecord::Batches`, and
+      # `expands:` where the booted app reads the values. The def is the
+      # module's: by its name, or by `defined_by:` for a statement.
+      def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil, answered_by: nil)
         return @gives if method.nil? && type.nil? && by.nil?
 
-        raise ArgumentError, "gives #{method.inspect}: name an instance method as Owner#name, or a method of the object as Owner::<<self#name" unless method.is_a?(String) && method.match?(generator ? MADE_METHOD : GIVEN_METHOD)
+        form = if answered_by then ANSWERED_METHOD
+               elsif generator then MADE_METHOD
+               else GIVEN_METHOD
+               end
+        raise ArgumentError, "gives #{method.inspect}: name an instance method as Owner#name, or a method of the object as Owner::<<self#name" unless method.is_a?(String) && method.match?(form)
+        if answered_by
+          raise ArgumentError, "gives #{method}: answered_by: names the module or class whose def answers, as ActiveRecord::Batches" unless answered_by.is_a?(String) && answered_by.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+          raise ArgumentError, "gives #{method}: a class made for each value answers with a def of its own module, so answered_by: goes with expands: and without generator:, reads:, and keeps:" if expands.nil? || generator || reads || keeps
+        end
         raise ArgumentError, "gives #{method}: the type is a String of RBS" unless type.is_a?(String)
         by = Array(by)
         raise ArgumentError, "gives #{method}: by: names the methods the type stands on, and is not empty" if by.empty?
@@ -195,11 +214,12 @@ module Contracts
         raise ArgumentError, "gives #{method}: a generator makes the method for each value of an expansion, so generator: goes with expands:" if generator && expands.nil?
         raise ArgumentError, "gives #{method}: generator: names a method of by:" unless generator.nil? || by.include?(generator)
         raise ArgumentError, "gives #{method}: a made method names the def line that makes it with defined_by: and shape:" if generator && defined_by.nil?
-        named = [method, keeps].compact.any? { _1.include?("%{") }
+        named = [answered_by ? method.split("#", 2).last : method, keeps].compact.any? { _1.include?("%{") }
         raise ArgumentError, "gives #{method}: the name and keeps: hold %{...} exactly when generator: names the def that makes the method" unless named == !generator.nil?
-        raise ArgumentError, "gives #{method}: the type holds %{...} exactly when expands: names where the app reads the values" unless (named || type.include?("%{")) == !expands.nil?
+        raise ArgumentError, "gives #{method}: the type holds %{...} exactly when expands: names where the app reads the values" unless (named || !answered_by.nil? || type.include?("%{")) == !expands.nil?
 
-        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands: }
+        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands:, answered_by: }
+
       end
 
       # A name that a library's method_missing answers on the instances of

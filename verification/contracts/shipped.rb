@@ -361,14 +361,17 @@ module Contracts
       method = row.fetch(:method)
       owner, name = method.split("#", 2)
       # A method of the object, as `Rails::<<self#application`, is a
-      # singleton def of the module the outline names.
-      written_in = owner.delete_suffix("::<<self")
-      singleton = written_in != owner
+      # singleton def of the module the outline names. A class made for
+      # each value answers with an instance def of its module.
+      answered_by = row[:answered_by]
+      written_in = answered_by || owner.delete_suffix("::<<self")
+      singleton = !answered_by && written_in != owner
+      held = "#{answered_by ? "#{answered_by}##{name}" : method}@0"
       found = sources.filter_map do |(gem, path), source|
         written = Sigfactory::Outline.of(source).find { _1.name == written_in }&.defined_methods&.find { _1.singleton == singleton && _1.name == name }
         next unless written
 
-        [gem, path, written, Sigfactory::Bodies.of(source).any? { _1.key == "#{method}@0" }]
+        [gem, path, written, Sigfactory::Bodies.of(source).any? { _1.key == held }]
       end
       raise Refused, "#{folder.name} gives #{method}, and no file it stands on in the shop's lock defines it" if found.empty?
       raise Refused, "#{folder.name} gives #{method}, which #{found.map { _2 }.join(' and ')} define: stand on one" if found.size > 1
@@ -391,7 +394,8 @@ module Contracts
         raise Refused, "#{folder.name} gives #{method} with the writer #{writer}, and #{path} has no attr_writer or attr_accessor that makes it" unless made
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: Sigfactory::Signatures.parameters(written.parameters), type: row.fetch(:type),
-                                        defined_by: nil, statement: nil, reads: nil, reaches: keeps, writers: row.fetch(:writers), generator: nil, expands: row[:expands], by: row.fetch(:by))
+                                        defined_by: nil, statement: nil, reads: nil, reaches: keeps, writers: row.fetch(:writers), generator: nil, expands: row[:expands],
+                                        answered_by:, by: row.fetch(:by))
     end
 
     # The calls whose methods Ruby says are defined on one shared line of
@@ -432,7 +436,9 @@ module Contracts
                        "which does not say which variable it reads: name the variable with reads:, and the app answers which one its reader reads"
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: row.fetch(:shape), type: row.fetch(:type),
-                                        defined_by: Sigfactory::TreeDigest.of(node, encoding), statement: text, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil, by: row.fetch(:by))
+                                        defined_by: Sigfactory::TreeDigest.of(node, encoding), statement: text, reads: nil, reaches: nil, writers: [], generator: nil,
+                                        expands: row[:expands], answered_by: row[:answered_by], by: row.fetch(:by))
+
     end
 
     # The calls that make Ruby's own attribute readers.

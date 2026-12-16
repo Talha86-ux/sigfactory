@@ -393,11 +393,14 @@ def self.check_tests = @check_tests
       # Active Record makes a relation class and an association proxy
       # class for each model, which answer the query methods with the
       # defs of the modules Relation includes: a template owner such as
-      # `%{model}::ActiveRecord_Relation` is one of those classes.
+      # `%{model}::ActiveRecord_Relation` is one of those classes. Only a
+      # model with a table gets a signature of its own; a model of a
+      # library whose load failed, such as Active Storage's without its
+      # configuration, would load again when its name is looked up.
       "models" => lambda do
         next [] unless defined?(ActiveRecord::Base)
 
-        ActiveRecord::Base.descendants.reject(&:abstract_class?).filter_map { Module.instance_method(:name).bind_call(_1) }.sort.map { { "model" => _1 } }
+        ActiveRecord::Base.descendants.select { tabled?(_1) }.filter_map { Module.instance_method(:name).bind_call(_1) }.sort.map { { "model" => _1 } }
       end,
       # Rails.application keeps the one instance of the app's own subclass
       # of Rails::Application, made by the time the app has booted. An
@@ -424,6 +427,16 @@ def self.check_tests = @check_tests
       "fixture_sets" => -> { FixtureSets.read(Rails.root.to_s).select { _1.key?("names") } },
       "unsettled_fixture_sets" => -> { FixtureSets.read(Rails.root.to_s).reject { _1.key?("names") } }
     }.freeze #: Hash[String, ^() -> Array[Hash[String, String]]]
+
+    # Whether a model is a concrete class with a table in the app's
+    # database. A model whose table cannot be asked about has none.
+    # @rbs klass: untyped
+    #: (untyped) -> bool
+    def self.tabled?(klass)
+      !klass.abstract_class? && klass.table_exists?
+    rescue StandardError
+      false
+    end
 
     # The fixture sets of an app, as `fixtures :all` names them, each with
     # the name a test reads it by and, where the text settles them, its

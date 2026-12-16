@@ -330,6 +330,7 @@ Rails の機能系統ごとに、sigfactory が生成する内容と、厳密に
 | カラム名指定（`order`、`pluck`、`pick`、`select`、`group`、`calculate`、`maximum`） | カラムおよびエイリアスごとのシンボル | 正確。文字列は検査しない |
 | ライターを経由しない更新（`update_columns`、`update_column`、`increment!`、`toggle!`） | カラムごとのキーワード引数またはシンボル（`increment` と `toggle` は任意の属性を受け取る） | カラムは正確。未リリース版では Rails 8.1 以降の `update_column`・`update_columns` で `touch:`（`untyped`）にも対応 |
 | `in_batches`（未リリース版） | モデル、リレーション、関連プロキシ上のメソッド | ブロックなしでは `BatchEnumerator` を返し、ブロックありではバッチごとにモデルのリレーションを渡す |
+| `find_each`、`find_in_batches`（未リリース版） | モデル、リレーション、関連プロキシ上のメソッド | ブロックありではモデルのレコードを 1 件ずつ(`find_each`)、またはバッチごとにその配列(`find_in_batches`)を渡し、nil を返す。ブロックなしでは、ブロックが受け取るものの `Enumerator` を返す。アプリがどちらかを定義し直していれば `untyped` のまま |
 | 関連 | リーダー、ライター、`build_x`、`create_x`、`x_ids` と、`includes`・`joins`・`where.missing`・`where.associated` のシンボル | 正確。ポリモーフィック関連は `untyped` |
 | 関連拡張（`extend:` またはブロック） | プロキシと拡張モジュールの交差型を返すリーダー | リーダー上は正確。`where` などでチェーンしたリレーションでは拡張メソッドが引き継がれずエラーになる |
 | enum | 述語メソッド、`!` メソッド、スコープ、カラム値としてのラベル | 正確 |

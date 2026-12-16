@@ -40,6 +40,23 @@ class RenamableTest < Minitest::Test
     visitor.found.map(&:target)
   end
 
+  # A receiver in parentheses lost its type where the call inside them did.
+  def test_a_value_in_parentheses_is_traced_through_the_call_inside
+    text = "def pages(count, size)\n  (count + size) / size\nend\n"
+    point = ->(line, from, to) { { "start" => { "line" => line, "column" => from }, "end" => { "line" => line, "column" => to } } }
+    context = { "class_name" => "::Pager", "method_name" => "pages" }
+    inner = point[2, 3, 15].merge("method_name" => "+", "node" => "send", "kind" => "untyped",
+                                  "receiver_chain" => [point[2, 3, 8].merge("node" => "lvar", "type" => "untyped", "context" => context)])
+    outer = point[2, 2, 23].merge("method_name" => "/", "node" => "send", "kind" => "untyped",
+                                  "receiver_chain" => [point[2, 2, 16].merge("node" => "begin", "type" => "untyped", "context" => context)])
+    sends = [inner, outer].to_h { [CallGap.range(_1), _1] }
+    place = CallGap::Place.new({}, sends, text)
+    assert_equal "parameter count of ::Pager#pages", Renamable.lost_at(outer, place)
+
+    alone = CallGap::Place.new({}, { CallGap.range(outer) => outer }, text)
+    assert_equal "begin", Renamable.lost_at(outer, alone), "with no call inside, the node is all there is to say"
+  end
+
   def test_each_def_gets_the_owner_rbs_gives_it
     text = <<~RUBY
       module Shipping

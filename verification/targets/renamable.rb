@@ -164,6 +164,14 @@ module Renamable
       end
     when "ivar" then "instance variable #{text} of #{context["class_name"]}"
     when "const" then "constant #{text}"
+    when "begin"
+      # A value in parentheses is the call inside them, which starts one
+      # column after the opening one and ends one before the closing one.
+      # Without this, a refusal whose receiver is `(a + b) / c` was
+      # counted as an expression with no typed source, and hid the
+      # parameter that lost the type.
+      inner = place.lost[[at[0], at[1] + 1, at[2], at[3] - 1]]
+      inner ? from_call(inner, place, depth) : "begin"
     else first["node"].to_s
     end
   end

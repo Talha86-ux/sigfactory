@@ -45,6 +45,8 @@ class CheckConfigTest < Minitest::Test
       assert_equal 0, status, err
       facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       assert_empty facts.expansions.fetch("configured_application")
+      notes = Sigfactory::Signatures.untyped(facts, Shop.declarations, Shop.outlines, Sigfactory::Contracts.shipped)
+      assert notes.any? { |owner, note| owner == "Rails" && note.subject == "application.configure" && note.reason.include?("receiver") }
     end
   end
 

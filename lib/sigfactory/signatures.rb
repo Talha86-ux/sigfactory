@@ -2054,6 +2054,11 @@ module Sigfactory
         contracts.flat_map(&:typed).each do |member|
           source = member.expands
           next if source.nil? || member.generator || !(expansions&.fetch(source, nil) || []).empty?
+          # A replaced receiver leaves no owner to fill the template.
+          if source == "configured_application"
+            leave("Rails", "application.configure", UNFILLED.fetch(source)) if @facts.check_config
+            next
+          end
 
           owner = member.owner.delete_suffix(SINGLETON)
           singleton = owner != member.owner

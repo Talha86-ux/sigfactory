@@ -73,6 +73,44 @@ class CheckTestsTest < Minitest::Test
     end
   end
 
+  # A test below ActionView::TestCase calls the helper it tests: Action
+  # View includes the module the class name gives, or the one `tests`
+  # names, and nothing for a name no module answers.
+  def test_a_view_test_calls_the_helper_it_tests
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "Steepfile"), STEEPFILE)
+      FileUtils.mkdir_p(File.join(dir, "test/helpers"))
+      File.write(File.join(dir, "test/helpers/money_helper_test.rb"), <<~RUBY)
+        require "test_helper"
+
+        class MoneyHelperTest < ActionView::TestCase
+          test "by name" do
+            amount(5)
+          end
+        end
+
+        class PricesTest < ActionView::TestCase
+          tests MoneyHelper
+
+          test "named by tests" do
+            amount(5)
+          end
+        end
+
+        class ReceiptsTest < ActionView::TestCase
+          test "no module of this name" do
+            amount(5)
+          end
+        end
+      RUBY
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
+
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal ["test/helpers/money_helper_test.rb:19:"], out.lines.grep(%r{\Atest/}).map { _1[/\A[^:]+:\d+:/] }, out
+    end
+  end
+
   # With two targets that check app/, the tests could be read with the
   # signatures of either, so neither reads them, and untyped says why.
   def test_no_target_reads_the_tests_when_two_check_app

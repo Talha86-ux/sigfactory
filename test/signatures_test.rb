@@ -450,6 +450,27 @@ class SignaturesTest < Minitest::Test
     RBS
   end
 
+  # Rails picks a view test's helper as ConstantLookup does: the test's
+  # name with "Test" cut off, then each part dropped from the end, the
+  # first that is a module; or the module `tests` names, and none where
+  # `tests` names it in a way the text does not settle.
+  def test_a_view_test_takes_the_helper_rails_picks
+    modules = %w[Admin::MoneyHelper MoneyHelper Admin]
+    known = ->(name) { modules.include?(name) || name == "Admin::Order" }
+    module_named = ->(name) { modules.include?(name) }
+    helper = lambda do |text|
+      outline = Sigfactory::Outline.of(text).find { _1.superclass } or flunk text
+      Sigfactory::Signatures.helper_under_test(outline, known, module_named)
+    end
+    assert_equal "Admin::MoneyHelper", helper.call("module Admin\n  class MoneyHelperTest < ActionView::TestCase\n  end\nend\n")
+    assert_equal "MoneyHelper", helper.call("class MoneyHelperTest < ActionView::TestCase\nend\n")
+    assert_equal "Admin", helper.call("class Admin::OrderTest < ActionView::TestCase\nend\n")
+    assert_nil helper.call("class ReceiptsTest < ActionView::TestCase\nend\n")
+    assert_equal "MoneyHelper", helper.call("class PricesTest < ActionView::TestCase\n  tests MoneyHelper\nend\n")
+    assert_nil helper.call("class PricesTest < ActionView::TestCase\n  tests :money\nend\n")
+    assert_nil helper.call("class PricesTest < ActionView::TestCase\n  tests Admin::Order\nend\n")
+  end
+
   def test_an_empty_reference_has_no_constant_to_look_up
     reference = Sigfactory::Outline::Reference.new(path: "", nesting: ["Store"])
     assert_equal "", Sigfactory::Signatures.resolve(reference, ->(name) { flunk "looked up #{name.inspect}" })

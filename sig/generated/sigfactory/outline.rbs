@@ -58,12 +58,14 @@ module Sigfactory
 
       attr_reader ran(): Array[String]
 
-      def self.new: (String name, String kind, Reference? superclass, Array[Reference] includes, Array[Reference] extends, Array[String] constants, Array[String] private_constants, Array[Facts::Method] defined_methods, Facts::Record? record, Array[String] ran) -> instance
-                  | (name: String, kind: String, superclass: Reference?, includes: Array[Reference], extends: Array[Reference], constants: Array[String], private_constants: Array[String], defined_methods: Array[Facts::Method], record: Facts::Record?, ran: Array[String]) -> instance
+      attr_reader tests(): (Reference | false)?
 
-      def self.members: () -> [ :name, :kind, :superclass, :includes, :extends, :constants, :private_constants, :defined_methods, :record, :ran ]
+      def self.new: (String name, String kind, Reference? superclass, Array[Reference] includes, Array[Reference] extends, Array[String] constants, Array[String] private_constants, Array[Facts::Method] defined_methods, Facts::Record? record, Array[String] ran, (Reference | false)? tests) -> instance
+                  | (name: String, kind: String, superclass: Reference?, includes: Array[Reference], extends: Array[Reference], constants: Array[String], private_constants: Array[String], defined_methods: Array[Facts::Method], record: Facts::Record?, ran: Array[String], tests: (Reference | false)?) -> instance
 
-      def members: () -> [ :name, :kind, :superclass, :includes, :extends, :constants, :private_constants, :defined_methods, :record, :ran ]
+      def self.members: () -> [ :name, :kind, :superclass, :includes, :extends, :constants, :private_constants, :defined_methods, :record, :ran, :tests ]
+
+      def members: () -> [ :name, :kind, :superclass, :includes, :extends, :constants, :private_constants, :defined_methods, :record, :ran, :tests ]
     end
 
     class Namespace
@@ -71,7 +73,9 @@ module Sigfactory
       # with literal arguments alone, as `fixtures :all`, and each
       # `require "name"` at the top of a text that opens the class or
       # module, each as Ran writes it: a library can answer names on a
-      # class once such a statement has run.
+      # class once such a statement has run. tests is what the body names
+      # with Action View's `tests`: the constant as written, false for an
+      # argument that is no constant, nil where the body calls no `tests`.
       # @rbs name: String
       # @rbs kind: String
       # @rbs superclass: Reference?
@@ -82,8 +86,9 @@ module Sigfactory
       # @rbs defined_methods: Array[Facts::Method]
       # @rbs record: Facts::Record?
       # @rbs ran: Array[String]
-      # : (name: String, kind: String, superclass: Reference?, includes: Array[Reference], extends: Array[Reference], constants: Array[String], private_constants: Array[String], defined_methods: Array[Facts::Method], record: Facts::Record?, ?ran: Array[String]) -> void
-      def initialize: (name: String, kind: String, superclass: Reference?, includes: Array[Reference], extends: Array[Reference], constants: Array[String], private_constants: Array[String], defined_methods: Array[Facts::Method], record: Facts::Record?, ?ran: Array[String]) -> void
+      # @rbs tests: (Reference | false)?
+      # : (name: String, kind: String, superclass: Reference?, includes: Array[Reference], extends: Array[Reference], constants: Array[String], private_constants: Array[String], defined_methods: Array[Facts::Method], record: Facts::Record?, ?ran: Array[String], ?tests: (Reference | false)?) -> void
+      def initialize: (name: String, kind: String, superclass: Reference?, includes: Array[Reference], extends: Array[Reference], constants: Array[String], private_constants: Array[String], defined_methods: Array[Facts::Method], record: Facts::Record?, ?ran: Array[String], ?tests: (Reference | false)?) -> void
     end
 
     # A call with literal arguments alone, as Namespace#ran holds it: the
@@ -362,6 +367,8 @@ module Sigfactory
 
       attr_reader ran: Array[String]
 
+      attr_accessor tests: (Reference | false)?
+
       # @rbs name: String
       # @rbs kind: String
       def initialize: (String name, String kind) -> void
@@ -570,6 +577,14 @@ module Sigfactory
       # @rbs frame: Frame
       # : (Prism::CallNode, Frame) -> Array[[bool, String]]
       def macro: (Prism::CallNode, Frame) -> Array[[ bool, String ]]
+
+      # The helper Action View's `tests` names: one constant as written.
+      # A symbol or a string goes through the app's inflections to a name,
+      # which the text does not settle, so it is false, as anything else.
+      # @rbs arguments: Array[Prism::Node]
+      # @rbs frame: Frame
+      # : (Array[Prism::Node], Frame) -> (Reference | false)
+      def tested: (Array[Prism::Node], Frame) -> (Reference | false)
 
       # include and extend, each mixing its arguments in from the last, so
       # that `include A, B` puts A before B among the ancestors. A module

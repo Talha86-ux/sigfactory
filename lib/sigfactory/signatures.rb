@@ -304,6 +304,11 @@ module Sigfactory
     # say it even of a class it had loaded.
     ROUTED_TESTS = %w[ActionDispatch::IntegrationTest ActionDispatch::SystemTestCase].freeze #: Array[String]
 
+    # The test class of Rails whose subclasses include the helper module
+    # they test, picked by name when the test is first made, so no text
+    # shows the mixin (Signatures.helpers_under_test).
+    VIEW_TEST_CASE = "ActionView::TestCase" #: String
+
     # A method that two files define in two ways takes whatever either
     # takes: which runs depends on the order the files load in.
     ANY_PARAMETERS = [Facts::Parameter.new(kind: "rest", name: nil), Facts::Parameter.new(kind: "keyrest", name: nil)].freeze #: Array[Facts::Parameter]
@@ -457,6 +462,13 @@ module Sigfactory
           base = facts.load_hooks.find { _1.name == hook }&.base
           next base && known.call(base) ? "singleton(::#{base})" : nil
         end
+        # A test of Action View includes its helper when Rails makes it,
+        # which RBS cannot say of the class, so its tests and defs run on
+        # the two joined.
+        if (test = name[/\A<view_test:(.*)>\z/, 1])
+          helper = writer.tested(test)
+          next helper && known.call(test) && known.call(helper) ? "#{writer.instance(test)} & ::#{helper}" : nil
+        end
         next writer.instance(name) if (facts.model(name) || facts.namespace(name)&.kind == "class") && known.call(name)
 
         model = writer.sole_class(name) || writer.patched_into(name)
@@ -599,6 +611,57 @@ module Sigfactory
       )
     end
 
+    # By each test of Action View the source defines, the helper module
+    # Rails includes in it when the test is first made, which no text
+    # shows: the module `tests` names, else the first name, from the test
+    # class's own name with "Test" cut off its last part and then each part
+    # dropped from the end, that is a module and not a class
+    # (ActionView::TestCase::Behavior::ClassMethods#helper_class,
+    # #determine_default_helper_class, ActiveSupport::Testing::ConstantLookup).
+    # Rails looks the helper up again for each class, so only a class
+    # whose superclass is ActionView::TestCase itself is read. A `tests`
+    # the text does not settle, or a name no module answers, gives none.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    #: (Facts, Declarations, Array[Outline::Namespace]) -> Hash[String, String]
+    def self.helpers_under_test(facts, declared, outlines)
+      names = Set.new([*facts.namespaces.map(&:name), *facts.models.map(&:name), *outlines.map(&:name)])
+      known = ->(name) { names.include?(name) || declared.declared?(name) } #: ^(String) -> bool
+      kinds = facts.namespaces.to_h { [_1.name, _1.kind] }
+      outlines.each { kinds[_1.name] ||= _1.kind }
+      module_named = ->(name) { kinds.key?(name) ? kinds.fetch(name) == "module" : declared.module?(name) } #: ^(String) -> bool
+      found = {} #: Hash[String, String]
+      outlines.each do |outline|
+        next unless outline.superclass&.then { resolve(_1, known) } == VIEW_TEST_CASE
+
+        helper = helper_under_test(outline, known, module_named)
+        found[outline.name] = helper if helper
+      end
+      found
+    end
+
+    # The helper module of one test of Action View (helpers_under_test).
+    # @rbs outline: Outline::Namespace
+    # @rbs known: ^(String) -> bool
+    # @rbs module_named: ^(String) -> bool
+    #: (Outline::Namespace, ^(String) -> bool, ^(String) -> bool) -> String?
+    def self.helper_under_test(outline, known, module_named)
+      tests = outline.tests
+      return nil if tests == false
+      return resolve(tests, known).then { module_named.call(_1) ? _1 : nil } if tests
+
+      names = outline.name.split("::")
+      until names.empty?
+        names[-1] = names.fetch(-1).delete_suffix("Test")
+        candidate = names.join("::")
+        return candidate if module_named.call(candidate)
+
+        names.pop
+      end
+      nil
+    end
+
     # One class or module that several files reopen. Which file loads first
     # is not in the text, so a method the files define differently takes
     # any arguments and is public.
@@ -716,6 +779,7 @@ module Sigfactory
       # @rbs @parameters: Hash[[String, String], Hash[String, String]]
       # @rbs @record_hosts: Set[String]?
       # @rbs @column_tags: Hash[bool, Hash[String, Integer]]
+      # @rbs @tested: Hash[String, String]
 
       attr_reader :files #: Hash[String, String]
       attr_reader :untyped #: Array[[String, Facts::Untyped]]
@@ -741,6 +805,7 @@ module Sigfactory
       def initialize(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil) #: void
         @module_calls = calls
         merged = Signatures.merge(facts, declared, outlines)
+        @tested = Signatures.helpers_under_test(facts, declared, outlines)
         # A class or module outside the app's code that a standard library
         # of RBS's declares, where the check does not read that library, is
         # the Steepfile's to name: a skeleton would stand in the way of the
@@ -818,6 +883,12 @@ module Sigfactory
 
         @declared.declared?(name) || (!@facts.namespace(name).nil? && name.match?(CONSTANT_PATH))
       end
+
+      # The helper module Rails includes in a test of Action View
+      # (Signatures.helpers_under_test), nil for any other class.
+      # @rbs name: String
+      #: (String) -> String?
+      def tested(name) = @tested.fetch(name, nil)
 
       # Whether sigfactory writes the singleton class of Rails.application:
       # the object has methods of its own, and its class is known.

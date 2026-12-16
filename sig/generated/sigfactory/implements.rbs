@@ -142,6 +142,23 @@ module Sigfactory
     # : (Prism::ModuleNode | Prism::ClassNode, String, Array[Callback]) -> void
     def self.instance_blocks: (Prism::ModuleNode | Prism::ClassNode, String, Array[Callback]) -> void
 
+    # The name a test class stands for until instance_of says what its
+    # tests run on: `<view_test:name>`. Rails includes the helper a test of
+    # Action View tests when it makes the test, which RBS cannot say of the
+    # class itself: the helper's signature takes a view as self, which the
+    # test is not. So the test's own blocks and defs say the test and the
+    # helper joined, and a call there reaches the helper's def.
+    VIEW_TEST: String
+
+    # The blocks of test, setup, and teardown in a class body, and its
+    # defs, each where a note can go, for a class with a superclass:
+    # instance_of says which of them test Action View.
+    # @rbs node: Prism::ModuleNode | Prism::ClassNode
+    # @rbs name: String
+    # @rbs callbacks: Array[Callback]
+    # : (Prism::ModuleNode | Prism::ClassNode, String, Array[Callback]) -> void
+    def self.view_test: (Prism::ModuleNode | Prism::ClassNode, String, Array[Callback]) -> void
+
     # The line a block opens on, when it opens with `do` on a line that
     # ends with its parameters, where a comment can say its self.
     # @rbs block: Prism::Node?

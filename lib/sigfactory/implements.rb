@@ -129,7 +129,7 @@ module Sigfactory
         end
       end
       callbacks.each do |each|
-        next if notes.key?(each.line) || !(each.owner.start_with?(ON_LOAD) || known.call(each.owner))
+        next if notes.key?(each.line) || !(each.owner.start_with?(ON_LOAD, VIEW_TEST) || known.call(each.owner))
 
         selfish = instance_of.call(each.owner) or next
         notes[each.line] = "@type self: #{selfish}"
@@ -225,6 +225,7 @@ module Sigfactory
           class_methods(node, inner.join("::"), found)
           own_methods(node, inner.join("::"), found)
           instance_blocks(node, inner.join("::"), callbacks)
+          view_test(node, inner.join("::"), callbacks)
         end
         node.body&.then { walk(_1, inner.compact, found, callbacks) } if name
         return
@@ -284,6 +285,35 @@ module Sigfactory
 
         line = do_line(call.block) or next
         callbacks << Callback.new(line: line, owner: name)
+      end
+    end
+
+    # The name a test class stands for until instance_of says what its
+    # tests run on: `<view_test:name>`. Rails includes the helper a test of
+    # Action View tests when it makes the test, which RBS cannot say of the
+    # class itself: the helper's signature takes a view as self, which the
+    # test is not. So the test's own blocks and defs say the test and the
+    # helper joined, and a call there reaches the helper's def.
+    VIEW_TEST = "<view_test:" #: String
+
+    # The blocks of test, setup, and teardown in a class body, and its
+    # defs, each where a note can go, for a class with a superclass:
+    # instance_of says which of them test Action View.
+    # @rbs node: Prism::ModuleNode | Prism::ClassNode
+    # @rbs name: String
+    # @rbs callbacks: Array[Callback]
+    #: (Prism::ModuleNode | Prism::ClassNode, String, Array[Callback]) -> void
+    def self.view_test(node, name, callbacks)
+      return unless node.is_a?(Prism::ClassNode) && node.superclass
+
+      owner = "#{VIEW_TEST}#{name}>"
+      statements(node.body).each do |statement|
+        line = if statement.is_a?(Prism::DefNode)
+                 note_line(statement)
+               elsif statement.is_a?(Prism::CallNode) && statement.receiver.nil? && %i[test setup teardown].include?(statement.name)
+                 do_line(statement.block)
+               end
+        callbacks << Callback.new(line: line, owner: owner) if line
       end
     end
 

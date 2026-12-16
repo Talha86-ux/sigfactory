@@ -44,7 +44,8 @@ module Sigfactory
       :private_constants, #: Array[String]
       :defined_methods, #: Array[Facts::Method]
       :record, #: Facts::Record?
-      :ran #: Array[String]
+      :ran, #: Array[String]
+      :tests #: (Reference | false)?
     )
 
     class Namespace
@@ -52,7 +53,9 @@ module Sigfactory
       # with literal arguments alone, as `fixtures :all`, and each
       # `require "name"` at the top of a text that opens the class or
       # module, each as Ran writes it: a library can answer names on a
-      # class once such a statement has run.
+      # class once such a statement has run. tests is what the body names
+      # with Action View's `tests`: the constant as written, false for an
+      # argument that is no constant, nil where the body calls no `tests`.
       # @rbs name: String
       # @rbs kind: String
       # @rbs superclass: Reference?
@@ -63,8 +66,9 @@ module Sigfactory
       # @rbs defined_methods: Array[Facts::Method]
       # @rbs record: Facts::Record?
       # @rbs ran: Array[String]
-      #: (name: String, kind: String, superclass: Reference?, includes: Array[Reference], extends: Array[Reference], constants: Array[String], private_constants: Array[String], defined_methods: Array[Facts::Method], record: Facts::Record?, ?ran: Array[String]) -> void
-      def initialize(name:, kind:, superclass:, includes:, extends:, constants:, private_constants:, defined_methods:, record:, ran: []) = super
+      # @rbs tests: (Reference | false)?
+      #: (name: String, kind: String, superclass: Reference?, includes: Array[Reference], extends: Array[Reference], constants: Array[String], private_constants: Array[String], defined_methods: Array[Facts::Method], record: Facts::Record?, ?ran: Array[String], ?tests: (Reference | false)?) -> void
+      def initialize(name:, kind:, superclass:, includes:, extends:, constants:, private_constants:, defined_methods:, record:, ran: [], tests: nil) = super
     end
 
     # A call with literal arguments alone, as Namespace#ran holds it: the
@@ -706,6 +710,7 @@ module Sigfactory
       # module function's copy the one it copies.
       attr_reader :origins #: Hash[[bool, String], Object]
       attr_reader :ran #: Array[String]
+      attr_accessor :tests #: (Reference | false)?
 
       # @rbs name: String
       # @rbs kind: String
@@ -722,6 +727,7 @@ module Sigfactory
         @defined = {}
         @origins = {}
         @ran = []
+        @tests = nil
       end
 
       #: () -> Namespace
@@ -731,7 +737,7 @@ module Sigfactory
           constants: (constants - private_constants).uniq.sort,
           private_constants: (constants & private_constants).uniq.sort,
           defined_methods: defined.values.sort_by { [_1.singleton ? 1 : 0, _1.name] },
-          record: record, ran: ran.uniq
+          record: record, ran: ran.uniq, tests: tests
         )
       end
     end
@@ -1174,6 +1180,7 @@ module Sigfactory
         when :module_function then module_function(arguments, frame)
         when :attr_reader, :attr_writer, :attr_accessor, :attr then return attributes(node.name, arguments, frame)
         when :delegate then return delegated(arguments, frame)
+        when :tests then frame.builder.tests = tested(arguments, frame) unless frame.singleton
         when :alias_method
           return [] unless arguments.size == 2
 
@@ -1184,6 +1191,17 @@ module Sigfactory
         when :remove_method, :undef_method then arguments.each { remove(literal(_1), frame) }
         end
         []
+      end
+
+      # The helper Action View's `tests` names: one constant as written.
+      # A symbol or a string goes through the app's inflections to a name,
+      # which the text does not settle, so it is false, as anything else.
+      # @rbs arguments: Array[Prism::Node]
+      # @rbs frame: Frame
+      #: (Array[Prism::Node], Frame) -> (Reference | false)
+      def tested(arguments, frame)
+        path = arguments.size == 1 ? constant_path(arguments.first) : nil
+        path ? Reference.new(path: path, nesting: frame.nesting) : false
       end
 
       # include and extend, each mixing its arguments in from the last, so

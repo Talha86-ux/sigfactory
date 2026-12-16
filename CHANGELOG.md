@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A test whose class inherits from `ActionView::TestCase` now calls the helper module Rails includes in it: the one `tests` names, else the one its name gives, as `MoneyHelperTest` gives `MoneyHelper`. Its test, setup, and teardown blocks and its defs run on the test and the helper joined, so a call of the helper's method reaches that method and a misspelled one is reported. A `tests` with a symbol or a string, and a subclass of such a test, are left as before.
+
 - A `def` at the top of a checked file, such as a helper that `test/test_helper.rb` defines for every test, is now written as a private method of `Object`, as Ruby makes it. A test that calls it is no longer reported. `def self.x` at the top, which only the main object answers, is still left out.
 
 - In a test class where the checked code runs `fixtures :all` in `ActiveSupport::TestCase`, in a file that requires `rails/test_help`, each fixture set now has its reader: `customers(:aki)` is a `Customer`, `customers(:aki, :bo)` and `customers` are an `Array[Customer]`, and a name in a variable stays untyped. sigfactory reads the names and the model from the text of each file under `test/fixtures` and runs none of its ERB. A reader stays untyped, with the reason in `sigfactory untyped`, where the file does not settle its names (ERB that can write a key, a `_fixture` key, a key such as `yes` that YAML reads as no String), where no model has the set's name, and where the checked code calls `set_fixture_class` or sets `fixture_paths`. The shipped contracts format is 13.

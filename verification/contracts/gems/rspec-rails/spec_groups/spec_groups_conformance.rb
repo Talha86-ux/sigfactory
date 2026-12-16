@@ -7,9 +7,14 @@ require_relative "spec_groups"
 
 Contracts::Conformance.run("spec_groups", on: :archives, dependencies_of: %w[rails rspec-rails]) do |check|
   require "rails/all"
-  require "rspec/rails"
+  # A browser adapter may ask for a Rack endpoint when it loads.
+  # Give it an empty shop without booting an application or serving a request.
+  class ParcelShop < Rails::Application
+    config.root = __dir__
+  end
+  check.observing { require "rspec/rails" }
   config = RSpec.configuration
-  config.infer_spec_type_from_file_location!
+  check.observing { config.infer_spec_type_from_file_location! }
   groups = Contracts::SpecGroups::GROUPS.keys.to_h do |type|
     group = RSpec.describe("parcel", type: type.to_sym) {}
     names = group.included_modules.map(&:name) & Contracts::SpecGroups::GROUPS.values

@@ -18,6 +18,7 @@ class UncheckedTest < Minitest::Test
       def missing: () -> untyped
       def chained: () -> untyped
       def typed: () -> untyped
+      def on_untyped: () -> untyped
     end
 
     class Box
@@ -57,6 +58,8 @@ class UncheckedTest < Minitest::Test
         @customer.orders.update(note: nil)
         Box.new.where(id: 1)
       end
+
+      def on_untyped = @loose.each { |order| order.where(id: 1) }
     end
   RUBY
 
@@ -70,13 +73,15 @@ class UncheckedTest < Minitest::Test
       "app/probe.rb:9:41: order is not checked: scope is untyped; scope is a parameter of Probe.unsigned_class, which has no signature",
       "app/probe.rb:10:30: where is not checked: order is untyped; order is a parameter of Probe#declared",
       "app/probe.rb:14:10: where is not checked: order is untyped; order is a local variable",
-      "app/probe.rb:17:52: pluck is not checked: order is untyped; order is a local variable",
+      "app/probe.rb:17:52: pluck is not checked: order is untyped; order is a parameter of the block of Array#map, which yields it untyped",
       "app/probe.rb:19:24: where is not checked: loose is untyped; Probe#loose returns untyped",
       "app/probe.rb:20:21: find_by is not checked: nope is untyped; it is the result of a call to nope",
       "app/probe.rb:24:5: includes is not checked: @customer.orders is untyped; Probe declares no type for @customer; " \
-      "Coupon, Customer, and GiftCoupon answer orders"
+      "Coupon, Customer, and GiftCoupon answer orders",
+      "app/probe.rb:33:47: where is not checked: order is untyped; order is a parameter of the block of each, called on an untyped receiver"
     ], report.entries.map(&:to_s)
-    assert_equal "checked 2 of 12 query calls", report.summary
+    assert_equal "checked 2 of 13 query calls", report.summary
+
   end
 
   def test_an_entry_carries_the_same_as_fields

@@ -437,7 +437,24 @@ module Sigfactory
     # : (untyped, Hash[untyped, untyped], ^(untyped) -> untyped) -> Origin
     def local_origin: (untyped, Hash[untyped, untyped], ^(untyped) -> untyped) -> Origin
 
-    # What the code around a local variable calls on it, within the method
+    # A parameter of a block holds what the method the block is passed to
+    # yields, so its type is lost there: on the receiver, when the call's
+    # receiver is untyped and the checker knows no method, or in the
+    # method's own signature, which gives the block untyped. nil for any
+    # other local, and for a block parameter that the block assigns.
+    # @rbs node: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # @rbs typing: untyped
+    # : (untyped, Hash[untyped, untyped], untyped) -> Origin?
+    def block_origin: (untyped, Hash[untyped, untyped], untyped) -> Origin?
+
+    # The block whose parameters bind a local variable, when that is where
+    # its value comes from: the block does not assign it.
+    # @rbs node: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (untyped, Hash[untyped, untyped]) -> untyped
+    def binding_block: (untyped, Hash[untyped, untyped]) -> untyped
+
     # or the class or module body it lives in; a block shares the variables
     # of the scope around it. A variable bound there more than once, as a
     # reassigned parameter is, can hold two values, so it gets none.

@@ -735,7 +735,7 @@ module Sigfactory
         declared = context && !untyped.last["in_type_env"] ? [] : nil #: Array[String]?
         Origin.new(kind: "instance_variable", name: node.children[0].to_s, owner: context && context["self_type"], declared: declared,
                    calls: instance_variable_calls(node, parents))
-      when :lvar then local_origin_at(node, parents, context)
+      when :lvar then block_origin_at(file, node, parents) || local_origin_at(node, parents, context)
       when :send, :csend, :block, :numblock
         call = %i[block numblock].include?(node.type) ? node.children[0] : node
         found = entry_of(file, call)
@@ -747,11 +747,36 @@ module Sigfactory
       end
     end
 
+    # A parameter of a block, as Project#block_origin says, from the
+    # document's entry of the call the block is passed to.
+    # @rbs file: Hash[String, untyped]
+    # @rbs node: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Origin?
+    def block_origin_at(file, node, parents)
+      block = binding_block(node, parents) or return
+      call = block.children[0]
+      return unless %i[send csend].include?(call.type)
+
+      found = entry_of(file, call)
+      calls = local_calls(node, parents)
+      name = node.children[0].to_s
+      if call.children[0] && found && found["kind"] != "typed" && found["receiver_type"] == "untyped"
+        return Origin.new(kind: "untyped_receiver_block_parameter", name: name, owner: call.children[1].to_s, declared: nil, calls: calls)
+      end
+
+      names = found && found["kind"] == "typed" ? found["method_decls"].to_a.uniq : [] #: Array[String]
+      return unless names.size == 1
+
+      Origin.new(kind: "block_parameter", name: name, owner: names.first, declared: nil, calls: calls)
+    end
+
     # @rbs node: untyped
     # @rbs parents: Hash[untyped, untyped]
     # @rbs context: Hash[String, untyped]?
     #: (untyped, Hash[untyped, untyped], Hash[String, untyped]?) -> Origin
     def local_origin_at(node, parents, context)
+
       name = node.children[0].to_s
       calls = local_calls(node, parents)
       return Origin.new(kind: "local_variable", name: name, owner: nil, declared: nil, calls: calls) unless parameter?(node, parents)

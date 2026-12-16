@@ -713,7 +713,7 @@ module Sigfactory
       end
       case node.type
       when :ivar then instance_variable_origin(node, parents, context)
-      when :lvar then local_origin(node, parents, context)
+      when :lvar then block_origin(node, parents, typing) || local_origin(node, parents, context)
       when :send, :csend, :block, :numblock
         call = %i[block numblock].include?(node.type) ? node.children[0] : node
         Origin.new(kind: "call", name: call.children[1].to_s, owner: called_method(call, typing), declared: nil, calls: [])
@@ -761,7 +761,51 @@ module Sigfactory
       Origin.new(kind: "parameter", name: name.to_s, owner: owner, declared: declared, calls: calls)
     end
 
+    # A parameter of a block holds what the method the block is passed to
+    # yields, so its type is lost there: on the receiver, when the call's
+    # receiver is untyped and the checker knows no method, or in the
+    # method's own signature, which gives the block untyped. nil for any
+    # other local, and for a block parameter that the block assigns.
+    # @rbs node: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # @rbs typing: untyped
+    #: (untyped, Hash[untyped, untyped], untyped) -> Origin?
+    def block_origin(node, parents, typing)
+      block = binding_block(node, parents) or return
+      call = block.children[0]
+      calls = local_calls(node, parents)
+      name = node.children[0].to_s
+      if (receiver = receiver_node(call)) && untyped?(receiver, typing)
+        return Origin.new(kind: "untyped_receiver_block_parameter", name: name, owner: call.children[1].to_s, declared: nil, calls: calls)
+      end
+
+      # Steep keeps the call of a send with a block on the block node.
+      owner = called_method(block, typing) || called_method(call, typing) or return
+
+      Origin.new(kind: "block_parameter", name: name, owner: owner, declared: nil, calls: calls)
+    end
+
+    # The block whose parameters bind a local variable, when that is where
+    # its value comes from: the block does not assign it.
+    # @rbs node: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, Hash[untyped, untyped]) -> untyped
+    def binding_block(node, parents)
+      name = node.children[0]
+      child = node
+      scope = parents[node]
+      until scope.nil? || LOCAL_SCOPES.include?(scope.type)
+        if scope.type == :block && !scope.children[0].equal?(child) && parameter_names(scope.children[1]).include?(name)
+          return assigns?(scope.children[2], name) ? nil : scope
+        end
+        child = scope
+        scope = parents[scope]
+      end
+      nil
+    end
+
     # What the code around a local variable calls on it, within the method
+
     # or the class or module body it lives in; a block shares the variables
     # of the scope around it. A variable bound there more than once, as a
     # reassigned parameter is, can hold two values, so it gets none.

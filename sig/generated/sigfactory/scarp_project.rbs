@@ -294,6 +294,14 @@ module Sigfactory
     # : (Hash[String, untyped], Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Origin
     def origin_at: (Hash[String, untyped], Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Origin
 
+    # A parameter of a block, as Project#block_origin says, from the
+    # document's entry of the call the block is passed to.
+    # @rbs file: Hash[String, untyped]
+    # @rbs node: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Origin?
+    def block_origin_at: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Origin?
+
     # @rbs node: untyped
     # @rbs parents: Hash[untyped, untyped]
     # @rbs context: Hash[String, untyped]?

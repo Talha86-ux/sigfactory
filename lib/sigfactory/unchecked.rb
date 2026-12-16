@@ -25,10 +25,14 @@ module Sigfactory
 
   # Where an untyped receiver's type is lost: the receiver itself, or the
   # receiver its chain of calls starts from. kind is what the syntax says
-  # it is: instance_variable, parameter, local_variable, call, constant,
+  # it is: instance_variable, parameter, block_parameter,
+  # untyped_receiver_block_parameter, local_variable, call, constant,
   # self, or expression. owner is the type of self for an instance
-  # variable, the method for a parameter, and the method Steep called for
-  # a call, as Steep spells them; nil when Steep does not say. declared is
+  # variable, the method for a parameter, the method Steep called for a
+  # call or for the call a block is passed to, as Steep spells them, and
+  # the name of that call when its receiver is untyped; nil when Steep
+  # does not say. declared is
+
   # the signature files that declare the instance variable or the
   # parameter's method, empty when none does; nil when Steep does not say.
   # calls are the names of the methods the code around a variable calls on
@@ -61,6 +65,9 @@ module Sigfactory
       "skeleton_parameter" => "%{name} is a parameter of %{owner}, and sigfactory's skeleton leaves it untyped",
       "parameter" => "%{name} is a parameter of %{owner}",
       "local_variable" => "%{name} is a local variable",
+      "block_parameter" => "%{name} is a parameter of the block of %{owner}, which yields it untyped",
+      "untyped_receiver_block_parameter" => "%{name} is a parameter of the block of %{owner}, called on an untyped receiver",
+
       "untyped_return" => "%{owner} returns untyped",
       "call" => "it is the result of a call to %{name}"
     }.freeze #: Hash[String, String]

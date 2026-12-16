@@ -30,12 +30,6 @@ module Sigfactory
     def members: () -> [ :path, :line, :column, :method, :receiver, :text, :origin ]
   end
 
-  # Where an untyped receiver's type is lost: the receiver itself, or the
-  # receiver its chain of calls starts from. kind is what the syntax says
-  # it is: instance_variable, parameter, local_variable, call, constant,
-  # self, or expression. owner is the type of self for an instance
-  # variable, the method for a parameter, and the method Steep called for
-  # a call, as Steep spells them; nil when Steep does not say. declared is
   # the signature files that declare the instance variable or the
   # parameter's method, empty when none does; nil when Steep does not say.
   # calls are the names of the methods the code around a variable calls on

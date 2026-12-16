@@ -95,6 +95,8 @@ def test_a_module_the_boot_loaded_answers_with_the_first_require
 end
   # RSpec's dynamic matchers: a name whose predicate a method holds, an
   # enum value's here, passes on the groups; a misspelled one is refused.
+  # The names come from the checked files on each run, so a frozen check
+  # reads the decisions that `rbs` kept for them.
   def test_the_dynamic_matchers_of_a_known_predicate_pass
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
@@ -116,9 +118,12 @@ end
           def self.describe: (*untyped) ?{ () -> untyped } -> untyped
         end
       RBS
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       names = out.lines.grep(%r{\Aspec/}).map { _1[/does not have method `([^`]+)`/, 1] }
       assert_equal %w[be_shiped], names, [out, err].join("\n---\n")
+      status, out, err = Shop.sigfactory(dir, "check", "--frozen", "--no-baseline")
+      assert_equal names, out.lines.grep(%r{\Aspec/}).map { _1[/does not have method `([^`]+)`/, 1] }, [status, out, err].join("\n---\n")
     end
   end
 end

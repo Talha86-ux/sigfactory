@@ -653,7 +653,9 @@ module Sigfactory
         # were written with.
         read_as(project, @workspace.facts)
         declared = declarations(project)
-        facts = frozen_facts(declared.claims)
+        # The names a run reads from the checked files are part of the
+        # facts the decisions were kept for, as fresh_facts gives them.
+        facts = frozen_facts(declared.claims)&.then { @workspace.with_checked(_1, project.checked_files) }
       else
         declared, facts = declared_facts(project)
       end

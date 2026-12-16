@@ -222,16 +222,18 @@ module Sigfactory
 
       attr_reader mailer_actions(): Array[Method]
 
+      attr_reader mailer_prefixes(): Array[String]
+
       attr_reader prepends(): Array[String]
 
       attr_reader gem_methods(): Array[String]
 
-      def self.new: (String name, String kind, String? superclass, Array[String] includes, Array[String] extends, String? self_type, Array[String] constants, Array[Method] defined_methods, Record? record, String? url_helpers, Array[Method] generated_methods, Array[Method] mailer_actions, Array[String] prepends, Array[String] gem_methods) -> instance
-                  | (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], prepends: Array[String], gem_methods: Array[String]) -> instance
+      def self.new: (String name, String kind, String? superclass, Array[String] includes, Array[String] extends, String? self_type, Array[String] constants, Array[Method] defined_methods, Record? record, String? url_helpers, Array[Method] generated_methods, Array[Method] mailer_actions, Array[String] mailer_prefixes, Array[String] prepends, Array[String] gem_methods) -> instance
+                  | (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String]) -> instance
 
-      def self.members: () -> [ :name, :kind, :superclass, :includes, :extends, :self_type, :constants, :defined_methods, :record, :url_helpers, :generated_methods, :mailer_actions, :prepends, :gem_methods ]
+      def self.members: () -> [ :name, :kind, :superclass, :includes, :extends, :self_type, :constants, :defined_methods, :record, :url_helpers, :generated_methods, :mailer_actions, :mailer_prefixes, :prepends, :gem_methods ]
 
-      def members: () -> [ :name, :kind, :superclass, :includes, :extends, :self_type, :constants, :defined_methods, :record, :url_helpers, :generated_methods, :mailer_actions, :prepends, :gem_methods ]
+      def members: () -> [ :name, :kind, :superclass, :includes, :extends, :self_type, :constants, :defined_methods, :record, :url_helpers, :generated_methods, :mailer_actions, :mailer_prefixes, :prepends, :gem_methods ]
     end
 
     class Namespace

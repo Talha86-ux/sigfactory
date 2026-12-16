@@ -1479,6 +1479,10 @@ module Sigfactory
       # : (untyped) -> Array[Hash[Symbol, untyped]]
       def forwarded: (untyped) -> Array[Hash[Symbol, untyped]]
 
+      # Only Rails knows the lookup order, including inherited views.
+      # : (untyped) -> Array[String]
+      def mailer_prefixes: (untyped) -> Array[String]
+
       # A mailer answers each of its actions as a class method that returns
       # the delivery, through method_missing. Rails decides which methods
       # are actions.

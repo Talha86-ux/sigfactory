@@ -129,7 +129,7 @@ class SignaturesPropertyTest < Minitest::Test
       generated_methods: [false, true].flat_map do |singleton|
         tc.draw(arrays(sampled_from(METHOD_NAMES), max_size: 3, unique: true)).map { defined_method(tc, _1, singleton) }
       end,
-      mailer_actions: tc.draw(arrays(sampled_from(METHOD_NAMES), max_size: 3, unique: true)).map { defined_method(tc, _1, true).with(visibility: "public") },
+      mailer_prefixes: [], mailer_actions: tc.draw(arrays(sampled_from(METHOD_NAMES), max_size: 3, unique: true)).map { defined_method(tc, _1, true).with(visibility: "public") },
       prepends: [],
       gem_methods: []
     )
@@ -417,7 +417,7 @@ class SignaturesPropertyTest < Minitest::Test
                                         proxy_methods: [], generated_methods: [], accessors: [], untyped: [],
                                         unsaved: Sigfactory::Facts::Unsaved.new(callbacks: [], defined: {}))
       empty = { includes: [], extends: [], self_type: nil, constants: [], defined_methods: [], record: nil, url_helpers: nil,
-                generated_methods: [], mailer_actions: [], prepends: [], gem_methods: [] }
+                generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: [] }
       namespaces = [
         Sigfactory::Facts::Namespace.new(name: "Order", kind: "class", superclass: "ApplicationRecord", **empty),
         Sigfactory::Facts::Namespace.new(name: "ApplicationRecord", kind: "class", superclass: "ActiveRecord::Base", **empty)

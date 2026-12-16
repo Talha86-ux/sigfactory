@@ -17,7 +17,7 @@ class PatchedModuleTest < Minitest::Test
     # does not declare.
     class_methods = Sigfactory::Facts::Namespace.new(
       name: "Archivable::ClassMethods", kind: "module", superclass: nil, includes: [], extends: [], self_type: nil,
-      constants: [], record: nil, url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: [], gem_methods: [],
+      constants: [], record: nil, url_helpers: nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: [],
       defined_methods: [
         Sigfactory::Facts::Method.new(name: "archived_by", singleton: false, visibility: "public", parameters: [Sigfactory::Facts::Parameter.new(kind: "req", name: "name")])
       ]
@@ -74,7 +74,7 @@ class ConcernClassMethodsTest < Minitest::Test
   def namespace(name, **fields)
     Sigfactory::Facts::Namespace.new(
       name: name, kind: "module", superclass: nil, includes: [], extends: [], self_type: nil, constants: [], defined_methods: [],
-      record: nil, url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: [], gem_methods: [], **fields
+      record: nil, url_helpers: nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: [], **fields
     )
   end
 

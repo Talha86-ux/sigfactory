@@ -54,7 +54,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 60 #: Integer
+    FORMAT = 61 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -133,6 +133,7 @@ module Sigfactory
       :url_helpers, #: String?
       :generated_methods, #: Array[Method]
       :mailer_actions, #: Array[Method]
+      :mailer_prefixes, #: Array[String]
       :prepends, #: Array[String]
       :gem_methods #: Array[String]
     )
@@ -982,6 +983,7 @@ module Sigfactory
           url_helpers: self["url_helpers"].value.nil? ? nil : one_of("url_helpers", %w[paths urls mounted]),
           generated_methods: each("generated_methods") { _1.defined_method },
           mailer_actions: each("mailer_actions") { _1.defined_method },
+          mailer_prefixes: each("mailer_prefixes") { _1.as(String) },
           prepends: each("prepends") { _1.as(String) },
           gem_methods: each("gem_methods") { _1.as(String) }
         )

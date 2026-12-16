@@ -16,7 +16,7 @@ class ReopenedOutsideTest < Minitest::Test
 
   def namespace(name, kind, includes: [], extends: [], superclass: nil, methods: [])
     Facts::Namespace.new(name: name, kind: kind, superclass: superclass, includes: includes, extends: extends, self_type: nil, constants: [], record: nil,
-                         url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: [], gem_methods: [], defined_methods: methods)
+                         url_helpers: nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: [], defined_methods: methods)
   end
 
   # A library of views as Reflect reports it where no signature declares

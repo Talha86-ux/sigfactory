@@ -564,6 +564,8 @@ module Sigfactory
 
       @tested: Hash[String, String]
 
+      @mailer_forwards: bool
+
       @relation_forwards: bool
 
       attr_reader files: Hash[String, String]
@@ -588,6 +590,8 @@ module Sigfactory
 
       # Whether a contract that stands in the app says the relation's copy of
       # a model's class method runs that method.
+      attr_reader mailer_forwards: bool
+
       attr_reader relation_forwards: bool
 
       # @rbs facts: Facts

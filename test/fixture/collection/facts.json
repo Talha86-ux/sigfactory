@@ -1,5 +1,5 @@
 {
-  "sigfactory": 60,
+  "sigfactory": 61,
   "read_from": "app",
   "ruby": "4.0",
   "rails": "8.1.4.1",
@@ -203,6 +203,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -219,6 +220,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -242,6 +244,7 @@
         }
       ],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -275,6 +278,7 @@
         }
       ],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -291,6 +295,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -319,6 +324,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -384,6 +390,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -400,6 +407,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -420,6 +428,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -443,6 +452,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -512,6 +522,7 @@
         }
       ],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -532,6 +543,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -548,6 +560,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -609,6 +622,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -639,6 +653,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -662,6 +677,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -685,6 +701,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -701,6 +718,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -726,6 +744,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -749,6 +768,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -783,6 +803,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -806,6 +827,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -862,6 +884,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -918,6 +941,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -946,6 +970,7 @@
       "url_helpers": "paths",
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -992,6 +1017,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -1008,6 +1034,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -1039,6 +1066,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -1062,6 +1090,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -1092,6 +1121,7 @@
         }
       ],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -1115,6 +1145,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -1143,6 +1174,7 @@
       "url_helpers": "urls",
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -1188,6 +1220,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -1253,6 +1286,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -1269,6 +1303,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -1303,6 +1338,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -1319,6 +1355,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -1344,6 +1381,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -1443,6 +1481,7 @@
         }
       ],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -1510,6 +1549,9 @@
           ]
         }
       ],
+      "mailer_prefixes": [
+        "receipt_mailer"
+      ],
       "prepends": [],
       "gem_methods": []
     },
@@ -1550,6 +1592,7 @@
       "url_helpers": "paths",
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -1575,6 +1618,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -1625,6 +1669,7 @@
       "url_helpers": "paths",
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -1641,6 +1686,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -1692,6 +1738,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -1710,6 +1757,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -1807,6 +1855,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [
         "RoundedPrice"
       ],
@@ -1832,6 +1881,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -1860,6 +1910,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": [
         "tracking_number"
@@ -1896,6 +1947,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -1981,6 +2033,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -2054,6 +2107,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     },
@@ -2082,6 +2136,7 @@
       "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
+      "mailer_prefixes": [],
       "prepends": [],
       "gem_methods": []
     }
@@ -5719,6 +5774,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -5741,6 +5797,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -5773,6 +5830,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -6029,6 +6087,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -6125,6 +6184,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -6167,6 +6227,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -6472,6 +6533,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -6681,6 +6743,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -6701,6 +6764,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -6746,6 +6810,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -6949,6 +7014,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -7324,6 +7390,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -7346,6 +7413,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -7396,6 +7464,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -7423,6 +7492,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -7443,6 +7513,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -7492,6 +7563,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -7514,6 +7586,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -7546,6 +7619,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -7578,6 +7652,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -7610,6 +7685,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -7665,6 +7741,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -7793,6 +7870,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -7960,6 +8038,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -7987,6 +8066,7 @@
         "url_helpers": null,
         "generated_methods": [],
         "mailer_actions": [],
+        "mailer_prefixes": [],
         "prepends": [],
         "gem_methods": []
       },
@@ -8466,11 +8546,65 @@
       "detail": null
     },
     {
+      "gem": "actionmailer",
+      "version": "8.1.4.1",
+      "path": "lib/action_mailer/base.rb",
+      "key": "ActionMailer::Base::<<self#action_methods@0",
+      "digest": "ce4158a65cbb49d97dbda15ddcb097426d31b6b3cf8f8104bda98b4002248e21",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionmailer",
+      "version": "8.1.4.1",
+      "path": "lib/action_mailer/base.rb",
+      "key": "ActionMailer::Base::<<self#method_missing@0",
+      "digest": "17bdfca3caaf47a565f6fa743d994e2c240d4093fbeec6165073cbf674fae241",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionmailer",
+      "version": "8.1.4.1",
+      "path": "lib/action_mailer/base.rb",
+      "key": "ActionMailer::Base::<<self#respond_to_missing?@0",
+      "digest": "12cc0490c3ed0fb112811de92b1a2b09bde33873434ce43b0d1907d2096f2533",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionmailer",
+      "version": "8.1.4.1",
+      "path": "lib/action_mailer/message_delivery.rb",
+      "key": "ActionMailer::MessageDelivery#initialize@0",
+      "digest": "baee83dea51b31727b86bfc9c57202037e44ff18d7ede788063acea69e910ea8",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionmailer",
+      "version": "8.1.4.1",
+      "path": "lib/action_mailer/message_delivery.rb",
+      "key": "ActionMailer::MessageDelivery#processed_mailer@0",
+      "digest": "b2d4a0dfed620e96aba0df3a20da6e17c0db9681fe1f64bbfba2f458df4157d1",
+      "state": "active",
+      "detail": null
+    },
+    {
       "gem": "actionpack",
       "version": "8.1.4.1",
       "path": "lib/abstract_controller/base.rb",
       "key": "AbstractController::Base#performed?@0",
       "digest": "b739671784db906709a6c70a8b8ccfcf3bcd618f5183a0d56e7be73ee6301ac7",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/abstract_controller/base.rb",
+      "key": "AbstractController::Base::<<self#action_methods@0",
+      "digest": "a77df36829a0a70336308c9bd1cccafc383c3881defac503261e38a4a67f5cff",
       "state": "active",
       "detail": null
     },

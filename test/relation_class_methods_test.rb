@@ -17,7 +17,7 @@ class RelationClassMethodsTest < Minitest::Test
 
   def namespace(name, kind, includes: [], extends: [], methods: [])
     Facts::Namespace.new(name: name, kind: kind, superclass: nil, includes: includes, extends: extends, self_type: nil, constants: [], record: nil,
-                         url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: [], gem_methods: [], defined_methods: methods)
+                         url_helpers: nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: [], defined_methods: methods)
   end
 
   # The base class defines class methods on itself and extends two

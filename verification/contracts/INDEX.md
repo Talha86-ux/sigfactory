@@ -603,6 +603,18 @@ The reader of each fixture set that `fixtures :all` names: with a fixture's name
 - Takes for true: no code of the app defines method_missing on a test class ahead of TestFixtures
 - Lean model: none
 
+### mailer_actions
+
+A missing class method named by action_methods builds a delivery for the instance action.
+
+- Folder: [gems/actionmailer/mailer_actions](gems/actionmailer/mailer_actions/)
+- Reads the signatures after: `mailer_mail`
+- Stands on actionmailer: 5 lines of 2 files
+- Stands on actionpack: 1 line of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: The mailer keeps Rails dispatch and its view paths after boot
+- Lean model: none
+
 ### definitions
 
 FactoryBot's definition files: the self of the blocks of define, factory, trait, transient, initialize_with, and the callbacks, and each name the definition proxy answers in method_missing, which declares an attribute or an association and refuses any other argument.

@@ -338,7 +338,7 @@ def self.check_scripts = @check_scripts
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 60,
+        sigfactory: 61,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -3442,6 +3442,7 @@ def self.check_scripts = @check_scripts
           url_helpers: outside ? nil : @url_helpers.find { |_, helpers| mod.include?(helpers) }&.first || view,
           generated_methods: outside ? [] : generated(mod),
           mailer_actions: outside ? [] : mailer_actions(mod),
+          mailer_prefixes: outside ? [] : mailer_prefixes(mod),
           prepends: direct(prepended(mod))
         }
       end
@@ -3548,6 +3549,15 @@ def self.check_scripts = @check_scripts
         end
       end
 
+      # Only Rails knows the lookup order, including inherited views.
+      #: (untyped) -> Array[String]
+      def mailer_prefixes(mod)
+        return [] unless defined?(ActionMailer::Base) && mod < ActionMailer::Base
+        return [] unless %i[method_missing respond_to_missing? action_methods].all? { mod.method(_1).owner == ActionMailer::Base.singleton_class }
+
+        mod._prefixes
+      end
+
       # A mailer answers each of its actions as a class method that returns
       # the delivery, through method_missing. Rails decides which methods
       # are actions.
@@ -3556,7 +3566,12 @@ def self.check_scripts = @check_scripts
       def mailer_actions(mod)
         return [] unless defined?(ActionMailer::Base) && mod < ActionMailer::Base
 
-        mod.action_methods.sort.map { Reflect.method_fact(_1, true, "public", mod.instance_method(_1)) }
+        mod.action_methods.sort.filter_map do |name|
+          # A real class method wins before method_missing can run.
+          next if mod.singleton_class.method_defined?(name) || mod.singleton_class.private_method_defined?(name)
+
+          Reflect.method_fact(name, true, "public", mod.instance_method(name))
+        end
       end
 
       # The modules among the ancestors that no other of them brings in, in

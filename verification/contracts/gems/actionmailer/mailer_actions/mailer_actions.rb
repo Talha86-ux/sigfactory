@@ -1,0 +1,41 @@
+# frozen_string_literal: true
+
+# Prove that a class call names an instance action. The gem reads the
+# actions and view folders from Rails. This contract reads no app code.
+require_relative "../../../contract"
+
+module Contracts
+  class MailerActions < Contract
+    about "A missing class method named by action_methods builds a delivery for the instance action."
+    after "mailer_mail"
+    stands_on "actionmailer",
+      "lib/action_mailer/base.rb" => [
+        "ActionMailer::Base::<<self#method_missing: MessageDelivery.new(self, method_name, ...)",
+        "ActionMailer::Base::<<self#respond_to_missing?: action_methods.include?(method.name) || super",
+        "ActionMailer::Base::<<self#action_methods: methods = super"
+      ],
+      "lib/action_mailer/message_delivery.rb" => [
+        "ActionMailer::MessageDelivery#initialize: @mailer_class, @action, @args = mailer_class, action, args",
+        "ActionMailer::MessageDelivery#processed_mailer: mailer.process @action, *@args"
+      ]
+    stands_on "actionpack", "lib/abstract_controller/base.rb" => [
+      "AbstractController::Base::<<self#action_methods: methods = public_instance_methods(true) - internal_methods"
+    ]
+    at_run_time "the actions and their view prefixes", free: "Rails supplies both lists when the gem reads the mailer"
+    observed_by "mailer_actions_conformance"
+    assumes "The mailer keeps Rails dispatch and its view paths after boot"
+    BY = %w[
+      ActionMailer::Base::<<self#method_missing
+      ActionMailer::Base::<<self#respond_to_missing?
+      ActionMailer::Base::<<self#action_methods
+      AbstractController::Base::<<self#action_methods
+      ActionMailer::MessageDelivery#initialize
+      ActionMailer::MessageDelivery#processed_mailer
+    ].freeze
+    forwards BY.first, by: BY
+
+    def self.write(page)
+      page.observed(delivery: "ActionMailer::MessageDelivery")
+    end
+  end
+end

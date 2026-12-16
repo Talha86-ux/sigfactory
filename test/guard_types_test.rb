@@ -38,7 +38,7 @@ class GuardTypesTest < Minitest::Test
   def facts(body: {}, held: {})
     methods = NAMES.map { |name, parameters| F::Method.new(name:, singleton: false, visibility: "public", parameters:) }
     namespace = F::Namespace.new(name: OWNER, kind: "module", superclass: nil, includes: [], extends: [], self_type: nil, constants: [], defined_methods: methods,
-                                 record: nil, url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: [], gem_methods: [])
+                                 record: nil, url_helpers: nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: [])
     answer = { gem: "teller", version: "1.0.0", path: PATH, key: MAKER, digest: "aa", state: "active", detail: nil }.merge(body)
     typed = NAMES.keys.map do |name|
       F::TypedMethod.new(owner: OWNER, name:, state: "defined", gem: "teller", path: PATH, defined_as: "generated", defined_by: MAKER, reads: nil, ahead: [],

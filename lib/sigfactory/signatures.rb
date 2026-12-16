@@ -656,7 +656,7 @@ module Sigfactory
         name: outline.name, kind: outline.kind, superclass: superclass,
         includes: includes, extends: outline.extends.map { resolve(_1, known) }.uniq,
         self_type: nil, constants: (outline.constants | outline.private_constants).sort, defined_methods: outline.defined_methods, record: record,
-        url_helpers: routes ? "paths" : nil, generated_methods: [], mailer_actions: [], prepends: [], gem_methods: []
+        url_helpers: routes ? "paths" : nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: []
       )
     end
 
@@ -858,6 +858,7 @@ module Sigfactory
       # @rbs @record_hosts: Set[String]?
       # @rbs @column_tags: Hash[bool, Hash[String, Integer]]
       # @rbs @tested: Hash[String, String]
+      # @rbs @mailer_forwards: bool
       # @rbs @relation_forwards: bool
 
       attr_reader :files #: Hash[String, String]
@@ -878,6 +879,7 @@ module Sigfactory
 
       # Whether a contract that stands in the app says the relation's copy of
       # a model's class method runs that method.
+      attr_reader :mailer_forwards #: bool
       attr_reader :relation_forwards #: bool
 
       # @rbs facts: Facts
@@ -895,6 +897,7 @@ module Sigfactory
         merged = Signatures.merge(facts.tested(groups: outlines.any? { _1.name.start_with?("#{Specs::NAMESPACE}::") }), declared, outlines,
                                   unrouted.select { _2.nil? }.keys)
         untested = Contracts.untested(contracts, facts.bodies, VIEW_TEST_CASE)
+        @mailer_forwards = Contracts.unforwarded(contracts, facts.bodies, "ActionMailer::Base::<<self#method_missing").nil?
         @relation_forwards = Contracts.unforwarded(contracts, facts.bodies, RELATION_FORWARD).nil?
         @tested = untested ? {} : Signatures.helpers_under_test(facts, declared, outlines)
         # A class or module outside the app's code that a standard library
@@ -1142,7 +1145,7 @@ module Sigfactory
       def namespace_of(name)
         @facts.namespace(name) || Facts::Namespace.new(
           name: name, kind: "class", superclass: @facts.model(name)&.superclass, includes: [], extends: [], self_type: nil,
-          constants: [], defined_methods: [], record: nil, url_helpers: nil, generated_methods: [], mailer_actions: [], prepends: [], gem_methods: []
+          constants: [], defined_methods: [], record: nil, url_helpers: nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: []
         )
       end
 
@@ -3182,7 +3185,12 @@ module Sigfactory
           next if written?(true, method.name) || @namespace.generated_methods.any? { _1.singleton && _1.name == method.name }
 
           name = spell(method.name) or next
-          "def self.#{name}: #{Signatures.parameters(method.parameters)} #{BLOCK} -> #{delivery}"
+          prefixes = @namespace.mailer_prefixes
+          mark = if @writer.mailer_forwards && defines?(false, method.name) && !prefixes.empty? &&
+                    prefixes.all? { _1.match?(%r{\A[a-z0-9_]+(/[a-z0-9_]+)*\z}) }
+                   "%a{mailer_action: #{prefixes.join(" ")}} "
+                 end
+          "#{mark}def self.#{name}: #{Signatures.parameters(method.parameters)} #{BLOCK} -> #{delivery}"
         end + with_method
       end
 

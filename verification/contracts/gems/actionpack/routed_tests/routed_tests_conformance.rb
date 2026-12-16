@@ -38,7 +38,8 @@ Contracts::Conformance.run("routed_tests", on: :archives, dependencies_of: %w[ac
   rescue LoadError
     # A lock with no Capybara holds no system test.
   else
-    system = Class.new(ActionDispatch::SystemTestCase).new("test_it")
+    # Rack::Test needs no browser, which the default driver starts.
+    system = Class.new(ActionDispatch::SystemTestCase) { driven_by :rack_test }.new("test_it")
     check.holds("a system test answers the path of a named route") { system.shelf_path(3) == "/shelves/3" }
   end
   check.saw(paths:)

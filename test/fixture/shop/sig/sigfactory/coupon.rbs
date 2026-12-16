@@ -376,6 +376,7 @@ class ::Coupon::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Asso
   include ::Enumerable[::Coupon]
 
   def newest_first: (*untyped, **untyped) -> ::Coupon::ActiveRecord_Relation
+  def each: () { (::Coupon) -> void } -> ::Array[::Coupon] | () -> ::Enumerator[::Coupon, ::Array[::Coupon]]
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Coupon) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Coupon, nil]
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Coupon]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Coupon], nil]
   def first: () -> ::Coupon? | (::Integer) -> ::Array[::Coupon]

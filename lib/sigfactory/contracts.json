@@ -8755,6 +8755,98 @@
       "routed_tests": []
     },
     {
+      "name": "activerecord/relation_iteration: %{model}::ActiveRecord_Associations_CollectionProxy#each",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/delegation.rb",
+          "key": "Module#delegate@0",
+          "bodies": [
+            "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#records@0",
+          "bodies": [
+            "8b292a28de69bcdb8577f264e903543a665d796b002ed314bd967239bcda34a0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_proxy.rb",
+          "key": "ActiveRecord::Associations::CollectionProxy#load_target@0",
+          "bodies": [
+            "a3553ea922f15be17906baa67a27990527e9e543fb859eac78276cbc33073fba"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/collection_association.rb",
+          "key": "ActiveRecord::Associations::CollectionAssociation#load_target@0",
+          "bodies": [
+            "7f84af8bae8b4e97b54b435577fe4042aeb4dfbdd55d58367f8622f347d6b460"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Associations_CollectionProxy",
+          "name": "each",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation/delegation.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "() { (::%{model}) -> void } -> ::Array[::%{model}] | () -> ::Enumerator[::%{model}, ::Array[::%{model}]]",
+          "defined_by": "74d852a9d9316638f171cf244fd8f649e4acefa0517495b33f3ae0eb343bcaaa",
+          "statement": "delegate :to_xml, :encode_with, :length, :each, :join, :intersect?,\n             :[], :&, :|, :+, :-, :sample, :reverse, :rotate, :compact, :in_groups, :in_groups_of,\n             :to_sentence, :to_fs, :to_formatted_s, :as_json,\n             :shuffle, :split, :slice, :index, :rindex, to: :records",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Delegation",
+          "by": [
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "ActiveRecord::Associations::CollectionProxy#records",
+            "ActiveRecord::Associations::CollectionProxy#load_target",
+            "ActiveRecord::Associations::CollectionAssociation#load_target"
+          ],
+          "registry": null
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "activerecord/relation_iteration: %{model}::ActiveRecord_Relation#each",
       "premises": [
         {

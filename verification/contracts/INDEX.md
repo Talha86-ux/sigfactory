@@ -816,7 +816,7 @@ each on a model's relation and collection: with a block it yields the model's re
 
 - Folder: [gems/activerecord/relation_iteration](gems/activerecord/relation_iteration/)
 - Reads the signatures after: `model_members`
-- Stands on activerecord: 9 lines of 3 files
+- Stands on activerecord: 10 lines of 4 files
 - Stands on activesupport: 2 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: Ordinary Active Record relation delegation and record loading

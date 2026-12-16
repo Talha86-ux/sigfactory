@@ -350,6 +350,7 @@ end
 class ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Associations::CollectionProxy
   include ::Enumerable[::Tracking::Scan]
 
+  def each: () { (::Tracking::Scan) -> void } -> ::Array[::Tracking::Scan] | () -> ::Enumerator[::Tracking::Scan, ::Array[::Tracking::Scan]]
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Tracking::Scan) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Tracking::Scan, nil]
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Tracking::Scan]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Tracking::Scan], nil]
   def first: () -> ::Tracking::Scan? | (::Integer) -> ::Array[::Tracking::Scan]

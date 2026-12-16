@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# A relation delegates each to its records. A collection reads its own
-# target, so the proof for the relation cannot type the collection.
+# Relations and collections read different records. A change in one
+# loading path must leave the proof for the other path intact.
 require "test_helper"
 require "hegel"
 require "sigfactory/contracts"
@@ -12,11 +12,13 @@ class RelationIterationTest < Minitest::Test
   def test_each_yields_the_model_and_returns_its_records
     ruby = <<~RUBY
       Order.where(status: "paid").each { |order| order.totl }
+      Customer.new.orders.each { |order| order.totl }
+      Customer.new.orders.each.first.totl
       Order.where(status: "paid").each.first.totl
       Order.where(status: "paid").each { |order| order.total }.first.totl
     RUBY
     errors = Probe.check(ruby, contracts: Sigfactory::Contracts.shipped).map(&:to_s)
-    assert_equal 3, errors.size, errors.join("\n")
+    assert_equal 5, errors.size, errors.join("\n")
     errors.each { |error| assert_match(/::Order.*totl/, error) }
   end
 
@@ -30,10 +32,26 @@ class RelationIterationTest < Minitest::Test
       model = tc.draw(sampled_from(models))
       original, withheld = outputs.map { _1.fetch(Sigfactory::Signatures.path_of(model)) }
       type = "def each: () { (::#{model}) -> void }"
-      assert_equal 1, original.scan(type).size
+      assert_equal 2, original.scan(type).size
       assert_includes original.split("class ::#{model}::ActiveRecord_Relation ").last.split("\nend").first, type
-      refute_includes withheld, type
+      assert_equal 1, withheld.scan(type).size
+      assert_includes withheld.split("class ::#{model}::ActiveRecord_Associations_CollectionProxy ").last.split("\nend").first, type
       assert_includes withheld, "def each: (*untyped"
+    end
+  end
+
+  def test_each_loses_only_the_collection_type_when_its_loader_changes
+    contracts = Sigfactory::Contracts.shipped.select { _1.name.start_with?("activerecord/relation_iteration: ") }
+    %w[CollectionProxy#records CollectionProxy#load_target CollectionAssociation#load_target].each do |method|
+      key = "ActiveRecord::Associations::#{method}@0"
+      bodies = Shop.facts.bodies.map { |b| b.key == key ? b.with(digest: "0" * 64) : b }
+      files = Sigfactory::Signatures.of(Shop.facts.with(bodies: bodies), Shop.declarations, Shop.outlines, contracts)
+      Shop.facts.models.each do |model|
+        text = files.fetch(Sigfactory::Signatures.path_of(model.name))
+        type = "def each: () { (::#{model.name}) -> void }"
+        assert_equal 1, text.scan(type).size, key
+        assert_includes text.split("class ::#{model.name}::ActiveRecord_Relation ").fetch(1).split("\nend").first, type
+      end
     end
   end
 end

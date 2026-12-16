@@ -9259,6 +9259,15 @@
     {
       "gem": "activerecord",
       "version": "8.1.4.1",
+      "path": "lib/active_record/associations/collection_association.rb",
+      "key": "ActiveRecord::Associations::CollectionAssociation#load_target@0",
+      "digest": "7f84af8bae8b4e97b54b435577fe4042aeb4dfbdd55d58367f8622f347d6b460",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
       "path": "lib/active_record/associations/collection_proxy.rb",
       "key": "ActiveRecord::Associations::CollectionProxy#find_nth_with_limit@0",
       "digest": "1185c211bcde4fa441a84ef508b7e8ba43c2005a7755770dfae8617081367848",
@@ -9271,6 +9280,24 @@
       "path": "lib/active_record/associations/collection_proxy.rb",
       "key": "ActiveRecord::Associations::CollectionProxy#last@0",
       "digest": "44c704e0668baa70f269bb91a2f2f8fd1f6a552b2bb5aa8a2cb49c8ce3ae1283",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/associations/collection_proxy.rb",
+      "key": "ActiveRecord::Associations::CollectionProxy#load_target@0",
+      "digest": "a3553ea922f15be17906baa67a27990527e9e543fb859eac78276cbc33073fba",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/associations/collection_proxy.rb",
+      "key": "ActiveRecord::Associations::CollectionProxy#records@0",
+      "digest": "8b292a28de69bcdb8577f264e903543a665d796b002ed314bd967239bcda34a0",
       "state": "active",
       "detail": null
     },
@@ -14730,6 +14757,206 @@
       "path": "lib/active_record/querying.rb",
       "defined_as": "statement",
       "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "rest",
+          "*"
+        ],
+        [
+          "keyrest",
+          "**"
+        ],
+        [
+          "block",
+          "&"
+        ]
+      ]
+    },
+    {
+      "owner": "Comment::ActiveRecord_Associations_CollectionProxy",
+      "name": "each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/delegation.rb",
+      "defined_as": "statement",
+      "defined_by": "74d852a9d9316638f171cf244fd8f649e4acefa0517495b33f3ae0eb343bcaaa",
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "rest",
+          "*"
+        ],
+        [
+          "keyrest",
+          "**"
+        ],
+        [
+          "block",
+          "&"
+        ]
+      ]
+    },
+    {
+      "owner": "Coupon::ActiveRecord_Associations_CollectionProxy",
+      "name": "each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/delegation.rb",
+      "defined_as": "statement",
+      "defined_by": "74d852a9d9316638f171cf244fd8f649e4acefa0517495b33f3ae0eb343bcaaa",
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "rest",
+          "*"
+        ],
+        [
+          "keyrest",
+          "**"
+        ],
+        [
+          "block",
+          "&"
+        ]
+      ]
+    },
+    {
+      "owner": "Customer::ActiveRecord_Associations_CollectionProxy",
+      "name": "each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/delegation.rb",
+      "defined_as": "statement",
+      "defined_by": "74d852a9d9316638f171cf244fd8f649e4acefa0517495b33f3ae0eb343bcaaa",
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "rest",
+          "*"
+        ],
+        [
+          "keyrest",
+          "**"
+        ],
+        [
+          "block",
+          "&"
+        ]
+      ]
+    },
+    {
+      "owner": "GiftCoupon::ActiveRecord_Associations_CollectionProxy",
+      "name": "each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/delegation.rb",
+      "defined_as": "statement",
+      "defined_by": "74d852a9d9316638f171cf244fd8f649e4acefa0517495b33f3ae0eb343bcaaa",
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "rest",
+          "*"
+        ],
+        [
+          "keyrest",
+          "**"
+        ],
+        [
+          "block",
+          "&"
+        ]
+      ]
+    },
+    {
+      "owner": "LineItem::ActiveRecord_Associations_CollectionProxy",
+      "name": "each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/delegation.rb",
+      "defined_as": "statement",
+      "defined_by": "74d852a9d9316638f171cf244fd8f649e4acefa0517495b33f3ae0eb343bcaaa",
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "rest",
+          "*"
+        ],
+        [
+          "keyrest",
+          "**"
+        ],
+        [
+          "block",
+          "&"
+        ]
+      ]
+    },
+    {
+      "owner": "Order::ActiveRecord_Associations_CollectionProxy",
+      "name": "each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/delegation.rb",
+      "defined_as": "statement",
+      "defined_by": "74d852a9d9316638f171cf244fd8f649e4acefa0517495b33f3ae0eb343bcaaa",
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "rest",
+          "*"
+        ],
+        [
+          "keyrest",
+          "**"
+        ],
+        [
+          "block",
+          "&"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Scan::ActiveRecord_Associations_CollectionProxy",
+      "name": "each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/delegation.rb",
+      "defined_as": "statement",
+      "defined_by": "74d852a9d9316638f171cf244fd8f649e4acefa0517495b33f3ae0eb343bcaaa",
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "rest",
+          "*"
+        ],
+        [
+          "keyrest",
+          "**"
+        ],
+        [
+          "block",
+          "&"
+        ]
+      ]
+    },
+    {
+      "owner": "Tracking::Shipment::ActiveRecord_Associations_CollectionProxy",
+      "name": "each",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/relation/delegation.rb",
+      "defined_as": "statement",
+      "defined_by": "74d852a9d9316638f171cf244fd8f649e4acefa0517495b33f3ae0eb343bcaaa",
       "reads": null,
       "ahead": [],
       "parameters": [

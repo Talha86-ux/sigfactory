@@ -322,6 +322,7 @@ end
 class ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Associations::CollectionProxy
   include ::Enumerable[::Tracking::Shipment]
 
+  def each: () { (::Tracking::Shipment) -> void } -> ::Array[::Tracking::Shipment] | () -> ::Enumerator[::Tracking::Shipment, ::Array[::Tracking::Shipment]]
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Tracking::Shipment) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Tracking::Shipment, nil]
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Tracking::Shipment]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Tracking::Shipment], nil]
   def first: () -> ::Tracking::Shipment? | (::Integer) -> ::Array[::Tracking::Shipment]

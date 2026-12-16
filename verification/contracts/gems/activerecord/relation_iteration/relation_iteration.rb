@@ -5,7 +5,7 @@
 # array, and without a block gives an enumerator of them. README.md
 # beside this file says what it stands on.
 #
-# The gem ships only the relation path. The model query stage checks both.
+# It is a contract of the model queries: it writes no signature itself.
 # It puts the members on the sheets of the models (`page.models`), and
 # the model query stage writes the sheets.
 #
@@ -29,7 +29,11 @@ module Contracts
         "ActiveRecord::Relation#load: @records = exec_queries(&block)",
         "ActiveRecord::Relation#exec_queries: records = instantiate_records(rows, &block)",
         "ActiveRecord::Relation#instantiate_records: model._load_from_sql(rows, &block).freeze"],
-      "lib/active_record/associations/collection_proxy.rb" => ["class CollectionProxy < Relation", "def records # :nodoc:", "load_target"]
+      "lib/active_record/associations/collection_proxy.rb" => ["class CollectionProxy < Relation",
+        "ActiveRecord::Associations::CollectionProxy#records: load_target",
+        "ActiveRecord::Associations::CollectionProxy#load_target: @association.load_target"],
+      "lib/active_record/associations/collection_association.rb" => [
+        "ActiveRecord::Associations::CollectionAssociation#load_target: @target = merge_target_lists(find_target, target)"]
     stands_on "activesupport",
       "lib/active_support/core_ext/module/delegation.rb" => ["Module#delegate: def delegate(*methods, to: nil, prefix: nil, allow_nil: nil, private: nil)"],
       "lib/active_support/delegation.rb" => ["ActiveSupport::Delegation::<<self#generate: owner.module_eval(method_def.join(\";\"), file, line)"]
@@ -48,6 +52,10 @@ module Contracts
       expands: "models", answered_by: "ActiveRecord::Delegation",
       by: [*DELEGATE, "ActiveRecord::Relation#records", "ActiveRecord::Relation#load",
         "ActiveRecord::Relation#exec_queries", "ActiveRecord::Relation#instantiate_records"]
+    gives "%{model}::ActiveRecord_Associations_CollectionProxy#each", TYPE, defined_by: EACH, shape: "(*untyped, **untyped)",
+      expands: "models", answered_by: "ActiveRecord::Delegation",
+      by: [*DELEGATE, "ActiveRecord::Associations::CollectionProxy#records", "ActiveRecord::Associations::CollectionProxy#load_target",
+        "ActiveRecord::Associations::CollectionAssociation#load_target"]
     at_run_time "the rows that records loads", free: "each yields and returns whatever rows records loaded, and the types name only the model's class, which each loaded record is an instance of"
     # It iterates a relation, an empty one, and a collection on tables of
     # its own, with a block and without one.

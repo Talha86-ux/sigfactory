@@ -88,6 +88,10 @@ sigfactory がまだ型をつけないヘルパーをテストが呼ぶので、
 マイグレーションはスキーマの命令を `method_missing` 経由で呼び、sigfactory はまだそれを宣言しないので、その 1 つずつが検査の行になります。
 そのため既定ではオフです。
 
+`Sigfactory.check_scripts = true` は、同じターゲットでアプリのほかの Ruby ファイルも読ませます。
+`config/`、`lib/`、Rake タスク、`Rakefile`、`config.ru`、そして `bin/` と `script/` にある Ruby のシバンで始まるスクリプトです。
+これらのファイルは sigfactory がまだ型をつけないメソッドで Rails や Rake を呼ぶので、既定ではオフです。
+
 ヘルパーが `rspec/rails` を読み込み、確認済みの設定が使われているとき、グループの `type:` に直接書いたシンボルに応じて request、controller、helper、routing、feature のモジュールを取り込みます。ヘルパーで `config.infer_spec_type_from_file_location!` を直接呼ぶと、型の指定がないときだけフォルダ名から補います。式で指定した型は推測しません。モジュールを選べない理由は `sigfactory untyped` で確認できます。
 
 ### Rails アプリのない gem
@@ -117,7 +121,7 @@ sigfactory 独自の型はまだ付きません。
 | `sigfactory assumed [PATH ...]` | `check` が前提を置いて通した箇所（モデルのメソッドは保存済みのレコードで実行される、など）を一覧表示する |
 | `sigfactory templates DIR` | アプリのテンプレートを、各行をテンプレートの同じ行に置いた Ruby として書き出す。型検査器が注釈をつけて読む Ruby ファイルも書き出し、型検査器が見つけた呼び出しを添える。リネームの道具が読む形（`templates.json`、コンパイルしたファイル、`noted/`、`calls.json`） |
 | `DIR` 内のルート | Rails 8 以降では `templates.json` の `routes` に変換先を記録し、ルートの定義行にアクションの呼び出しを置きます。`unsettled_routes` に変換できない宛先と理由を、各ビューの `default_render` に既定で表示するアクションを記録します。`check_templates` でルートも検査します。 |
-| `sigfactory checked [--frozen] DIR` | 検査に使った Steepfile と同じものを書く。`--frozen` なら `check --frozen` と同じく記録済みの facts と署名を使う。ただしテンプレートは `check_templates` が on のときだけ。`check` がファイルの代わりに読むもの |
+| `sigfactory checked [--frozen] DIR` | 同じものを書く。`--frozen` なら `check --frozen` と同じく記録済みの facts と署名を使う。ただしテンプレートは `check_templates` が on のときだけ。`check` がファイルの代わりに読むもの。Steepfile は検査に使うものに、アプリのすべての Ruby ファイル（テスト、`db/`、`config/`、Rake タスク、スクリプト）の検査を足したもので、リネームの道具がすべての呼び出しを見られる |
 
 | `sigfactory facts [--json]` | アプリを起動してモデル情報を読み取り、`.sigfactory/facts.json` に書き出す |
 

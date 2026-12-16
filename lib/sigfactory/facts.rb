@@ -45,6 +45,7 @@ module Sigfactory
     :check_templates, #: bool
     :check_tests, #: bool
     :check_db, #: bool
+    :check_scripts, #: bool
     :untyped_constants, #: Array[String]
     :anonymous_concerns, #: Array[Facts::AnonymousConcern]
     :application_object, #: Facts::ApplicationObject?
@@ -53,7 +54,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 56 #: Integer
+    FORMAT = 57 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -781,6 +782,7 @@ module Sigfactory
         check_templates: check_templates,
         check_tests: check_tests,
         check_db: check_db,
+        check_scripts: check_scripts,
         untyped_constants: untyped_constants,
         anonymous_concerns: anonymous_concerns.map(&:to_h),
         application_object: application_object && { superclass: application_object.superclass, methods: application_object.defined_methods.map(&:to_json_value) },
@@ -866,6 +868,7 @@ module Sigfactory
           check_templates: boolean("check_templates"),
           check_tests: boolean("check_tests"),
           check_db: boolean("check_db"),
+          check_scripts: boolean("check_scripts"),
           untyped_constants: names("untyped_constants"),
           anonymous_concerns: each("anonymous_concerns") { AnonymousConcern.new(path: _1.fetch("path", String), line: _1.fetch("line", Integer), hosts: _1["hosts"].value.nil? ? nil : _1.names("hosts")) },
           application_object: self["application_object"].value.nil? ? nil : self["application_object"].then { |found| ApplicationObject.new(superclass: found.fetch("superclass", String), defined_methods: found.each("methods") { _1.defined_method }) },

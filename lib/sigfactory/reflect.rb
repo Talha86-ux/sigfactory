@@ -118,6 +118,31 @@ end
 #: () -> bool
 def self.check_db = @check_db
 
+# @rbs!
+#   self.@check_scripts: bool
+
+@check_scripts = false
+
+# Whether the checker reads the app's other Ruby too: config/ (the routes
+# and the initializers), the Rake tasks, the Rakefile, config.ru, the
+# scripts under bin/ and script/, and any other folder of Ruby files at the
+# top, in the target of the Steepfile that checks app/, as check_tests does
+# for the tests. A rename then sees the calls these files make.
+# config/sigfactory.rb turns it on:
+#
+#   Sigfactory.check_scripts = true
+#
+# @rbs on: bool
+#: (bool) -> void
+def self.check_scripts=(on)
+  raise ArgumentError, "config/sigfactory.rb: check_scripts takes true or false, not #{on.inspect}" unless on == true || on == false
+
+  @check_scripts = on
+end
+
+#: () -> bool
+def self.check_scripts = @check_scripts
+
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
     # and what an assignment or a query condition accepts. A subclass is not
@@ -313,7 +338,7 @@ def self.check_db = @check_db
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 56,
+        sigfactory: 57,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -349,6 +374,7 @@ def self.check_db = @check_db
         check_templates: Sigfactory.check_templates,
         check_tests: Sigfactory.check_tests,
         check_db: Sigfactory.check_db,
+        check_scripts: Sigfactory.check_scripts,
         untyped_constants: untyped_constants,
         anonymous_concerns: anonymous_concerns(root, inputs),
         application_object: object

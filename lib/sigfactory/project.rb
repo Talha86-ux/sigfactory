@@ -65,6 +65,7 @@ module Sigfactory
     # @rbs @libraries: Array[String]
     # @rbs @tests: bool
     # @rbs @db: bool
+    # @rbs @scripts: bool
     # @rbs @known: ^(String) -> bool
     # @rbs @self_of: ^(String) -> String?
     # @rbs @instance_of: ^(String) -> String?
@@ -137,9 +138,9 @@ module Sigfactory
     # that code calls or writes, so none of the file's answers are whole.
     attr_reader :failed #: Hash[String, String]
 
-    # Why the checker does not read test/ and spec/, or db/, although the
-    # app turns check_tests or check_db on, nil when it reads them or both
-    # switches are off.
+    # Why the checker does not read test/ and spec/, db/, or the app's other
+    # Ruby, although the app turns check_tests, check_db, or check_scripts
+    # on, nil when it reads them or every switch is off.
     attr_reader :tests_unread #: String?
 
     # @rbs root: String
@@ -155,6 +156,7 @@ module Sigfactory
       @libraries = []
       @tests = false
       @db = false
+      @scripts = false
       @tests_unread = nil
       @known = ->(_) { false } #: ^(String) -> bool
       @self_of = ->(_) {} #: ^(String) -> String?
@@ -189,7 +191,7 @@ module Sigfactory
       shared = plain.targets.any? { _1.target_options.nil? } ? missing.call(plain.global_options) : [] #: Array[String]
       own = plain.targets.select(&:target_options).to_h { [_1.name.to_s, missing.call(_1.target_options)] }
       @steepfile = Steepfile.with_libraries(written, shared, own)
-      @steepfile = with_tests(@steepfile) if @tests || @db
+      @steepfile = with_tests(@steepfile) if @tests || @db || @scripts
       @steep = steep_of(@steepfile)
       @service = nil
       @loaded = false
@@ -225,6 +227,21 @@ module Sigfactory
 
       before = @steepfile
       @db = on
+      @tests_unread = nil
+      reading(@libraries)
+      @steepfile != before
+    end
+
+    # Reads the app's other Ruby too (Project#scripts), in the same target
+    # as the tests, as config/sigfactory.rb's check_scripts says. Whether it
+    # changed what the checker reads.
+    # @rbs on: bool
+    #: (bool) -> bool
+    def checking_scripts(on)
+      return false if on == @scripts
+
+      before = @steepfile
+      @scripts = on
       @tests_unread = nil
       reading(@libraries)
       @steepfile != before
@@ -353,33 +370,87 @@ module Sigfactory
       Implements.annotate(text, @known, @self_of, @instance_of, path)
     end
 
-    # The text with test/ and spec/ where check_tests is on, and db/ where
-    # check_db is on, checked by the target that checks app/. A Steepfile
-    # with no such target, with two, or whose text does not show its block
-    # under its name gets none, with the reason: a guess could check them
-    # with the signatures of another target.
-    # A folder the app does not have, or one a target checks already, is
-    # left out.
+    # The text with test/ and spec/ where check_tests is on, db/ where
+    # check_db is on, and the app's other Ruby where check_scripts is on,
+    # checked by the target that checks app/. A Steepfile with no such
+    # target, with two, or whose text does not show its block under its
+    # name gets none, with the reason: a guess could check them with the
+    # signatures of another target.
     # @rbs text: String
     #: (String) -> String
     def with_tests(text)
+      widened, reason = widen(text, tests: @tests, db: @db, scripts: @scripts)
+      @tests_unread = reason
+      widened
+    end
+
+    # The Steepfile a rename tool reads: the checker's, with every Ruby
+    # file of the app that it does not read checked too, whatever the
+    # switches say. A rename must see each call of a name, and a call the
+    # checker cannot type only stops the rename there; the check reads the
+    # extra files only where a switch turns them on, since their lines are
+    # not all true yet.
+    #: () -> String
+    def steepfile_for_renames = widen(@steepfile, tests: true, db: true, scripts: true).first
+
+    # The text with the given kinds of files checked by the target that
+    # checks app/, and why it has none of them, if so. A folder the app
+    # does not have, or a file a target checks already, is left out.
+    # @rbs text: String
+    # @rbs tests: bool
+    # @rbs db: bool
+    # @rbs scripts: bool
+    #: (String, tests: bool, db: bool, scripts: bool) -> [String, String?]
+    def widen(text, tests:, db:, scripts:)
       steep = steep_of(text)
       loader = Steep::Services::FileLoader.new(base_dir: Pathname(@root))
       checked = steep.targets.to_h do |target|
         [target.name.to_s, [*target.groups, target].flat_map { loader.each_path_in_patterns(_1.source_pattern).to_a }.select { target.possible_source_file?(_1) }.map(&:to_s)]
       end
       app = checked.select { |_, paths| paths.any? { _1.start_with?("app/") } }.keys
-      if app.size != 1
-        @tests_unread = app.empty? ? "no target of the Steepfile checks app/" : "targets #{app.join(" and ")} each check app/"
-        return text
-      end
-      unless Steepfile.shown(text).include?(app.first)
-        @tests_unread = "the Steepfile's text does not show the block of target #{app.first}, which checks app/"
-        return text
-      end
-      wanted = [*(%w[test spec] if @tests), *("db" if @db)] #: Array[String]
+      return [text, app.empty? ? "no target of the Steepfile checks app/" : "targets #{app.join(" and ")} each check app/"] if app.size != 1
+      return [text, "the Steepfile's text does not show the block of target #{app.first}, which checks app/"] unless Steepfile.shown(text).include?(app.first)
+
+      wanted = [*(%w[test spec] if tests), *("db" if db)] #: Array[String]
       folders = wanted.select { |folder| File.directory?(File.join(@root, folder)) && checked.values.flatten.none? { _1.start_with?("#{folder}/") } }
-      Steepfile.with_checks(text, app.first, folders)
+      read = checked.values.flatten.to_set
+      files = scripts ? self.scripts.reject { read.include?(_1) } : [] #: Array[String]
+      [Steepfile.with_checks(text, app.first, folders + files), nil]
+    end
+
+    # Folders at the top that hold no Ruby of the app's own, or Ruby another
+    # switch reads: the tests (check_tests), db/ (check_db), the signatures,
+    # and what a tool writes or installs.
+    NOT_SCRIPTS = %w[test spec db sig vendor node_modules tmp log storage coverage public].freeze #: Array[String]
+
+    # Ruby files Bundler or sigfactory reads, not the app: checking them
+    # would ask for their DSL, which no signature of the app declares.
+    TOOL_FILES = %w[Gemfile config/sigfactory.rb].freeze #: Array[String]
+
+    # The app's Ruby that none of app/, lib/, the tests, or db/ holds, as
+    # paths from the root: config/ (the routes and the initializers), the
+    # Rake tasks, the Rakefile, config.ru, a script under bin/ or script/
+    # whose first line runs Ruby, and any other Ruby at the top. Each is a
+    # path of its own, not a folder, because Steep reads only `.rb` in a
+    # folder and a Rake task or a script has no such extension. A path a
+    # glob would read as a pattern is left out, since the Steepfile names
+    # patterns.
+    #: () -> Array[String]
+    def scripts
+      Dir.glob("**/*", base: @root).sort.select do |path|
+        next false if NOT_SCRIPTS.include?(path.split("/").first) || TOOL_FILES.include?(path) || path.end_with?(".gemspec") || path.match?(/[*?\[\]{}\\]/)
+
+        full = File.join(@root, path)
+        next false unless File.file?(full)
+
+        if path.end_with?(".rb", ".rake", ".ru") || File.basename(path) == "Rakefile"
+          true
+        elsif File.extname(path).empty? && path.start_with?("bin/", "script/")
+          File.open(full, "rb") { _1.gets.to_s }.match?(/\A#!.*\bruby\b/)
+        else
+          false
+        end
+      end
     end
 
     # The project of the app at root, checked by scarp where its gem and

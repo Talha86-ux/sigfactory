@@ -73,6 +73,8 @@ To check the app's tests too without changing the Steepfile, add `Sigfactory.che
 
 `Sigfactory.check_db = true` does the same for `db/`, the migrations and the schema files, in the same target. Off by default: a migration calls the schema statements through `method_missing`, which sigfactory does not declare yet, so each one is a check line.
 
+`Sigfactory.check_scripts = true` does the same for the other Ruby files of the app, in the same target: `config/`, `lib/`, Rake tasks, the `Rakefile`, `config.ru`, and the scripts in `bin/` and `script/` that start with a Ruby shebang. Off by default: these files call Rails and Rake through methods that sigfactory does not type yet.
+
 When a helper requires `rspec/rails`, a group with a literal `type:` gets the matching request, controller, helper, routing or feature module where the checked configuration holds. A direct call to `config.infer_spec_type_from_file_location!` in the helper lets the folder supply a missing type. A computed type stays unknown. `sigfactory untyped` explains why a group has no module.
 
 ### A gem with no Rails app
@@ -95,7 +97,7 @@ Run each command from the app's root. See [Commands](docs/commands/README.md) fo
 | `sigfactory assumed [PATH ...]` | List what `check` let pass on something it took for granted, such as that a method of a model runs on a saved record |
 | `sigfactory templates DIR` | Write the app's templates as Ruby, each line at its template line, and the Ruby files the checker reads with notes, with the calls the checker found in them, for a rename tool to read (`templates.json`, the compiled files, `noted/`, `calls.json`) |
 | Router calls in `DIR` | On Rails 8 and later, `routes` in `templates.json` lists the compiled files. Each action call stays on the line where Rails drew its route. `unsettled_routes` lists destinations left out and why. Each view lists its possible actions in `default_render`. Turn on `check_templates` to check the calls too. |
-| `sigfactory checked [--frozen] DIR` | The effective Steepfile and the same texts (with `--frozen`, reuse the facts and signatures as in `check --frozen`), with the templates only where `check_templates` is on: what `check` reads in place of the files |
+| `sigfactory checked [--frozen] DIR` | The same texts (with `--frozen`, reuse the facts and signatures as in `check --frozen`), with the templates only where `check_templates` is on: what `check` reads in place of the files. Its Steepfile is the effective one with every Ruby file of the app checked (the tests, `db/`, `config/`, Rake tasks, and scripts), so a rename tool sees every call |
 
 | `sigfactory facts [--json]` | Boot the app, read its models, and write `.sigfactory/facts.json` |
 

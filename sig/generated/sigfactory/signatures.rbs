@@ -1736,6 +1736,10 @@ module Sigfactory
 
       BATCH_ENUMERATOR: String
 
+      # The batch methods Signatures writes for each model (#batches), which
+      # a copy of the model's own class methods leaves alone.
+      BATCHES: Array[String]
+
       # @rbs model: Facts::Model
       # @rbs facts: Facts
       # @rbs skeleton: Skeleton
@@ -1903,15 +1907,22 @@ module Sigfactory
       # : (Symbol) -> Array[String?]
       def before_enumerable: (Symbol) -> Array[String?]
 
+      # The batch methods of Active Record, which the model's class answers
+      # through `all`.
       # in_batches without a block returns a BatchEnumerator, which runs
       # delete_all and the rest on each batch. The collection declares
       # only the form with a block, so a call without one is refused.
       # Each batch is a relation of the model, on a proxy too.
+      # find_in_batches yields each batch as its loaded records (`batch.to_a`
+      # of in_batches with `load: true`), and find_each yields those records
+      # one by one; both return nil with a block, as in_batches does, and an
+      # enumerator of what the block would take without one. The records
+      # are the model's: a relation loads instances of its model.
       # @rbs receiver: Symbol
       # @rbs singleton: bool
       # @rbs owner: String
-      # : (Symbol, bool, String) -> String?
-      def batches: (Symbol, bool, String) -> String?
+      # : (Symbol, bool, String) -> Array[String?]
+      def batches: (Symbol, bool, String) -> Array[String?]
 
       # The model's own class methods, which a relation or a proxy answers
       # by calling them. Active Record answers the name with

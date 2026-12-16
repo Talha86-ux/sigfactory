@@ -189,6 +189,10 @@ class ::Tracking::Shipment < ::Tracking::Record
                | (::Array[::Integer] ids) -> ::Array[::Tracking::Shipment]
                | (::Integer, ::Integer, *::Integer) -> ::Array[::Tracking::Shipment]
                | () { (::Tracking::Shipment) -> boolish } -> ::Tracking::Shipment?
+  def self.find_each: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Tracking::Shipment) -> void } -> nil
+                    | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Tracking::Shipment, nil]
+  def self.find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Array[::Tracking::Shipment]) -> void } -> nil
+                          | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Tracking::Shipment], nil]
 end
 
 %a{implemented_by: ::Tracking::Shipment}
@@ -290,6 +294,10 @@ class ::Tracking::Shipment::ActiveRecord_Relation < ::ActiveRecord::Relation
           | (::Array[::Integer] ids) -> ::Array[::Tracking::Shipment]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::Tracking::Shipment]
           | () { (::Tracking::Shipment) -> boolish } -> ::Tracking::Shipment?
+  def find_each: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Tracking::Shipment) -> void } -> nil
+               | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Tracking::Shipment, nil]
+  def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Array[::Tracking::Shipment]) -> void } -> nil
+                     | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Tracking::Shipment], nil]
   def any?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
@@ -399,6 +407,10 @@ class ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy < ::Active
           | (::Array[::Integer] ids) -> ::Array[::Tracking::Shipment]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::Tracking::Shipment]
           | () { (::Tracking::Shipment) -> boolish } -> ::Tracking::Shipment?
+  def find_each: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Tracking::Shipment) -> void } -> nil
+               | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Tracking::Shipment, nil]
+  def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Array[::Tracking::Shipment]) -> void } -> nil
+                     | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Tracking::Shipment], nil]
   def any?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped

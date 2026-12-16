@@ -297,7 +297,33 @@ class CheckTest < Minitest::Test
     assert_empty Probe.check(code, rbs: PROBE_RBS)
   end
 
+  # find_each yields the model's records and find_in_batches arrays of
+  # them, on the class, a relation, and a proxy, with or without the
+  # collection; without a block each gives an enumerator of what the
+  # block would take, and with one it returns nil.
+  def test_the_batch_finders_yield_the_records_of_the_model
+    code = <<~PROBE
+      class Probe
+        def run(customer, order)
+          Order.find_each { |each| each.nte }
+          Order.paid.find_each(batch_size: 10) { |each| each.note }
+          customer.orders.find_in_batches { |batch| batch.first&.nte }
+          Order.find_each.first&.note
+          Order.where(note: nil).find_in_batches.first&.size
+          Order.find_each { |each| each.note }.nil?
+        end
+      end
+    PROBE
+    expected = [
+      "app/probe.rb:3:34: [error] Type `::Order` does not have method `nte`",
+      "app/probe.rb:5:46: [error] Type `::Order` does not have method `nte`"
+    ]
+    assert_equal expected, Probe.check(code, rbs: PROBE_RBS).map(&:to_s)
+    assert_equal expected, Probe.check(code, rbs: PROBE_RBS, collection: true).map(&:to_s)
+  end
+
   # The module of the named routes includes Rails' polymorphic routes.
+
   def test_the_route_helpers_answer_the_polymorphic_routes
     rbs = "class Probe\n  include ::Sigfactory::RoutePolymorphicHelpers\n  def run: (untyped) -> untyped\nend\n"
     found = Probe.check(<<~PROBE, rbs: rbs).map(&:to_s)

@@ -370,6 +370,10 @@ class ::Order < ::ApplicationRecord
                | (::Array[(::Order::Id | ::Integer | ::String)] ids) -> ::Array[::Order]
                | ((::Order::Id | ::Integer | ::String), (::Order::Id | ::Integer | ::String), *(::Order::Id | ::Integer | ::String)) -> ::Array[::Order]
                | () { (::Order) -> boolish } -> ::Order?
+  def self.find_each: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Order) -> void } -> nil
+                    | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Order, nil]
+  def self.find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Array[::Order]) -> void } -> nil
+                          | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Order], nil]
 end
 
 interface ::Order::_Record
@@ -512,6 +516,10 @@ class ::Order::ActiveRecord_Relation < ::ActiveRecord::Relation
           | (::Array[(::Order::Id | ::Integer | ::String)] ids) -> ::Array[::Order]
           | ((::Order::Id | ::Integer | ::String), (::Order::Id | ::Integer | ::String), *(::Order::Id | ::Integer | ::String)) -> ::Array[::Order]
           | () { (::Order) -> boolish } -> ::Order?
+  def find_each: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Order) -> void } -> nil
+               | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Order, nil]
+  def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Array[::Order]) -> void } -> nil
+                     | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Order], nil]
   def printable_count: () ?{ (?) -> untyped } -> untyped
   def statuses: () ?{ (?) -> untyped } -> untyped
   def any?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
@@ -651,6 +659,10 @@ class ::Order::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Assoc
           | (::Array[(::Order::Id | ::Integer | ::String)] ids) -> ::Array[::Order]
           | ((::Order::Id | ::Integer | ::String), (::Order::Id | ::Integer | ::String), *(::Order::Id | ::Integer | ::String)) -> ::Array[::Order]
           | () { (::Order) -> boolish } -> ::Order?
+  def find_each: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Order) -> void } -> nil
+               | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Order, nil]
+  def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Array[::Order]) -> void } -> nil
+                     | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Order], nil]
   def printable_count: () ?{ (?) -> untyped } -> untyped
   def statuses: () ?{ (?) -> untyped } -> untyped
   def any?: (*untyped args) ?{ (untyped) -> untyped } -> untyped

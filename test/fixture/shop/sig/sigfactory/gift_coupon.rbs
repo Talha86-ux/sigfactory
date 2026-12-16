@@ -222,6 +222,10 @@ class ::GiftCoupon < ::Coupon
                | (::Array[::Integer] ids) -> ::Array[::GiftCoupon]
                | (::Integer, ::Integer, *::Integer) -> ::Array[::GiftCoupon]
                | () { (::GiftCoupon) -> boolish } -> ::GiftCoupon?
+  def self.find_each: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::GiftCoupon) -> void } -> nil
+                    | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::GiftCoupon, nil]
+  def self.find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Array[::GiftCoupon]) -> void } -> nil
+                          | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::GiftCoupon], nil]
 end
 
 %a{implemented_by: ::GiftCoupon}
@@ -331,6 +335,10 @@ class ::GiftCoupon::ActiveRecord_Relation < ::ActiveRecord::Relation
           | (::Array[::Integer] ids) -> ::Array[::GiftCoupon]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::GiftCoupon]
           | () { (::GiftCoupon) -> boolish } -> ::GiftCoupon?
+  def find_each: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::GiftCoupon) -> void } -> nil
+               | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::GiftCoupon, nil]
+  def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Array[::GiftCoupon]) -> void } -> nil
+                     | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::GiftCoupon], nil]
   def issuing: () ?{ (?) -> untyped } -> untyped
   def issuing=: (untyped obj) ?{ (?) -> untyped } -> untyped
   def issuing_default_value: () ?{ (?) -> untyped } -> untyped
@@ -452,6 +460,10 @@ class ::GiftCoupon::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::
           | (::Array[::Integer] ids) -> ::Array[::GiftCoupon]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::GiftCoupon]
           | () { (::GiftCoupon) -> boolish } -> ::GiftCoupon?
+  def find_each: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::GiftCoupon) -> void } -> nil
+               | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::GiftCoupon, nil]
+  def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Array[::GiftCoupon]) -> void } -> nil
+                     | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::GiftCoupon], nil]
   def issuing: () ?{ (?) -> untyped } -> untyped
   def issuing=: (untyped obj) ?{ (?) -> untyped } -> untyped
   def issuing_default_value: () ?{ (?) -> untyped } -> untyped

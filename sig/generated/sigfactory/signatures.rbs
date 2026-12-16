@@ -188,6 +188,10 @@ module Sigfactory
 
     MAILER_CLASSES: Array[String]
 
+    # The class whose subclasses answer their instance methods on the
+    # class, through class methods Active Support writes.
+    CURRENT_ATTRIBUTES: String
+
     # The modules that hold the app's route helpers, by what a class or
     # module includes: a mailer's url helpers have no _path methods. Rails
     # generates the helpers in a module with no name, so RBS needs a name of
@@ -753,6 +757,14 @@ module Sigfactory
       # @rbs method: Facts::Method
       # : (String, Facts::Method) -> String?
       def result_type: (String, Facts::Method) -> String?
+
+      # Whether the class method is one Active Support writes on a subclass
+      # of CurrentAttributes for a public instance method the subclass's
+      # own files define, which calls that method on the class's instance.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> bool
+      def answered_on_class?: (String, Facts::Method) -> bool
 
       # Whether the decision for the method says two calls in a row give
       # the same value, so the checker keeps what a test of the first found.

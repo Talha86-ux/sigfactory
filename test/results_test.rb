@@ -156,6 +156,24 @@ class ResultsTest < Minitest::Test
                  decide(methods, results, unforwarded: { [helpers, "label"] => why, [helpers, "code"] => why })
   end
 
+  def test_a_class_forward_gets_the_type_of_its_instance_method
+    forwards = { [OWNER, "label"] => [OWNER, "label"], [OWNER, "weight"] => [OWNER, "weight"], [OWNER, "made"] => [OWNER, "made"] }
+    methods = [method_of("label"), method_of("weight"), *%w[label weight made].map { method_of(_1, singleton: true) },
+               method_of("code", singleton: true)]
+    results = [result("label", "::String"), result("weight", "bot"), result("code", "::Integer", singleton: true)]
+    assert_equal [["label", "::String", nil],
+                  ["weight", nil, "its body never returns a value (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"],
+                  ["label", "::String", nil],
+                  ["weight", nil, "it returns what ::Parcel#weight returns, which stays untyped: its body never returns a value (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"],
+                  ["made", nil, "it returns what ::Parcel#made returns, for which sigfactory decides no type, so sigfactory leaves its result untyped"],
+                  ["code", "::Integer", nil]],
+                 decide(methods, results, class_forwards: forwards)
+    why = "sigfactory reads what ActiveSupport::CurrentAttributes::<<self#method_added defines only while it is the method it checked"
+    assert_equal [["label", "::String", nil], ["label", nil, "#{why}, so sigfactory leaves its result untyped"]],
+                 decide([method_of("label"), method_of("label", singleton: true)], [result("label", "::String")],
+                        class_unforwarded: { [OWNER, "label"] => why })
+  end
+
   def test_a_delegate_gets_the_type_of_the_method_it_calls_on_its_target
     box = "::Box"
     delegate = ->(name, method, to, allow_nil = false) { R::Delegation.new(owner: OWNER, name:, method:, to:, allow_nil:) }

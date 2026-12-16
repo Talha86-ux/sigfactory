@@ -529,6 +529,17 @@ The request and the response of a controller inside a request: env is the Rack e
 - Takes for true: the response's headers are Rack's Headers, as on Rack 3
 - Lean model: none
 
+### current_attributes
+
+A subclass of ActiveSupport::CurrentAttributes answers each public instance method that it defines or mixes in on the class: the class method calls the method of the same name once on the class's instance, with the same arguments and block, and returns what it returns. An attribute's reader and writer are not part of it.
+
+- Folder: [gems/activesupport/current_attributes](gems/activesupport/current_attributes/)
+- Reads the signatures after: `delegations`
+- Stands on activesupport: 4 lines of 2 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: no file of the application defines a class method of the same name on the subclass, which Rails would keep
+- Lean model: none
+
 ### mailbox_mail
 
 The mail of a mailbox: inbound_email is the ActionMailbox::InboundEmail the mailbox was made with, and mail the Mail::Message parsed from its source.

@@ -165,7 +165,7 @@ class CLITest < Minitest::Test
       assert_equal 570, all.lines.count { !_1.start_with?("  ") }
       assert_includes all, "ActiveRecord::Base methods: the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)\n"
       refute_includes all, "sigfactory untyped --all lists each"
-      assert_includes out, "ReceiptMailer what its actions return: the signatures the app reads do not declare ActionMailer::MessageDelivery, so it is untyped\n"
+      refute_match(/ReceiptMailer what its actions return/, out)
       assert_includes out, <<~TEXT
         Comment association commentable: a polymorphic association can hold a record of any model
         Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it, and a call to one is an error

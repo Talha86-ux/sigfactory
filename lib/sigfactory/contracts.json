@@ -8902,6 +8902,65 @@
       "routed_tests": []
     },
     {
+      "name": "activesupport/current_attributes: forwards ActiveSupport::CurrentAttributes::<<self#method_added",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/current_attributes.rb",
+          "key": "ActiveSupport::CurrentAttributes::<<self#method_added@0",
+          "bodies": [
+            "cf7632df5cd69518833f2ad9c3411d560ee11442a1e4ebad63999098806216de"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/current_attributes.rb",
+          "key": "ActiveSupport::CurrentAttributes::<<self#instance@0",
+          "bodies": [
+            "a272e0d6dc7316ca9ed32c4e38f537e0580d7124060eb1769066e2d693e08d6d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/current_attributes.rb",
+          "key": "ActiveSupport::CurrentAttributes::<<self#method_missing@0",
+          "bodies": [
+            "ccfff164f36c64a9759d491b4d139c66dfc03e3eba23e6d0c3b0bf81cc731899"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "forwards": [
+        "ActiveSupport::CurrentAttributes::<<self#method_added"
+      ],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "activesupport/delegations: forwards Module#delegate",
       "premises": [
         {

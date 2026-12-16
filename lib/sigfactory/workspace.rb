@@ -740,6 +740,51 @@ module Sigfactory
       [{}, found.transform_values { why }]
     end
 
+    # The library method that writes the class methods of current_forwards.
+    CURRENT_METHOD_ADDED = "ActiveSupport::CurrentAttributes::<<self#method_added" #: String
+
+    # Each class method that Active Support writes on a subclass of
+    # CurrentAttributes for an instance method the subclass's own files
+    # define, with that instance method: the class method calls it once on
+    # the class's instance and returns what it returns. That holds where a
+    # shipped contract that forwards method_added stands; elsewhere each
+    # such method is in the second hash, with why it is not followed. An
+    # attribute's reader and writer are left out: attribute writes them,
+    # and no contract reads its body.
+    # @rbs facts: Facts
+    #: (Facts) -> [Hash[[String, String], [String, String]], Hash[[String, String], String]]
+    def current_forwards(facts)
+      found = {} #: Hash[[String, String], [String, String]]
+      facts.namespaces.each do |namespace|
+        next unless namespace.kind == "class" && current_attributes?(facts, namespace)
+
+        defined = namespace.defined_methods.reject { _1.singleton || _1.visibility != "public" || namespace.gem_method?(_1) }.map(&:name).to_set
+        made = namespace.generated_methods.select(&:singleton).map(&:name)
+        made.each { found[["::#{namespace.name}", _1]] = ["::#{namespace.name}", _1] if defined.include?(_1) }
+      end
+      return [found, {}] if found.empty?
+
+      why = Contracts.unforwarded(@contracts, facts.bodies, CURRENT_METHOD_ADDED) or return [found, {}]
+      [{}, found.transform_values { why }]
+    end
+
+    # Whether the class descends from CurrentAttributes, through the
+    # superclasses the facts name.
+    # @rbs facts: Facts
+    # @rbs namespace: Facts::Namespace
+    #: (Facts, Facts::Namespace) -> bool
+    def current_attributes?(facts, namespace)
+      seen = [] #: Array[String]
+      below = namespace.name
+      while (above = facts.namespace(below)&.superclass) && !seen.include?(above)
+        return true if above == Signatures::CURRENT_ATTRIBUTES
+
+        seen << above
+        below = above
+      end
+      false
+    end
+
     # The library method that writes the defs of a delegate line.
     DELEGATE = "Module#delegate" #: String
     # The classes and modules where Ruby looks for a method of nil.
@@ -915,6 +960,7 @@ module Sigfactory
         Outline.attribute_writers(text, hooks: HOOKS)
       end
       forwards, unforwarded = helper_forwards(facts)
+      class_forwards, class_unforwarded = current_forwards(facts)
       delegations = checked.flat_map do |path|
         Outline.delegations(File.read(File.join(@root, path), encoding: "UTF-8"), hooks: HOOKS).map do |owner, name, method, to, allow_nil|
           Results::Delegation.new(owner:, name:, method:, to:, allow_nil:)
@@ -956,6 +1002,7 @@ module Sigfactory
         variables += view_variables(texts, facts, variables, assignments)
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, in_blocks: in_blocks, readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
+                                   class_forwards: class_forwards, class_unforwarded: class_unforwarded,
                                    delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written),
           variables: variables,
           parameters: Parameters.decide(takers, reached, names, unchecked: unchecked)

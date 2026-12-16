@@ -305,6 +305,28 @@ module Sigfactory
     # : (Facts) -> [Hash[[String, String], [String, String]], Hash[[String, String], String]]
     def helper_forwards: (Facts) -> [ Hash[[ String, String ], [ String, String ]], Hash[[ String, String ], String] ]
 
+    # The library method that writes the class methods of current_forwards.
+    CURRENT_METHOD_ADDED: String
+
+    # Each class method that Active Support writes on a subclass of
+    # CurrentAttributes for an instance method the subclass's own files
+    # define, with that instance method: the class method calls it once on
+    # the class's instance and returns what it returns. That holds where a
+    # shipped contract that forwards method_added stands; elsewhere each
+    # such method is in the second hash, with why it is not followed. An
+    # attribute's reader and writer are left out: attribute writes them,
+    # and no contract reads its body.
+    # @rbs facts: Facts
+    # : (Facts) -> [Hash[[String, String], [String, String]], Hash[[String, String], String]]
+    def current_forwards: (Facts) -> [ Hash[[ String, String ], [ String, String ]], Hash[[ String, String ], String] ]
+
+    # Whether the class descends from CurrentAttributes, through the
+    # superclasses the facts name.
+    # @rbs facts: Facts
+    # @rbs namespace: Facts::Namespace
+    # : (Facts, Facts::Namespace) -> bool
+    def current_attributes?: (Facts, Facts::Namespace) -> bool
+
     # The library method that writes the defs of a delegate line.
     DELEGATE: String
 

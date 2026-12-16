@@ -178,6 +178,12 @@ module Sigfactory
     # why it is not followed, as where the app holds a helper_method that
     # nobody checked.
     #
+    # class_forwards maps a class method that calls the instance method of
+    # its class and returns its result, with no def the checker reads, to
+    # that instance method: Active Support writes such a class method on a
+    # subclass of CurrentAttributes for each instance method it defines.
+    # class_unforwarded maps such a method to why it is not followed.
+    #
     # delegations are the methods delegate makes. Each gets the type
     # decided for the method it calls on its target's class, where the
     # target is a method or an instance variable of its owner whose type is
@@ -194,12 +200,14 @@ module Sigfactory
     # @rbs variables: Array[Variable]
     # @rbs forwards: Hash[[String, String], [String, String]]
     # @rbs unforwarded: Hash[[String, String], String]
+    # @rbs class_forwards: Hash[[String, String], [String, String]]
+    # @rbs class_unforwarded: Hash[[String, String], String]
     # @rbs delegations: Array[Delegation]
     # @rbs undelegated: String?
     # @rbs nil_answers: Set[String]
     # @rbs written: Hash[[String, String], String]
-    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String]) -> Array[Decision]
-    def self.decide(methods, results, in_blocks: [], readers: {}, variables: [], forwards: {}, unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {})
+    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String]) -> Array[Decision]
+    def self.decide(methods, results, in_blocks: [], readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {})
       read = results.group_by { [_1.owner, _1.name, _1.singleton] }
       held = variables.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
       blocks = in_blocks.to_set
@@ -221,7 +229,7 @@ module Sigfactory
 
         decision.with(type: nil, reason: "the methods of its family (#{family.join(", ")}) do not all get one result type, so sigfactory leaves its result untyped")
       end #: Array[Decision]
-      return kept if forwards.empty? && unforwarded.empty? && delegations.empty?
+      return kept if forwards.empty? && unforwarded.empty? && class_forwards.empty? && class_unforwarded.empty? && delegations.empty?
 
       final = kept.to_h { [[_1.owner, _1.name, _1.singleton], _1] } #: Hash[[String, String, bool], Decision]
       made = delegations.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Delegation]
@@ -250,6 +258,19 @@ module Sigfactory
           delegated(decision, delegation, final, held, nil_answers, written)
         end #: Array[Decision]
         passes = made.size + 1 if followed == before
+      end
+      # A class method follows its instance method once that one has its
+      # final type, a forward's or a delegate's included.
+      unless class_forwards.empty? && class_unforwarded.empty?
+        final = followed.to_h { [[_1.owner, _1.name, _1.singleton], _1] }
+        followed = followed.map do |decision|
+          key = [decision.owner, decision.name]
+          next decision unless decision.singleton && !read.key?([decision.owner, decision.name, true])
+          next decision.with(type: nil, reason: "#{class_unforwarded[key]}, so sigfactory leaves its result untyped") if class_unforwarded.key?(key)
+
+          target = class_forwards.fetch(key, nil) or next decision
+          forwarded(decision, target, final.fetch([target[0], target[1], false], nil))
+        end #: Array[Decision]
       end
       changed = followed.zip(kept).filter_map { |now, before| now unless now == before }.to_set
       return followed if changed.empty?

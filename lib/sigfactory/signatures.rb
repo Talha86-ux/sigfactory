@@ -255,6 +255,10 @@ module Sigfactory
     MAILER_BASE = "ActionMailer::Base" #: String
     MAILER_CLASSES = [DELIVERY, MESSAGE, PARAMETERIZED, PARAMETERIZED_DELIVERY].freeze #: Array[String]
 
+    # The class whose subclasses answer their instance methods on the
+    # class, through class methods Active Support writes.
+    CURRENT_ATTRIBUTES = "ActiveSupport::CurrentAttributes" #: String
+
     # The modules that hold the app's route helpers, by what a class or
     # module includes: a mailer's url helpers have no _path methods. Rails
     # generates the helpers in a module with no name, so RBS needs a name of
@@ -1210,6 +1214,19 @@ module Sigfactory
         # A union, an intersection, or a proc type is one result only in
         # parentheses.
         Results.arms(type).size > 1 || type.start_with?("^") || type.include?("&") ? "(#{type})" : type
+      end
+
+      # Whether the class method is one Active Support writes on a subclass
+      # of CurrentAttributes for a public instance method the subclass's
+      # own files define, which calls that method on the class's instance.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> bool
+      def answered_on_class?(owner, method)
+        return false unless method.singleton && method.visibility == "public" && superclasses(owner).include?(CURRENT_ATTRIBUTES)
+
+        namespace = @facts.namespace(owner) or return false
+        namespace.defined_methods.any? { !_1.singleton && _1.name == method.name && _1.visibility == "public" && !namespace.gem_method?(_1) }
       end
 
       # Whether the decision for the method says two calls in a row give
@@ -3116,7 +3133,13 @@ module Sigfactory
           next if written?(method.singleton, method.name)
 
           name = spell(method.name) or next
-          "#{"private " if method.visibility == "private"}def #{"self." if method.singleton}#{name}: #{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"
+          # A class method that Active Support writes for an instance method
+          # the app defines returns what that one returns, which the rounds
+          # decide.
+          forwarded = @writer.answered_on_class?(@name, method)
+          @writer.from_body(@name, method) if forwarded
+          result = (@writer.result_type(@name, method) if forwarded) || "untyped"
+          "#{"private " if method.visibility == "private"}def #{"self." if method.singleton}#{name}: #{Signatures.parameters(method.parameters)} #{BLOCK} -> #{result}"
         end
       end
 

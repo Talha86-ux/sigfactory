@@ -188,6 +188,8 @@ class TypesFromBodiesTest < Minitest::Test
       File.write(order, File.read(order).sub(/^  belongs_to :customer\n/, "\\0  delegate :name, to: :customer, prefix: true\n  delegate :email, to: :customer, prefix: :buyer, allow_nil: true\n"))
       Probe.write(dir, "app/helpers/shelf_cards_helper.rb", "module ShelfCardsHelper\n  def shelf_card = tag.section(\"card\")\nend\n")
       Probe.write(dir, "app/models/order_note.rb", NOTE)
+      current = File.join(dir, "app/models/current.rb")
+      File.write(current, File.read(current).sub(/^  def customer_name.*\n/) { "#{_1}\n  def region = \"north\"\n" })
       File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
 
       status, _out, err = Shop.sigfactory(dir, "rbs")
@@ -218,6 +220,12 @@ class TypesFromBodiesTest < Minitest::Test
       # HelperMethods module.
       helpers = File.read(File.join(dir, "sig/sigfactory/receipt_mailer/helper_methods.rbs"))
       assert_match(/-> ::String\z/, line_of(helpers, "store_name"))
+
+      # Active Support answers a CurrentAttributes subclass's instance
+      # methods on the class, by a def that calls the instance's method.
+      current = File.read(File.join(dir, "sig/sigfactory/current.rbs"))
+      assert_match(/-> ::String\z/, line_of(current, "region"))
+      assert_match(/-> ::String\z/, line_of(current, "self.region"))
 
       # A test of a pure delegate holds for the read after it, unless a
       # call that can change the record comes between.

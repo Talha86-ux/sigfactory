@@ -326,7 +326,7 @@ module Contracts
       def forwards(method = nil, by: nil)
         return @forwards if method.nil?
 
-        raise ArgumentError, "forwards #{method.inspect}: name the method as Owner#name" unless method.is_a?(String) && method.match?(INSTANCE_METHOD)
+        raise ArgumentError, "forwards #{method.inspect}: name the method as Owner#name, Owner::<<self#name, or Owner.name" unless method.is_a?(String) && method.match?(PREMISE_METHOD)
         by = Array(by)
         raise ArgumentError, "forwards #{method}: by: names the method and every method that writes the def, so it holds #{method}" unless by.include?(method)
         wrong = by.reject { _1.is_a?(String) && _1.match?(PREMISE_METHOD) }

@@ -261,6 +261,12 @@ module Sigfactory
     # why it is not followed, as where the app holds a helper_method that
     # nobody checked.
     #
+    # class_forwards maps a class method that calls the instance method of
+    # its class and returns its result, with no def the checker reads, to
+    # that instance method: Active Support writes such a class method on a
+    # subclass of CurrentAttributes for each instance method it defines.
+    # class_unforwarded maps such a method to why it is not followed.
+    #
     # delegations are the methods delegate makes. Each gets the type
     # decided for the method it calls on its target's class, where the
     # target is a method or an instance variable of its owner whose type is
@@ -277,12 +283,14 @@ module Sigfactory
     # @rbs variables: Array[Variable]
     # @rbs forwards: Hash[[String, String], [String, String]]
     # @rbs unforwarded: Hash[[String, String], String]
+    # @rbs class_forwards: Hash[[String, String], [String, String]]
+    # @rbs class_unforwarded: Hash[[String, String], String]
     # @rbs delegations: Array[Delegation]
     # @rbs undelegated: String?
     # @rbs nil_answers: Set[String]
     # @rbs written: Hash[[String, String], String]
-    # : (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String]) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[ String, String ], String], ?variables: Array[Variable], ?forwards: Hash[[ String, String ], [ String, String ]], ?unforwarded: Hash[[ String, String ], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[ String, String ], String]) -> Array[Decision]
+    # : (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String]) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[ String, String ], String], ?variables: Array[Variable], ?forwards: Hash[[ String, String ], [ String, String ]], ?unforwarded: Hash[[ String, String ], String], ?class_forwards: Hash[[ String, String ], [ String, String ]], ?class_unforwarded: Hash[[ String, String ], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[ String, String ], String]) -> Array[Decision]
 
     # One class named from the root, as a type prints it, with whether nil
     # is beside it: `::Parcel`, `::Parcel?`, `::Parcel | nil`.

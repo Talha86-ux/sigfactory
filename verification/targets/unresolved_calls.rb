@@ -14,7 +14,10 @@
 # (`without_call`) and not as unresolved. The files each checker typed are
 # counted by status, with Steep's signature errors, since a checker that
 # typed no file resolves every call it never saw.
-#   ruby verification/targets/unresolved_calls.rb <rename run folder> <renamable output> [--tydy <tydy checkout>]
+# Steep reads the checked folder in the app's bundle (--gemfile), with the
+# rbs that wrote its signatures: a newer rbs can declare a constant the
+# signatures declare too, and Steep then types no file at all.
+#   ruby verification/targets/unresolved_calls.rb <rename run folder> <renamable output> [--tydy <tydy checkout> --gemfile <app Gemfile>]
 require "json"
 require "open3"
 require "optparse"
@@ -82,19 +85,19 @@ module UnresolvedCalls
     )
   end
 
-  # Steep's calls of the checked folder, from tydy in its own bundle, as
-  # renamable.rb asks tydy.
-  def self.steep_calls(root, tydy)
+  # Steep's calls of the checked folder, from tydy's code in the bundle the
+  # Gemfile names, tydy's own unless the caller gives the app's.
+  def self.steep_calls(root, tydy, gemfile = nil)
     script = 'require "tydy"; require "json"; print JSON.generate(Tydy::SteepCalls.check(ARGV.fetch(0)).json)'
-    out, err, status = Open3.capture3({ "BUNDLE_GEMFILE" => "#{tydy}/Gemfile" }, "bundle", "exec", "ruby", "-I#{tydy}/lib", "-e", script, root)
+    out, err, status = Open3.capture3({ "BUNDLE_GEMFILE" => gemfile || "#{tydy}/Gemfile" }, "bundle", "exec", "ruby", "-I#{tydy}/lib", "-e", script, root)
     abort "Steep's calls failed in #{root}:\n#{err.lines.last(10).join}" unless status.success?
     JSON.parse(out)
   end
 
-  def self.run(run_folder, output, tydy: nil)
+  def self.run(run_folder, output, tydy: nil, gemfile: nil)
     root = File.expand_path("checked", run_folder)
     scarp_document = JSON.parse(File.read(File.join(output, "calls.json")))
-    steep_document = tydy && steep_calls(root, tydy)
+    steep_document = tydy && steep_calls(root, tydy, gemfile)
     files = { "scarp" => files(scarp_document), "steep" => steep_document && files(steep_document) }.compact
     files.each do |checker, read|
       next unless read["ruby"].fetch("typed", 0).zero?
@@ -110,9 +113,12 @@ end
 
 if $PROGRAM_NAME == __FILE__
   options = {}
-  OptionParser.new { |o| o.on("--tydy DIR") { options[:tydy] = File.expand_path(_1) } }.parse!
+  OptionParser.new do |o|
+    o.on("--tydy DIR") { options[:tydy] = File.expand_path(_1) }
+    o.on("--gemfile FILE") { options[:gemfile] = File.expand_path(_1) }
+  end.parse!
   run_folder, output = ARGV
-  abort "usage: unresolved_calls.rb <rename run folder> <renamable output> [--tydy DIR]" unless output
+  abort "usage: unresolved_calls.rb <rename run folder> <renamable output> [--tydy DIR --gemfile FILE]" unless output
   report = UnresolvedCalls.run(run_folder, output, **options)
   counts = report.slice("only_scarp", "only_steep", "other_kind").transform_values(&:size)
   puts "unresolved calls: scarp #{report["scarp"].size}#{report["steep"] ? ", steep #{report["steep"].size}" : ""}, " \

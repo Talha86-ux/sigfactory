@@ -222,8 +222,10 @@ jobs:
                   echo "refusal_sets.rb failed; see renamable.log"
                 # The calls neither checker resolved, scarp's beside
                 # Steep's, so a ticket sorts them by cause from the run.
+                # Steep reads them in the app's bundle, whose rbs wrote
+                # the signatures.
                 if [[ $MODE == shipped-off ]]; then
-                  ruby verification/targets/unresolved_calls.rb "$RUNNER_TEMP/rename" "$RUNNER_TEMP/renamable" --tydy "$PWD/tydy" 2>> "$RUNNER_TEMP/renamable.log" ||
+                  ruby verification/targets/unresolved_calls.rb "$RUNNER_TEMP/rename" "$RUNNER_TEMP/renamable" --tydy "$PWD/tydy" --gemfile "$app/Gemfile" 2>> "$RUNNER_TEMP/renamable.log" ||
                     echo "unresolved_calls.rb failed; see renamable.log"
                 fi
               fi

@@ -165,7 +165,8 @@ module Sigfactory
         matchers = @contracts.select { _1.answered.any? { |answer| %w[custom_matchers negated_matchers].include?(answer.expands.to_s) } }
         bodies = Contracts.asked(@contracts).map(&:to_h)
         answering = Contracts.answering(@contracts)
-        typed = Contracts.typed(@contracts).map { |owner, name, expands| { owner: owner, name: name, expands: expands, answered_by: answering[[owner, name]] }.compact }
+        forwarded = @contracts.flat_map(&:answered).filter_map(&:forwards_to).to_set
+        typed = Contracts.typed(@contracts).map { |owner, name, expands| { owner: owner, name: name, expands: expands, answered_by: answering[[owner, name]], public_call: (true if forwarded.include?("#{owner}##{name}")) }.compact }
         expanded = Contracts.expanded(@contracts)
         File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
@@ -428,10 +429,10 @@ module Sigfactory
       # A guard and a name a library answers name their owner and the
       # classes their type names.
       guards = @contracts.flat_map(&:guards)
-      # A forwarded reader needs a skeleton only where the checked code
-      # names its owner. Loading a test class just for that reader also
+      # A forwarded method needs a skeleton only where the checked code
+      # names its owner. Loading a test class just for that method also
       # mixes the testing modules into an otherwise ordinary controller.
-      answered = @contracts.flat_map(&:answered).reject(&:reads)
+      answered = @contracts.flat_map(&:answered).reject { _1.reads || _1.forwards_to }
       owners = members.map { _1.owner.delete_suffix(Signatures::SINGLETON) } | guards.map(&:owner) | guards.flat_map { _1.type.scan(Contracts::NAMED).flatten } |
                answered.map(&:owner) | answered.flat_map { _1.type.scan(Contracts::NAMED).flatten }
       typed = (Contracts.names(members) | owners).reject { declared.declared?(_1) || _1.include?("%{") }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }

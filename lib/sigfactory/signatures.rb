@@ -2189,6 +2189,19 @@ module Sigfactory
             enabled_by = answer.enabled_by
             next unless outside?(answer.owner) && (enabled_by.nil? || statements.include?(enabled_by))
 
+            # The runner passes the arguments through unchanged. A different
+            # session may have a private method or take different keywords.
+            if (target = answer.forwards_to)
+              next unless stood.broken.empty?
+              next unless typed&.any? do |entry|
+                entry.owner == target.partition("#").first && entry.name == answer.name && entry.state == "defined" &&
+                  (parameters = entry.parameters) && "#{Signatures.parameters(parameters)} -> untyped" == answer.type
+              end
+
+              leave(answer.owner, "method #{answer.name}", answer.untyped.to_s)
+              (found[answer.owner] ||= []) << [answer.name, answer.type]
+              next
+            end
             # For forwarded names, only the live reader and the
             # reviewed forwarding path establish that the name exists.
             if (reader = answer.reads)

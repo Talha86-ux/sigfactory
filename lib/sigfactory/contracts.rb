@@ -212,6 +212,7 @@ end
     # every instance of owner answers, as FactoryBot's definition proxy
     # answers each name it does not define.
     # For a forwarded name, reads names the live attribute reader it needs.
+    # forwards_to needs a public method with the given parameters, even when inherited.
     Answered = Data.define(
       :owner, #: String
       :name, #: String
@@ -219,6 +220,7 @@ end
       :answered_by, #: String
       :enabled_by, #: String?
       :reads, #: String?
+      :forwards_to, #: String?
       :required, #: String?
       :expands, #: String?
       :by, #: Array[String]
@@ -378,7 +380,7 @@ end
         guard.calls.each { rows << [guard.owner, _1, guard.expands] }
       end
       contracts.flat_map(&:answered).each do |answer|
-        reader = answer.reads or next
+        reader = answer.reads || answer.forwards_to or next
         rows << [reader.partition("#").first, answer.name, nil]
       end
       rows.uniq.sort_by { [_1, _2, _3.to_s] }
@@ -749,9 +751,15 @@ end
       row = hash(found, at)
       entry = Answered.new(owner: string(row["owner"], "#{at}.owner"), name: string(row["name"], "#{at}.name"), type: string(row["type"], "#{at}.type"),
                            answered_by: string(row["answered_by"], "#{at}.answered_by"), enabled_by: optional(row, "enabled_by", at), reads: optional(row, "reads", at),
-                           required: optional(row, "required", at), expands: optional(row, "expands", at),
+                           forwards_to: optional(row, "forwards_to", at), required: optional(row, "required", at), expands: optional(row, "expands", at),
                            by: list(row["by"], "#{at}.by").map { string(_1, "#{at}.by") }, untyped: optional(row, "untyped", at),
                            overridden_by: list(row["overridden_by"], "#{at}.overridden_by").map { string(_1, "#{at}.overridden_by") })
+      if (target = entry.forwards_to)
+        unless target.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*#\w+[!?]?\z/) && target.end_with?("##{entry.name}") &&
+               !entry.reads && !entry.enabled_by && !entry.required && !entry.expands && entry.type.end_with?(" -> untyped") && entry.untyped
+          raise Invalid, "#{at}: a forwarded method needs the same name and an untyped result"
+        end
+      end
       if (reader = entry.reads)
         unless reader.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*#\w+\z/) && reader.end_with?("##{entry.name}") &&
                !entry.enabled_by && !entry.required && !entry.expands && entry.type == "() -> untyped" && entry.untyped

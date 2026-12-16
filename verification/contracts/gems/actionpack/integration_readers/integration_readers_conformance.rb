@@ -35,7 +35,14 @@ Contracts::Conformance.run("integration_readers", plan: :required) do |check|
     check.holds("a class that only includes the runner answers both names from its session") do
       names.all? { !plain.public_send(_1).nil? && plain.public_send(_1).equal?(plain.integration_session.public_send(_1)) }
     end
-    names.map(&:to_s)
+    forwarded = %i[session flash process]
+    check.holds("a runner answers the public session methods") do
+      forwarded.all? { |name| plain.respond_to?(name) && plain.integration_session.respond_to?(name) }
+    end
+    check.holds("process sends a request to the session") do
+      plain.process(:get, "/second") == 200 && plain.integration_session.request.path == "/second"
+    end
+    (names + forwarded).map(&:to_s)
   end
   check.saw(answers:)
 end

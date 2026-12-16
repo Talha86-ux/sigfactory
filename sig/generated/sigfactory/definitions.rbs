@@ -83,6 +83,11 @@ module Sigfactory
     # : (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
     def self.typed: (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
 
+    # @rbs holder: Module
+    # @rbs name: Symbol
+    # : (Module, Symbol) -> UnboundMethod?
+    def self.public_target: (Module, Symbol) -> UnboundMethod?
+
     # The def of the ancestor that the class answers the name with, nil
     # when the class does not have the ancestor or the ancestor does not
     # define the name. A module prepended to the class may answer first;

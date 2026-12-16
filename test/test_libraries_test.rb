@@ -187,6 +187,9 @@ class TestLibrariesTest < Minitest::Test
         RSpec.describe "orders" do
           it "shows" do
             get order_path(1)
+            flash
+            session
+            process :get, order_path(1)
             expect(response.status).to eq(200)
             no_such_helper
           end

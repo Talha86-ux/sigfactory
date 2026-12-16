@@ -170,7 +170,10 @@ module Sigfactory
         name = row.fetch("name") #: String
         holder = constant(owner)
         ancestor = row["answered_by"]&.then { constant(_1) }
-        own = if row["answered_by"] then holder && ancestor && answered(holder, name.to_sym, ancestor)
+        own = if row["public_call"]
+                # A public send sees inherited methods but cannot call a private override.
+                holder && public_target(holder, name.to_sym)
+              elsif row["answered_by"] then holder && ancestor && answered(holder, name.to_sym, ancestor)
               else holder && own_method(holder, name.to_sym)
               end
         state = if holder.nil? then "unloaded"
@@ -181,10 +184,17 @@ module Sigfactory
         gem, path = own ? written(file, root) : [nil, nil]
         defined_as, defined_by = own ? definition(file, line, name) : ["none", nil]
         answer = { owner: owner, name: name, state: state, gem: gem, path: path, defined_as: defined_as, defined_by: defined_by, reads: own && reads(own),
-                   ahead: own ? ahead(holder, name.to_sym, ancestor || holder) : [] } #: Hash[Symbol, untyped]
-        answer[:parameters] = own.parameters.map { |kind, parameter| parameter ? [kind.to_s, parameter.to_s] : [kind.to_s] } if own && row["answered_by"]
+                   ahead: own && !row["public_call"] ? ahead(holder, name.to_sym, ancestor || holder) : [] } #: Hash[Symbol, untyped]
+        answer[:parameters] = own.parameters.map { |kind, parameter| parameter ? [kind.to_s, parameter.to_s] : [kind.to_s] } if own && (row["answered_by"] || row["public_call"])
         answer
       end
+    end
+
+    # @rbs holder: Module
+    # @rbs name: Symbol
+    #: (Module, Symbol) -> UnboundMethod?
+    def self.public_target(holder, name)
+      holder.instance_method(name) if holder.public_method_defined?(name)
     end
 
     # The def of the ancestor that the class answers the name with, nil

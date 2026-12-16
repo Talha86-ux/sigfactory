@@ -18689,6 +18689,59 @@
     },
     {
       "owner": "ActionDispatch::Integration::Session",
+      "name": "flash",
+      "state": "defined",
+      "gem": "actionpack",
+      "path": "lib/action_dispatch/testing/test_process.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": []
+    },
+    {
+      "owner": "ActionDispatch::Integration::Session",
+      "name": "process",
+      "state": "defined",
+      "gem": "actionpack",
+      "path": "lib/action_dispatch/testing/integration.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": [
+        [
+          "req",
+          "method"
+        ],
+        [
+          "req",
+          "path"
+        ],
+        [
+          "key",
+          "params"
+        ],
+        [
+          "key",
+          "headers"
+        ],
+        [
+          "key",
+          "env"
+        ],
+        [
+          "key",
+          "xhr"
+        ],
+        [
+          "key",
+          "as"
+        ]
+      ]
+    },
+    {
+      "owner": "ActionDispatch::Integration::Session",
       "name": "request",
       "state": "defined",
       "gem": "actionpack",
@@ -18708,6 +18761,18 @@
       "defined_by": "5aba11774d8eccea4ddcc2dd781a5c5d62dd4fb7835d3a2324c1c52f40c1ade9",
       "reads": "@response",
       "ahead": []
+    },
+    {
+      "owner": "ActionDispatch::Integration::Session",
+      "name": "session",
+      "state": "defined",
+      "gem": "actionpack",
+      "path": "lib/action_dispatch/testing/test_process.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": []
     },
     {
       "owner": "ActionDispatch::TestProcess",

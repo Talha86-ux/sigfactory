@@ -114,6 +114,53 @@ module Contracts
       path if File.file?(path)
     end
 
+    # Whether the conformance boots the application as every conformance of
+    # its kind does, and does nothing before that boot but load the form and
+    # define its own modules: "memory" for `database: :memory`, "plain" for
+    # no database, or nil. Such a conformance can run in a child forked from
+    # a process that booted once (dependencies/conformance_server.rb). Any
+    # other line before the call, a keyword that is not a literal, or a
+    # second call reads as nil, and the conformance boots alone.
+    def boots
+      path = conformance or return nil
+      require "prism"
+      statements = Prism.parse_file(path).value.statements.body
+      runs = statements.each_index.select { |index| Folder.run_call?(statements[index]) }
+      return nil unless runs.size == 1
+      before = statements.first(runs.first)
+      return nil unless before.all? { Folder.form?(_1) || Folder.definition?(_1) } && before.count { Folder.form?(_1) } == 1
+      keywords = Array(statements[runs.first].arguments&.arguments).grep(Prism::KeywordHashNode).flat_map(&:elements)
+      options = keywords.to_h do |pair|
+        return nil unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode)
+        [pair.key.unescaped, pair.value]
+      end
+      return nil unless (options.keys - %w[database plan]).empty?
+      database = options["database"]
+      return "plain" unless database
+      "memory" if database.is_a?(Prism::SymbolNode) && database.unescaped == "memory"
+    end
+
+    def self.run_call?(node)
+      node.is_a?(Prism::CallNode) && node.name == :run && node.block && node.receiver&.slice == "Contracts::Conformance"
+    end
+
+    def self.form?(node)
+      node.is_a?(Prism::CallNode) && node.name == :require_relative && node.receiver.nil? &&
+        node.arguments&.arguments&.first.then { _1.is_a?(Prism::StringNode) && _1.unescaped.end_with?("/conformance") }
+    end
+
+    # A module or class of the conformance's own, which loads nothing.
+    def self.definition?(node)
+      return false unless node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::ClassNode)
+      nodes = [node]
+      until nodes.empty?
+        current = nodes.pop
+        return false if current.is_a?(Prism::CallNode) && %i[require require_relative load autoload].include?(current.name)
+        nodes.concat(current.compact_child_nodes)
+      end
+      true
+    end
+
     # Whether the constant of the contract is one of Ruby's own at the top
     # level, of the core or the standard library. Inside `module Contracts`
     # the contract would hide it from every file loaded after it. A gem's

@@ -117,6 +117,8 @@ module RunEvidence
 
     def start = @point.enable
 
+    def pause = @point.disable
+
     def stop
       @point.disable
       @leave.disable
@@ -363,11 +365,41 @@ module RunEvidence
     require_relative "repository_inputs"
     RepositoryInputs.watch(File.expand_path("../..", __dir__), skip: [folder, ENV["SIGFACTORY_CONFORMANCE_CACHE"]])
     trace = @trace = Trace.new
-    pid = Process.pid
+    @owner = Process.pid
+    @evidence_folder, @evidence_name = folder, name
     # Registered first, so it runs after the conformance's own at_exit blocks,
-    # such as a test run. A forked child leaves no evidence of its own.
-    at_exit { write(folder, name, trace.stop, reached, trace.marked) if Process.pid == pid }
+    # such as a test run. A forked child leaves no evidence of its own, unless
+    # it took a conformance's name (adopt).
+    at_exit { write(folder, @evidence_name, trace.stop, reached, trace.marked) if Process.pid == @owner }
     trace.start
+  end
+
+  # A process that boots what every conformance of a kind boots first, and
+  # then forks one child for each (conformance_server.rb), calls server
+  # first: it is no conformance and leaves no evidence. It still traces its
+  # boot, which each child holds as its own. It calls serve when the boot
+  # ends: what it does from there on is not traced, so each child starts
+  # from the methods that the boot ran, as a conformance that booted alone.
+  def self.server
+    @owner = nil
+  end
+
+  def self.serve
+    @owner = nil
+    @trace&.pause
+  end
+
+  # The forked child of serve, which runs the conformance name: it leaves
+  # the evidence under that name when it ends, as a conformance started
+  # alone does, and traces again from here.
+  def self.adopt(name)
+    @name = @evidence_name = name
+    @owner = Process.pid
+    # A conformance started alone clears its parts before it watches the
+    # files of the repository, so this one does not note the glob either.
+    clear = -> { Dir[File.join(parts_folder(@evidence_folder, name), "*.json")].each { File.delete(_1) } }
+    defined?(RepositoryInputs) ? RepositoryInputs.quietly(&clear) : clear.call
+    @trace&.start
   end
 end
 

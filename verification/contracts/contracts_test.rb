@@ -112,6 +112,31 @@ class ContractsTest < Minitest::Test
     assert_equal :archives, Contracts.all(dir).first.implementation.conformance_gems
   end
 
+  # A conformance runs in a child of a booted server only when it does
+  # nothing before its boot that a conformance booted alone would do
+  # before it, and boots as the others of its kind do.
+  def test_a_conformance_that_boots_as_its_kind_does_can_share_the_boot
+    dir = root("shapes/plain_shared" => "    observed_by \"plain_shared_conformance\"\n#{WRITE % 'Shared'}")
+    path = File.join(dir, "shapes/plain_shared/plain_shared_conformance.rb")
+    folder = Contracts.all(dir).first
+    form = %(require_relative "../../../conformance"\n)
+    {
+      %(#{form}Contracts::Conformance.run("plain_shared", database: :memory, plan: :required) { }\n) => "memory",
+      %(#{form}module Own; Cents = Struct.new(:cents); end\nContracts::Conformance.run("plain_shared") { }\n) => "plain",
+      %(#{form}Contracts::Conformance.run("plain_shared", application: false) { }\n) => nil,
+      %(#{form}Contracts::Conformance.run("plain_shared", database: :postgres, application: false) { }\n) => nil,
+      %(#{form}Contracts::Conformance.run("plain_shared", on: :archives) { }\n) => nil,
+      %(#{form}require "parcel_post"\nContracts::Conformance.run("plain_shared") { }\n) => nil,
+      %(#{form}module Own; require "parcel_post"; end\nContracts::Conformance.run("plain_shared") { }\n) => nil,
+      %(Contracts::Conformance.run("plain_shared") { }\n) => nil,
+      %(#{form}Contracts::Conformance.run("plain_shared", **OPTIONS) { }\n) => nil,
+      %(#{form}Contracts::Conformance.run("plain_shared") { }\nContracts::Conformance.run("plain_shared") { }\n) => nil
+    }.each do |text, kind|
+      File.write(path, text)
+      kind ? assert_equal(kind, folder.boots, text) : assert_nil(folder.boots, text)
+    end
+  end
+
   # What only the application's own code can answer is observed in the
   # application of the run, and the list hands that to the script.
   def test_a_conformance_can_ask_for_the_application_of_the_run

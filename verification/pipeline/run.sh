@@ -78,10 +78,96 @@ fi
 # list other methods than the next run. A fixed SECRET_KEY_BASE keeps
 # Rails from that write: a conformance never writes the app's files.
 secret=$(printf "c%.0s" {1..128})
+evidence=(SIGFACTORY_RUN_EVIDENCE="$output/evidence" SIGFACTORY_REACHED="$output/reached" SIGFACTORY_INVENTORY="$output/gems.json" SECRET_KEY_BASE="$secret")
+# A conformance that boots the shop as every other of its kind does (the
+# word boots-memory or boots-plain of contracts/list.rb) runs in a child of
+# a process that booted the shop once for that kind
+# (dependencies/conformance_server.rb): the boot was most of its time. The
+# server is started as such a conformance is, in the same folder, bundle,
+# and environment, with the same evidence, and each child takes the
+# conformance's name, its own output, and its own evidence, from a parent
+# that only booted. A step names its kind in `serving`; with none, or when
+# the server did not boot, the conformance runs alone as before, so a boot
+# that fails says why in the conformance's own output.
+servers=$(mktemp -d)
+serving=
+start_server() {
+  local bundle=$1 kind=$2 dir=$servers/$1-$2
+  [[ ! -d $dir ]] || return 0
+  mkdir "$dir"
+  mkfifo "$dir/requests"
+  # Started twice in the background, so it is no job of this shell: `wait`
+  # and the count of running steps do not see it.
+  (
+    (
+      if [[ $bundle == target ]]; then target_bundle; else conformance_bundle; fi
+      exec env "${evidence[@]}" bundle exec ruby -r "$root/verification/dependencies/run_evidence.rb" \
+        "$root/verification/dependencies/conformance_server.rb" "$dir" "$kind"
+    ) > "$dir/boot.out" 2> "$dir/boot.err" < /dev/null &
+    echo $! > "$dir/pid"
+  )
+}
+# Ends each server once its children have ended, and prints what a server
+# said of its own.
+stop_servers() {
+  local dir pid requests
+  for dir in "$servers"/*/; do
+    [[ -f $dir/pid ]] || continue
+    pid=$(cat "$dir/pid")
+    if kill -0 "$pid" 2> /dev/null; then
+      exec {requests}<> "$dir/requests"
+      echo stop >&"$requests"
+      exec {requests}>&-
+      while kill -0 "$pid" 2> /dev/null; do sleep 0.1; done
+    fi
+    [[ ! -s $dir/server.err ]] || cat "$dir/server.err" >&2
+  done
+  rm -rf "$servers"
+}
+alone() {
+  env "${evidence[@]}" bundle exec ruby -r "$root/verification/dependencies/run_evidence.rb" "$@"
+}
+# Runs the conformance in a child of the server of its kind, or alone.
+run_conformance() {
+  local dir=$servers/$serving pid request reply status=
+  if [[ -z $serving || ! -f $dir/pid ]]; then
+    alone "$@"
+    return
+  fi
+  pid=$(cat "$dir/pid")
+  until [[ -f $dir/ready ]]; do
+    if ! kill -0 "$pid" 2> /dev/null; then
+      alone "$@"
+      return
+    fi
+    sleep 0.05
+  done
+  request=$(mktemp -d)
+  mkfifo "$request/reply"
+  printf '%s\0' "${SIGFACTORY_OBSERVED:-}" "$(pwd -P)" "${BUNDLE_GEMFILE:-$(pwd -P)/Gemfile}" "$@" > "$request/request"
+  # Opened for reading and writing, so neither open waits for the other
+  # side, and a server that died is seen below.
+  exec {reply}<> "$request/reply"
+  local requests
+  exec {requests}<> "$dir/requests"
+  echo "$request" >&"$requests"
+  exec {requests}>&-
+  until read -r -t 1 -u "$reply" status; do
+    if ! kill -0 "$pid" 2> /dev/null; then
+      status=1
+      echo "the conformance server of $serving ended before $1 did" >&2
+      break
+    fi
+  done
+  exec {reply}<&-
+  [[ ! -f $request/stdout ]] || cat "$request/stdout"
+  [[ ! -f $request/stderr ]] || cat "$request/stderr" >&2
+  rm -rf "$request"
+  return "$status"
+}
 conformance() {
-  local evidence=(SIGFACTORY_RUN_EVIDENCE="$output/evidence" SIGFACTORY_REACHED="$output/reached" SIGFACTORY_INVENTORY="$output/gems.json" SECRET_KEY_BASE="$secret")
   if [[ -z ${SIGFACTORY_CONFORMANCE_CACHE:-} ]]; then
-    env "${evidence[@]}" bundle exec ruby -r "$root/verification/dependencies/run_evidence.rb" "$@"
+    run_conformance "$@"
     return
   fi
   # With a folder for kept results, a conformance whose key is the same as a kept
@@ -101,7 +187,7 @@ conformance() {
   fi
   local keep=$status
   status=0
-  env "${evidence[@]}" bundle exec ruby -r "$root/verification/dependencies/run_evidence.rb" "$@" > "$out" 2> "$err" || status=$?
+  run_conformance "$@" > "$out" 2> "$err" || status=$?
   cat "$out"
   cat "$err" >&2
   if [[ $status == 0 && $keep == 3 ]]; then
@@ -159,7 +245,7 @@ compiled_model() {
 # a run of one step at a time writes. Only stages.tsv differs: the seconds
 # of steps that ran at the same time overlap.
 job_folder=$(mktemp -d)
-trap 'rm -f "$lean_build"/*.olean "$lean_build"/*.ilean "$lean_build"/*.sha256 && rmdir "$lean_build"; rm -f "$job_folder"/* && rmdir "$job_folder"' EXIT
+trap 'rm -f "$lean_build"/*.olean "$lean_build"/*.ilean "$lean_build"/*.sha256 && rmdir "$lean_build"; rm -f "$job_folder"/* && rmdir "$job_folder"; for pid in "$servers"/*/pid; do [[ ! -f $pid ]] || kill "$(cat "$pid")" 2> /dev/null || true; done; rm -rf "$servers"' EXIT
 job_limit=${SIGFACTORY_JOBS:-$(nproc)}
 job_names=()
 declare -A took=()
@@ -274,8 +360,13 @@ observed() {
     (
       if [[ ,$reads, == *,target,* ]]; then
         target_bundle
+        bundle=target
       else
         conformance_bundle
+        bundle=conformance
+      fi
+      if [[ ,$reads, =~ ,boots-([a-z]+), ]]; then
+        serving=$bundle-${BASH_REMATCH[1]}
       fi
       conformance "$folder/${contract}_conformance.rb" "${given[@]}"
     ) > "$output/contracts/$contract/observations.json"
@@ -305,6 +396,15 @@ app_facts_read() {
   ) > "$output/app_facts.json"
 }
 job "application facts" app_facts_read
+while IFS=$'\t' read -r -u 3 contract folder model reads; do
+  if [[ ,$reads, =~ ,boots-([a-z]+), ]]; then
+    if [[ ,$reads, == *,target,* ]]; then
+      start_server target "${BASH_REMATCH[1]}"
+    else
+      start_server conformance "${BASH_REMATCH[1]}"
+    fi
+  fi
+done 3< "$output/contracts.txt"
 contracts=()
 while IFS=$'\t' read -r -u 3 contract folder model reads; do
   contracts+=("conformance $contract")
@@ -353,6 +453,7 @@ library_surface_observed() {
 }
 job "conformance library surface" library_surface_observed
 joined
+stop_servers
 staged "${contracts[@]}" "conformance model queries" "conformance writers" "conformance gem constants" "conformance library surface"
 if [[ ${#candidate_paths[@]} -gt 0 ]]; then
   stage "conformance candidates"

@@ -21,8 +21,8 @@
 # back in the last DAYS days, so a folder kept from run to run does not grow
 # without end.
 #
-# The key has three parts. The fixed part: the SHA-256 of the conformance
-# and of this file's own code (KEY_CODE); of every file of an application whose
+# The key has three parts. The fixed part: the SHA-256 of the conformance,
+# of conformance_server.rb, and of this file's own code (KEY_CODE); of every file of an application whose
 # config/environment.rb the conformance requires through require_relative,
 # found by a walk of its require_relative tree with Prism; RUBY_DESCRIPTION; the Lean
 # toolchain this repository names, since a conformance takes the cases a Lean
@@ -58,6 +58,11 @@ module ConformanceCache
   NOT_KEPT = 4
   ROOT = File.expand_path("../..", __dir__)
   HARNESS = File.expand_path("run_evidence.rb", __dir__)
+  # A conformance may run in a child of this server, which does its part of
+  # the conformance's start (pipeline/run.sh). The server is the program
+  # of its process, which $LOADED_FEATURES does not hold, so it is in the
+  # fixed part, as the conformance is.
+  SERVER = File.expand_path("conformance_server.rb", __dir__)
   EVIDENCE = "SIGFACTORY_RUN_EVIDENCE"
   TOOLCHAIN = File.join(ROOT, "verification", "lean", "lean-toolchain")
   LEAN = File.file?(TOOLCHAIN) ? File.read(TOOLCHAIN).strip : nil
@@ -179,7 +184,7 @@ module ConformanceCache
   end
 
   # The fixed part of the key, or Unkept with the reason.
-  def key(conformance, arguments, env: ENV, root: ROOT, harness: HARNESS, ruby: RUBY_DESCRIPTION, lean: LEAN)
+  def key(conformance, arguments, env: ENV, root: ROOT, harness: HARNESS, server: SERVER, ruby: RUBY_DESCRIPTION, lean: LEAN)
     name = File.basename(conformance, ".rb")
     raise Unkept, "#{name}: #{UNKEPT.fetch(name)}" if UNKEPT.key?(name)
     if (variable, reason = UNKEPT_WITH[name]) && !env[variable].to_s.empty?
@@ -189,7 +194,7 @@ module ConformanceCache
     # is in $LOADED_FEATURES. The conformance file is the one Ruby runs as
     # the program, which $LOADED_FEATURES does not hold.
     _, apps, names = walk([conformance, harness], root:)
-    files = [File.expand_path(conformance)]
+    files = [File.expand_path(conformance), server].compact
     # With no BUNDLE_GEMFILE, Bundler takes the Gemfile of the directory.
     gemfile = env["BUNDLE_GEMFILE"].to_s.empty? ? File.expand_path("Gemfile") : env["BUNDLE_GEMFILE"]
     bundle = [gemfile, "#{gemfile}.lock", gemfile.sub(/Gemfile\z/, "Gemfile.lock")].uniq.select { File.file?(_1) }
@@ -237,8 +242,8 @@ module ConformanceCache
     end
   end
 
-  def fetch(cache, key_file, conformance, arguments, env: ENV, out: $stdout, root: ROOT, harness: HARNESS, ruby: RUBY_DESCRIPTION, lean: LEAN)
-    name, fixed, parts = key(conformance, arguments, env:, root:, harness:, ruby:, lean:)
+  def fetch(cache, key_file, conformance, arguments, env: ENV, out: $stdout, root: ROOT, harness: HARNESS, server: SERVER, ruby: RUBY_DESCRIPTION, lean: LEAN)
+    name, fixed, parts = key(conformance, arguments, env:, root:, harness:, server:, ruby:, lean:)
     gems = inventory(env, ruby:)
     entry = find(cache, name, fixed, gems, root)
     unless entry

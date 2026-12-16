@@ -305,7 +305,7 @@ name is run every time, with the reason on stderr (`conformance cache: not
 kept: ...`).
 
 The key has a fixed part, the gems, and the files of the repository. The
-fixed part is the SHA-256 of the conformance and of the cache's own code
+fixed part is the SHA-256 of the conformance, of `conformance_server.rb`, and of the cache's own code
 (`KEY_CODE`); of every file of an app whose `config/environment.rb` the
 conformance requires through `require_relative`, found by a walk with Prism
 (outside `tmp/` and `log/`);
@@ -530,6 +530,11 @@ A module prepended to `ActionController::Parameters` in that boot, with an `expe
 
 `pipeline/run.sh` runs this for every conformance of a target.
 It writes `reached` once, runs each of its 22 conformances through one shell function that loads `run_evidence.rb` with both variables set, and then runs `evidence_check.rb "$output/evidence"`.
+A conformance that boots the shop and does nothing before that boot but load the form and define its own modules (`Folder#boots` in `contracts/contracts.rb`, the words `boots-memory` and `boots-plain` of `contracts/list.rb`) runs in a child of `conformance_server.rb`.
+The server is started as such a conformance is, with the same folder, bundle, environment, and `run_evidence.rb`, once per kind: the bundle of the step and `database: :memory` or none.
+It boots the shop with the trace on, stops tracing, and forks a child for each conformance from that booted parent alone: the child takes the conformance's name, writes its own output after what the boot printed, and leaves its own evidence, which starts from the methods the boot ran and the files of the repository the boot met.
+So a child's evidence is the evidence of the same conformance booted alone: on the shop all 74 conformances left the same `.json` and `.closure` both ways, and `conformance_server_test.rb` holds it on an invented app.
+The server leaves no evidence of its own, and a step whose server did not boot runs its conformance alone.
 That check sums the states over the conformances and fails when a conformance judged the whole list, displaced a reached method, or ran a reached method with a body that is not on the list, with one `premise stopped` line each.
 The generators load none of the app's gems and run without it.
 `metrics/measure.rb --evidence DIR` puts the sums in the history line, with the count of methods that stand on a conformance alone.

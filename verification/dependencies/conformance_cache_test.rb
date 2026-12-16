@@ -73,7 +73,7 @@ class ConformanceCacheTest < Minitest::Test
     FileUtils.mkdir_p(@evidence)
     key = File.join(@dir, "key.json")
     out = StringIO.new
-    status = ConformanceCache.fetch(@cache, key, @conformance, [@plan], env: env(extra), out:, root: @root, harness: @harness, ruby:, lean:)
+    status = ConformanceCache.fetch(@cache, key, @conformance, [@plan], env: env(extra), out:, root: @root, harness: @harness, server: nil, ruby:, lean:)
     return [:reused, out.string] if status.zero?
     assert_equal ConformanceCache::MISS, status
     stdout, stderr, ran = Open3.capture3(env(extra), RbConfig.ruby, @conformance, @plan)
@@ -244,17 +244,17 @@ class ConformanceCacheTest < Minitest::Test
 
   def test_a_conformance_the_key_cannot_name_is_run_every_time
     File.write(@helper, "require_relative File.join('fold', 'more')\n")
-    error = assert_raises(ConformanceCache::Unkept) { ConformanceCache.key(@conformance, [@plan], env: env, root: @root, harness: @harness) }
+    error = assert_raises(ConformanceCache::Unkept) { ConformanceCache.key(@conformance, [@plan], env: env, root: @root, harness: @harness, server: nil) }
     assert_match(/requires a computed path/, error.message)
     File.write(@helper, "name = 'SIGFACTORY_' + 'CREASE'\nENV[name]\n")
-    error = assert_raises(ConformanceCache::Unkept) { ConformanceCache.key(@conformance, [@plan], env: env, root: @root, harness: @harness) }
+    error = assert_raises(ConformanceCache::Unkept) { ConformanceCache.key(@conformance, [@plan], env: env, root: @root, harness: @harness, server: nil) }
     assert_match(/computed name/, error.message)
     File.write(@helper, "require_relative '../../outside'\n")
-    error = assert_raises(ConformanceCache::Unkept) { ConformanceCache.key(@conformance, [@plan], env: env, root: @root, harness: @harness) }
+    error = assert_raises(ConformanceCache::Unkept) { ConformanceCache.key(@conformance, [@plan], env: env, root: @root, harness: @harness, server: nil) }
     assert_match(/outside/, error.message)
     writer = File.join(@root, "verification", "writer_conformance.rb")
     File.write(writer, "")
-    assert_raises(ConformanceCache::Unkept) { ConformanceCache.key(writer, [], env: env, root: @root, harness: @harness) }
+    assert_raises(ConformanceCache::Unkept) { ConformanceCache.key(writer, [], env: env, root: @root, harness: @harness, server: nil) }
   end
 
   def test_a_required_app_is_keyed_by_every_file_it_holds
@@ -272,4 +272,11 @@ class ConformanceCacheTest < Minitest::Test
     File.write(File.join(app, "config", "routes.rb"), "# changed\n")
     assert_equal :ran, run_conformance.first, "a file the boot reads with load, not require"
   end
+# The server that runs a conformance in a child of a boot is in every key:
+# it is the program of its process, which no record of the run holds.
+def test_the_conformance_server_is_in_every_key
+  conformance = File.join(ConformanceCache::ROOT, "verification", "contracts", "gems", "activerecord", "flow", "flow_conformance.rb")
+  _, _, parts = ConformanceCache.key(conformance, [], env: {})
+  assert_equal ["verification/contracts/gems/activerecord/flow/flow_conformance.rb", "verification/dependencies/conformance_server.rb"], parts.fetch("files").keys
+end
 end

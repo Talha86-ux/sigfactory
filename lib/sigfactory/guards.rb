@@ -6,14 +6,12 @@ require "set"
 require_relative "facts"
 require_relative "assigned"
 require_relative "guarded"
+require_relative "changed_reads"
 
 module Sigfactory
-  # Finds the defs of the app's controllers that every way in reaches only
-  # after a before callback that stops the request unless a reader holds a
-  # value, as Devise's `authenticate_user!` does for `current_user`. The
-  # checker reads the reader there with the type the library gives it
-  # once the callback has let the request go on, which a note on the def
-  # says: self is the controller and an interface whose reader has no nil.
+  # A note changes self for a whole controller method. Give it only
+  # where the callback or the tests in the method guard every read
+  # that uses a value. Keep nil when the code needs to see it.
   #
   # One rule decides a callback, whoever wrote it. A callback that the
   # app's code does not define is the library's, and it guards when the
@@ -25,14 +23,8 @@ module Sigfactory
   # before callback has performed a response, and an exception leaves it
   # anyway. Any other body does not guard, and the reason says why.
   #
-  # A def is guarded when it is an action, each controller that runs it
-  # descends from ActionController::Base or ActionController::API through
-  # the app's classes (a Devise controller skips Devise's check), and each
-  # runs the callback for it with no if: or unless:; or when it is private
-  # or protected, no symbol names it, and only guarded defs call it. A def
-  # that calls a method that can sign the user out or in again, or writes
-  # the variable the reader keeps its value in, here or in an app def it
-  # reaches, gets no note: the reader can be nil after it.
+  # A private method inherits a guard only at known call sites.
+  # The guard ends when the controller can change its stored value.
   #
   # It is pure: the app's Ruby texts, the facts' controllers, and the
   # guards in; the notes and the reasons out. It knows Prism and the
@@ -84,12 +76,12 @@ module Sigfactory
     # @rbs controllers: Array[Facts::Controller]
     # @rbs guards: Array[Guard]
     # @rbs taken: Hash[String, Set[Integer]]
-    #: (Hash[String, String], Array[Facts::Controller], Array[Guard], ?taken: Hash[String, Set[Integer]]) -> [Array[Note], Array[Refusal]]
-    def self.notes(files, controllers, guards, taken: {})
+    #: (Hash[String, String], Array[Facts::Controller], Array[Guard], ?taken: Hash[String, Set[Integer]], ?reads: Array[Refusal]) -> [Array[Note], Array[Refusal]]
+    def self.notes(files, controllers, guards, taken: {}, reads: [])
       return [[], []] if guards.empty?
 
       code = Assigned::Code.new(files)
-      Walk.new(code, files, controllers, guards).notes(taken.transform_values(&:dup))
+      Walk.new(code, files, controllers, guards).notes(taken.transform_values(&:dup), reads)
     end
 
     # Why the body of a callback the app defines does not guard the
@@ -153,6 +145,79 @@ module Sigfactory
       found
     end
 
+    # The same writes and calls that invalidate an instance variable
+    # can also change the result of a reader that remembers its value.
+    class ReaderWalk < Guarded::Walk
+      # @rbs @guard: Guard
+
+      attr_reader :sites #: Hash[[String, Symbol], Array[bool]]
+
+      #: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Guard) -> void
+      def initialize(code, modules, guard)
+        super(code, modules, [], "", guard.kept.to_s.to_sym)
+        @guard = guard
+        @sites = Hash.new { |h, key| h[key] = [] }
+      end
+
+      #: (String, Symbol) -> bool
+      def writes?(klass, name)
+        @guard.clears.include?(name.to_s) || ChangedReads::Effects::DYNAMIC.include?(name) || super
+      end
+
+      #: ([String, Symbol], bool) -> void
+      def called(key, guarded) = @sites[key] << guarded
+    end
+
+    # Reuse the branch joins, exits and call order of the variable walk.
+    # A test alone needs no value. A read that distinguishes nil must
+    # keep the nullable signature even when another read needs a value.
+    class ReaderPath < Guarded::Path
+      # @rbs @guard: Guard
+      # @rbs @authenticate: bool
+
+      #: (ReaderWalk, String, String, Guard, ?authenticate: bool) -> void
+      def initialize(walk, klass, path, guard, authenticate: false)
+        super(walk, klass, guard.kept.to_s.to_sym, path, halts: authenticate)
+        @guard = guard
+        @authenticate = authenticate
+      end
+
+      private
+
+      #: (Prism::Node?) -> bool
+      def ours?(node)
+        node.is_a?(Prism::CallNode) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) &&
+          node.name.to_s == @guard.reader && node.arguments.nil? && node.block.nil?
+      end
+
+      #: (Prism::Node?) -> Symbol?
+      def test(node)
+        part = inner(node)
+        return :held if Guards.bare?(part, @guard.test)
+        return nil if part.is_a?(Prism::InstanceVariableWriteNode)
+        return nil if part.is_a?(Prism::CallNode) && (part.safe_navigation? || part.name == :presence || part.block)
+
+        super
+      end
+
+      #: (Prism::CallNode, Guarded::Path::state) -> Guarded::Path::state
+      def call(node, state)
+        return true if @authenticate && Guards.bare?(node, @guard.callback)
+        if ours?(node)
+          @needed += 1
+          @bare << node.location unless state == true
+          return state
+        end
+        if ours?(node.receiver)
+          if node.name == :try && !node.block && node.arguments&.arguments&.first.is_a?(Prism::SymbolNode)
+            return step(node.arguments, state)
+          end
+          @bare << node.location if node.safe_navigation? || %i[presence nil? try].include?(node.name)
+        end
+        super
+      end
+    end
+
     # The guarded defs of the app's controllers, read for each guard.
     class Walk
       # @rbs @code: Assigned::Code
@@ -174,12 +239,12 @@ module Sigfactory
         @loose_calls = {}
       end
 
-      #: (Hash[String, Set[Integer]]) -> [Array[Note], Array[Refusal]]
-      def notes(used)
+      #: (Hash[String, Set[Integer]], Array[Refusal]) -> [Array[Note], Array[Refusal]]
+      def notes(used, reads)
         defs = @code.classes.flat_map { |klass, body| body.defs.map { |name, found| [klass, name, found] } } #: Array[[String, Symbol, Assigned::Def]]
         types = Hash.new { |hash, key| hash[key] = [] } #: Hash[[String, Symbol], Array[String]]
         @guards.each do |guard|
-          settle(defs, guard).each { |key, held| types[key] << guard.type if held }
+          settle(defs, guard, reads).each { |key, held| types[key] << guard.type if held }
         end
         found = defs.filter_map do |klass, name, at|
           held = types[[klass, name]]
@@ -195,29 +260,41 @@ module Sigfactory
 
       # Whether each def is guarded, read again until nothing changes: a
       # private def is guarded only when each def that calls it is.
-      #: (Array[[String, Symbol, Assigned::Def]], Guard) -> Hash[[String, Symbol], bool]
-      def settle(defs, guard)
-        callers = Hash.new { |hash, key| hash[key] = [] } #: Hash[[String, Symbol], Array[[String, Symbol]]]
-        defs.each do |klass, name, found|
-          Guards.self_calls(found.node).each do |called|
-            target = @code.find(klass, called) or next
-            callers[[target.first, called]] << [klass, name]
-          end
-        end
+      #: (Array[[String, Symbol, Assigned::Def]], Guard, Array[Refusal]) -> Hash[[String, Symbol], bool]
+      def settle(defs, guard, reads)
+        walk = ReaderWalk.new(@code, Guarded.module_defs(@files), guard)
         entries = defs.to_h { |klass, name, found| [[klass, name], found.visibility == :public && action?(klass, name, found, guard)] } #: Hash[[String, Symbol], bool]
+        paths = {} #: Hash[[String, Symbol], ReaderPath]
         loop do
+          walk.sites.clear
+          defs.each do |klass, name, found|
+            path = ReaderPath.new(walk, klass, found.path, guard)
+            path.run(found.node.body, entries.fetch([klass, name]))
+            paths[[klass, name]] = path
+          end
           changed = false
           defs.each do |klass, name, found|
             next if found.visibility == :public || named?(klass, name)
 
-            sites = callers.fetch([klass, name], [])
-            now = !sites.empty? && sites.all? { entries.fetch(_1, false) }
+            sites = walk.sites.fetch([klass, name], [])
+            now = !sites.empty? && sites.all?
             changed ||= now != entries[[klass, name]]
             entries[[klass, name]] = now
           end
           break unless changed
         end
-        entries.to_h { |key, held| [key, held && !clears?(key.first, key.last, guard, Set.new)] }
+        defs.each do |klass, name, found|
+          key = [klass, name] #: [String, Symbol]
+          path = paths.fetch(key)
+          allowed = rooted?(klass) && !@code.find(klass, guard.reader.to_sym) && !@code.find(klass, guard.test.to_sym)
+          if allowed && (first = path.bare.first)
+            reads << Refusal.new(path: found.path, line: first.start_line, callback: "#{klass}##{name}",
+                                 reason: "this read of #{guard.reader} needs its type with nil")
+          end
+          entries[key] = allowed && path.bare.empty? && (path.needed.positive? || entries.fetch(key)) &&
+                         !clears?(klass, name, guard, Set.new)
+        end
+        entries
       end
 
       # An action that each controller running it reaches only through
@@ -236,7 +313,17 @@ module Sigfactory
         return false unless rooted?(controller.name)
 
         reaches = ->(callback) { (callback.only.nil? || callback.only.include?(action)) && !callback.except.include?(action) }
-        at = controller.callbacks.index { _1.method == guard.callback && !_1.conditional && reaches.(_1) }
+        at = controller.callbacks.index do |callback|
+          method = callback.method
+          next false unless method && !callback.conditional && reaches.(callback)
+          next true if method == guard.callback
+
+          wrapper = @code.find(controller.name, method.to_sym)
+          next false unless wrapper && Guards.self_calls(wrapper.last.node).include?(guard.callback.to_sym)
+
+          walk = ReaderWalk.new(@code, Guarded.module_defs(@files), guard)
+          ReaderPath.new(walk, controller.name, wrapper.last.path, guard, authenticate: true).run(wrapper.last.node.body, false) == true
+        end
         return false unless at && stops?(controller.name, guard)
 
         # A callback that runs after the guard can sign out before the
@@ -270,8 +357,23 @@ module Sigfactory
         ROOTS.include?(@code.chain(klass).last)
       end
 
+      # A send can enter a private method without a call site the
+      # branch walk can follow. A computed name can reach any of them.
+      #: (Prism::Node, Symbol) -> bool
+      def sent?(node, name)
+        if node.is_a?(Prism::CallNode) && %i[send __send__ public_send].include?(node.name)
+          first = node.arguments&.arguments&.first
+          return true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+          return true if first.unescaped == name.to_s
+        end
+        node.compact_child_nodes.any? { sent?(_1, name) }
+      end
+
+      # A private name may also be reached from inside a def.
       #: (String, Symbol) -> bool
       def named?(klass, name)
+        return true if @code.family(klass).any? { |at| @code.classes.fetch(at).defs.values.any? { sent?(_1.node, name) } }
+
         @code.family(klass).any? { @code.classes.fetch(_1).named.include?(name) } || @module_calls.include?(name) ||
           @code.chain(klass).any? { @code.classes[_1]&.named&.include?(name) }
       end

@@ -1,12 +1,9 @@
 # Generated from lib/sigfactory/guards.rb with RBS::Inline
 
 module Sigfactory
-  # Finds the defs of the app's controllers that every way in reaches only
-  # after a before callback that stops the request unless a reader holds a
-  # value, as Devise's `authenticate_user!` does for `current_user`. The
-  # checker reads the reader there with the type the library gives it
-  # once the callback has let the request go on, which a note on the def
-  # says: self is the controller and an interface whose reader has no nil.
+  # A note changes self for a whole controller method. Give it only
+  # where the callback or the tests in the method guard every read
+  # that uses a value. Keep nil when the code needs to see it.
   #
   # One rule decides a callback, whoever wrote it. A callback that the
   # app's code does not define is the library's, and it guards when the
@@ -18,14 +15,8 @@ module Sigfactory
   # before callback has performed a response, and an exception leaves it
   # anyway. Any other body does not guard, and the reason says why.
   #
-  # A def is guarded when it is an action, each controller that runs it
-  # descends from ActionController::Base or ActionController::API through
-  # the app's classes (a Devise controller skips Devise's check), and each
-  # runs the callback for it with no if: or unless:; or when it is private
-  # or protected, no symbol names it, and only guarded defs call it. A def
-  # that calls a method that can sign the user out or in again, or writes
-  # the variable the reader keeps its value in, here or in an app def it
-  # reaches, gets no note: the reader can be nil after it.
+  # A private method inherits a guard only at known call sites.
+  # The guard ends when the controller can change its stored value.
   #
   # It is pure: the app's Ruby texts, the facts' controllers, and the
   # guards in; the notes and the reasons out. It knows Prism and the
@@ -111,8 +102,8 @@ module Sigfactory
     # @rbs controllers: Array[Facts::Controller]
     # @rbs guards: Array[Guard]
     # @rbs taken: Hash[String, Set[Integer]]
-    # : (Hash[String, String], Array[Facts::Controller], Array[Guard], ?taken: Hash[String, Set[Integer]]) -> [Array[Note], Array[Refusal]]
-    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[Guard], ?taken: Hash[String, Set[Integer]]) -> [ Array[Note], Array[Refusal] ]
+    # : (Hash[String, String], Array[Facts::Controller], Array[Guard], ?taken: Hash[String, Set[Integer]], ?reads: Array[Refusal]) -> [Array[Note], Array[Refusal]]
+    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[Guard], ?taken: Hash[String, Set[Integer]], ?reads: Array[Refusal]) -> [ Array[Note], Array[Refusal] ]
 
     # Why the body of a callback the app defines does not guard the
     # reader, or nil when it does.
@@ -138,6 +129,46 @@ module Sigfactory
     # : (Prism::Node) -> Array[Symbol]
     def self.self_calls: (Prism::Node) -> Array[Symbol]
 
+    # The same writes and calls that invalidate an instance variable
+    # can also change the result of a reader that remembers its value.
+    class ReaderWalk < Guarded::Walk
+      @guard: Guard
+
+      attr_reader sites: Hash[[ String, Symbol ], Array[bool]]
+
+      # : (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Guard) -> void
+      def initialize: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Guard) -> void
+
+      # : (String, Symbol) -> bool
+      def writes?: (String, Symbol) -> bool
+
+      # : ([String, Symbol], bool) -> void
+      def called: ([ String, Symbol ], bool) -> void
+    end
+
+    # Reuse the branch joins, exits and call order of the variable walk.
+    # A test alone needs no value. A read that distinguishes nil must
+    # keep the nullable signature even when another read needs a value.
+    class ReaderPath < Guarded::Path
+      @guard: Guard
+
+      @authenticate: bool
+
+      # : (ReaderWalk, String, String, Guard, ?authenticate: bool) -> void
+      def initialize: (ReaderWalk, String, String, Guard, ?authenticate: bool) -> void
+
+      private
+
+      # : (Prism::Node?) -> bool
+      def ours?: (Prism::Node?) -> bool
+
+      # : (Prism::Node?) -> Symbol?
+      def test: (Prism::Node?) -> Symbol?
+
+      # : (Prism::CallNode, Guarded::Path::state) -> Guarded::Path::state
+      def call: (Prism::CallNode, Guarded::Path::state) -> Guarded::Path::state
+    end
+
     # The guarded defs of the app's controllers, read for each guard.
     class Walk
       @loose_calls: Hash[String, Set[Symbol]]
@@ -157,15 +188,15 @@ module Sigfactory
       # : (Assigned::Code, Hash[String, String], Array[Facts::Controller], Array[Guard]) -> void
       def initialize: (Assigned::Code, Hash[String, String], Array[Facts::Controller], Array[Guard]) -> void
 
-      # : (Hash[String, Set[Integer]]) -> [Array[Note], Array[Refusal]]
-      def notes: (Hash[String, Set[Integer]]) -> [ Array[Note], Array[Refusal] ]
+      # : (Hash[String, Set[Integer]], Array[Refusal]) -> [Array[Note], Array[Refusal]]
+      def notes: (Hash[String, Set[Integer]], Array[Refusal]) -> [ Array[Note], Array[Refusal] ]
 
       private
 
       # Whether each def is guarded, read again until nothing changes: a
       # private def is guarded only when each def that calls it is.
-      # : (Array[[String, Symbol, Assigned::Def]], Guard) -> Hash[[String, Symbol], bool]
-      def settle: (Array[[ String, Symbol, Assigned::Def ]], Guard) -> Hash[[ String, Symbol ], bool]
+      # : (Array[[String, Symbol, Assigned::Def]], Guard, Array[Refusal]) -> Hash[[String, Symbol], bool]
+      def settle: (Array[[ String, Symbol, Assigned::Def ]], Guard, Array[Refusal]) -> Hash[[ String, Symbol ], bool]
 
       # An action that each controller running it reaches only through
       # the guard.
@@ -188,6 +219,12 @@ module Sigfactory
       # : (String) -> bool
       def rooted?: (String) -> bool
 
+      # A send can enter a private method without a call site the
+      # branch walk can follow. A computed name can reach any of them.
+      # : (Prism::Node, Symbol) -> bool
+      def sent?: (Prism::Node, Symbol) -> bool
+
+      # A private name may also be reached from inside a def.
       # : (String, Symbol) -> bool
       def named?: (String, Symbol) -> bool
 

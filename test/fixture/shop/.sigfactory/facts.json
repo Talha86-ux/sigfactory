@@ -86329,6 +86329,15 @@
     {
       "gem": "devise",
       "version": null,
+      "path": "lib/devise.rb",
+      "key": "Devise.add_mapping@0",
+      "digest": null,
+      "state": "missing",
+      "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "devise",
+      "version": null,
       "path": "lib/devise/controllers/helpers.rb",
       "key": "Devise::Controllers::Helpers#devise_controller?@0",
       "digest": null,

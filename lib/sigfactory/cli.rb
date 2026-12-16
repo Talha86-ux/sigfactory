@@ -808,14 +808,14 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
     # @rbs unsaved: Array[Unsaved::Note]
-    #: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note]) -> [Array[Guards::Note], Array[Guards::Refusal]]
-    def guarded_code(project, facts, declared, sources, unsaved)
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [Array[Guards::Note], Array[Guards::Refusal]]
+    def guarded_code(project, facts, declared, sources, unsaved, reads: [])
       guards = Signatures.guards(facts, declared, sources, @workspace.contracts, written: written(project, facts))
       @guards = guards
       return [[], []] if guards.empty?
 
       taken = unsaved.group_by(&:path).transform_values { |rows| rows.to_set(&:line) } #: Hash[String, Set[Integer]]
-      notes, refusals = Guards.notes(ruby_texts(project), facts.controllers, guards, taken:)
+      notes, refusals = Guards.notes(ruby_texts(project), facts.controllers, guards, taken:, reads:)
       project.guarded_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, _1.type] } })
       [notes, refusals]
     end
@@ -1080,12 +1080,17 @@ module Sigfactory
               else
                 []
               end #: Array[[String, Facts::Untyped]]
-      _, refusals = guarded_code(project, facts, declared, sources, [])
+      reads = [] #: Array[Guards::Refusal]
+      _, refusals = guarded_code(project, facts, declared, sources, [], reads:)
       guarding = refusals.map do |refusal|
         [refusal.callback.split("#").first.delete_prefix("::"),
          Facts::Untyped.new(subject: "callback #{refusal.callback.split("#").last} (#{refusal.path}:#{refusal.line})",
                             reason: "#{refusal.reason}, so the defs it runs before keep nil", fix: nil, library: nil)]
       end #: Array[[String, Facts::Untyped]]
+      reads.each do |read|
+        owner, _, name = read.callback.partition("#")
+        guarding << [owner.delete_prefix("::"), Facts::Untyped.new(subject: "method #{name} (#{read.path}:#{read.line})", reason: read.reason, fix: nil, library: nil)]
+      end
       entries = owned + unread + tests + groups + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files))
       sorted = entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.map(&:first)
       if json

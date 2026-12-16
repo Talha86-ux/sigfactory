@@ -9115,6 +9115,81 @@
       "routed_tests": []
     },
     {
+      "name": "devise/devise: Devise::Controllers::Helpers#current_%{scope}",
+      "premises": [
+        {
+          "gem": "devise",
+          "path": "lib/devise/controllers/helpers.rb",
+          "key": "Devise::Controllers::Helpers.define_helpers@0",
+          "bodies": [
+            "fd776016b595df6232a4e615cffd24a5640b2a872ceb4d5297b0c68d6d86e519"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "devise",
+          "path": "lib/devise.rb",
+          "key": "Devise.add_mapping@0",
+          "bodies": [
+            "2f5d0f5c4ca48036e1ab18e4cd94910ca551d1cb7b6d4e9421eb1a3c1b95d27d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "warden",
+          "path": "lib/warden/proxy.rb",
+          "key": "Warden::Proxy#authenticate@0",
+          "bodies": [
+            "87e5c4161da37fcd2403d1b709e4407a4e8b19a47af52932a9b6b630da810f05"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Devise::Controllers::Helpers",
+          "name": "current_%{scope}",
+          "gem": "devise",
+          "path": "lib/devise/controllers/helpers.rb",
+          "shape": "()",
+          "type": "() -> ::%{model}?",
+          "defined_by": null,
+          "statement": "def current_#{mapping}",
+          "reads": null,
+          "reaches": "@current_%{scope}",
+          "writers": [],
+          "generator": "Devise::Controllers::Helpers.define_helpers@0",
+          "expands": "devise_mappings",
+          "answered_by": null,
+          "by": [
+            "Devise::Controllers::Helpers.define_helpers",
+            "Devise.add_mapping",
+            "Warden::Proxy#authenticate"
+          ],
+          "registry": null
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "The mappings made from devise_for keep their scope names and classes. The first scope supplies the default unless one was already set.",
+        "The registered helpers define each mapping and the controller and view hooks include them at boot.",
+        "The user for a scope belongs to its mapped class or is absent. The test helpers clear that scope before replacing the session.",
+        "The test proxy applies the queued login or logout to the next request."
+      ],
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "devise/devise: guard Devise::Controllers::Helpers#authenticate_%{scope}!",
       "premises": [
         {

@@ -472,6 +472,7 @@ module Sigfactory
       # @rbs @walk: Walk
       # @rbs @klass: String
       # @rbs @name: Symbol
+      # @rbs @returns: state
       # @rbs @halts: bool
       # @rbs @path: String
 
@@ -482,12 +483,16 @@ module Sigfactory
         @path = path
         @name = name
         @halts = halts
+        @returns = :gone
         @bare = []
         @needed = 0
       end
 
       #: (Prism::Node?, bool) -> state
-      def run(node, guarded) = node ? step(node, guarded) : guarded
+      def run(node, guarded)
+        after = step(node, guarded)
+        @halts ? meet(after, @returns) : after
+      end
 
       private
 
@@ -637,7 +642,10 @@ module Sigfactory
           truthy, falsey = paths(node, state)
           meet(truthy, falsey)
         when Prism::ReturnNode, Prism::BreakNode, Prism::NextNode
-          step(node.arguments, state)
+          # Returning from a callback gives control back to the action.
+          # Only a halt such as a redirect ends the request.
+          after = step(node.arguments, state)
+          @returns = meet(@returns, after) if @halts && node.is_a?(Prism::ReturnNode)
           :gone
         when Prism::BlockNode, Prism::LambdaNode then maybe(node.body, state)
         when Prism::DefNode then state

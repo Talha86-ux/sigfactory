@@ -27,8 +27,8 @@ class GuardsTest < Minitest::Test
       end
 
       def update
-        sign_out current_member
         receipt
+        sign_out current_member
       end
 
       def index
@@ -165,5 +165,44 @@ class GuardsTest < Minitest::Test
   def test_a_line_that_has_a_note_already_is_left
     assert_equal [[["orders.rb", 23, "::OrdersController & ::Sigfactory::Devise::_SignedMember"]], []],
                  notes(taken: { "orders.rb" => Set[4, 5] })
+  end
+
+  def test_a_call_after_sign_out_does_not_pass_the_guard_to_a_private_method
+    text = ORDERS.sub("receipt\n    sign_out current_member", "sign_out current_member\n    receipt")
+    files = { "application.rb" => APPLICATION, "orders.rb" => text }
+    assert_equal [4], notes(files:).first.map { _1[1] }
+  end
+
+  def local(body)
+    files = { "orders.rb" => "class OrdersController < ActionController::Base\n  def index\n#{body}\n  end\nend" }
+    reads = []
+    found, = Sigfactory::Guards.notes(files, [ORDERS_CONTROLLER], [GUARD], reads:)
+    [found.map(&:line), reads.map(&:line)]
+  end
+
+  def test_one_def_note_must_fit_every_read
+    ["current_member", "member_signed_in?", "current_member.present?"].each do |condition|
+      assert_equal [[2], []], local("current_member.name if #{condition}")
+    end
+    assert_equal [[2], []], local("current_member.try(:email)\nreturn unless member_signed_in?\ncurrent_member.name")
+    ["current_member&.email", "current_member.presence", "current_member.try { |m| m.email }",
+     "saved = current_member.nil?", "current_member.email"].each do |read|
+      assert_equal [[], [3]], local("#{read}\ncurrent_member.name if member_signed_in?"), read
+    end
+    ["sign_out", "@current_member = nil", "bypass_sign_in", "yield"].each do |clear|
+      assert_equal [[], [5]], local("return unless member_signed_in?\n#{clear}\ncurrent_member.name"), clear
+    end
+  end
+
+  def test_return_from_a_wrapper_still_reaches_the_action
+    callback = ORDERS_CONTROLLER.callbacks.first.with(method: "require_member", only: %w[show])
+    controller = ORDERS_CONTROLLER.with(callbacks: [callback])
+    ["return if current_member", "return unless current_member"].each do |condition|
+      wrapper = "  def require_member\n    #{condition}\n    authenticate_member!\n  end\n"
+      files = { "application.rb" => APPLICATION.sub("class ApplicationController < ActionController::Base\n") { _1 + wrapper },
+                "orders.rb" => ORDERS }
+      found, = notes(files:, controllers: [controller])
+      assert_equal condition == "return if current_member", found.any? { _1[1] == 4 }, condition
+    end
   end
 end

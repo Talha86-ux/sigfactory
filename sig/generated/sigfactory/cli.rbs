@@ -308,8 +308,8 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
     # @rbs unsaved: Array[Unsaved::Note]
-    # : (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note]) -> [Array[Guards::Note], Array[Guards::Refusal]]
-    def guarded_code: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note]) -> [ Array[Guards::Note], Array[Guards::Refusal] ]
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [Array[Guards::Note], Array[Guards::Refusal]]
+    def guarded_code: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [ Array[Guards::Note], Array[Guards::Refusal] ]
 
     # The defs and blocks of the checked code that run before a model's row
     # is written, each where its opening line can take a note. The project

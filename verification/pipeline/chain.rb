@@ -23,6 +23,7 @@ require_relative "../queries/money_queries"
 require_relative "../dependencies/dependency_composition"
 require_relative "../dependencies/portable_gem_constants"
 require_relative "standard_libraries"
+require_relative "together"
 require_relative "../signatures/candidates"
 require_relative "../../lib/sigfactory/scarp_project"
 
@@ -388,8 +389,7 @@ module Pipeline
                     schema: Digest::SHA256.hexdigest(schema), lock: Digest::SHA256.file("#{root}/Gemfile.lock").hexdigest,
                     rbs: Digest::SHA256.hexdigest(text))
       File.write("#{output}/portable.rbs", text)
-      report[:core] = measure(files, "")
-      report[:generated] = measure(files, text)
+      report[:core], report[:generated] = Together.run([-> { measure(files, "") }, -> { measure(files, text) }])
       # A place that takes no measure is one where no stage reads a measure.
       # The place here holds the signatures of the test helpers alone: the
       # test case contract (contracts/gems/activesupport/assertions) writes
@@ -522,16 +522,19 @@ module Pipeline
         report[:dependency_composition] = provenance.merge(composition,
           combined_sha256: Digest::SHA256.hexdigest(combined), observed_coverage_gaps: gaps)
       end
-      report[:probes] = {
-        contracts: contracts.probes,
-        typed_ids: TypedIdQueries.probe(queries, report.dig(:contracts, :typed_ids)),
-        money: MoneyQueries.probe(queries, report.dig(:contracts, :money), report[:model_queries]),
-        nested_attributes: PortableNestedAttributes.probe(queries, report[:model_queries].fetch(:models, [])),
-        association_surface: LibrarySurface.probe(surfaced, queries, associations, extensions + through),
-        effects: Probes.effects(report, effects),
-        writes: Probes.writes(report, effects),
-        tests: Probes.test_bodies(response_files, queries), readers: Probes.readers(report, effects)
+      # Each probe checks a file of its own against signatures no probe
+      # changes, so they run together.
+      probes = {
+        contracts: -> { contracts.probes },
+        typed_ids: -> { TypedIdQueries.probe(queries, report.dig(:contracts, :typed_ids)) },
+        money: -> { MoneyQueries.probe(queries, report.dig(:contracts, :money), report[:model_queries]) },
+        nested_attributes: -> { PortableNestedAttributes.probe(queries, report[:model_queries].fetch(:models, [])) },
+        association_surface: -> { LibrarySurface.probe(surfaced, queries, associations, extensions + through) },
+        effects: -> { Probes.effects(report, effects) },
+        writes: -> { Probes.writes(report, effects) },
+        tests: -> { Probes.test_bodies(response_files, queries) }, readers: -> { Probes.readers(report, effects) }
       }
+      report[:probes] = probes.keys.zip(Together.run(probes.values)).to_h
       puts report[:probes].inspect
       File.write("#{output}/portable.json", JSON.pretty_generate(report))
       keep_checked(response_files, hinted, "#{output}/checked", loaded)

@@ -13,6 +13,7 @@ require "json"
 require "fileutils"
 require "rbs"
 require_relative "contract"
+require_relative "../pipeline/together"
 
 module Contracts
   ROOT = __dir__
@@ -402,15 +403,18 @@ module Contracts
       missed = @order.reject { |place, contracts| contracts.empty? || @staged.include?(place) }
       raise Refused, "the pipeline ran no contract at #{missed.keys.join(', ')}: #{missed.values.flatten.map(&:name).join(', ')}" unless missed.empty?
       raise Refused, "the chain did not say what it wrote from the sheets of the models, which #{@sheeted.map(&:name).join(', ')} put members on" unless @sheeted.empty?
-      @signatures.to_h do |contract, text|
-        implementation = contract.implementation
-        part = @report[:contracts].fetch(contract.name.to_sym)
-        count = if !implementation.respond_to?(:probe) then 0
-                elsif implementation.method(:probe).arity == 3 then implementation.probe(text, part, @checked.fetch(contract.name))
-                else implementation.probe(text, part)
-                end
-        [contract.name.to_sym, count]
+      # The probes read none of each other's answers (Pipeline::Together).
+      jobs = @signatures.map do |contract, text|
+        lambda do
+          implementation = contract.implementation
+          part = @report[:contracts].fetch(contract.name.to_sym)
+          if !implementation.respond_to?(:probe) then 0
+          elsif implementation.method(:probe).arity == 3 then implementation.probe(text, part, @checked.fetch(contract.name))
+          else implementation.probe(text, part)
+          end
+        end
       end
+      @signatures.keys.map { _1.name.to_sym }.zip(::Pipeline::Together.run(jobs)).to_h
     end
   end
 end

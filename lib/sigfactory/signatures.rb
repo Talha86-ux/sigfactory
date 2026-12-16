@@ -495,7 +495,11 @@ module Sigfactory
         own = namespaces.fetch(name, nil)
         library = outside.fetch(name, nil)
         if own
-          namespaces[name] = gain(own, read)
+          grown = gain(own, read)
+          if facts.route_extensions.include?(name) && read.extends.include?(Outline::ROUTES)
+            grown = grown.with(extends: grown.extends | [Outline::ROUTES])
+          end
+          namespaces[name] = grown
         elsif library
           # The booted app may not have loaded the file, as with a test
           # helper, so a mixin the source writes there is added too.
@@ -1874,7 +1878,7 @@ module Sigfactory
           (texts[Signatures.path_of(name)] ||= []) << text if text
         end
         helpers_module = @declared.declared?(URL_HELPERS_MODULE) && !@facts.route_helpers.empty?
-        if helpers_module || @facts.namespaces.any?(&:url_helpers)
+        if helpers_module || @facts.namespaces.any? { _1.url_helpers || _1.includes.include?(Outline::ROUTES) || _1.extends.include?(Outline::ROUTES) }
           texts[ROUTE_HELPERS_PATH] = helpers_module ? [route_helpers, url_helpers_module] : [route_helpers]
         end
         (options = config_options) && (texts[Signatures.path_of(CONFIGURATION)] ||= []) << options
@@ -2198,7 +2202,10 @@ module Sigfactory
       # @rbs name: String
       #: (String) -> bool
       def route_helper_declared?(name)
-        @facts.namespaces.any? { includes_route_helpers?(_1) && @declared.answers?(_1.name, :instance, name) } ||
+        @facts.namespaces.any? do |host|
+          ((includes_route_helpers?(host) || host.includes.include?(Outline::ROUTES)) && @declared.answers?(host.name, :instance, name)) ||
+            (host.extends.include?(Outline::ROUTES) && @declared.answers?(host.name, :singleton, name))
+        end ||
           @declared.answers?(URL_HELPERS_MODULE, :singleton, name)
       end
     end
@@ -2283,12 +2290,18 @@ module Sigfactory
         # as a helper in a module Rails makes for the views.
         selfless = @namespace.kind == "module" && @namespace.self_type.nil?
         includes = @namespace.includes.filter_map do |name|
+          next if name == Outline::ROUTES
           next if selfless && (@writer.declared.self_type?(name) || @writer.self_typed?(name))
 
           known(name, "include")&.then { "include #{_1}" }
         end
         prepends = @namespace.prepends.filter_map { |name| known(name, "prepend")&.then { "prepend #{_1}" } }
-        includes + prepends + route_helpers + @namespace.extends.filter_map { |name| known(name, "extend")&.then { "extend #{_1}" } } + queries
+        extensions = @namespace.extends.filter_map do |name|
+          next if name == Outline::ROUTES
+
+          known(name, "extend")&.then { "extend #{_1}" }
+        end
+        includes + prepends + route_helpers + extensions + queries
       end
 
       # A model whose table does not exist still answers the query methods,
@@ -2304,9 +2317,16 @@ module Sigfactory
 
       #: () -> Array[String]
       def route_helpers
-        return [] unless @writer.includes_route_helpers?(@namespace)
-
-        ROUTE_HELPERS.fetch(@namespace.url_helpers).map { "include ::#{_1}" }
+        lines = [] #: Array[String]
+        if @writer.includes_route_helpers?(@namespace)
+          lines.concat(ROUTE_HELPERS.fetch(@namespace.url_helpers).map { "include ::#{_1}" })
+        end
+        # The named routes do not include mounted engines such as main_app.
+        [ROUTE_PATHS, ROUTE_URLS].each do |name|
+          lines << "include ::#{name}" if @namespace.includes.include?(Outline::ROUTES)
+          lines << "extend ::#{name}" if @namespace.extends.include?(Outline::ROUTES)
+        end
+        lines.uniq
       end
 
       #: () -> Array[String]

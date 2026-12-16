@@ -18,6 +18,7 @@ module Sigfactory
     :ruby, #: String
     :rails, #: String
     :inputs, #: Inputs
+    :route_extensions, #: Array[String]
     :route_helpers, #: Array[String]
     :namespaces, #: Array[Facts::Namespace]
     :constants, #: Array[String]
@@ -46,7 +47,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 42 #: Integer
+    FORMAT = 43 #: Integer
 
     # How the facts were read: by booting the app, or from the text alone.
     READ_FROM = %w[app text].freeze #: Array[String]
@@ -590,6 +591,7 @@ module Sigfactory
         ruby: ruby,
         rails: rails,
         inputs: inputs.to_h,
+        route_extensions: route_extensions,
         route_helpers: route_helpers,
         namespaces: namespaces.map { Facts.namespace_value(_1) },
         constants: constants,
@@ -675,6 +677,7 @@ module Sigfactory
             patterns: inputs.each("patterns") { _1.as(String) },
             files: files.to_h { |path, sha| [path, Reader.new(sha, "#{inputs.at}.files[#{path.inspect}]").as(String)] }
           ),
+          route_extensions: each("route_extensions") { _1.as(String) },
           route_helpers: each("route_helpers") { _1.as(String) },
           namespaces: each("namespaces") { _1.namespace },
           constants: names("constants"),

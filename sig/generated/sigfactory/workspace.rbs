@@ -199,8 +199,8 @@ module Sigfactory
     # that the app's autoloaders do not load, such as its tests: Reflect
     # never sees them. They are read from the files as they are now, on
     # every run, and the facts do not keep them, so they cannot go stale.
-    # Of a file the app loads, only the private constants are read: Ruby
-    # lists none of them to Reflect, and the rest Reflect read from Ruby.
+    # In a loaded file the text supplies private constants and the
+    # spelling of a mixin Ruby knows only as an anonymous module.
     # @rbs facts: Facts
     # @rbs checked: Array[String]
     # : (Facts, Array[String]) -> Array[Outline::Namespace]

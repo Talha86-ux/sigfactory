@@ -931,4 +931,44 @@ class BootedContractsTest < Minitest::Test
       assert_equal [nil, "displaced", "CountersController holds one from app/controllers/counters_controller.rb"], answer.call
     end
   end
+  # A route host can be autoloaded outside the paths the checker reads.
+  # The class body and the singleton body put helpers on opposite sides.
+  def test_route_mixins_on_a_loaded_class
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "app/models/shop_links.rb", <<~RUBY)
+        class ShopLinks
+          class << self
+            include Rails.application.routes.url_helpers
+          end
+        end
+      RUBY
+      Probe.write(dir, "app/models/cart_links.rb", <<~RUBY)
+        class CartLinks
+          include Rails.application.routes.url_helpers
+        end
+      RUBY
+      Probe.write(dir, "app/models/receipt_links.rb", <<~RUBY)
+        class ReceiptLinks
+          def show
+            ShopLinks.order_path(1)
+            CartLinks.new.order_url(1)
+            ShopLinks.new.order_path(1)
+            CartLinks.order_url(1)
+          end
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      assert_includes facts.route_extensions, "ShopLinks"
+      hosts = Sigfactory::Workspace.new(dir).outlines(facts, [])
+      assert_equal ["ShopLinks"], hosts.map(&:name)
+      status, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/receipt_links.rb")
+      assert_equal 1, status, err
+      assert_equal %w[5 6], out.scan(/receipt_links\.rb:(\d+):/).flatten, out
+    end
+  end
+
 end

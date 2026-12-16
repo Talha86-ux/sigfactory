@@ -266,12 +266,13 @@ module Sigfactory
       expansions = expansions(asked["typed_methods"])
       object = application_object
       facts = {
-        sigfactory: 42,
+        sigfactory: 43,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,
         route_helpers: route_helpers,
+        route_extensions: reader.route_extensions.sort,
         namespaces: namespaces,
         constants: reader.values,
         models: read.map(&:last),
@@ -1753,6 +1754,7 @@ module Sigfactory
         @dirs = roots.map { File.join(root, _1) } #: Array[String]
         @root = root
         @real = {} #: Hash[String, String?]
+        @route_extensions = []
         @classes = ObjectSpace.each_object(Class).to_a #: Array[untyped]
         routes = Rails.application.routes
         # The modules Rails includes for the named routes: a controller's
@@ -1763,6 +1765,7 @@ module Sigfactory
 
       #: () -> Array[Hash[Symbol, untyped]]
       def read
+        @route_extensions.clear
         found = {} #: Hash[String, untyped]
         queue = tops
         while (mod = queue.shift)
@@ -1770,10 +1773,15 @@ module Sigfactory
           next if name.nil? || found.key?(name)
 
           found[name] = mod
+          @route_extensions << name if mod.singleton_class.include?(@url_helpers.fetch("paths"))
           queue.concat(nested(mod))
         end
         found.sort_by(&:first).map { |_, mod| namespace(mod) }
       end
+
+      # The module has no Ruby name. Keep its hosts so the text can
+      # distinguish an explicit mixin from one inherited through a parent.
+      attr_reader :route_extensions #: Array[String]
 
       # The constants the app's files set at the top whose value is not a
       # class or module, such as a list in a model's file or a string in an

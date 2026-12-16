@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A class that includes or extends `Rails.application.routes.url_helpers` now answers the app's named paths and URLs on the matching receiver, including when it uses `include` inside `class << self`. Read the app again for the new facts format.
+
 - A class or module that an autoloaded file defines at the top beside the one its name says, such as an error class above a controller, gets a skeleton, and a constant that the app's files set at the top to a value, in an autoloaded file or under `config/` such as an initializer, is declared untyped. The checker called each one unknown. The facts format is 42.
 
 - In an app that loads eagerly, as a test environment often does on CI, the helpers now keep the view as self, and the checked templates read in their views. Before, the view classes Rails builds made sigfactory leave the helpers with no self type and skip the view classes, so every call in a template was reported as missing on ::Object.

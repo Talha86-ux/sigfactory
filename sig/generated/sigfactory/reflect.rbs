@@ -792,6 +792,10 @@ module Sigfactory
       # : () -> Array[Hash[Symbol, untyped]]
       def read: () -> Array[Hash[Symbol, untyped]]
 
+      # The module has no Ruby name. Keep its hosts so the text can
+      # distinguish an explicit mixin from one inherited through a parent.
+      attr_reader route_extensions: Array[String]
+
       # The constants the app's files set at the top whose value is not a
       # class or module, such as a list in a model's file or a string in an
       # initializer. Their values come from running the app's code, so each

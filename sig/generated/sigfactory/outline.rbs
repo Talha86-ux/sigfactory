@@ -15,6 +15,9 @@ module Sigfactory
   # defines or a class whose name depends on what another file defines, it
   # records nothing for it.
   module Outline
+    # Unlike a constant, the unnamed module has no lexical nesting.
+    ROUTES: String
+
     # A constant path as the text writes it, such as "Foo::Bar" or
     # "::Foo", with the names of the classes and modules lexically around
     # it, innermost first, as Module.nesting gives them there.

@@ -20,6 +20,9 @@ module Sigfactory
   # defines or a class whose name depends on what another file defines, it
   # records nothing for it.
   module Outline
+    # Unlike a constant, the unnamed module has no lexical nesting.
+    ROUTES = "Rails.application.routes.url_helpers" #: String
+
     # A constant path as the text writes it, such as "Foo::Bar" or
     # "::Foo", with the names of the classes and modules lexically around
     # it, innermost first, as Module.nesting gives them there.
@@ -1106,6 +1109,8 @@ module Sigfactory
         arguments.reverse_each do |argument|
           reference =
             if argument.is_a?(Prism::SelfNode) then Reference.new(path: "::#{frame.builder.name}", nesting: [])
+            elsif argument.is_a?(Prism::CallNode) && argument.slice == ROUTES
+              Reference.new(path: ROUTES, nesting: [])
             elsif (path = constant_path(argument)) then Reference.new(path: path, nesting: frame.nesting)
             end
           list << reference if reference && !list.include?(reference)

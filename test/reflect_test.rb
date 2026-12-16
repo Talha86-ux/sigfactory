@@ -63,6 +63,8 @@ class ReflectTest < Minitest::Test
     reader = Sigfactory::Reflect::Namespaces.allocate
     reader.instance_variable_set(:@root, "/nowhere")
     reader.instance_variable_set(:@real, {})
+    reader.instance_variable_set(:@route_extensions, [])
+    reader.instance_variable_set(:@url_helpers, { "paths" => Module.new })
     reader
   end
 

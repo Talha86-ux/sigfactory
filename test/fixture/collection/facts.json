@@ -1,5 +1,5 @@
 {
-  "sigfactory": 42,
+  "sigfactory": 43,
   "read_from": "app",
   "ruby": "4.0",
   "rails": "8.1.4.1",
@@ -87,6 +87,7 @@
       "sig/values.rbs": "ab59a2e85cf5ab7c97514c4347ea46aa5b712b418bf7907c5f79071f4033eece"
     }
   },
+  "route_extensions": [],
   "route_helpers": [
     "order_path",
     "order_url",

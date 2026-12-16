@@ -219,7 +219,7 @@ module Sigfactory
       empty = [] #: Array[untyped]
       facts = Facts.new(
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
-        route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty,
+        route_extensions: empty, route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty,
         outside: (empty if declared), referenced: referenced, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, answers: empty,
         types_from_bodies: switches.fetch("types_from_bodies"), check_templates: switches.fetch("check_templates"),
@@ -355,23 +355,31 @@ module Sigfactory
     # that the app's autoloaders do not load, such as its tests: Reflect
     # never sees them. They are read from the files as they are now, on
     # every run, and the facts do not keep them, so they cannot go stale.
-    # Of a file the app loads, only the private constants are read: Ruby
-    # lists none of them to Reflect, and the rest Reflect read from Ruby.
+    # In a loaded file the text supplies private constants and the
+    # spelling of a mixin Ruby knows only as an anonymous module.
     # @rbs facts: Facts
     # @rbs checked: Array[String]
     #: (Facts, Array[String]) -> Array[Outline::Namespace]
     def outlines(facts, checked)
       tags = [] #: Array[String]
-      found = checked.sort.flat_map do |path|
+      # The autoloaders can load a host outside the checker's paths.
+      checking = checked.to_set
+      empty = [] #: Array[String]
+      extra = facts.route_extensions.empty? ? empty : facts.inputs.files.keys.select { _1.end_with?(".rb") && facts.inputs.autoloaded?(_1) } - facts.unloaded
+      found = (checked | extra).sort.flat_map do |path|
         text = File.read(File.join(@root, path), encoding: "UTF-8")
-        tags.concat(Outline.tags(text))
+        tags.concat(Outline.tags(text)) if checking.include?(path)
         if !facts.inputs.autoloaded?(path) || facts.unloaded.include?(path)
           Outline.of(text, hooks: HOOKS, path: path)
-        elsif text.include?("private_constant")
+        elsif (checking.include?(path) && text.include?("private_constant")) || (!facts.route_extensions.empty? && text.include?(Outline::ROUTES))
           Outline.of(text, hooks: HOOKS).filter_map do |found|
-            next if found.private_constants.empty? || facts.namespace(found.name).nil?
+            next unless facts.namespace(found.name)
 
-            found.with(superclass: nil, includes: [], extends: [], constants: [], defined_methods: [], record: nil)
+            routes = found.extends.select { _1.path == Outline::ROUTES && facts.route_extensions.include?(found.name) }
+            private_names = checking.include?(path) ? found.private_constants : empty
+            next if private_names.empty? && routes.empty?
+
+            found.with(superclass: nil, includes: [], extends: routes, private_constants: private_names, constants: [], defined_methods: [], record: nil)
           end
         else
           []

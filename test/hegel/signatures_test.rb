@@ -146,7 +146,7 @@ class SignaturesPropertyTest < Minitest::Test
       ruby: tc.draw(sampled_from(%w[3.4 4.0 4.1])),
       rails: tc.draw(sampled_from(%w[7.2.2 8.0.4 8.1.0 8.1.4.1 9.0.0])),
       inputs: Sigfactory::Inputs.new(digest: "0" * 64, patterns: ["db/schema.rb"], files: { "db/schema.rb" => "1" * 64 }),
-      route_helpers: tc.draw(arrays(sampled_from(%w[root_path root_url order_path order_url]), max_size: 4, unique: true)).sort,
+      route_extensions: [], route_helpers: tc.draw(arrays(sampled_from(%w[root_path root_url order_path order_url]), max_size: 4, unique: true)).sort,
       namespaces: namespaces.sort_by(&:name), models: models,
       tableless: tc.draw(subsequences(others)).map { Sigfactory::Facts::Tableless.new(name: _1, table: _1.downcase) },
       unloaded: [], outside: [], referenced: [], views: [], controllers: [], templates: [], config_options: [], load_hooks: [], patches: [],
@@ -243,6 +243,29 @@ class SignaturesPropertyTest < Minitest::Test
       rescue RBS::ParsingError => e
         flunk "#{path}: #{e.message}\n#{text}"
       end
+    end
+  end
+
+  # A mixin belongs to one receiver only. An expression with another
+  # receiver or an argument need not give the app's own named routes.
+  def test_route_mixins_follow_the_receiver
+    Hegel.test(**SETTINGS) do |tc|
+      verb = tc.draw(sampled_from(%w[include extend]))
+      singleton = tc.draw(sampled_from([true, false]))
+      source = tc.draw(sampled_from(%w[Rails.application.routes.url_helpers Rails.application.routes.url_helpers(false) engine.routes.url_helpers helpers]))
+      line = "#{verb} #{source}"
+      line = "class << self\n#{line}\nend" if singleton
+      outlines = Sigfactory::Outline.of("class ShopLinks\n#{line}\nend")
+      facts = draw_facts(tc)
+      files = Sigfactory::Signatures.of(facts, Sigfactory::Declarations.new, outlines)
+      emitted = files.fetch("shop_links.rbs").lines.grep(/::Sigfactory::Route/).map(&:strip)
+      role = singleton ? "extend" : verb
+      expected = if source == "Rails.application.routes.url_helpers" && !(singleton && verb == "extend")
+                   ["#{role} ::Sigfactory::RoutePathHelpers", "#{role} ::Sigfactory::RouteUrlHelpers"]
+                 else
+                   []
+                 end
+      assert_equal expected, emitted
     end
   end
 
@@ -396,7 +419,7 @@ class SignaturesPropertyTest < Minitest::Test
         Sigfactory::Facts::Namespace.new(name: "ApplicationRecord", kind: "class", superclass: "ActiveRecord::Base", **empty)
       ]
       facts = Sigfactory::Facts.new(read_from: "app", ruby: "4.0", rails: "8.1.4.1", inputs: Sigfactory::Inputs.new(digest: "0" * 64, patterns: ["db/schema.rb"], files: { "db/schema.rb" => "1" * 64 }),
-                                 route_helpers: [], namespaces: namespaces, models: [model], tableless: [], unloaded: [], outside: [],
+                                 route_extensions: [], route_helpers: [], namespaces: namespaces, models: [model], tableless: [], unloaded: [], outside: [],
                                  referenced: [], libraries: nil, bodies: nil, typed_methods: nil, expansions: nil, views: [], controllers: [], templates: [], config_options: [], load_hooks: [], patches: [], answers: [], types_from_bodies: false, check_templates: false, untyped_constants: [], constants: [], anonymous_concerns: [], application_object: nil)
       text = Sigfactory::Signatures.of(facts, Sigfactory::Declarations.new).fetch("order.rbs")
       decls = RBS::Parser.parse_signature(text)[2]

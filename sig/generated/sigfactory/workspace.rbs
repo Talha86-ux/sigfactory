@@ -206,13 +206,17 @@ module Sigfactory
     # : (Facts, Array[String]) -> Array[Outline::Namespace]
     def outlines: (Facts, Array[String]) -> Array[Outline::Namespace]
 
-    # The outlines with the modules that `config.include` mixes into every
-    # example group added to each group that RSpec makes a subclass of its
-    # own ExampleGroup: the groups in them inherit them.
+    # The outlines with the modules that `config.include` mixes into
+    # example groups: a module for every group added to each group that
+    # RSpec makes a subclass of its own ExampleGroup, and one chosen by
+    # type to each group whose call gives that type (types, by the name of
+    # its class). The groups in them inherit them, as their classes are
+    # subclasses.
     # @rbs found: Array[Outline::Namespace]
-    # @rbs included: Array[String]
-    # : (Array[Outline::Namespace], Array[String]) -> Array[Outline::Namespace]
-    def in_every_group: (Array[Outline::Namespace], Array[String]) -> Array[Outline::Namespace]
+    # @rbs included: Array[Specs::Included]
+    # @rbs types: Hash[String, String]
+    # : (Array[Outline::Namespace], Array[Specs::Included], Hash[String, String]) -> Array[Outline::Namespace]
+    def in_every_group: (Array[Outline::Namespace], Array[Specs::Included], Hash[String, String]) -> Array[Outline::Namespace]
 
     # The instance variables that a contract's reader reads and a checked
     # file writes, and the library's public writers of them that a checked

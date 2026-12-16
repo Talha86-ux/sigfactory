@@ -368,14 +368,21 @@ module Sigfactory
       tags = [] #: Array[String]
       # The autoloaders can load a host outside the checker's paths.
       checking = checked.to_set
-      included = [] #: Array[String]
+      included = [] #: Array[Specs::Included]
+      types = {} #: Hash[String, String]
+      derived = false
       empty = [] #: Array[String]
       extra = facts.route_extensions.empty? ? empty : facts.inputs.files.keys.select { _1.end_with?(".rb") && facts.inputs.autoloaded?(_1) } - facts.unloaded
       found = (checked | extra).sort.flat_map do |path|
         text = File.read(File.join(@root, path), encoding: "UTF-8")
         tags.concat(Outline.tags(text)) if checking.include?(path)
         included.concat(Specs.included(Prism.parse(text).value)) if checking.include?(path) && text.include?("configure")
+        derived ||= checking.include?(path) && text.include?("define_derived_metadata")
         if !facts.inputs.autoloaded?(path) || facts.unloaded.include?(path)
+          if checking.include?(path) && text.include?("type")
+            parsed = Prism.parse(text)
+            Specs.groups(parsed.value, path).each { |group| (type = group.type) && types[group.name] = type } if parsed.success?
+          end
           Outline.of(text, hooks: HOOKS, path: path)
         elsif (checking.include?(path) && text.include?("private_constant")) || (!facts.route_extensions.empty? && text.include?(Outline::ROUTES))
           Outline.of(text, hooks: HOOKS).filter_map do |found|
@@ -391,22 +398,31 @@ module Sigfactory
           []
         end
       end
-      found = in_every_group(found, included.uniq) unless included.empty?
+      # Derived metadata can change a group's type after its call is
+      # written, so a module chosen by type is read only where none is.
+      included = included.reject(&:type) if derived
+      found = in_every_group(found, included.uniq, types) unless included.empty?
       tags.empty? ? found : [*found, tag_builder(tags.uniq.sort)]
     end
 
-    # The outlines with the modules that `config.include` mixes into every
-    # example group added to each group that RSpec makes a subclass of its
-    # own ExampleGroup: the groups in them inherit them.
+    # The outlines with the modules that `config.include` mixes into
+    # example groups: a module for every group added to each group that
+    # RSpec makes a subclass of its own ExampleGroup, and one chosen by
+    # type to each group whose call gives that type (types, by the name of
+    # its class). The groups in them inherit them, as their classes are
+    # subclasses.
     # @rbs found: Array[Outline::Namespace]
-    # @rbs included: Array[String]
-    #: (Array[Outline::Namespace], Array[String]) -> Array[Outline::Namespace]
-    def in_every_group(found, included)
+    # @rbs included: Array[Specs::Included]
+    # @rbs types: Hash[String, String]
+    #: (Array[Outline::Namespace], Array[Specs::Included], Hash[String, String]) -> Array[Outline::Namespace]
+    def in_every_group(found, included, types)
       top = "::#{Specs::EXAMPLE_GROUP}"
       found.map do |outline|
-        next outline unless outline.superclass&.path == top
+        type = types[outline.name]
+        mixed = included.select { |mixin| mixin.type.nil? ? outline.superclass&.path == top : mixin.type == type }
+        next outline if mixed.empty?
 
-        outline.with(includes: [*outline.includes, *included.map { Outline::Reference.new(path: _1, nesting: []) }])
+        outline.with(includes: [*outline.includes, *mixed.map { Outline::Reference.new(path: _1.path, nesting: []) }])
       end
     end
 

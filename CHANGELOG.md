@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A module that `config.include` names with `type:` and a literal symbol alone in `RSpec.configure`, such as `config.include SessionHelpers, type: :request`, is now included in each example group whose `describe` gives that type as a literal symbol, and in the groups inside it. A group whose type RSpec infers from its folder or from `RSpec.feature` does not get it yet, and where a checked file calls `define_derived_metadata`, no module chosen by type is read.
+
 - A test whose class inherits from `ActionView::TestCase` now calls the helper module Rails includes in it: the one `tests` names, else the one its name gives, as `MoneyHelperTest` gives `MoneyHelper`. Its test, setup, and teardown blocks and its defs run on the test and the helper joined, so a call of the helper's method reaches that method and a misspelled one is reported. A `tests` with a symbol or a string, and a subclass of such a test, are left as before.
 
 - A `def` at the top of a checked file, such as a helper that `test/test_helper.rb` defines for every test, is now written as a private method of `Object`, as Ruby makes it. A test that calls it is no longer reported. `def self.x` at the top, which only the main object answers, is still left out.

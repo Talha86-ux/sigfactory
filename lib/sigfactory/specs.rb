@@ -51,11 +51,21 @@ module Sigfactory
     # too.
     LETS = %w[let let! given given! subject subject!].freeze #: Array[String]
 
-    # One group: the line its block opens on, which takes the note, and the
-    # name of its class.
+    # One group: the line its block opens on, which takes the note, the
+    # name of its class, and the `type:` its call gives it as a literal
+    # symbol, without the colon, nil where it gives none or another value.
     Group = Data.define(
       :line, #: Integer
-      :name #: String
+      :name, #: String
+      :type #: String?
+    )
+
+    # A module that `config.include` mixes into example groups: into every
+    # group when type is nil, else into each group whose metadata has that
+    # type.
+    Included = Data.define(
+      :path, #: String
+      :type #: String?
     )
 
     # Whether the call opens a group RSpec makes a class for: one of the
@@ -115,7 +125,7 @@ module Sigfactory
       until queue.empty?
         node = queue.shift
         line = opening(node) or next
-        found << Group.new(line: line, name: name(path, line))
+        found << Group.new(line: line, name: name(path, line), type: (type(node.arguments) if node.is_a?(Prism::CallNode)))
         block = node.is_a?(Prism::CallNode) ? node.block : nil
         body = block.is_a?(Prism::BlockNode) ? block.body : nil
         queue.concat(body.body) if body.is_a?(Prism::StatementsNode)
@@ -123,15 +133,17 @@ module Sigfactory
       found.sort_by(&:line)
     end
 
-    # The modules a file mixes into every example group: a constant that
-    # `config.include` names alone, with no metadata to choose the groups,
-    # in an `RSpec.configure` block at the top of the file, as written.
-    # RSpec's Configuration#include keeps such a module for every group,
-    # and each group made after it includes it. A module chosen by
-    # metadata, such as `type: :feature`, goes to some groups only, and is
-    # not read.
+    # The modules a file mixes into example groups: each constant that
+    # `config.include` names in an `RSpec.configure` block at the top of
+    # the file, as written. RSpec's Configuration#include keeps a module
+    # for every group when it names no metadata, and for the groups whose
+    # metadata matches when it does: `type: :request` matches a group
+    # whose metadata holds that symbol under `type`. Such a module is read
+    # only where the call names `type:` alone, with a literal symbol;
+    # other metadata chooses groups by what the text does not settle, and
+    # the module is not read.
     # @rbs program: Prism::ProgramNode
-    #: (Prism::ProgramNode) -> Array[String]
+    #: (Prism::ProgramNode) -> Array[Included]
     def self.included(program)
       program.statements.body.flat_map do |node|
         next [] unless configure?(node) && node.is_a?(Prism::CallNode)
@@ -151,10 +163,32 @@ module Sigfactory
           next [] unless receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == config.name
 
           arguments = statement.arguments&.arguments || []
-          paths = arguments.map { constant(_1) }
-          paths.all? ? paths.compact : []
+          last = arguments.last
+          metadata = last.is_a?(Prism::KeywordHashNode) ? last : nil
+          modules = metadata ? arguments[0...-1] || [] : arguments
+          paths = modules.map { constant(_1) }
+          next [] unless paths.all? && !paths.empty?
+
+          type = type(statement.arguments) if metadata
+          next [] if metadata && (type.nil? || metadata.elements.size != 1)
+
+          paths.compact.map { Included.new(path: _1, type: type) }
         end
       end
+    end
+
+    # The `type:` the arguments of a call give in a hash at their end, as
+    # a literal symbol without the colon; nil where they give none, or a
+    # value that is not one.
+    # @rbs arguments: Prism::ArgumentsNode?
+    #: (Prism::ArgumentsNode?) -> String?
+    def self.type(arguments)
+      last = arguments&.arguments&.last
+      return nil unless last.is_a?(Prism::KeywordHashNode) || last.is_a?(Prism::HashNode)
+
+      found = last.elements.find { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) && _1.key.unescaped == "type" }
+      value = found.is_a?(Prism::AssocNode) ? found.value : nil
+      value.is_a?(Prism::SymbolNode) ? value.unescaped : nil
     end
 
     # Whether the call is `RSpec.configure` with a block.

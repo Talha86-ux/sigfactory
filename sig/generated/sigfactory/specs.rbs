@@ -35,19 +35,38 @@ module Sigfactory
     # too.
     LETS: Array[String]
 
-    # One group: the line its block opens on, which takes the note, and the
-    # name of its class.
+    # One group: the line its block opens on, which takes the note, the
+    # name of its class, and the `type:` its call gives it as a literal
+    # symbol, without the colon, nil where it gives none or another value.
     class Group < Data
       attr_reader line(): Integer
 
       attr_reader name(): String
 
-      def self.new: (Integer line, String name) -> instance
-                  | (line: Integer, name: String) -> instance
+      attr_reader type(): String?
 
-      def self.members: () -> [ :line, :name ]
+      def self.new: (Integer line, String name, String? type) -> instance
+                  | (line: Integer, name: String, type: String?) -> instance
 
-      def members: () -> [ :line, :name ]
+      def self.members: () -> [ :line, :name, :type ]
+
+      def members: () -> [ :line, :name, :type ]
+    end
+
+    # A module that `config.include` mixes into example groups: into every
+    # group when type is nil, else into each group whose metadata has that
+    # type.
+    class Included < Data
+      attr_reader path(): String
+
+      attr_reader type(): String?
+
+      def self.new: (String path, String? type) -> instance
+                  | (path: String, type: String?) -> instance
+
+      def self.members: () -> [ :path, :type ]
+
+      def members: () -> [ :path, :type ]
     end
 
     # Whether the call opens a group RSpec makes a class for: one of the
@@ -84,16 +103,25 @@ module Sigfactory
     # : (Prism::ProgramNode, String) -> Array[Group]
     def self.groups: (Prism::ProgramNode, String) -> Array[Group]
 
-    # The modules a file mixes into every example group: a constant that
-    # `config.include` names alone, with no metadata to choose the groups,
-    # in an `RSpec.configure` block at the top of the file, as written.
-    # RSpec's Configuration#include keeps such a module for every group,
-    # and each group made after it includes it. A module chosen by
-    # metadata, such as `type: :feature`, goes to some groups only, and is
-    # not read.
+    # The modules a file mixes into example groups: each constant that
+    # `config.include` names in an `RSpec.configure` block at the top of
+    # the file, as written. RSpec's Configuration#include keeps a module
+    # for every group when it names no metadata, and for the groups whose
+    # metadata matches when it does: `type: :request` matches a group
+    # whose metadata holds that symbol under `type`. Such a module is read
+    # only where the call names `type:` alone, with a literal symbol;
+    # other metadata chooses groups by what the text does not settle, and
+    # the module is not read.
     # @rbs program: Prism::ProgramNode
-    # : (Prism::ProgramNode) -> Array[String]
-    def self.included: (Prism::ProgramNode) -> Array[String]
+    # : (Prism::ProgramNode) -> Array[Included]
+    def self.included: (Prism::ProgramNode) -> Array[Included]
+
+    # The `type:` the arguments of a call give in a hash at their end, as
+    # a literal symbol without the colon; nil where they give none, or a
+    # value that is not one.
+    # @rbs arguments: Prism::ArgumentsNode?
+    # : (Prism::ArgumentsNode?) -> String?
+    def self.type: (Prism::ArgumentsNode?) -> String?
 
     # Whether the call is `RSpec.configure` with a block.
     # @rbs node: Prism::Node

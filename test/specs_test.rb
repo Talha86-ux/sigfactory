@@ -144,4 +144,91 @@ class SpecsTest < Minitest::Test
       assert_match(/\Aspec\/models\/order_spec\.rb:9:.*sign_in_as/, lines.first)
     end
   end
+
+  # `config.include X, type: :request` reads the module where a group's
+  # call gives that type as a literal symbol, and in the groups in it,
+  # whose classes are subclasses of it. A group with another type, or no
+  # type in its call, does not reach it, and nor does a module chosen by
+  # more metadata than the type.
+  def test_a_module_chosen_by_type_reaches_the_groups_of_that_type
+    program = Prism.parse(<<~RUBY).value
+      RSpec.configure do |config|
+        config.include Shop::Helpers
+        config.include Shop::Sessions, type: :request
+        config.include Shop::Browsers, type: :feature, js: true
+        config.include Shop::Others, type: "request"
+      end
+    RUBY
+    assert_equal [Sigfactory::Specs::Included.new(path: "Shop::Helpers", type: nil), Sigfactory::Specs::Included.new(path: "Shop::Sessions", type: "request")],
+                 Sigfactory::Specs.included(program)
+    groups = Sigfactory::Specs.groups(Prism.parse(<<~RUBY).value, PATH)
+      describe "orders", type: :request do
+        describe "nested" do
+        end
+      end
+
+      RSpec.describe Order, :type => :model do
+      end
+
+      describe "plain" do
+      end
+    RUBY
+    assert_equal [["request", 1], [nil, 2], ["model", 6], [nil, 9]], groups.map { [_1.type, _1.line] }
+
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "Steepfile"), File.read(File.join(dir, "Steepfile")).sub(/^(  check .*)$/) { "#{$1}, \"spec\"" })
+      FileUtils.mkdir_p(File.join(dir, "spec/models"))
+      FileUtils.mkdir_p(File.join(dir, "spec/support"))
+      File.write(File.join(dir, "spec/support/helpers.rb"), <<~RUBY)
+        module SessionHelpers
+          def sign_in_as(name) = name
+        end
+
+        RSpec.configure do |config|
+          config.include SessionHelpers, type: :request
+        end
+      RUBY
+      File.write(File.join(dir, PATH), <<~RUBY)
+        RSpec.describe Order, type: :request do
+          it "reads the helper of its type" do
+            sign_in_as("ann")
+          end
+
+          describe "nested" do
+            it("reads it in a nested group") { sign_in_as("bo") }
+          end
+        end
+
+        RSpec.describe Order, type: :model do
+          it("does not read it") { sign_in_as("cy") }
+        end
+      RUBY
+      File.write(File.join(dir, "sig/rspec.rbs"), <<~RBS)
+        module RSpec
+          def self.describe: (*untyped) ?{ () -> untyped } -> untyped
+          def self.configure: () { (untyped) -> untyped } -> untyped
+          module Core
+            class ExampleGroup
+            end
+          end
+        end
+      RBS
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      lines = out.lines.grep(%r{\Aspec/})
+      assert_equal 1, lines.size, [out, err].join("\n---\n")
+      assert_match(/\Aspec\/models\/order_spec\.rb:12:.*sign_in_as/, lines.first)
+
+      # Derived metadata can change a group's type, so the module is then
+      # read nowhere.
+      File.write(File.join(dir, "spec/support/derived.rb"), <<~RUBY)
+        RSpec.configure do |config|
+          config.define_derived_metadata(file_path: %r{/spec/models/}) { |metadata| metadata[:type] = :model }
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      lines = out.lines.grep(%r{\Aspec/models/})
+      assert_equal [3, 7, 12], lines.map { _1[/:(\d+):/, 1].to_i }, [out, err].join("\n---\n")
+    end
+  end
 end

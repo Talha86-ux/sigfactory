@@ -213,10 +213,6 @@ class ::Tracking::Scan < ::Tracking::Record
                | (::Array[::Integer] ids) -> ::Array[::Tracking::Scan]
                | (::Integer, ::Integer, *::Integer) -> ::Array[::Tracking::Scan]
                | () { (::Tracking::Scan) -> boolish } -> ::Tracking::Scan?
-  def self.find_each: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Tracking::Scan) -> void } -> nil
-                    | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Tracking::Scan, nil]
-  def self.find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Array[::Tracking::Scan]) -> void } -> nil
-                          | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Tracking::Scan], nil]
 end
 
 %a{implemented_by: ::Tracking::Scan}
@@ -322,10 +318,6 @@ class ::Tracking::Scan::ActiveRecord_Relation < ::ActiveRecord::Relation
           | (::Array[::Integer] ids) -> ::Array[::Tracking::Scan]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::Tracking::Scan]
           | () { (::Tracking::Scan) -> boolish } -> ::Tracking::Scan?
-  def find_each: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Tracking::Scan) -> void } -> nil
-               | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Tracking::Scan, nil]
-  def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Array[::Tracking::Scan]) -> void } -> nil
-                     | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Tracking::Scan], nil]
   def any?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
@@ -438,10 +430,6 @@ class ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy < ::ActiveReco
           | (::Array[::Integer] ids) -> ::Array[::Tracking::Scan]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::Tracking::Scan]
           | () { (::Tracking::Scan) -> boolish } -> ::Tracking::Scan?
-  def find_each: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Tracking::Scan) -> void } -> nil
-               | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Tracking::Scan, nil]
-  def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Array[::Tracking::Scan]) -> void } -> nil
-                     | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Tracking::Scan], nil]
   def any?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped

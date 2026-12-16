@@ -312,10 +312,6 @@ class ::Customer < ::ApplicationRecord
                | (::Array[(::Customer::Id | ::Integer | ::String)] ids) -> ::Array[::Customer]
                | ((::Customer::Id | ::Integer | ::String), (::Customer::Id | ::Integer | ::String), *(::Customer::Id | ::Integer | ::String)) -> ::Array[::Customer]
                | () { (::Customer) -> boolish } -> ::Customer?
-  def self.find_each: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Customer) -> void } -> nil
-                    | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Customer, nil]
-  def self.find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Array[::Customer]) -> void } -> nil
-                          | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Customer], nil]
 end
 
 %a{implemented_by: ::Customer}
@@ -428,10 +424,6 @@ class ::Customer::ActiveRecord_Relation < ::ActiveRecord::Relation
           | (::Array[(::Customer::Id | ::Integer | ::String)] ids) -> ::Array[::Customer]
           | ((::Customer::Id | ::Integer | ::String), (::Customer::Id | ::Integer | ::String), *(::Customer::Id | ::Integer | ::String)) -> ::Array[::Customer]
           | () { (::Customer) -> boolish } -> ::Customer?
-  def find_each: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Customer) -> void } -> nil
-               | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Customer, nil]
-  def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Array[::Customer]) -> void } -> nil
-                     | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Customer], nil]
   def label_prefix: () ?{ (?) -> untyped } -> untyped
   def any?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
@@ -551,10 +543,6 @@ class ::Customer::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::As
           | (::Array[(::Customer::Id | ::Integer | ::String)] ids) -> ::Array[::Customer]
           | ((::Customer::Id | ::Integer | ::String), (::Customer::Id | ::Integer | ::String), *(::Customer::Id | ::Integer | ::String)) -> ::Array[::Customer]
           | () { (::Customer) -> boolish } -> ::Customer?
-  def find_each: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Customer) -> void } -> nil
-               | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Customer, nil]
-  def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Array[::Customer]) -> void } -> nil
-                     | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Customer], nil]
   def label_prefix: () ?{ (?) -> untyped } -> untyped
   def any?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped

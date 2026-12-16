@@ -3216,11 +3216,6 @@ module Sigfactory
 
       BATCH_ENUMERATOR = "ActiveRecord::Batches::BatchEnumerator" #: String
 
-      # The batch methods Signatures writes for each model (#batches), which
-      # a copy of the model's own class methods leaves alone.
-      BATCHES = %w[find_each find_in_batches in_batches].freeze #: Array[String]
-
-
       # @rbs model: Facts::Model
       # @rbs facts: Facts
       # @rbs skeleton: Skeleton
@@ -3713,8 +3708,8 @@ module Sigfactory
         end
         entries = Registry::METHODS.select { _1.receivers.include?(receiver) }
         methods += entries.map { define(_1.name, overloads(_1), singleton: singleton, owner: owner) }
-        methods += batches(receiver, singleton, owner) if Registry::QUERY.include?(receiver)
-        methods + delegated(receiver, scope_names + entries.map(&:name) + BATCHES) + before_enumerable(receiver)
+        methods << batches(receiver, singleton, owner) if Registry::QUERY.include?(receiver)
+        methods + delegated(receiver, scope_names + entries.map(&:name) + ["in_batches"]) + before_enumerable(receiver)
       end
 
       # The methods the relation class of Active Record answers itself that
@@ -3731,32 +3726,19 @@ module Sigfactory
         end
       end
 
-      # The batch methods of Active Record, which the model's class answers
-      # through `all`.
       # in_batches without a block returns a BatchEnumerator, which runs
       # delete_all and the rest on each batch. The collection declares
       # only the form with a block, so a call without one is refused.
       # Each batch is a relation of the model, on a proxy too.
-      # find_in_batches yields each batch as its loaded records (`batch.to_a`
-      # of in_batches with `load: true`), and find_each yields those records
-      # one by one; both return nil with a block, as in_batches does, and an
-      # enumerator of what the block would take without one. The records
-      # are the model's: a relation loads instances of its model.
       # @rbs receiver: Symbol
       # @rbs singleton: bool
       # @rbs owner: String
-      #: (Symbol, bool, String) -> Array[String?]
+      #: (Symbol, bool, String) -> String?
       def batches(receiver, singleton, owner)
-        records = "?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped"
-        written = [
-          define("find_each", ["(#{records}) { (#{@name}) -> void } -> nil", "(#{records}) -> ::Enumerator[#{@name}, nil]"], singleton: singleton, owner: owner),
-          define("find_in_batches", ["(#{records}) { (::Array[#{@name}]) -> void } -> nil", "(#{records}) -> ::Enumerator[::Array[#{@name}], nil]"],
-                 singleton: singleton, owner: owner)
-        ] #: Array[String?]
-        return written unless @skeleton.library?(BATCH_ENUMERATOR)
+        return nil unless @skeleton.library?(BATCH_ENUMERATOR)
 
         options = "?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?"
-        written << define("in_batches", ["(#{options}) { (#{@relation}) -> void } -> nil", "(#{options}) -> ::#{BATCH_ENUMERATOR}"], singleton: singleton, owner: owner)
+        define("in_batches", ["(#{options}) { (#{@relation}) -> void } -> nil", "(#{options}) -> ::#{BATCH_ENUMERATOR}"], singleton: singleton, owner: owner)
       end
 
       # The model's own class methods, which a relation or a proxy answers

@@ -227,10 +227,6 @@ class ::Coupon < ::ApplicationRecord
                | (::Array[::Integer] ids) -> ::Array[::Coupon]
                | (::Integer, ::Integer, *::Integer) -> ::Array[::Coupon]
                | () { (::Coupon) -> boolish } -> ::Coupon?
-  def self.find_each: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Coupon) -> void } -> nil
-                    | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Coupon, nil]
-  def self.find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Array[::Coupon]) -> void } -> nil
-                          | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Coupon], nil]
   def self.issuing: () ?{ (?) -> untyped } -> untyped
   def self.issuing=: (untyped obj) ?{ (?) -> untyped } -> untyped
   def self.issuing_default_value: () ?{ (?) -> untyped } -> untyped
@@ -343,10 +339,6 @@ class ::Coupon::ActiveRecord_Relation < ::ActiveRecord::Relation
           | (::Array[::Integer] ids) -> ::Array[::Coupon]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::Coupon]
           | () { (::Coupon) -> boolish } -> ::Coupon?
-  def find_each: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Coupon) -> void } -> nil
-               | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Coupon, nil]
-  def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Array[::Coupon]) -> void } -> nil
-                     | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Coupon], nil]
   def issuing: () ?{ (?) -> untyped } -> untyped
   def issuing=: (untyped obj) ?{ (?) -> untyped } -> untyped
   def issuing_default_value: () ?{ (?) -> untyped } -> untyped
@@ -468,10 +460,6 @@ class ::Coupon::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Asso
           | (::Array[::Integer] ids) -> ::Array[::Coupon]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::Coupon]
           | () { (::Coupon) -> boolish } -> ::Coupon?
-  def find_each: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Coupon) -> void } -> nil
-               | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Coupon, nil]
-  def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) { (::Array[::Coupon]) -> void } -> nil
-                     | (?start: untyped, ?finish: untyped, ?batch_size: ::Integer, ?error_on_ignore: bool?, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Coupon], nil]
   def issuing: () ?{ (?) -> untyped } -> untyped
   def issuing=: (untyped obj) ?{ (?) -> untyped } -> untyped
   def issuing_default_value: () ?{ (?) -> untyped } -> untyped

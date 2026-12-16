@@ -364,11 +364,13 @@ module Sigfactory
       tags = [] #: Array[String]
       # The autoloaders can load a host outside the checker's paths.
       checking = checked.to_set
+      included = [] #: Array[String]
       empty = [] #: Array[String]
       extra = facts.route_extensions.empty? ? empty : facts.inputs.files.keys.select { _1.end_with?(".rb") && facts.inputs.autoloaded?(_1) } - facts.unloaded
       found = (checked | extra).sort.flat_map do |path|
         text = File.read(File.join(@root, path), encoding: "UTF-8")
         tags.concat(Outline.tags(text)) if checking.include?(path)
+        included.concat(Specs.included(Prism.parse(text).value)) if checking.include?(path) && text.include?("configure")
         if !facts.inputs.autoloaded?(path) || facts.unloaded.include?(path)
           Outline.of(text, hooks: HOOKS, path: path)
         elsif (checking.include?(path) && text.include?("private_constant")) || (!facts.route_extensions.empty? && text.include?(Outline::ROUTES))
@@ -385,7 +387,23 @@ module Sigfactory
           []
         end
       end
+      found = in_every_group(found, included.uniq) unless included.empty?
       tags.empty? ? found : [*found, tag_builder(tags.uniq.sort)]
+    end
+
+    # The outlines with the modules that `config.include` mixes into every
+    # example group added to each group that RSpec makes a subclass of its
+    # own ExampleGroup: the groups in them inherit them.
+    # @rbs found: Array[Outline::Namespace]
+    # @rbs included: Array[String]
+    #: (Array[Outline::Namespace], Array[String]) -> Array[Outline::Namespace]
+    def in_every_group(found, included)
+      top = "::#{Specs::EXAMPLE_GROUP}"
+      found.map do |outline|
+        next outline unless outline.superclass&.path == top
+
+        outline.with(includes: [*outline.includes, *included.map { Outline::Reference.new(path: _1, nesting: []) }])
+      end
     end
 
     # The instance variables that a contract's reader reads and a checked

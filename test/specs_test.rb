@@ -90,4 +90,58 @@ class SpecsTest < Minitest::Test
       assert_match(/\Aspec\/models\/order_spec\.rb:19:.*no_such_helper/, lines.first)
     end
   end
+
+  # A module that `config.include` names alone, in `RSpec.configure`,
+  # reaches every group: a helper of it passes in an example. One chosen
+  # by metadata reaches none, and a call of its helper is still refused.
+  def test_a_configured_module_reaches_every_group
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "Steepfile"), File.read(File.join(dir, "Steepfile")).sub(/^(  check .*)$/) { "#{$1}, \"spec\"" })
+      FileUtils.mkdir_p(File.join(dir, "spec/models"))
+      FileUtils.mkdir_p(File.join(dir, "spec/support"))
+      File.write(File.join(dir, "spec/support/helpers.rb"), <<~RUBY)
+        module OrderHelpers
+          def placed_order = Order.new
+        end
+
+        module FeatureHelpers
+          def sign_in_as(name) = name
+        end
+
+        RSpec.configure do |config|
+          config.include OrderHelpers
+          config.include FeatureHelpers, type: :feature
+        end
+      RUBY
+      File.write(File.join(dir, PATH), <<~RUBY)
+        RSpec.describe Order do
+          it "reads a configured helper" do
+            placed_order
+          end
+
+          describe "nested" do
+            it "reads it in a nested group" do
+              placed_order
+              sign_in_as("ann")
+            end
+          end
+        end
+      RUBY
+      File.write(File.join(dir, "sig/rspec.rbs"), <<~RBS)
+        module RSpec
+          def self.describe: (*untyped) ?{ () -> untyped } -> untyped
+          def self.configure: () { (untyped) -> untyped } -> untyped
+          module Core
+            class ExampleGroup
+            end
+          end
+        end
+      RBS
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      lines = out.lines.grep(%r{\Aspec/})
+      assert_equal 1, lines.size, [out, err].join("\n---\n")
+      assert_match(/\Aspec\/models\/order_spec\.rb:9:.*sign_in_as/, lines.first)
+    end
+  end
 end

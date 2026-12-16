@@ -83,5 +83,27 @@ module Sigfactory
     # @rbs path: String
     # : (Prism::ProgramNode, String) -> Array[Group]
     def self.groups: (Prism::ProgramNode, String) -> Array[Group]
+
+    # The modules a file mixes into every example group: a constant that
+    # `config.include` names alone, with no metadata to choose the groups,
+    # in an `RSpec.configure` block at the top of the file, as written.
+    # RSpec's Configuration#include keeps such a module for every group,
+    # and each group made after it includes it. A module chosen by
+    # metadata, such as `type: :feature`, goes to some groups only, and is
+    # not read.
+    # @rbs program: Prism::ProgramNode
+    # : (Prism::ProgramNode) -> Array[String]
+    def self.included: (Prism::ProgramNode) -> Array[String]
+
+    # Whether the call is `RSpec.configure` with a block.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.configure?: (Prism::Node) -> bool
+
+    # A constant as written, such as `FactoryBot::Syntax::Methods`, nil for
+    # anything else.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def self.constant: (Prism::Node) -> String?
   end
 end

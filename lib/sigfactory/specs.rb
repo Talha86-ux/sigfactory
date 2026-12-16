@@ -122,5 +122,66 @@ module Sigfactory
       end
       found.sort_by(&:line)
     end
+
+    # The modules a file mixes into every example group: a constant that
+    # `config.include` names alone, with no metadata to choose the groups,
+    # in an `RSpec.configure` block at the top of the file, as written.
+    # RSpec's Configuration#include keeps such a module for every group,
+    # and each group made after it includes it. A module chosen by
+    # metadata, such as `type: :feature`, goes to some groups only, and is
+    # not read.
+    # @rbs program: Prism::ProgramNode
+    #: (Prism::ProgramNode) -> Array[String]
+    def self.included(program)
+      program.statements.body.flat_map do |node|
+        next [] unless configure?(node) && node.is_a?(Prism::CallNode)
+
+        block = node.block
+        next [] unless block.is_a?(Prism::BlockNode)
+
+        config = block.parameters.is_a?(Prism::BlockParametersNode) ? block.parameters.parameters&.requireds&.first : nil
+        next [] unless config.is_a?(Prism::RequiredParameterNode)
+
+        body = block.body
+        statements = body.is_a?(Prism::StatementsNode) ? body.body : [] #: Array[Prism::Node]
+        statements.flat_map do |statement|
+          next [] unless statement.is_a?(Prism::CallNode) && statement.name == :include && statement.block.nil?
+
+          receiver = statement.receiver
+          next [] unless receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == config.name
+
+          arguments = statement.arguments&.arguments || []
+          paths = arguments.map { constant(_1) }
+          paths.all? ? paths.compact : []
+        end
+      end
+    end
+
+    # Whether the call is `RSpec.configure` with a block.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.configure?(node)
+      return false unless node.is_a?(Prism::CallNode) && node.name == :configure && node.block.is_a?(Prism::BlockNode)
+
+      receiver = node.receiver
+      (receiver.is_a?(Prism::ConstantReadNode) && receiver.name == :RSpec) ||
+        (receiver.is_a?(Prism::ConstantPathNode) && receiver.parent.nil? && receiver.name == :RSpec)
+    end
+
+    # A constant as written, such as `FactoryBot::Syntax::Methods`, nil for
+    # anything else.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> String?
+    def self.constant(node)
+      case node
+      when Prism::ConstantReadNode then node.name.to_s
+      when Prism::ConstantPathNode
+        parent = node.parent
+        return "::#{node.name}" if parent.nil?
+
+        outer = constant(parent) or return nil
+        "#{outer}::#{node.name}"
+      end
+    end
   end
 end

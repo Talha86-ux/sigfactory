@@ -78,6 +78,31 @@ class ConcernClassMethodsTest < Minitest::Test
     )
   end
 
+  def test_one_model_gives_a_concern_its_scope_and_sibling_method
+    shop = Shop.facts
+    methods = shop.namespace("Order::Printable::ClassMethods")
+    sibling = methods.defined_methods.fetch(0).with(name: "print_labels")
+    updated = methods.with(defined_methods: methods.defined_methods + [sibling])
+    facts = shop.with(namespaces: shop.namespaces.map { _1 == methods ? updated : _1 })
+    ruby = <<~RUBY
+      module Order::Printable
+        extend ActiveSupport::Concern
+        class_methods do
+          def printable_count
+            printable.count
+          end
+
+          def print_labels
+            printable_count
+            printble_count
+          end
+        end
+      end
+    RUBY
+    assert_equal ["app/probe.rb:10:6: [error] Type `singleton(::Order)` does not have method `printble_count`"],
+                 Probe.check(ruby, facts: facts, outlined: true).map(&:to_s)
+  end
+
   def test_the_class_methods_of_a_concern_answer_each_other_and_the_self_type
     methods = %w[open_gate close_gate].map { Sigfactory::Facts::Method.new(name: _1, singleton: false, visibility: "public", parameters: []) }
     added = [

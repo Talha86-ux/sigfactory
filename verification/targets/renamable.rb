@@ -32,8 +32,8 @@ module Renamable
   Method = Data.define(:target, :path, :line)
 
   # The defs of one Ruby text with the owner RBS gives each. A def in the
-  # body of `class << self` or a `def self.` is a singleton method; a def
-  # in a `class_methods do` block of a concern is one too. A def inside
+  # body of `class << self` or a `def self.` is a singleton method. A concern's
+  # class_methods block defines instance methods of ClassMethods. A def inside
   # another def, or in a block whose self the text does not settle, has no
   # owner tydy can name, and is left out.
   class Defs < Prism::Visitor
@@ -62,11 +62,12 @@ module Renamable
     end
 
     def visit_call_node(node)
-      if node.name == :class_methods && node.block.is_a?(Prism::BlockNode) && @blocks.zero?
-        before = @singleton
-        @singleton = true
+      if node.name == :class_methods && node.receiver.nil? && @blocks.zero? && !@singleton && !@nesting.empty? && node.block.is_a?(Prism::BlockNode)
+        # The including class extends this module. Asking for a singleton
+        # method of the concern would miss the very def we want to rename.
+        @nesting.push("ClassMethods")
         node.block.body&.then { visit(_1) }
-        @singleton = before
+        @nesting.pop
       elsif node.block.is_a?(Prism::BlockNode)
         node.receiver&.then { visit(_1) }
         node.arguments&.then { visit(_1) }

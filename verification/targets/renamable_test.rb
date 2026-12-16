@@ -63,7 +63,18 @@ class RenamableTest < Minitest::Test
       def loose = nil
     RUBY
     assert_equal ["::Shipping::Parcel#weight", "::Shipping::Parcel.heaviest", "::Shipping::Parcel.lightest",
-                  "::Shipping::Parcel.bulk", "::Shipping::Crate#open"], defs(text)
+                  "::Shipping::Parcel::ClassMethods#bulk", "::Shipping::Crate#open"], defs(text)
+  end
+
+  def test_a_concern_block_names_the_same_methods_as_its_explicit_module
+    Hegel.test(test_cases: 35, seed: 9) do |tc|
+      count = tc.draw(integers(min_value: 1, max_value: 6))
+      body = Array.new(count) { |i| "def label_#{i} = nil" }.join("\n")
+      wrap = ->(opening) { "module Shop::Labels\n#{opening}\n#{body}\nend\ndef price = 1\nend" }
+      assert_equal defs(wrap.call("module ClassMethods")), defs(wrap.call("class_methods do"))
+    end
+    assert_empty defs("module Shop; other.class_methods do; def hidden = nil; end; end")
+    assert_empty defs("class_methods do; def hidden = nil; end")
   end
 
   def test_a_reason_without_its_names_groups_with_others

@@ -497,6 +497,8 @@ class OutlineTest < Minitest::Test
       end
     RUBY
     assert_equal [[3, "@rows"], [5, "@count"], [8, "@tags"]], Sigfactory::Outline.self_writes(text)
+    assert_equal [[3, "@rows", "@rows"], [4, "@rows", "@rows"], [5, "@count", "@count"], [8, "@tags", "@rows"], [8, "@tags", "@tags"]].reject { _1 == [4, "@rows", "@rows"] },
+                 Sigfactory::Outline.variable_reads(text)
   end
 
   # A write of a variable is any assignment of it, a target of several, or

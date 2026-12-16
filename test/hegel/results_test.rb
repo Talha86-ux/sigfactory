@@ -106,7 +106,7 @@ end
     Hegel.test(**SETTINGS) do |tc|
       others = tc.draw(arrays(sampled_from(["::Integer", "::String", "untyped"]), min_size: 1, max_size: 3))
       selves = tc.draw(arrays(sampled_from([:keep, :widen, :lose]), min_size: 1, max_size: 2))
-      itself = selves.each_index.map { ["app/models/crate.rb", 10 + _1, "@lid"] }
+      itself = selves.each_index.map { ["app/models/crate.rb", 10 + _1, "@lid", "@lid"] }
       before = [] #: Array[Sigfactory::Results::Variable]
       rounds = 0
       loop do
@@ -119,7 +119,7 @@ end
                  end
           R::Assignment.new(path: "app/models/crate.rb", line: 10 + at, owner: "::Crate", name: "@lid", type: type, within: "ship", singleton: false)
         end
-        found = R.variables(writes, itself: itself, before: before)
+        found = R.variables(writes, reads: itself, before: before)
         rounds += 1
         assert_operator rounds, :<=, 4, [others, selves].inspect
         break if found == before
@@ -130,6 +130,40 @@ end
                  else R.union(others + (selves.include?(:widen) ? ["::Symbol"] : []) + ["nil"])
                  end
       assert_equal [expected], before.map(&:type), [others, selves].inspect
+    end
+  end
+
+  # Two variables in a cycle: @lid has writes from outside, @cap is only
+  # written from @lid, and @lid is written back from @cap. A checker
+  # types a read from the variable's declaration. The rounds settle at
+  # the union of @lid's writes from outside for both, or leave both
+  # untyped when any write is untyped, and never at a bottom.
+  def test_a_cycle_of_two_variables_settles_at_what_comes_in_from_outside
+    Hegel.test(**SETTINGS) do |tc|
+      others = tc.draw(arrays(sampled_from(["::Integer", "::String", "untyped"]), min_size: 0, max_size: 3))
+      copy = tc.draw(sampled_from([:keep, :lose]))
+      back = tc.draw(sampled_from([:keep, :lose]))
+      reads = [["app/models/crate.rb", 20, "@cap", "@lid"], ["app/models/crate.rb", 21, "@lid", "@cap"]]
+      before = [] #: Array[Sigfactory::Results::Variable]
+      rounds = 0
+      loop do
+        declared = ->(name) { before.find { _1.name == name }&.type }
+        read = ->(name, how) { declared.(name).nil? || how == :lose ? "untyped" : declared.(name).to_s }
+        writes = others.each_with_index.map { |type, line| R::Assignment.new(path: "app/models/crate.rb", line: line, owner: "::Crate", name: "@lid", type: type, within: "ship", singleton: false) }
+        writes << R::Assignment.new(path: "app/models/crate.rb", line: 20, owner: "::Crate", name: "@cap", type: read.("@lid", copy), within: "ship", singleton: false)
+        writes << R::Assignment.new(path: "app/models/crate.rb", line: 21, owner: "::Crate", name: "@lid", type: read.("@cap", back), within: "ship", singleton: false)
+        found = R.variables(writes, reads: reads, before: before)
+        rounds += 1
+        assert_operator rounds, :<=, 5, [others, copy, back].inspect
+        break if found == before
+
+        before = found
+      end
+      expected = if others.empty? || others.include?("untyped") || [copy, back].include?(:lose) then nil
+                 else R.union(others + ["nil"])
+                 end
+      assert_equal [expected, expected], before.map(&:type), [others, copy, back].inspect
+      assert(before.all? { _1.type || _1.reason }, before.inspect)
     end
   end
 

@@ -407,31 +407,38 @@ module Sigfactory
     # that writes it gets the one type for every write below it, with
     # nil, since a class below may read it before any write, and a class
     # below gets no type of its own, so it reads the one it inherits.
-    # itself gives the writes whose value reads the same variable, by path,
-    # line, and name, and before the variables the last round decided.
-    # Such a write is left out while the variable has no decision yet:
-    # the checker can only type its value once the variable is declared.
-    # From the next round on it counts as any other write, so the rounds
-    # stop at the fixpoint, and an untyped one keeps the variable untyped.
+    # reads gives, for each write, the variables its value reads, by path,
+    # line, the name written, and the name read, and before the variables
+    # the last round decided. Variables whose writes read each other, as
+    # `@copy = @user.dup` and `@user = @copy` do, or one that reads itself,
+    # form a cycle, and the rounds look for its least fixpoint: a write
+    # that reads a variable of its cycle with no type yet is left out, so
+    # the cycle starts from what its other writes give, not from untyped.
+    # Once the variable it reads has a type, it counts as any other
+    # write, and an untyped one keeps the variable untyped, which reaches
+    # the rest of the cycle in the rounds after. A variable all of whose
+    # writes wait so is untyped with NO_WRITE_TYPED, which the next round
+    # reads as no type yet.
     # @rbs assignments: Array[Assignment]
     # @rbs declared: Array[[String, String]]
     # @rbs modules: Array[String]
     # @rbs attributes: Array[[String, String]]
     # @rbs settled: Array[[String, String]]
     # @rbs related: Hash[String, Array[String]]
-    # @rbs itself: Array[[String, Integer, String]]
+    # @rbs reads: Array[[String, Integer, String, String]]
     # @rbs before: Array[Variable]
     # @rbs unchecked: Hash[String, String]
     # @rbs ancestors: Hash[String, Array[String]]?
-    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?itself: Array[[String, Integer, String]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?) -> Array[Variable]
-    def self.variables(assignments, declared: [], modules: [], settled: [], related: {}, attributes: [], itself: [], before: [], unchecked: {}, ancestors: nil)
+    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?) -> Array[Variable]
+    def self.variables(assignments, declared: [], modules: [], settled: [], related: {}, attributes: [], reads: [], before: [], unchecked: {}, ancestors: nil)
       known = declared.to_set
       within = modules.to_set
       external = attributes.to_set
       first = settled.to_set
-      reading = itself.to_set
-      decided = before.to_set { [_1.owner, _1.name] }
+      reading = reading_of(reads)
+      decisions = before.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
       writers = assignments.group_by(&:name).transform_values { |writes| writes.map { _1.owner.to_s }.to_set }
+      cycles = cycles_of(assignments, reading)
       grouped = assignments.group_by { [_1.owner.to_s, _1.name] }
       grouped.filter_map do |_key, writes|
         owner = writes.fetch(0).owner.to_s
@@ -461,7 +468,7 @@ module Sigfactory
                        elsif shared
                          [nil, "#{shared}, which shares the instances of #{owner} through inheritance, writes it too, so sigfactory leaves it untyped"]
                        else
-                         later = decided.include?([owner, name]) ? [] : writes.select { reading.include?([_1.path, _1.line, name]) } #: Array[Assignment]
+                         later = waiting(writes, [owner, *related.fetch(owner, [])], reading, cycles, decisions)
                          variable(writes, within.include?(owner), !family && first.include?([owner, name]), later: later)
                        end
         Variable.new(owner: owner, name: name, type: type, reason: reason)
@@ -473,6 +480,7 @@ module Sigfactory
     # subclass. An answer on the module remains separate. With ancestors,
     # as in variables, a class whose ancestor also runs such a callback for
     # the name declares none: the ancestor's row holds the family's type.
+    # A write of a cycle waits as in variables.
     # @rbs decisions: Array[Variable]
     # @rbs assignments: Array[Assignment]
     # @rbs concerns: Array[Assigned::Concern]
@@ -481,12 +489,17 @@ module Sigfactory
     # @rbs attributes: Array[[String, String]]
     # @rbs unchecked: Hash[String, String]
     # @rbs ancestors: Hash[String, Array[String]]?
-    #: (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[String, String]], ?attributes: Array[[String, String]], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?) -> Array[Variable]
-    def self.with_concerns(decisions, assignments, concerns, hierarchy, declared, attributes: [], unchecked: {}, ancestors: nil)
+    # @rbs reads: Array[[String, Integer, String, String]]
+    # @rbs before: Array[Variable]
+    #: (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[String, String]], ?attributes: Array[[String, String]], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable]) -> Array[Variable]
+    def self.with_concerns(decisions, assignments, concerns, hierarchy, declared, attributes: [], unchecked: {}, ancestors: nil, reads: [], before: [])
       return decisions if concerns.empty?
 
       rows = decisions.to_h { |row| [[row.owner, row.name], row] } #: Hash[[String, String], Variable]
       by_name = assignments.group_by(&:name)
+      reading = reading_of(reads)
+      cycles = cycles_of(assignments, reading)
+      last = before.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
       run = concerns.to_set { [_1.owner, _1.name] }
       concerns.group_by { [_1.owner, _1.name] }.each_value do |callbacks|
         owner = callbacks.fetch(0).owner
@@ -521,7 +534,8 @@ module Sigfactory
         reason ||= "the checker gave no write at #{missing.path}:#{missing.line}, so sigfactory leaves it untyped" if missing
         # Keep the location of an untyped write even when a filter
         # would also prevent us from relying on the callback.
-        type, why = writes.empty? ? [nil, reason] : variable(writes, false, true)
+        later = waiting(writes, [owner], reading, cycles, last)
+        type, why = writes.empty? ? [nil, reason] : variable(writes, false, true, later: later)
         if reason
           type = nil
           why ||= reason
@@ -529,6 +543,63 @@ module Sigfactory
         rows[[owner, name]] = Variable.new(owner:, name:, type:, reason: why)
       end
       rows.values.sort_by { [_1.owner, _1.name] }
+    end
+
+    # The variables each write reads, by path, line, and the name written.
+    # @rbs reads: Array[[String, Integer, String, String]]
+    #: (Array[[String, Integer, String, String]]) -> Hash[[String, Integer, String], Array[String]]
+    def self.reading_of(reads)
+      reading = {} #: Hash[[String, Integer, String], Array[String]]
+      reads.each { |path, line, written, read| (reading[[path, line, written]] ||= []) << read }
+      reading
+    end
+
+    # The writes that wait: each reads a variable of its cycle that has no
+    # type yet, on the owner, a class the caller names, or the writer.
+    # One the last round left untyped for a reason of its own counts.
+    # @rbs writes: Array[Assignment]
+    # @rbs owners: Array[String]
+    # @rbs reading: Hash[[String, Integer, String], Array[String]]
+    # @rbs cycles: Hash[String, Set[String]]
+    # @rbs decisions: Hash[[String, String], Variable]
+    #: (Array[Assignment], Array[String], Hash[[String, Integer, String], Array[String]], Hash[String, Set[String]], Hash[[String, String], Variable]) -> Array[Assignment]
+    def self.waiting(writes, owners, reading, cycles, decisions)
+      writes.select do |write|
+        reading.fetch([write.path, write.line, write.name], []).any? do |read|
+          next false unless cycles.fetch(write.name, Set.new).include?(read)
+
+          row = [*owners, write.owner.to_s].filter_map { decisions[[_1, read]] }.first
+          row.nil? || (row.type.nil? && row.reason == NO_WRITE_TYPED)
+        end
+      end
+    end
+
+    # The reason a variable of a cycle keeps while no write gets a type.
+    NO_WRITE_TYPED = "no write was typed: each write reads a variable of its cycle that no write from outside the cycle types, so sigfactory leaves it untyped" #: String
+
+    # For each variable name, the names of the variables in its cycle: the
+    # ones its writes read, directly or through other writes, that read it
+    # back. A variable that reads itself is in its own cycle.
+    # @rbs assignments: Array[Assignment]
+    # @rbs reading: Hash[[String, Integer, String], Array[String]]
+    #: (Array[Assignment], Hash[[String, Integer, String], Array[String]]) -> Hash[String, Set[String]]
+    def self.cycles_of(assignments, reading)
+      written = assignments.to_set(&:name)
+      edges = {} #: Hash[String, Set[String]]
+      assignments.each do |write|
+        reading.fetch([write.path, write.line, write.name], []).each do |read|
+          (edges[write.name] ||= Set.new) << read if written.include?(read)
+        end
+      end
+      reached = edges.keys.to_h do |from|
+        seen = Set.new #: Set[String]
+        queue = edges.fetch(from).to_a
+        while (name = queue.pop)
+          queue.concat(edges.fetch(name, Set.new).to_a) if seen.add?(name)
+        end
+        [from, seen]
+      end
+      reached.to_h { |from, seen| [from, seen.select { reached.fetch(_1, Set.new).include?(from) }.to_set] }
     end
 
     # @rbs writes: Array[Assignment]
@@ -544,8 +615,10 @@ module Sigfactory
       outside = writes.find { _1.within.nil? || _1.singleton }
       return [nil, "it is written outside an instance method at #{outside.path}:#{outside.line}, #{left}"] if outside
 
-      # A variable that only reads itself has nothing to start from.
-      writes -= later if later.size < writes.size
+      # A cycle that no write from outside it types has nothing to start from.
+      return [nil, NO_WRITE_TYPED] if !writes.empty? && later.size == writes.size
+
+      writes -= later
       writes.each do |write|
         refusal = unwritten(write.type) or next
         input = write.input ? " (first unknown: `#{write.input}`)" : ""

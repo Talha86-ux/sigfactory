@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Instance variables whose writes read each other, such as `@copy = @user.dup` and `@user = @copy`, now get a type from their other writes: the rounds start such a cycle from no type, not from untyped, and settle at the union of what comes in from outside it. One untyped write in the cycle still leaves every variable of it untyped, and a cycle that nothing outside types, such as `@count = @count.dup` alone, stays untyped with the reason that no write was typed.
+
 - A test of `ActionView::TestCase` calls the helper it tests, and a test of `ActionDispatch::IntegrationTest` or `ActionDispatch::SystemTestCase` answers the route helpers, only where the app holds the bodies of the Rails methods that sigfactory checked for each: `tests`, the lookup by the test's name, and the include of the helper; or the integration session and `method_missing` of each test class. Elsewhere such a test is written as before these rules, and `sigfactory untyped` says which method does not hold. The shipped contracts format is 15.
 
 - In an RSpec file, a dynamic matcher such as `be_paid`, `be_an_admin`, or `have_parts` is now declared on `RSpec::Matchers` where some method of the app or a library holds the predicate it calls (`paid?`, `admin?` or `admins?`, `has_parts?`) and no method holds the name itself. It takes any arguments and a block, and returns untyped. A name whose predicate no method holds, such as a misspelled `be_shiped`, is still reported. This holds where the app holds the body of rspec-expectations 3.13.6's `method_missing` that the shipped contract `rspec-expectations/predicate_matchers` checked.

@@ -214,11 +214,18 @@ module Sigfactory
     # : (String) -> Array[[Integer, String]]
     def self.self_writes: (String) -> Array[[ Integer, String ]]
 
-    # Whether the value reads the variable on the same self.
+    # Each write of an instance variable with the variables its value
+    # reads on the same self, by line: the line, the variable written, and
+    # one variable read. `@count += 1` reads the variable it writes. The
+    # rounds of types from bodies read a cycle of variables from these.
+    # @rbs text: String
+    # : (String) -> Array[[Integer, String, String]]
+    def self.variable_reads: (String) -> Array[[ Integer, String, String ]]
+
+    # The instance variables a value reads on the same self.
     # @rbs value: Prism::Node
-    # @rbs name: Symbol
-    # : (Prism::Node, Symbol) -> bool
-    def self.reads_variable?: (Prism::Node, Symbol) -> bool
+    # : (Prism::Node) -> Array[String]
+    def self.read_variables: (Prism::Node) -> Array[String]
 
     # The self that a node's children run on, as writes_on reads it, and
     # the names of the classes and modules around them.

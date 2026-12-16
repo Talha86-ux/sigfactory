@@ -337,30 +337,37 @@ module Sigfactory
     # that writes it gets the one type for every write below it, with
     # nil, since a class below may read it before any write, and a class
     # below gets no type of its own, so it reads the one it inherits.
-    # itself gives the writes whose value reads the same variable, by path,
-    # line, and name, and before the variables the last round decided.
-    # Such a write is left out while the variable has no decision yet:
-    # the checker can only type its value once the variable is declared.
-    # From the next round on it counts as any other write, so the rounds
-    # stop at the fixpoint, and an untyped one keeps the variable untyped.
+    # reads gives, for each write, the variables its value reads, by path,
+    # line, the name written, and the name read, and before the variables
+    # the last round decided. Variables whose writes read each other, as
+    # `@copy = @user.dup` and `@user = @copy` do, or one that reads itself,
+    # form a cycle, and the rounds look for its least fixpoint: a write
+    # that reads a variable of its cycle with no type yet is left out, so
+    # the cycle starts from what its other writes give, not from untyped.
+    # Once the variable it reads has a type, it counts as any other
+    # write, and an untyped one keeps the variable untyped, which reaches
+    # the rest of the cycle in the rounds after. A variable all of whose
+    # writes wait so is untyped with NO_WRITE_TYPED, which the next round
+    # reads as no type yet.
     # @rbs assignments: Array[Assignment]
     # @rbs declared: Array[[String, String]]
     # @rbs modules: Array[String]
     # @rbs attributes: Array[[String, String]]
     # @rbs settled: Array[[String, String]]
     # @rbs related: Hash[String, Array[String]]
-    # @rbs itself: Array[[String, Integer, String]]
+    # @rbs reads: Array[[String, Integer, String, String]]
     # @rbs before: Array[Variable]
     # @rbs unchecked: Hash[String, String]
     # @rbs ancestors: Hash[String, Array[String]]?
-    # : (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?itself: Array[[String, Integer, String]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?) -> Array[Variable]
-    def self.variables: (Array[Assignment], ?declared: Array[[ String, String ]], ?modules: Array[String], ?settled: Array[[ String, String ]], ?related: Hash[String, Array[String]], ?attributes: Array[[ String, String ]], ?itself: Array[[ String, Integer, String ]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?) -> Array[Variable]
+    # : (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?) -> Array[Variable]
+    def self.variables: (Array[Assignment], ?declared: Array[[ String, String ]], ?modules: Array[String], ?settled: Array[[ String, String ]], ?related: Hash[String, Array[String]], ?attributes: Array[[ String, String ]], ?reads: Array[[ String, Integer, String, String ]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?) -> Array[Variable]
 
     # A callback writes on the controller that runs it. Count all writes
     # that can reach that receiver, even those in another module or a
     # subclass. An answer on the module remains separate. With ancestors,
     # as in variables, a class whose ancestor also runs such a callback for
     # the name declares none: the ancestor's row holds the family's type.
+    # A write of a cycle waits as in variables.
     # @rbs decisions: Array[Variable]
     # @rbs assignments: Array[Assignment]
     # @rbs concerns: Array[Assigned::Concern]
@@ -369,8 +376,37 @@ module Sigfactory
     # @rbs attributes: Array[[String, String]]
     # @rbs unchecked: Hash[String, String]
     # @rbs ancestors: Hash[String, Array[String]]?
-    # : (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[String, String]], ?attributes: Array[[String, String]], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?) -> Array[Variable]
-    def self.with_concerns: (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[ String, String ]], ?attributes: Array[[ String, String ]], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?) -> Array[Variable]
+    # @rbs reads: Array[[String, Integer, String, String]]
+    # @rbs before: Array[Variable]
+    # : (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[String, String]], ?attributes: Array[[String, String]], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable]) -> Array[Variable]
+    def self.with_concerns: (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[ String, String ]], ?attributes: Array[[ String, String ]], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?reads: Array[[ String, Integer, String, String ]], ?before: Array[Variable]) -> Array[Variable]
+
+    # The variables each write reads, by path, line, and the name written.
+    # @rbs reads: Array[[String, Integer, String, String]]
+    # : (Array[[String, Integer, String, String]]) -> Hash[[String, Integer, String], Array[String]]
+    def self.reading_of: (Array[[ String, Integer, String, String ]]) -> Hash[[ String, Integer, String ], Array[String]]
+
+    # The writes that wait: each reads a variable of its cycle that has no
+    # type yet, on the owner, a class the caller names, or the writer.
+    # One the last round left untyped for a reason of its own counts.
+    # @rbs writes: Array[Assignment]
+    # @rbs owners: Array[String]
+    # @rbs reading: Hash[[String, Integer, String], Array[String]]
+    # @rbs cycles: Hash[String, Set[String]]
+    # @rbs decisions: Hash[[String, String], Variable]
+    # : (Array[Assignment], Array[String], Hash[[String, Integer, String], Array[String]], Hash[String, Set[String]], Hash[[String, String], Variable]) -> Array[Assignment]
+    def self.waiting: (Array[Assignment], Array[String], Hash[[ String, Integer, String ], Array[String]], Hash[String, Set[String]], Hash[[ String, String ], Variable]) -> Array[Assignment]
+
+    # The reason a variable of a cycle keeps while no write gets a type.
+    NO_WRITE_TYPED: String
+
+    # For each variable name, the names of the variables in its cycle: the
+    # ones its writes read, directly or through other writes, that read it
+    # back. A variable that reads itself is in its own cycle.
+    # @rbs assignments: Array[Assignment]
+    # @rbs reading: Hash[[String, Integer, String], Array[String]]
+    # : (Array[Assignment], Hash[[String, Integer, String], Array[String]]) -> Hash[String, Set[String]]
+    def self.cycles_of: (Array[Assignment], Hash[[ String, Integer, String ], Array[String]]) -> Hash[String, Set[String]]
 
     # @rbs writes: Array[Assignment]
     # @rbs in_module: bool

@@ -265,6 +265,40 @@ def test_a_variable_a_class_and_its_subclass_write_takes_one_type_on_the_class
   end
 end
 
+  CYCLES = {
+    "app/models/shelf_pair.rb" => "class ShelfPair\n  def load = @first = 1\n  def copy = @second = @first.dup\n  def back = @first = @second\nend\n",
+    "app/models/shelf_loose.rb" => "class ShelfLoose\n  def load = @first = 1\n  def copy(value) = @second = (value || @first)\n  def back = @first = @second\nend\n",
+    "app/models/shelf_grow.rb" => "class ShelfGrow\n  def grow = @count = @count.dup\nend\n"
+  }.freeze
+
+  # Variables whose writes read each other start from what their other
+  # writes give, not from untyped, and settle where nothing new comes in.
+  def test_a_cycle_of_variables_takes_what_comes_in_from_outside_it
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      CYCLES.each { Probe.write(dir, _1, _2) }
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+
+      status, _out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, err
+      read = ->(name) { File.read(File.join(dir, "sig/sigfactory/#{name}.rbs")) }
+      pair = read.("shelf_pair")
+      assert_includes pair, "  @first: ::Integer | nil\n"
+      assert_includes pair, "  @second: ::Integer | nil\n"
+      # One untyped write keeps the whole cycle untyped.
+      loose = read.("shelf_loose")
+      refute_match(/@first|@second/, loose)
+      refute_match(/@count/, read.("shelf_grow"))
+
+      status, out, err = Shop.sigfactory(dir, "untyped")
+      assert_equal 0, status, err
+      assert_includes out, "ShelfGrow instance variable @count: #{Sigfactory::Results::NO_WRITE_TYPED}"
+      assert_match(/ShelfLoose instance variable @second: the value written at app\/models\/shelf_loose.rb:3 is untyped/, out)
+      assert_match(/ShelfLoose instance variable @first: the value written at app\/models\/shelf_loose.rb:4 is untyped/, out)
+    end
+  end
+
   def test_with_types_from_bodies_off_the_signatures_stay_as_the_skeleton_writes_them
     Shop.require!(self)
     Dir.mktmpdir do |dir|

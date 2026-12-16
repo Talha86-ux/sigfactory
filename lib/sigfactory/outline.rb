@@ -378,39 +378,53 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> Array[[Integer, String]]
     def self.self_writes(text)
+      pairs = variable_reads(text).filter_map { |line, written, read| [line, written] if written == read } #: Array[[Integer, String]]
+      pairs.uniq.sort
+    end
+
+    # Each write of an instance variable with the variables its value
+    # reads on the same self, by line: the line, the variable written, and
+    # one variable read. `@count += 1` reads the variable it writes. The
+    # rounds of types from bodies read a cycle of variables from these.
+    # @rbs text: String
+    #: (String) -> Array[[Integer, String, String]]
+    def self.variable_reads(text)
       return [] unless text.include?("@")
 
       result = Prism.parse(text)
       return [] unless result.success?
 
-      found = [] #: Array[[Integer, String]]
+      found = [] #: Array[[Integer, String, String]]
       queue = [result.value] #: Array[Prism::Node]
       while (node = queue.pop)
         case node
         when Prism::InstanceVariableOperatorWriteNode
-          found << [node.location.start_line, node.name.to_s]
+          line = node.location.start_line
+          found << [line, node.name.to_s, node.name.to_s]
+          read_variables(node.value).each { found << [line, node.name.to_s, _1] }
         when Prism::InstanceVariableWriteNode
-          found << [node.location.start_line, node.name.to_s] if reads_variable?(node.value, node.name)
+          line = node.location.start_line
+          read_variables(node.value).each { found << [line, node.name.to_s, _1] }
         end
         queue.concat(node.compact_child_nodes)
       end
       found.uniq.sort
     end
 
-    # Whether the value reads the variable on the same self.
+    # The instance variables a value reads on the same self.
     # @rbs value: Prism::Node
-    # @rbs name: Symbol
-    #: (Prism::Node, Symbol) -> bool
-    def self.reads_variable?(value, name)
+    #: (Prism::Node) -> Array[String]
+    def self.read_variables(value)
+      names = [] #: Array[String]
       queue = [value] #: Array[Prism::Node]
       while (node = queue.pop)
         case node
-        when Prism::InstanceVariableReadNode then return true if node.name == name
+        when Prism::InstanceVariableReadNode then names << node.name.to_s
         when Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then next
         end
         queue.concat(node.compact_child_nodes)
       end
-      false
+      names.uniq
     end
 
     # The self that a node's children run on, as writes_on reads it, and

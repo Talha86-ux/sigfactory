@@ -311,13 +311,44 @@ end
   # reads the variable out, and the next counts it as any other write.
   def test_a_write_that_reads_the_variable_waits_for_its_first_decision
     writes = [write("@rows", "::Parcel::_Query", line: 4), write("@rows", "untyped", line: 6)]
-    itself = [["app/models/parcel.rb", 6, "@rows"]]
-    first = R.variables(writes, itself: itself)
+    itself = [["app/models/parcel.rb", 6, "@rows", "@rows"]]
+    first = R.variables(writes, reads: itself)
     assert_equal [["@rows", "::Parcel::_Query | nil", nil]], first.map { [_1.name, _1.type, _1.reason] }
-    assert_equal [nil], R.variables(writes, itself: itself, before: first).map(&:type)
+    assert_equal [nil], R.variables(writes, reads: itself, before: first).map(&:type)
     typed = [writes.fetch(0), write("@rows", "::Parcel::_Query", line: 6)]
-    assert_equal first, R.variables(typed, itself: itself, before: first)
-    assert_equal [nil], R.variables([writes.fetch(1)], itself: itself).map(&:type)
+    assert_equal first, R.variables(typed, reads: itself, before: first)
+    assert_equal [nil], R.variables([writes.fetch(1)], reads: itself).map(&:type)
+  end
+
+  # Two variables whose writes read each other start from what their
+  # other writes give, and the rounds reach the least fixpoint: the union
+  # of what comes in from outside the cycle.
+  def test_a_cycle_of_variables_settles_at_what_comes_in_from_outside
+    reads = [["app/models/parcel.rb", 6, "@copy", "@user"], ["app/models/parcel.rb", 7, "@user", "@copy"]]
+    untyped = [write("@user", "::User", line: 5), write("@copy", "untyped", line: 6), write("@user", "untyped", line: 7)]
+    first = R.variables(untyped, reads: reads)
+    assert_equal [["@copy", nil, R::NO_WRITE_TYPED], ["@user", "::User | nil", nil]], first.map { [_1.name, _1.type, _1.reason] }
+    # With @user declared, the checker types the copy; @copy still had no type.
+    second_writes = [untyped.fetch(0), write("@copy", "::User", line: 6), untyped.fetch(2)]
+    second = R.variables(second_writes, reads: reads, before: first)
+    assert_equal [["@copy", "::User | nil"], ["@user", "::User | nil"]], second.map { [_1.name, _1.type] }
+    settled = [untyped.fetch(0), write("@copy", "::User", line: 6), write("@user", "::User", line: 7)]
+    assert_equal second, R.variables(settled, reads: reads, before: second)
+
+    # An untyped write in the cycle, once what it reads has a type, keeps
+    # the cycle untyped, and that reaches the other variable next.
+    broken = [untyped.fetch(0), write("@copy", "untyped", line: 6), write("@user", "::User", line: 7)]
+    third = R.variables(broken, reads: reads, before: second)
+    assert_equal [["@copy", nil], ["@user", "::User | nil"]], third.map { [_1.name, _1.type] }
+    assert_includes third.fetch(0).reason, "app/models/parcel.rb:6"
+    fourth_writes = [untyped.fetch(0), write("@copy", "untyped", line: 6), untyped.fetch(2)]
+    fourth = R.variables(fourth_writes, reads: reads, before: third)
+    assert_equal [nil, nil], fourth.map(&:type)
+
+    # A self-loop with no other write has nothing to start from.
+    loop = R.variables([write("@x", "untyped", line: 9)], reads: [["app/models/parcel.rb", 9, "@x", "@x"]])
+    assert_equal [[nil, R::NO_WRITE_TYPED]], loop.map { [_1.type, _1.reason] }
+    assert_equal loop, R.variables([write("@x", "untyped", line: 9)], reads: [["app/models/parcel.rb", 9, "@x", "@x"]], before: loop)
   end
 
   def test_a_round_that_changes_nothing_is_settled

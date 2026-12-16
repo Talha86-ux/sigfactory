@@ -143,8 +143,10 @@ module Sigfactory
       lines = text.lines
       header = node.rparen_loc || node.name_loc
       candidates = [header.end_line]
-      body = node.body
-      if body.is_a?(Prism::StatementsNode)
+      # A rescue on the method wraps its statements in an implicit begin.
+      # The first statement can still hold a second note for this def.
+      body = statements(node)
+      if body
         body.body.each { candidates << _1.location.end_line unless heredoc?(_1) }
       end
       line = candidates.find do |at|
@@ -163,8 +165,15 @@ module Sigfactory
     # @rbs line: Integer
     #: (Prism::DefNode, Integer) -> Integer
     def self.last_column(node, line)
-      body = node.body #: Prism::StatementsNode
-      body.body.reverse.find { _1.location.end_line == line }&.location&.end_column || 0
+      statements(node)&.body&.reverse&.find { _1.location.end_line == line }&.location&.end_column || 0
+    end
+
+    #: (Prism::DefNode) -> Prism::StatementsNode?
+    def self.statements(node)
+      body = node.body
+      return body if body.is_a?(Prism::StatementsNode)
+
+      body.statements if body.is_a?(Prism::BeginNode) && !body.begin_keyword_loc
     end
 
     # Whether the statement holds a heredoc, whose text runs on past the

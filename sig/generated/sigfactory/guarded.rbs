@@ -107,6 +107,9 @@ module Sigfactory
     # : (Prism::DefNode, Integer) -> Integer
     def self.last_column: (Prism::DefNode, Integer) -> Integer
 
+    # : (Prism::DefNode) -> Prism::StatementsNode?
+    def self.statements: (Prism::DefNode) -> Prism::StatementsNode?
+
     # Whether the statement holds a heredoc, whose text runs on past the
     # line its opening is on.
     # @rbs node: Prism::Node

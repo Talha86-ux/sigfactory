@@ -184,4 +184,21 @@ class GuardedTest < Minitest::Test
     assert_equal [["fetcher.rb", 2, "@page"], ["fetcher.rb", 11, "@page"]],
                  fetcher(written: Set[["fetcher.rb", 5, "@page"], ["fetcher.rb", 17, "@page"]], seen:)
   end
+
+  def test_a_guard_for_self_leaves_space_for_an_ivar_in_a_method_with_rescue
+    text = <<~RUBY
+      class Courier
+        def deliver
+          count = 1
+          @parcel.weight
+        rescue KeyError
+          nil
+        end
+      end
+    RUBY
+    found = Sigfactory::Assigned::Code.new({ "courier.rb" => text }).find("::Courier", :deliver).last
+    used = Set[2]
+    assert_equal 3, Sigfactory::Guarded.place(found, text, used)
+    assert_equal Set[2, 3], used
+  end
 end

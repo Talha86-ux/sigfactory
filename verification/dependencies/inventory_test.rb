@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+# Check inventory evidence and coverage against the shop lock and small
+# Ruby examples. No installed gem supplies a missing archive.
+
 require "minitest/autorun"
 require "tmpdir"
 require_relative "inventory"
@@ -119,7 +122,10 @@ class InventoryTest < Minitest::Test
       lock = File.read(File.expand_path("../../test/fixture/shop/Gemfile.lock", __dir__))
       File.write(File.join(cache, "rack-3.2.9.gem"), "bad")
       report = Inventory.report(lock, cache)
-      assert_equal 68, report[:summary][:unavailable]
+      # A platform variant is still the same gem. The shop also pins Bundler.
+      expected = Bundler::LockfileParser.new(lock).specs.map(&:name) | ["bundler"]
+      assert_equal expected.sort, report.fetch(:gems).map { _1.fetch(:name) }.sort
+      assert_equal expected.size, report[:summary][:unavailable]
       bundler = report.fetch(:gems).find { _1[:name] == "bundler" }
       assert bundler.fetch(:toolchain)
       assert_equal "no cached variant", bundler.fetch(:error)

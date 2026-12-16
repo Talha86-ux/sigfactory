@@ -5,8 +5,11 @@
 require_relative "../../../conformance"
 require_relative "spec_groups"
 
-Contracts::Conformance.run("spec_groups", on: :archives, dependencies_of: %w[rails rspec-rails]) do |check|
-  require "rails/all"
+# The Rails meta gem also needs Bundler, which has no archive in the lock.
+# RSpec Rails already brings in Railties and Action Pack.
+Contracts::Conformance.run("spec_groups", on: :archives, dependencies_of: %w[rspec-rails]) do |check|
+  require "rails"
+  require "action_controller/railtie"
   # A browser adapter may ask for a Rack endpoint when it loads.
   # Give it an empty shop without booting an application or serving a request.
   class ParcelShop < Rails::Application

@@ -490,6 +490,41 @@ class CheckTest < Minitest::Test
   # the same variable, as order.reload, and reads nil again. Where it does
   # not, after a call on self or in a loop, sigfactory says at the read
   # what can change the record.
+  # A predicate can narrow a pure read just like a bare condition. A write
+  # after the test makes that narrowing unsafe on either branch.
+  def test_a_write_after_a_predicate_invalidates_the_read
+    found = Probe.check(<<~RUBY, rbs: "class Order\n  def review: () -> untyped\nend\n", contracts: Sigfactory::Contracts.shipped)
+      class Order
+        def review
+          if note.present?
+            self.note = nil
+            note.upcase
+          end
+          if !note.blank?
+            self.note = nil
+            note.upcase
+          end
+          if !note.nil?
+            self.note = nil
+            note.upcase
+          end
+          unless note.nil?
+            self.note = nil
+            note.upcase
+          end
+          if note.nil?
+            return
+          else
+            self.note = nil
+            note.upcase
+          end
+        end
+      end
+    RUBY
+    assert_equal [5, 9, 13, 17, 23], found.map(&:line)
+    found.each { |line| assert_equal "Sigfactory::ChangedRead", line.id }
+  end
+
   def test_a_read_after_a_test_is_not_nil_until_the_record_can_change
     rbs = <<~RBS
       class Probe

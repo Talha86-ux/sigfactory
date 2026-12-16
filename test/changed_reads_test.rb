@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "prism"
+require "hegel"
 require "sigfactory/changed_reads"
 
 # ChangedReads names the reads that the checker took as not nil after a
@@ -10,6 +11,8 @@ require "sigfactory/changed_reads"
 # reached: box is the pure reader, label changes nothing, and any other
 # call reached nothing the signatures say is without effect.
 class ChangedReadsTest < Minitest::Test
+  include Hegel::Syntax::Methods
+
   PATH = "app/models/crate.rb"
   PURE = Set["::Crate::_Record#box"].freeze
   READ_ONLY = Set["::Crate::_Record#label"].freeze
@@ -40,6 +43,16 @@ class ChangedReadsTest < Minitest::Test
   def reads(body)
     text = "class Crate\n  attr_reader :weight\n\n  def pack(crate)\n#{body.gsub(/^/, "    ")}  end\nend\n"
     Sigfactory::ChangedReads.of({ PATH => text }, calls(text), PURE, READ_ONLY, WRITES).map(&:message)
+  end
+
+  def test_only_a_write_to_the_tested_reader_breaks_a_predicate
+    Hegel.test(test_cases: 48, seed: 17) do |tc|
+      test = tc.draw(sampled_from(["if crate.box.present?", "unless crate.box.blank?", "if !crate.box.blank?",
+                                   "if !crate.box.nil?", "unless crate.box.nil?", "if crate.box.nil?\nreturn\nelse"]))
+      write = tc.draw(sampled_from(["crate.box_id = nil", "crate.note = nil", "other.box_id = nil"]))
+      found = reads("#{test}\n#{write}\ncrate.box.open\nend\n")
+      assert_equal(write == "crate.box_id = nil" ? 1 : 0, found.size)
+    end
   end
 
   def test_a_read_with_nothing_between_is_kept

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - With `check_scripts` on, Steep now checks queries in Rake tasks, Rack files and Ruby scripts without a file extension.
+- Mailer action links also check the helper that collects action names as symbols.
 
 - With `check_scripts` on, a Rake file (a `.rake` file or the `Rakefile`) is read as Rake runs it: its top level is Ruby's main object, which Rake extends with its DSL, so `namespace`, `desc`, and `task` are no longer refused, and a def in a `namespace` block is a private method of `Object`. sigfactory requires `rake` in a child of the booted app, with no database, to see what main is extended with and the Rake classes the files name. A Rake file whose first line holds code, or that writes a class, a module, or a constant, is read as before, and `sigfactory untyped` says why. The facts format is now 62.
 

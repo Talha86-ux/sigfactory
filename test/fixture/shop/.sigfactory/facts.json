@@ -85226,6 +85226,15 @@
       "gem": "actionpack",
       "version": "8.1.4.1",
       "path": "lib/abstract_controller/base.rb",
+      "key": "AbstractController::Base::<<self#action_method_symbols@0",
+      "digest": null,
+      "state": "unwritten",
+      "detail": "the file has no such def"
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/abstract_controller/base.rb",
       "key": "AbstractController::Base::<<self#action_methods@0",
       "digest": "a77df36829a0a70336308c9bd1cccafc383c3881defac503261e38a4a67f5cff",
       "state": "active",

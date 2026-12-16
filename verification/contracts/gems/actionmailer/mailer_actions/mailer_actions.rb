@@ -19,7 +19,9 @@ module Contracts
         "ActionMailer::MessageDelivery#processed_mailer: mailer.process @action, *@args"
       ]
     stands_on "actionpack", "lib/abstract_controller/base.rb" => [
-      "AbstractController::Base::<<self#action_methods: methods = public_instance_methods(true) - internal_methods"
+      [["AbstractController::Base::<<self#action_methods: methods = public_instance_methods(true) - internal_methods"],
+       ["AbstractController::Base::<<self#action_methods: @action_methods ||= action_method_symbols.map(&:name).to_set.freeze",
+        "AbstractController::Base::<<self#action_method_symbols: public_instance_methods(true) - internal_methods"]]
     ]
     at_run_time "the actions and their view prefixes", free: "Rails supplies both lists when the gem reads the mailer"
     observed_by "mailer_actions_conformance"
@@ -29,6 +31,7 @@ module Contracts
       ActionMailer::Base::<<self#respond_to_missing?
       ActionMailer::Base::<<self#action_methods
       AbstractController::Base::<<self#action_methods
+      AbstractController::Base::<<self#action_method_symbols
       ActionMailer::MessageDelivery#initialize
       ActionMailer::MessageDelivery#processed_mailer
     ].freeze

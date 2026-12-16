@@ -27,10 +27,10 @@ class MailerActionsTest < Minitest::Test
   def test_every_body_in_the_dispatch_is_needed
     assert_includes signature(Shop.facts), "%a{mailer_action: receipt_mailer}"
     keys = Sigfactory::Contracts.shipped.select { _1.name.start_with?("actionmailer/mailer_actions: ") }.flat_map(&:premises).map(&:key)
-    assert_equal 6, keys.size
+    assert_equal 7, keys.size
     Hegel.test(test_cases: 12, seed: 37) do |tc|
       key = tc.draw(sampled_from(keys))
-      bodies = Shop.facts.bodies.map { |b| b.key == key ? b.with(digest: "0" * 64) : b }
+      bodies = Shop.facts.bodies.map { |b| b.key == key ? b.with(state: "active", digest: "0" * 64) : b }
       refute_includes signature(Shop.facts.with(bodies: bodies)), "mailer_action:", key
     end
   end

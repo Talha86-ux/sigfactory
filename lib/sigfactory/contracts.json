@@ -174,7 +174,8 @@
           "path": "lib/action_mailer/base.rb",
           "key": "ActionMailer::Base::<<self#action_methods@0",
           "bodies": [
-            "ce4158a65cbb49d97dbda15ddcb097426d31b6b3cf8f8104bda98b4002248e21"
+            "ce4158a65cbb49d97dbda15ddcb097426d31b6b3cf8f8104bda98b4002248e21",
+            "fbfbe14c38b5dfd12507f609c99f8228f3aad25c9ff352556d8d0d63e6969847"
           ],
           "where_loaded": false,
           "where_written": false
@@ -184,16 +185,28 @@
           "path": "lib/abstract_controller/base.rb",
           "key": "AbstractController::Base::<<self#action_methods@0",
           "bodies": [
+            "857454c843d41007a51d8349b840d0d1f506c77a3339e02c56bbce2c6c4c1323",
             "a77df36829a0a70336308c9bd1cccafc383c3881defac503261e38a4a67f5cff"
           ],
           "where_loaded": false,
           "where_written": false
         },
         {
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/base.rb",
+          "key": "AbstractController::Base::<<self#action_method_symbols@0",
+          "bodies": [
+            "12c12e8c0a6f7f11b8019a5a7197fdc4883e411d6fb2fe7b0ae1ca574ddb5a5d"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
           "gem": "actionmailer",
           "path": "lib/action_mailer/message_delivery.rb",
           "key": "ActionMailer::MessageDelivery#initialize@0",
           "bodies": [
+            "a0f9dcd1b2d658d8e9f4d8a59dff924bc4faa178fcc64d25fe2148ae48884e71",
             "baee83dea51b31727b86bfc9c57202037e44ff18d7ede788063acea69e910ea8"
           ],
           "where_loaded": false,

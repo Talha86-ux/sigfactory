@@ -24,26 +24,33 @@ module Sigfactory
     # this hierarchy, which only a reading of the whole program can say.
     # open: the modules that code outside this hierarchy may mix into
     # something. hosts: what mixes each module in, which `hierarchy` works
-    # out from mixins.
+    # out from mixins. views: the view classes Rails makes at run time for
+    # the controllers and mailers, one each, as subclasses of
+    # ActionView::Base with no name, which no class can inherit from.
     Hierarchy = Data.define(
       :parents, #: Hash[String, String?]
       :modules, #: Set[String]
       :mixins, #: Hash[String, Array[String]]
       :closed, #: Set[String]
       :open, #: Set[String]
-      :hosts #: Hash[String, Array[String]]
+      :hosts, #: Hash[String, Array[String]]
+      :views #: Set[String]
     )
+
+    # The class Rails makes each view class a subclass of.
+    VIEW = "ActionView::Base" #: String
 
     # @rbs parents: Hash[String, String?]
     # @rbs modules: Set[String]
     # @rbs mixins: Hash[String, Array[String]]
     # @rbs closed: Set[String]
     # @rbs open: Set[String]
-    #: (parents: Hash[String, String?], modules: Set[String], mixins: Hash[String, Array[String]], ?closed: Set[String], ?open: Set[String]) -> Hierarchy
-    def self.hierarchy(parents:, modules:, mixins:, closed: Set.new, open: Set.new)
+    # @rbs views: Set[String]
+    #: (parents: Hash[String, String?], modules: Set[String], mixins: Hash[String, Array[String]], ?closed: Set[String], ?open: Set[String], ?views: Set[String]) -> Hierarchy
+    def self.hierarchy(parents:, modules:, mixins:, closed: Set.new, open: Set.new, views: Set.new)
       hosts = {} #: Hash[String, Array[String]]
       mixins.each { |host, names| names.each { (hosts[_1] ||= []) << host } }
-      Hierarchy.new(parents:, modules:, mixins:, closed:, open:, hosts:)
+      Hierarchy.new(parents:, modules:, mixins:, closed:, open:, hosts:, views:)
     end
 
     # The known classes below one class.
@@ -92,6 +99,16 @@ module Sigfactory
       return true if writer == reader
 
       parents = hierarchy.parents
+      # A view object is an instance of its view class, which nothing
+      # inherits from, so it is a class of the app's only where that class
+      # is ActionView::Base or one of its ancestors. Those are the
+      # library's, unless the app opens ActionView::Base and the hierarchy
+      # holds its superclass. A module may be mixed into anything.
+      if hierarchy.views.include?(writer)
+        return true unless parents.key?(reader)
+
+        return ancestry(parents, VIEW).first.include?(reader)
+      end
       unless parents.key?(writer)
         return true unless hierarchy.modules.include?(writer) && !hierarchy.open.include?(writer)
 

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- A write of an instance variable in a helper module that only the views mix in, such as `@user = user` in a helper under `app/helpers`, no longer counts as a write on a controller's variable of the same name. Rails mixes the helpers into a view class of its own for each controller and mailer, so the write lands on the view. A helper that a controller includes itself still counts.
 - `in_batches` on a model, its relation, and its collection is now typed in an app with no RBS collection too: with a block it yields a relation of the model and returns nil (a collection yields its association relation, which the block takes untyped), and without one it returns `ActiveRecord::Batches::BatchEnumerator`, whose skeleton sigfactory writes where no signature declares it. The type is the shipped contract `activerecord/relation_batches`, so it holds only where the app holds the bodies of Active Record that the contract checked, and `sigfactory untyped` says which premise does not hold elsewhere.
 - Instance variables whose writes read each other, such as `@copy = @user.dup` and `@user = @copy`, now get a type from their other writes: the rounds start such a cycle from no type, not from untyped, and settle at the union of what comes in from outside it. One untyped write in the cycle still leaves every variable of it untyped, and a cycle that nothing outside types, such as `@count = @count.dup` alone, stays untyped with the reason that no write was typed.
 

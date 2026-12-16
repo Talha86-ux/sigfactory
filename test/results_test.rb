@@ -250,7 +250,7 @@ class ResultsTest < Minitest::Test
 # declares the variable.
 def test_a_concern_callback_declares_its_variable_on_the_topmost_class
   hierarchy = Sigfactory::Receivers::Hierarchy.new(parents: { "Parcel" => nil, "Letter" => "Parcel" }, modules: Set["Signed"], mixins: { "Parcel" => ["Signed"] },
-                                                   closed: Set.new, open: Set.new, hosts: { "Signed" => ["Parcel"] })
+                                                   closed: Set.new, open: Set.new, hosts: { "Signed" => ["Parcel"] }, views: Set.new)
   concerns = [OWNER, "::Letter"].map do |owner|
     Sigfactory::Assigned::Concern.new(owner:, name: "@signer", source: "::Signed", method_name: "sign", path: "app/models/parcel.rb", line: 5, reason: nil)
   end
@@ -259,6 +259,20 @@ def test_a_concern_callback_declares_its_variable_on_the_topmost_class
   assert_equal [[OWNER, "::String"]], rows.map { [_1.owner, _1.type] }
   rows = R.with_concerns([], writes, concerns, hierarchy, [])
   assert_equal [OWNER, "::Letter"].sort, rows.map(&:owner).sort
+end
+
+# A helper that only the views mix in writes on a view, not on the
+# controller whose concern's callback writes the variable, so an untyped
+# write of the helper does not leave the controller's variable untyped.
+def test_a_helper_of_the_views_does_not_write_on_the_controller
+  hierarchy = Sigfactory::Receivers.hierarchy(parents: { "Parcel" => "ActionController::Base" }, modules: Set["Signed", "SignHelper"],
+                                              mixins: { "Parcel" => ["Signed"], "Views::Parcel" => ["SignHelper"] }, views: Set["Views::Parcel"])
+  concerns = [Sigfactory::Assigned::Concern.new(owner: OWNER, name: "@signer", source: "::Signed", method_name: "sign", path: "app/models/parcel.rb", line: 5, reason: nil)]
+  writes = [write("@signer", "::String", within: "sign", owner: "::Signed"), write("@signer", "untyped", within: "as_signer", owner: "::SignHelper")]
+  assert_equal [[OWNER, "::String"]], R.with_concerns([], writes, concerns, hierarchy, []).map { [_1.owner, _1.type] }
+  mixed = Sigfactory::Receivers.hierarchy(parents: { "Parcel" => "ActionController::Base" }, modules: Set["Signed", "SignHelper"],
+                                          mixins: { "Parcel" => %w[Signed SignHelper] }, views: Set["Views::Parcel"])
+  assert_equal [[OWNER, nil]], R.with_concerns([], writes, concerns, mixed, []).map { [_1.owner, _1.type] }
 end
 
   def test_a_writer_can_change_even_a_variable_set_in_initialize

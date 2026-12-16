@@ -7,8 +7,8 @@ require "sigfactory/receivers"
 # of another one reads, from what the caller knows of the hierarchy. A
 # write is left out only where the hierarchy shows it lands elsewhere.
 class ReceiversTest < Minitest::Test
-  def hierarchy(parents: {}, modules: [], mixins: {}, closed: [], open: [])
-    Sigfactory::Receivers.hierarchy(parents:, modules: modules.to_set, mixins:, closed: closed.to_set, open: open.to_set)
+  def hierarchy(parents: {}, modules: [], mixins: {}, closed: [], open: [], views: [])
+    Sigfactory::Receivers.hierarchy(parents:, modules: modules.to_set, mixins:, closed: closed.to_set, open: open.to_set, views: views.to_set)
   end
 
   def shared?(hierarchy, reader, writer) = Sigfactory::Receivers.shared?(hierarchy, reader, writer)
@@ -57,5 +57,20 @@ class ReceiversTest < Minitest::Test
     assert shared?(hierarchy(parents:, closed: %w[Parse Note], mixins: { "Note" => ["Unknown"] }), "Validations", "Parse")
     tidy = hierarchy(parents:, modules: %w[Tidy], mixins: { "Note" => ["Tidy"], "Tidy" => ["Validations"] }, closed: %w[Parse Note])
     assert shared?(tidy, "Validations", "Parse")
+  end
+  # A helper that only the view classes mix in writes on a view, which is
+  # no controller of the app's, even where the controller's ancestry above
+  # the app is unknown. A module reader, and ActionView::Base where the app
+  # opens it, still share.
+  def test_a_helper_of_the_views_alone_writes_on_no_controller
+    views = hierarchy(parents: { "ShopController" => "ActionController::Base", "LabelHelper" => nil }, modules: %w[TagHelper Tagging],
+                      mixins: { "Views::ShopController" => ["TagHelper"] }, views: ["Views::ShopController"])
+    refute shared?(views, "ShopController", "TagHelper")
+    assert shared?(views, "Tagging", "TagHelper")
+    opened = hierarchy(parents: { "ActionView::Base" => nil }, modules: %w[TagHelper], mixins: { "Views::ShopController" => ["TagHelper"] }, views: ["Views::ShopController"])
+    assert shared?(opened, "ActionView::Base", "TagHelper")
+    mixed = hierarchy(parents: { "ShopController" => "ActionController::Base" }, modules: %w[TagHelper],
+                      mixins: { "Views::ShopController" => ["TagHelper"], "ShopController" => ["TagHelper"] }, views: ["Views::ShopController"])
+    assert shared?(mixed, "ShopController", "TagHelper")
   end
 end

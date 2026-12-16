@@ -587,7 +587,16 @@ module Sigfactory
       end
       mixed = texts.flat_map { Outline.mixed(_1) }.to_set
       closed = parents.keys.reject { mixed.include?(_1.split("::").last) }.to_set
-      Receivers.hierarchy(parents:, modules:, mixins:, closed:)
+      # Rails mixes the helpers into a view class of its own for each
+      # controller and mailer, not into the controller, so a helper's write
+      # lands on a view, and on a controller only where one mixes the
+      # helper in itself.
+      views = facts.views.to_set { "#{Templates::VIEWS}#{_1.owner}".delete_prefix("::") }
+      facts.views.each do |view|
+        name = "#{Templates::VIEWS}#{view.owner}".delete_prefix("::")
+        mixins[name] = view.helpers.map { _1.delete_prefix("::") }
+      end
+      Receivers.hierarchy(parents:, modules:, mixins:, closed:, views:)
     end
 
     # The tag builder as the checked code calls it: an element method for

@@ -21,7 +21,9 @@ module Sigfactory
     # this hierarchy, which only a reading of the whole program can say.
     # open: the modules that code outside this hierarchy may mix into
     # something. hosts: what mixes each module in, which `hierarchy` works
-    # out from mixins.
+    # out from mixins. views: the view classes Rails makes at run time for
+    # the controllers and mailers, one each, as subclasses of
+    # ActionView::Base with no name, which no class can inherit from.
     class Hierarchy < Data
       attr_reader parents(): Hash[String, String?]
 
@@ -35,21 +37,27 @@ module Sigfactory
 
       attr_reader hosts(): Hash[String, Array[String]]
 
-      def self.new: (Hash[String, String?] parents, Set[String] modules, Hash[String, Array[String]] mixins, Set[String] closed, Set[String] open, Hash[String, Array[String]] hosts) -> instance
-                  | (parents: Hash[String, String?], modules: Set[String], mixins: Hash[String, Array[String]], closed: Set[String], open: Set[String], hosts: Hash[String, Array[String]]) -> instance
+      attr_reader views(): Set[String]
 
-      def self.members: () -> [ :parents, :modules, :mixins, :closed, :open, :hosts ]
+      def self.new: (Hash[String, String?] parents, Set[String] modules, Hash[String, Array[String]] mixins, Set[String] closed, Set[String] open, Hash[String, Array[String]] hosts, Set[String] views) -> instance
+                  | (parents: Hash[String, String?], modules: Set[String], mixins: Hash[String, Array[String]], closed: Set[String], open: Set[String], hosts: Hash[String, Array[String]], views: Set[String]) -> instance
 
-      def members: () -> [ :parents, :modules, :mixins, :closed, :open, :hosts ]
+      def self.members: () -> [ :parents, :modules, :mixins, :closed, :open, :hosts, :views ]
+
+      def members: () -> [ :parents, :modules, :mixins, :closed, :open, :hosts, :views ]
     end
+
+    # The class Rails makes each view class a subclass of.
+    VIEW: String
 
     # @rbs parents: Hash[String, String?]
     # @rbs modules: Set[String]
     # @rbs mixins: Hash[String, Array[String]]
     # @rbs closed: Set[String]
     # @rbs open: Set[String]
-    # : (parents: Hash[String, String?], modules: Set[String], mixins: Hash[String, Array[String]], ?closed: Set[String], ?open: Set[String]) -> Hierarchy
-    def self.hierarchy: (parents: Hash[String, String?], modules: Set[String], mixins: Hash[String, Array[String]], ?closed: Set[String], ?open: Set[String]) -> Hierarchy
+    # @rbs views: Set[String]
+    # : (parents: Hash[String, String?], modules: Set[String], mixins: Hash[String, Array[String]], ?closed: Set[String], ?open: Set[String], ?views: Set[String]) -> Hierarchy
+    def self.hierarchy: (parents: Hash[String, String?], modules: Set[String], mixins: Hash[String, Array[String]], ?closed: Set[String], ?open: Set[String], ?views: Set[String]) -> Hierarchy
 
     # The known classes below one class.
     # @rbs hierarchy: Hierarchy

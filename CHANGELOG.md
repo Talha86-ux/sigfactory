@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A module that `config.include` names alone in `RSpec.configure`, such as `FactoryBot::Syntax::Methods`, is now included in every RSpec example group, so its methods pass in a spec.
+
 - `Sigfactory.check_tests = true` in `config/sigfactory.rb` makes the checker read the app's `test/` and `spec/` in the Steepfile target that checks `app/`, so an app need not change its Steepfile to check its tests. The Steepfile on disk stays as it is. Where no target or several check `app/`, or the Steepfile's text does not show the target's block under its name, no target reads them, and `sigfactory untyped` says why. Off by default. The facts format is 44, so the first run of this version reads the app once.
 
 - A class that includes or extends `Rails.application.routes.url_helpers` now answers the app's named paths and URLs on the matching receiver, including when it uses `include` inside `class << self`. Read the app again for the new facts format.

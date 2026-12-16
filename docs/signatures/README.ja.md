@@ -243,6 +243,8 @@ RSpec はサンプルグループ(`describe`・`context` と、その `x`・`f` 
 sigfactory はグループの DSL をそのクラスの特異クラスに書き、`it`・`before`・`let` などのブロックの self をグループのインスタンスにします。
 さらにグループのブロックを開く行に `# @implements` を足すので、Steep も scarp もそのブロックをクラスの本体として読みます。
 ブロックを波かっこで書いたグループや `do` の後ろに同じ行で何かが続くグループ、`shared_examples` のブロック、ほかのブロックの中のグループは、これまでの self のままです。
+チェック対象のファイルの一番外側の `RSpec.configure` ブロックで、`config.include FactoryBot::Syntax::Methods` のように `config.include` が定数だけを渡したモジュールは、一番外側の各グループに include されるので、どのグループもそのメソッドに答えます。
+`config.include Helpers, type: :feature` のようにメタデータで選ぶモジュールは、一部のグループにしか届かないので include しません。
 
 **テストで残りやすい診断**
 読み込み済みの RBS に定義がないヘルパー（コレクションに型定義がないシステムテストの `visit` や `assert_text` など）の呼び出しは未定義メソッドのエラーになります。

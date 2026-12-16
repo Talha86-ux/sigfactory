@@ -54,6 +54,7 @@ end
 module AbstractController
   class Base
     def self.descendants: () -> Array[untyped]
+    def self.action_methods: () -> Set[String]
   end
 
   module Callbacks

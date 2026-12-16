@@ -564,6 +564,7 @@ class TemplatesTest < Minitest::Test
           get "/dispatch/:action", controller: "orders"
           get "/choose", to: ->(_) { raise "must not run" }
           draw :extra
+          get "/up", to: "rails/health#show"
         end
       RUBY
       Probe.write(dir, "config/routes/extra.rb", <<~RUBY)
@@ -576,7 +577,7 @@ class TemplatesTest < Minitest::Test
       listed = JSON.parse(File.read("#{folder}/templates.json"))
       assert_equal ["::OrdersController#show"], listed.fetch("templates").find { _1["path"].include?("/orders/show.") }.fetch("default_render")
       assert_equal %w[config/routes.rb config/routes/extra.rb], listed.fetch("routes").map { _1.fetch("path") }.sort
-      assert_equal [[6, ["::OrdersController"]], [7, ["*"]]],
+      assert_equal [[6, ["::OrdersController"]], [7, ["*"]], [9, ["::Rails::HealthController"]]],
                    listed.fetch("unsettled_routes").select { _1["path"] }.map { [_1.fetch("line"), _1.fetch("controllers")] }
       calls = JSON.parse(File.read("#{folder}/calls.json")).fetch("files")
       reached = calls.flat_map do |file|
@@ -594,6 +595,7 @@ class TemplatesTest < Minitest::Test
       File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_templates = true\n", mode: "a")
       _, on, = Shop.sigfactory(dir, "check", "--no-baseline")
       assert_match %r{^config/routes/extra.rb:2:0.*missing}, on
+      refute_match %r{^config/routes.rb:9:}, on
     end
   end
 

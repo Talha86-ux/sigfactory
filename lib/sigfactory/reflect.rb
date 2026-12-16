@@ -313,7 +313,7 @@ def self.check_db = @check_db
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 53,
+        sigfactory: 54,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -995,6 +995,22 @@ def self.check_db = @check_db
       end
     end
 
+    # A library may supply a working action without supplying its RBS.
+    # Keep a missing action visible even on a controller from a library.
+    # @rbs root: String
+    # @rbs owner: String
+    # @rbs action: String
+    #: (String, String, String) -> bool
+    def self.external_action?(root, owner, action)
+      name = owner #: untyped
+      klass = name.safe_constantize #: untyped
+      return false unless defined?(AbstractController::Base) && klass.is_a?(Class) && klass < AbstractController::Base
+      return false if own?(klass, root) || !klass.action_methods.include?(action)
+
+      file, = klass.instance_method(action).source_location
+      !!file && !place([file, 1], root)
+    end
+
     # Read the routes Rails expanded, never a request. A mount can have
     # several paths, so stop only a cycle in the current chain.
     # @rbs root: String
@@ -1030,6 +1046,8 @@ def self.check_db = @check_db
                    "the route has no source location in the app"
                  elsif !owner.match?(/\A(?:::[A-Z]\w*)+\z/) || !action.match?(/\A[a-zA-Z_]\w*[!?]?\z/)
                    "the destination has no direct Ruby call"
+                 elsif external_action?(root, owner, action)
+                   "a library supplies the controller and action"
                  end
         lines = location ? File.foreach(File.join(root, location.fetch(:path))).count : 0
         found << { path: location&.fetch(:path), line: location&.fetch(:line), lines:, controller: owner, action:, reason: }

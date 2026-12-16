@@ -436,6 +436,14 @@ module Sigfactory
     # : (String, Inputs) -> Array[String]
     def self.unloaded: (String, Inputs) -> Array[String]
 
+    # A library may supply a working action without supplying its RBS.
+    # Keep a missing action visible even on a controller from a library.
+    # @rbs root: String
+    # @rbs owner: String
+    # @rbs action: String
+    # : (String, String, String) -> bool
+    def self.external_action?: (String, String, String) -> bool
+
     # Read the routes Rails expanded, never a request. A mount can have
     # several paths, so stop only a cycle in the current chain.
     # @rbs root: String

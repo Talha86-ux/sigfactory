@@ -266,6 +266,8 @@ module Sigfactory
 
       attr_reader forwards(): Array[String]
 
+      attr_reader spec_shared(): Array[String]
+
       attr_reader spec_groups(): Hash[String, String]
 
       attr_reader spec_folders(): Hash[String, String]
@@ -280,12 +282,12 @@ module Sigfactory
 
       attr_reader routed_tests(): Array[String]
 
-      def self.new: (String name, Array[Premise] premises, Array[Member] typed, Array[Guard] guards, Array[String] assumed, Array[String] forwards, Hash[String, String] spec_groups, Hash[String, String] spec_folders, Array[String] renders, Array[String] writes, Array[Answered] answered, Array[String] helper_tests, Array[String] routed_tests) -> instance
-                  | (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], forwards: Array[String], spec_groups: Hash[String, String], spec_folders: Hash[String, String], renders: Array[String], writes: Array[String], answered: Array[Answered], helper_tests: Array[String], routed_tests: Array[String]) -> instance
+      def self.new: (String name, Array[Premise] premises, Array[Member] typed, Array[Guard] guards, Array[String] assumed, Array[String] forwards, Array[String] spec_shared, Hash[String, String] spec_groups, Hash[String, String] spec_folders, Array[String] renders, Array[String] writes, Array[Answered] answered, Array[String] helper_tests, Array[String] routed_tests) -> instance
+                  | (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], forwards: Array[String], spec_shared: Array[String], spec_groups: Hash[String, String], spec_folders: Hash[String, String], renders: Array[String], writes: Array[String], answered: Array[Answered], helper_tests: Array[String], routed_tests: Array[String]) -> instance
 
-      def self.members: () -> [ :name, :premises, :typed, :guards, :assumed, :forwards, :spec_groups, :spec_folders, :renders, :writes, :answered, :helper_tests, :routed_tests ]
+      def self.members: () -> [ :name, :premises, :typed, :guards, :assumed, :forwards, :spec_shared, :spec_groups, :spec_folders, :renders, :writes, :answered, :helper_tests, :routed_tests ]
 
-      def members: () -> [ :name, :premises, :typed, :guards, :assumed, :forwards, :spec_groups, :spec_folders, :renders, :writes, :answered, :helper_tests, :routed_tests ]
+      def members: () -> [ :name, :premises, :typed, :guards, :assumed, :forwards, :spec_shared, :spec_groups, :spec_folders, :renders, :writes, :answered, :helper_tests, :routed_tests ]
     end
 
     class Contract
@@ -295,6 +297,7 @@ module Sigfactory
       # @rbs guards: Array[Guard]
       # @rbs assumed: Array[String]
       # @rbs forwards: Array[String]
+      # @rbs spec_shared: Array[String]
       # @rbs spec_groups: Hash[String, String]
       # @rbs spec_folders: Hash[String, String]
       # @rbs renders: Array[String]
@@ -302,8 +305,8 @@ module Sigfactory
       # @rbs answered: Array[Answered]
       # @rbs helper_tests: Array[String]
       # @rbs routed_tests: Array[String]
-      # : (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String]) -> void
-      def initialize: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String]) -> void
+      # : (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String]) -> void
+      def initialize: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String]) -> void
     end
 
     # The methods of one file of a gem that the booted app is asked about.

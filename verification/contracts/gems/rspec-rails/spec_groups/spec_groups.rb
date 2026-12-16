@@ -6,7 +6,7 @@ require_relative "../../../contract"
 
 module Contracts
   class SpecGroups < Contract
-    about "A Rails example group gets the module for its type. When the helper enables file location inference, a matching folder supplies a missing type."
+    about "Rails includes its matchers in every group and the module for its type in each typed group. When the helper enables file location inference, a matching folder supplies a missing type."
     stands_on "rspec-rails", "lib/rspec/rails/configuration.rb" => [
       "RSpec::Rails.add_test_type_configurations: config.include RSpec::Rails::ControllerExampleGroup, type: :controller",
       "RSpec::Rails.initialize_configuration: add_test_type_configurations(config)",
@@ -27,8 +27,9 @@ module Contracts
     }.freeze
     FOLDERS = { "controllers" => "controller", "helpers" => "helper", "requests" => "request", "integration" => "request",
                 "api" => "request", "routing" => "routing", "features" => "feature" }.freeze
-    spec_groups GROUPS, folders: FOLDERS, by: BY
-    SEEN = { "groups" => GROUPS, "folders" => FOLDERS, "explicit" => "helper" }.freeze
+    SHARED = %w[RSpec::Rails::Matchers].freeze
+    spec_groups GROUPS, shared: SHARED, folders: FOLDERS, by: BY
+    SEEN = { "shared" => SHARED, "groups" => GROUPS, "folders" => FOLDERS, "explicit" => "helper" }.freeze
 
     def self.write(page)
       page.observed(**SEEN)

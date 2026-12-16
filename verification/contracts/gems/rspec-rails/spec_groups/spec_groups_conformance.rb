@@ -15,8 +15,11 @@ Contracts::Conformance.run("spec_groups", on: :archives, dependencies_of: %w[rai
   check.observing { require "rspec/rails" }
   config = RSpec.configuration
   check.observing { config.infer_spec_type_from_file_location! }
+  plain = RSpec.describe("parcel") {}
+  shared = plain.included_modules.map(&:name) & Contracts::SpecGroups::SHARED
   groups = Contracts::SpecGroups::GROUPS.keys.to_h do |type|
     group = RSpec.describe("parcel", type: type.to_sym) {}
+    check.holds("the same matchers for #{type}") { (shared - group.included_modules.map(&:name)).empty? }
     names = group.included_modules.map(&:name) & Contracts::SpecGroups::GROUPS.values
     check.holds("only one group module for #{type}") { names.one? }
     [type, names.first]
@@ -28,5 +31,5 @@ Contracts::Conformance.run("spec_groups", on: :archives, dependencies_of: %w[rai
   end
   explicit = { file_path: "./spec/requests/parcel_spec.rb", type: :helper }
   config.apply_derived_metadata_to(explicit)
-  check.saw(groups:, folders:, explicit: explicit.fetch(:type).to_s)
+  check.saw(shared:, groups:, folders:, explicit: explicit.fetch(:type).to_s)
 end

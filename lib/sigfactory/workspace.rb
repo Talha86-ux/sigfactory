@@ -164,7 +164,7 @@ module Sigfactory
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
                                             expansions: (expanded unless expanded.empty?),
                                             test_libraries: ({ requires: helpers.map { |feature, helper| { feature: feature, helper: helper } }, modules: Specs::FRAMEWORKS.keys,
-                                                               groups: groups.flat_map { _1.spec_groups.values }, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups).map(&:to_h) } if declared) }),
+                                                               groups: groups.flat_map { _1.spec_groups.values + _1.spec_shared }, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups).map(&:to_h) } if declared) }),
                    encoding: "UTF-8")
         output, status = unbundled { Open3.capture2e(RbConfig.ruby, rails, "runner", RUNNER, scratch, request, chdir: @root) }
         unless status.success? && File.file?(scratch)
@@ -536,9 +536,14 @@ module Sigfactory
                  end
         reasons["#{path}:#{group.line}"] = reason if reason
       end
-      return [] unless rule && !derived
+      return [] unless rule
 
-      rule.spec_groups.filter_map { |type, mod| Specs::Included.new(path: mod, type: type) if modules.include?(mod) }
+      # A derived type can change the conditional modules, but the
+      # library includes its matchers even in a group with no type.
+      shared = rule.spec_shared.filter_map { |mod| Specs::Included.new(path: mod, type: nil) if modules.include?(mod) }
+      return shared if derived
+
+      shared + rule.spec_groups.filter_map { |type, mod| Specs::Included.new(path: mod, type: type) if modules.include?(mod) }
     end
 
     # The outlines with the modules that `config.include` mixes into

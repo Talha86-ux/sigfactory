@@ -87,13 +87,13 @@ module Contracts
 
       # The same type must select the same module for an explicit type
       # and for a missing type supplied from a path.
-      def spec_groups(groups = nil, folders: nil, by: nil)
+      def spec_groups(groups = nil, shared: [], folders: nil, by: nil)
         return @spec_groups unless groups
 
         raise ArgumentError, "a folder needs a group type" unless (folders.values - groups.keys).empty?
         raise ArgumentError, "a group needs reviewed methods" if by.nil? || by.empty?
 
-        @spec_groups << { groups:, folders:, by: }
+        @spec_groups << { groups:, shared:, folders:, by: }
       end
 
       attr_reader :premises, :parts, :partial, :unloaded, :run_time_values, :observers, :assumptions, :derived, :questions, :certified_with

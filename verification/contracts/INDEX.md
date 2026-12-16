@@ -1261,7 +1261,7 @@ The reader of a NOT NULL integer, string, text, boolean, or datetime column give
 
 ### spec_groups
 
-A Rails example group gets the module for its type. When the helper enables file location inference, a matching folder supplies a missing type.
+Rails includes its matchers in every group and the module for its type in each typed group. When the helper enables file location inference, a matching folder supplies a missing type.
 
 - Folder: [gems/rspec-rails/spec_groups](gems/rspec-rails/spec_groups/)
 - Reads the signatures after: `with_application`

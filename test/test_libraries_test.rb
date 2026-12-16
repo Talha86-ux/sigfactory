@@ -38,6 +38,8 @@ class TestLibrariesTest < Minitest::Test
           row.includes.map(&:path).grep(/ExampleGroup$/)
         end
       end
+      plain = Sigfactory::Workspace.new(dir).outlines(facts, [helper, path]).find { _1.name.start_with?("Sigfactory::Specs::") }
+      assert_includes plain.includes.map(&:path), "RSpec::Rails::Matchers"
       request = ["RSpec::Rails::RequestExampleGroup"]
       explicit = ["RSpec::Rails::HelperExampleGroup"]
       assert_equal [[], [], explicit, []], names.call(facts)

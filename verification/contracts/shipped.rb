@@ -111,7 +111,7 @@ module Contracts
 
           premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
           Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}", premises:, typed: [], guards: [],
-            assumed: assumed(folder), spec_groups: row.fetch(:groups), spec_folders: row.fetch(:folders))
+            assumed: assumed(folder), spec_shared: row.fetch(:shared), spec_groups: row.fetch(:groups), spec_folders: row.fetch(:folders))
         end
       end
       # A method that renders a partial needs no file of the lock either.

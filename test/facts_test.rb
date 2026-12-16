@@ -90,13 +90,15 @@ class FactsTest < Minitest::Test
   end
 
   # Every class and module the app's autoloaded files define, models among
-  # them, and the directory that defines no file of its own.
+  # them, and the directory that defines no file of its own. So is each
+  # module a file under those directories defines at the top that the
+  # autoloaders do not expect, such as the overrides the shop loads itself.
   def test_the_shop_names_each_class_and_module_its_own_files_define
-    assert_equal %w[Address ApplicationCable ApplicationCable::Channel ApplicationCable::Connection ApplicationRecord Checkout Comment Coupon Coupon::OrdersAssociationExtension Current
-                    Customer Customer::Id DeliveryStatus Dimensions GiftCoupon Labelled Labelled::ClassMethods LineItem Money Money::Type MoneyHelper Order Order::Id Order::Printable
+    assert_equal %w[Address ApplicationCable ApplicationCable::Channel ApplicationCable::Connection ApplicationRecord BlankErrors Checkout Comment Coupon Coupon::OrdersAssociationExtension Current
+                    Customer Customer::Id DeliveryStatus Dimensions DistinctMessages ErrorSummary GiftCoupon Labelled Labelled::ClassMethods LineItem ListSentence Money Money::Type MoneyHelper Order Order::Id Order::Printable
                     Order::Printable::ClassMethods OrderChannel OrderListing OrderMention Parcel ParcelLabel
-                    Payments Payments::CardCharge Payments::Declined ReceiptLink ReceiptMailer ReceiptMailer::HelperMethods ReceiptsHelper Report Restock RoundedPrice ShippingQuote Tracking Tracking::Route TypedId TypedId::Type
-                    UpcaseString],
+                    Payments Payments::CardCharge Payments::Declined ReceiptFooter ReceiptLink ReceiptMailer ReceiptMailer::HelperMethods ReceiptStamp ReceiptsHelper Report Restock RoundedPrice ShippingQuote SupportNote
+                    Tracking Tracking::Route TypedId TypedId::Type UpcaseString],
                  Shop.facts.namespaces.map(&:name)
     assert_equal ["app/services/overrides/blank_errors_override.rb", "app/services/overrides/error_summary_override.rb", "app/services/overrides/list_sentence_override.rb", "app/services/overrides/receipt_footer_override.rb", "app/services/overrides/support_note_override.rb"], Shop.facts.unloaded
     # A class of Rails that the shop's files change is a class outside
@@ -276,9 +278,9 @@ def test_a_model_names_what_runs_before_its_row_is_written
 end
 
   def test_a_fact_sigfactory_cannot_use_is_refused_with_its_place
-    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 41", refusal { _1["sigfactory"] = 1 }
-    assert_equal %(facts.namespaces[36].defined_methods[1].parameters[0][0]: "block!" is not a parameter kind),
-                 refusal { _1["namespaces"][36]["defined_methods"][1]["parameters"][0] = ["block!", "x"] }
+    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 42", refusal { _1["sigfactory"] = 1 }
+    assert_equal %(facts.namespaces[42].defined_methods[1].parameters[0][0]: "block!" is not a parameter kind),
+                 refusal { _1["namespaces"][42]["defined_methods"][1]["parameters"][0] = ["block!", "x"] }
     assert_equal %(facts.namespaces[0].kind: expected one of class, module, got "struct"),
                  refusal { _1["namespaces"][0]["kind"] = "struct" }
     assert_equal "facts.models[0].associations[0].macro: missing", refusal { _1["models"][0]["associations"][0].delete("macro") }

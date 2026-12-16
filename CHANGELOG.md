@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A class or module that an autoloaded file defines at the top beside the one its name says, such as an error class above a controller, gets a skeleton, and a constant that the app's files set at the top to a value, in an autoloaded file or under `config/` such as an initializer, is declared untyped. The checker called each one unknown. The facts format is 42.
+
 - In a checked file that the autoloaders do not load, each RSpec example group is now read as a class of its own, with its `def`s and `let` names as untyped methods and its example blocks run on an instance of it, so Steep and scarp report a misspelled helper in a spec where it is written.
 
 - When inferring types from bodies, an attribute reader (`attr_reader`, `attr_accessor`, or an `alias_method` of one) now gets the type sigfactory decides for its instance variable, and `sigfactory untyped` gives the variable's reason where it stays untyped. Such a reader has no def for the checker to read, so it was always untyped with "the checker read no def of it".

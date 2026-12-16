@@ -20,6 +20,7 @@ module Sigfactory
     :inputs, #: Inputs
     :route_helpers, #: Array[String]
     :namespaces, #: Array[Facts::Namespace]
+    :constants, #: Array[String]
     :models, #: Array[Facts::Model]
     :tableless, #: Array[Facts::Tableless]
     :unloaded, #: Array[String]
@@ -45,7 +46,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 41 #: Integer
+    FORMAT = 42 #: Integer
 
     # How the facts were read: by booting the app, or from the text alone.
     READ_FROM = %w[app text].freeze #: Array[String]
@@ -591,6 +592,7 @@ module Sigfactory
         inputs: inputs.to_h,
         route_helpers: route_helpers,
         namespaces: namespaces.map { Facts.namespace_value(_1) },
+        constants: constants,
         models: models.map do |model|
           model.to_h.merge(
             attributes: model.attributes.map { _1.to_h.compact.merge(reads: _1.reads, writes: _1.writes) },
@@ -675,6 +677,7 @@ module Sigfactory
           ),
           route_helpers: each("route_helpers") { _1.as(String) },
           namespaces: each("namespaces") { _1.namespace },
+          constants: names("constants"),
           models: each("models") { _1.model },
           tableless: each("tableless") { Tableless.new(name: _1.fetch("name", String), table: _1.fetch("table", String)) },
           unloaded: each("unloaded") { _1.as(String) },

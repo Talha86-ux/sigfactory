@@ -223,7 +223,7 @@ module Sigfactory
         outside: (empty if declared), referenced: referenced, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, answers: empty,
         types_from_bodies: switches.fetch("types_from_bodies"), check_templates: switches.fetch("check_templates"),
-        untyped_constants: empty, anonymous_concerns: empty, application_object: nil
+        untyped_constants: empty, constants: empty, anonymous_concerns: empty, application_object: nil
       )
       FileUtils.mkdir_p(File.join(@root, ".sigfactory"))
       path = File.join(@root, FACTS)

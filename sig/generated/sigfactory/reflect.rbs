@@ -792,6 +792,15 @@ module Sigfactory
       # : () -> Array[Hash[Symbol, untyped]]
       def read: () -> Array[Hash[Symbol, untyped]]
 
+      # The constants the app's files set at the top whose value is not a
+      # class or module, such as a list in a model's file or a string in an
+      # initializer. Their values come from running the app's code, so each
+      # is written untyped. Only the files every process of the app loads
+      # count: bin/rails sets APP_PATH, and a test run that does not start
+      # there has none.
+      # : () -> Array[String]
+      def values: () -> Array[String]
+
       # The classes and modules outside the app's own code that the read
       # ones mix in, descend from, or take as their self type, and in turn
       # theirs and the ones that hold them, leaving out what declared
@@ -926,6 +935,13 @@ module Sigfactory
       # with no file of its own is a namespace Zeitwerk makes, and is here too.
       # : () -> Array[untyped]
       def tops: () -> Array[untyped]
+
+      # The classes and modules a file the autoloaders load defines at the
+      # top beside the one its name says, as `class LoginError <
+      # StandardError; end` above a controller: Zeitwerk does not expect
+      # them, yet they are there once the file is loaded.
+      # : () -> Array[untyped]
+      def extra_tops: () -> Array[untyped]
 
       # The classes and modules in one the app reads. In a gem's namespace
       # that the app opens too, as with a lib/<gem>/ directory of its own,

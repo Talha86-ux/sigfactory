@@ -1,5 +1,5 @@
 {
-  "sigfactory": 41,
+  "sigfactory": 42,
   "read_from": "app",
   "ruby": "4.0",
   "rails": "8.1.4.1",
@@ -201,6 +201,33 @@
       "self_type": null,
       "constants": [],
       "defined_methods": [],
+      "record": null,
+      "url_helpers": null,
+      "generated_methods": [],
+      "mailer_actions": [],
+      "prepends": []
+    },
+    {
+      "name": "BlankErrors",
+      "kind": "module",
+      "superclass": null,
+      "includes": [],
+      "extends": [],
+      "self_type": null,
+      "constants": [],
+      "defined_methods": [
+        {
+          "name": "blank_for",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": [
+            [
+              "req",
+              "base"
+            ]
+          ]
+        }
+      ],
       "record": null,
       "url_helpers": null,
       "generated_methods": [],
@@ -519,6 +546,50 @@
       "prepends": []
     },
     {
+      "name": "DistinctMessages",
+      "kind": "module",
+      "superclass": null,
+      "includes": [],
+      "extends": [],
+      "self_type": null,
+      "constants": [],
+      "defined_methods": [
+        {
+          "name": "full_messages",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        }
+      ],
+      "record": null,
+      "url_helpers": null,
+      "generated_methods": [],
+      "mailer_actions": [],
+      "prepends": []
+    },
+    {
+      "name": "ErrorSummary",
+      "kind": "module",
+      "superclass": null,
+      "includes": [],
+      "extends": [],
+      "self_type": null,
+      "constants": [],
+      "defined_methods": [
+        {
+          "name": "summary",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        }
+      ],
+      "record": null,
+      "url_helpers": null,
+      "generated_methods": [],
+      "mailer_actions": [],
+      "prepends": []
+    },
+    {
       "name": "GiftCoupon",
       "kind": "class",
       "superclass": "Coupon",
@@ -603,6 +674,28 @@
           "name": "upcase_sku",
           "singleton": false,
           "visibility": "private",
+          "parameters": []
+        }
+      ],
+      "record": null,
+      "url_helpers": null,
+      "generated_methods": [],
+      "mailer_actions": [],
+      "prepends": []
+    },
+    {
+      "name": "ListSentence",
+      "kind": "module",
+      "superclass": null,
+      "includes": [],
+      "extends": [],
+      "self_type": null,
+      "constants": [],
+      "defined_methods": [
+        {
+          "name": "to_list_line",
+          "singleton": false,
+          "visibility": "public",
           "parameters": []
         }
       ],
@@ -1111,6 +1204,30 @@
       "prepends": []
     },
     {
+      "name": "ReceiptFooter",
+      "kind": "module",
+      "superclass": null,
+      "includes": [],
+      "extends": [],
+      "self_type": null,
+      "constants": [
+        "LINE"
+      ],
+      "defined_methods": [
+        {
+          "name": "text",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": []
+        }
+      ],
+      "record": null,
+      "url_helpers": null,
+      "generated_methods": [],
+      "mailer_actions": [],
+      "prepends": []
+    },
+    {
       "name": "ReceiptLink",
       "kind": "class",
       "superclass": null,
@@ -1309,6 +1426,30 @@
       ],
       "record": null,
       "url_helpers": "paths",
+      "generated_methods": [],
+      "mailer_actions": [],
+      "prepends": []
+    },
+    {
+      "name": "ReceiptStamp",
+      "kind": "class",
+      "superclass": null,
+      "includes": [],
+      "extends": [],
+      "self_type": null,
+      "constants": [
+        "WORD"
+      ],
+      "defined_methods": [
+        {
+          "name": "text",
+          "singleton": true,
+          "visibility": "public",
+          "parameters": []
+        }
+      ],
+      "record": null,
+      "url_helpers": null,
       "generated_methods": [],
       "mailer_actions": [],
       "prepends": []
@@ -1541,6 +1682,28 @@
       "prepends": [
         "RoundedPrice"
       ]
+    },
+    {
+      "name": "SupportNote",
+      "kind": "module",
+      "superclass": null,
+      "includes": [],
+      "extends": [],
+      "self_type": "ActiveRecord::ActiveRecordError",
+      "constants": [],
+      "defined_methods": [
+        {
+          "name": "support_note",
+          "singleton": false,
+          "visibility": "public",
+          "parameters": []
+        }
+      ],
+      "record": null,
+      "url_helpers": null,
+      "generated_methods": [],
+      "mailer_actions": [],
+      "prepends": []
     },
     {
       "name": "Tracking",
@@ -1786,6 +1949,7 @@
       "prepends": []
     }
   ],
+  "constants": [],
   "models": [
     {
       "name": "Comment",

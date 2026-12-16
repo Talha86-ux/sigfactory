@@ -547,7 +547,9 @@ module Sigfactory
         entry(decl.new_name.with_prefix(namespace))[:alias] = true
       when RBS::AST::Declarations::Constant
         name = decl.name.with_prefix(namespace)
-        entry(name.namespace.to_type_name)[:members] << [:constant, name.name.to_s] unless name.namespace.empty?
+        # A constant at the top is Object's, as Ruby sets it.
+        owner = name.namespace.empty? ? RBS::TypeName.parse("::Object") : name.namespace.to_type_name
+        entry(owner)[:members] << [:constant, name.name.to_s]
       when RBS::AST::Declarations::TypeAlias
         name = decl.name.with_prefix(namespace)
         entry(name.namespace.to_type_name)[:members] << [:type, name.name.to_s] unless name.namespace.empty?

@@ -267,6 +267,9 @@ module Sigfactory
     # The modules that stand for the app's concerns with no name.
     CONCERNS_PATH = "_concerns.rbs" #: String
 
+    # The constants the app sets at the top that hold a value.
+    CONSTANTS_PATH = "_constants.rbs" #: String
+
     # Where an anonymous concern's stand-ins are declared.
     CONCERNS = "Sigfactory::Concerns" #: String
 
@@ -1886,6 +1889,7 @@ module Sigfactory
           text = untyped_constant(name)
           (texts[Signatures.path_of(name)] ||= []) << text if text
         end
+        (constants = top_constants) && texts[CONSTANTS_PATH] = [constants]
         (concerns = anonymous_concerns) && texts[CONCERNS_PATH] = [concerns]
         texts.sort.to_h { |path, list| [path, "#{HEADER}#{list.join("\n")}"] }
       end
@@ -1928,6 +1932,15 @@ module Sigfactory
 
         leave(name, "constant #{name}", "#{name} answers any call through method_missing, so sigfactory writes the constant untyped")
         "::#{name}: untyped\n"
+      end
+
+      # The constants the app's code sets at the top to a value that is not
+      # a class or a module. Running the code gives the value, so each is
+      # untyped, as a constant in one of the app's classes is.
+      #: () -> String?
+      def top_constants
+        names = @facts.constants.select { _1.match?(CONSTANT_PATH) && !_1.include?("::") && !@declared.member?("Object", :constant, _1) }
+        names.empty? ? nil : names.map { "::#{_1}: untyped\n" }.join
       end
 
       # The view class of each controller and mailer, and the view of no

@@ -266,13 +266,14 @@ module Sigfactory
       expansions = expansions(asked["typed_methods"])
       object = application_object
       facts = {
-        sigfactory: 41,
+        sigfactory: 42,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,
         route_helpers: route_helpers,
         namespaces: namespaces,
+        constants: reader.values,
         models: read.map(&:last),
         tableless: tableless.map { { name: _1.name, table: _1.table_name } },
         unloaded: unloaded(root, inputs),
@@ -1774,6 +1775,28 @@ module Sigfactory
         found.sort_by(&:first).map { |_, mod| namespace(mod) }
       end
 
+      # The constants the app's files set at the top whose value is not a
+      # class or module, such as a list in a model's file or a string in an
+      # initializer. Their values come from running the app's code, so each
+      # is written untyped. Only the files every process of the app loads
+      # count: bin/rails sets APP_PATH, and a test run that does not start
+      # there has none.
+      #: () -> Array[String]
+      def values
+        config = File.join(@root, "config/")
+        Object.constants.sort.filter_map do |constant|
+          next if Object.autoload?(constant)
+
+          name = constant.to_s
+          file, = Object.const_source_location(name)
+          next unless own_file?(file) || (file && real(file)&.start_with?(config))
+
+          name unless Module === Object.const_get(name)
+        rescue StandardError, ScriptError
+          nil
+        end
+      end
+
       # The classes and modules outside the app's own code that the read
       # ones mix in, descend from, or take as their self type, and in turn
       # theirs and the ones that hold them, leaving out what declared
@@ -2131,7 +2154,27 @@ module Sigfactory
           loader.all_expected_cpaths.filter_map { |path, cpath| cpath if cpath != "Object" && inside?(path) }
         end
         @expected = cpaths.to_set #: Set[String]?
-        cpaths.uniq.sort.filter_map { named(Object.const_get(_1), _1) }
+        cpaths.uniq.sort.filter_map { named(Object.const_get(_1), _1) } + extra_tops
+      end
+
+      # The classes and modules a file the autoloaders load defines at the
+      # top beside the one its name says, as `class LoginError <
+      # StandardError; end` above a controller: Zeitwerk does not expect
+      # them, yet they are there once the file is loaded.
+      #: () -> Array[untyped]
+      def extra_tops
+        expected = @expected || Set.new
+        Object.constants.sort.filter_map do |constant|
+          name = constant.to_s
+          next if expected.include?(name) || Object.autoload?(constant)
+
+          file, = Object.const_source_location(name)
+          next unless own_file?(file)
+
+          named(Object.const_get(name), name)
+        rescue StandardError, ScriptError
+          nil
+        end
       end
 
       # The classes and modules in one the app reads. In a gem's namespace

@@ -66,7 +66,8 @@ class CheckScriptsTest < Minitest::Test
       config = File.join(dir, "config/sigfactory.rb")
       FileUtils.mkdir_p(File.join(dir, "lib/tasks/shop"))
       File.write(File.join(dir, "lib/tasks/shop/orders.rake"), <<~RUBY)
-        # Check the query inside both Rake blocks.
+        require "set"
+
         namespace :shop do
           task orders: :environment do
             Order.where(statsu: "pending")
@@ -80,10 +81,10 @@ class CheckScriptsTest < Minitest::Test
       assert_empty off.lines.grep(%r{\A(lib/|Rakefile:)}), off
       File.write(config, "Sigfactory.check_tasks = true\n", mode: "a")
       _, on, = Shop.sigfactory(dir, "check", "--no-baseline")
-      assert_equal ["lib/tasks/shop/orders.rake:4"], on.lines.grep(%r{\A(lib/|Rakefile:)}).map { _1[/\A[^:]+:\d+/] }, on
+      assert_equal ["lib/tasks/shop/orders.rake:5"], on.lines.grep(%r{\A(lib/|Rakefile:)}).map { _1[/\A[^:]+:\d+/] }, on
       File.write(config, "Sigfactory.check_scripts = true\n", mode: "a")
       _, both, = Shop.sigfactory(dir, "check", "--no-baseline")
-      assert_equal 1, both.lines.grep(/orders\.rake:4/).size, both
+      assert_equal 1, both.lines.grep(/orders\.rake:5/).size, both
       assert_equal STEEPFILE, File.read(File.join(dir, "Steepfile"))
     end
   end

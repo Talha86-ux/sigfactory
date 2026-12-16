@@ -10,8 +10,9 @@ module Sigfactory
   # a class written in RBS alone (MAIN), whose signature includes the
   # modules Reflect saw main extended with.
   #
-  # The first line, which holds no code, opens the class and the method,
-  # and a line after the last closes them, so every line of the file stays
+  # A blank or comment line opens the class and the method. A literal
+  # require can stay above it because it runs at the top level.
+  # A line after the last closes them, so every line of the file stays
   # where it is and every column too. A text that cannot be read so is
   # read as it is, with the reason: a first line with code, a class, a
   # module, or a constant written in it, which Ruby refuses in a method

@@ -5,7 +5,7 @@ require "sigfactory/rake_files"
 require "hegel"
 
 # The text the checker reads for a Rake file keeps every line of the file
-# where it was, and every column: only the first line, which holds no
+# where it was, and every column. Only a leading line that holds no
 # code, and one line after the last are the checker's. A text Ruby would
 # refuse as a method body is read as it is, with the reason.
 class RakeFilesPropertyTest < Minitest::Test
@@ -34,6 +34,18 @@ class RakeFilesPropertyTest < Minitest::Test
       assert_equal "class ::#{Sigfactory::RakeFiles::MAIN}; def #{Sigfactory::RakeFiles::BODY}\n", read.first
       assert_equal "end; end\n", read.last
     end
+  end
+
+  def test_literal_requires_keep_their_places_above_the_task
+    Hegel.test(**SETTINGS) do |tc|
+      header = Array.new(tc.draw(integers(min_value: 1, max_value: 5))) { tc.draw(sampled_from(["require 'set'\n", "require \"shop/tasks\"\n"])) }
+      task = "task :orders do\n  Order.all\nend\n"
+      wrapped, reason = Sigfactory::RakeFiles.wrap("#{header.join}\n#{task}")
+      assert_nil reason
+      assert_equal header, wrapped.to_s.lines.take(header.size)
+      assert_equal task, wrapped.to_s.lines.drop(header.size + 1).take(3).join
+    end
+    assert_nil Sigfactory::RakeFiles.wrap("require feature\n\ntask :orders\n").first
   end
 
   def test_a_text_ruby_refuses_as_a_method_body_is_read_as_it_is

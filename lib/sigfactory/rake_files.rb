@@ -13,8 +13,9 @@ module Sigfactory
   # a class written in RBS alone (MAIN), whose signature includes the
   # modules Reflect saw main extended with.
   #
-  # The first line, which holds no code, opens the class and the method,
-  # and a line after the last closes them, so every line of the file stays
+  # A blank or comment line opens the class and the method. A literal
+  # require can stay above it because it runs at the top level.
+  # A line after the last closes them, so every line of the file stays
   # where it is and every column too. A text that cannot be read so is
   # read as it is, with the reason: a first line with code, a class, a
   # module, or a constant written in it, which Ruby refuses in a method
@@ -61,15 +62,18 @@ module Sigfactory
       return [nil, "it has data after __END__"] if result.data_loc
 
       lines = text.lines
-      first = lines.first || ""
+      # Keep the original require and its position. A dynamic argument
+      # could itself call the DSL before the checker sees main.
+      header = lines.take_while { _1.match?(/\A[ \t]*require[ \t]+(?:"[\w.\/-]+"|'[\w.\/-]+')[ \t]*\r?\n\z/) }
+      first = lines[header.size] || ""
       return [nil, "its first line holds code"] unless first.match?(/\A[ \t]*(?:#.*)?\r?\n?\z/) && !first.start_with?("=begin")
 
       refused = refused(result.value)
       return [nil, "it writes #{refused} at line #{refused_line(result.value)}, which Ruby refuses in a method body"] if refused
 
-      body = lines.drop(1).join
+      body = lines.drop(header.size + 1).join
       body += "\n" unless body.empty? || body.end_with?("\n")
-      ["class ::#{MAIN}; def #{BODY}\n#{body}end; end\n", nil]
+      ["#{header.join}class ::#{MAIN}; def #{BODY}\n#{body}end; end\n", nil]
     end
 
     # The RBS of MAIN, given the modules main is extended with.

@@ -50,7 +50,7 @@ class AssignedPropertyTest < Minitest::Test
     Hegel.test(**SETTINGS) do |tc|
       publics = Array.new(tc.draw(integers(min_value: 1, max_value: 3))) { body(tc) }
       at = tc.draw(integers(min_value: 0, max_value: publics.size - 1))
-      publics[at] = [tc.draw(sampled_from(["@lid.close", "@lid ||= 1"])), *publics[at], WRITE]
+      publics[at] = ["@lid.close", *publics[at], WRITE]
       refute settled?(publics, body(tc)), publics.inspect
     end
   end

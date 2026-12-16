@@ -154,6 +154,8 @@ module Sigfactory
       attr_reader :module_reads #: Set[Symbol]
 
       # @rbs @written: Hash[String, Set[Symbol]]
+      # @rbs @fetched: Set[Symbol]
+      # @rbs @fetches_any: bool
 
       # @rbs files: Hash[String, String]
       #: (Hash[String, String]) -> void
@@ -161,9 +163,23 @@ module Sigfactory
         @classes = {}
         @modules = {}
         @module_reads = Set.new
-        files.sort.each { |path, text| visit(Prism.parse(text).value, [], path, nil) }
+        @fetched = Set.new
+        @fetches_any = false
+        files.sort.each do |path, text|
+          tree = Prism.parse(text).value
+          visit(tree, [], path, nil)
+          fetches(tree)
+        end
         @written = {} #: Hash[String, Set[Symbol]]
       end
+
+      # Whether some text can fetch the variable's value without a read
+      # that the flow sees: `instance_variable_get` with its name, with a
+      # name that is not a literal, or an eval of a string. Such a fetch
+      # can hand on the nil of an unset variable, which `@x ||= v` never
+      # does.
+      #: (Symbol) -> bool
+      def fetches?(name) = @fetches_any || @fetched.include?(name)
 
       # The facts already omit skipped callbacks. A conditional earlier
       # callback may still read the variable, even if it need not run.
@@ -268,6 +284,39 @@ module Sigfactory
           pending.concat(child.compact_child_nodes)
         end
         names
+      end
+
+      #: (Prism::Node) -> void
+      def fetches(node)
+        pending = [node] #: Array[Prism::Node]
+        until pending.empty?
+          child = pending.pop or break
+          pending.concat(child.compact_child_nodes)
+          next unless child.is_a?(Prism::CallNode)
+
+          first = child.arguments&.arguments&.first
+          case child.name
+          when :instance_variable_get
+            case first
+            when Prism::SymbolNode, Prism::StringNode then @fetched << first.unescaped.to_sym
+            else @fetches_any = true
+            end
+          when :eval, :instance_eval, :class_eval, :module_eval
+            @fetches_any = true if first
+          end
+        end
+      end
+
+      # Whether the node holds `@name ||= v`.
+      #: (Prism::Node, Symbol) -> bool
+      def self.replaces?(node, name)
+        pending = [node] #: Array[Prism::Node]
+        until pending.empty?
+          child = pending.pop or break
+          return true if child.is_a?(Prism::InstanceVariableOrWriteNode) && child.name == name
+          pending.concat(child.compact_child_nodes)
+        end
+        false
       end
 
       #: (Prism::Node) -> Array[Prism::InstanceVariableReadNode]
@@ -409,7 +458,7 @@ module Sigfactory
           after = flow.run(constructor.node.body, false)
           return verdict(nil, nil, nil) if flow.unsettled.empty? && !flow.early_return && after == true
         end
-        return verdict(nil, nil, "initialize does not settle every read") if plain
+        return verdict(nil, nil, "initialize does not settle every read") if plain && !only_replaced?
 
         family = @code.family(@owner)
         family.each do |klass|
@@ -457,10 +506,36 @@ module Sigfactory
       #: ([String, Symbol], bool) -> void
       def called(key, written) = @calls[key] << written
 
+      # Whether some text can fetch the value without a read the flow sees.
+      #: () -> bool
+      def fetched? = @code.fetches?(@name)
+
       private
 
       #: (String?, Integer?, String?) -> Variable
       def verdict(path, line, reason) = Variable.new(owner: @owner, name: @name.to_s, path:, line:, reason:)
+
+      # A plain gem's callers can call any method first, so every def
+      # starts with the variable unset. It is settled when no def, no body
+      # outside a def, and no module reads it, and only `@x ||= v` takes it:
+      # the nil it finds goes nowhere.
+      #: () -> bool
+      def only_replaced?
+        return false if fetched? || @code.module_reads.include?(@name)
+
+        classes = @code.family(@owner) | @code.chain(@owner)
+        replaced = classes.any? do |klass|
+          @code.classes[klass]&.defs&.each_value&.any? { |found| Code.replaces?(found.node, @name) }
+        end
+        return false unless replaced
+
+        classes.all? do |klass|
+          body = @code.classes[klass] or next true
+          body.loose.none? { |_, read| read.name == @name } && body.defs.each_value.all? do |found|
+            Flow.new(self, klass, @name, halts: false).tap { _1.run(found.node.body, false) }.unsettled.empty?
+          end
+        end
+      end
 
       # Whether each def starts with the variable written: an action when
       # every controller that runs it writes it first, a private or
@@ -587,7 +662,14 @@ module Sigfactory
         when Prism::InstanceVariableWriteNode
           after = step(node.value, state)
           after == :gone || node.name != @name ? after : true
-        when Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOrWriteNode
+        when Prism::InstanceVariableOrWriteNode
+          # `@x ||= v` reads an unset @x only to write v over it: the nil
+          # goes nowhere, so the read needs no write before it, unless
+          # some text can fetch the value in another way.
+          @unsettled << node.name_loc if node.name == @name && !state && @verdict.fetched?
+          after = step(node.value, state)
+          after == :gone || node.name != @name ? after : true
+        when Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableAndWriteNode
           @unsettled << node.name_loc if node.name == @name && !state
           after = step(node.value, state)
           after == :gone || node.name != @name ? after : true

@@ -338,7 +338,7 @@ def self.check_scripts = @check_scripts
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 59,
+        sigfactory: 60,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -1570,7 +1570,7 @@ def self.check_scripts = @check_scripts
       AbstractController::Base.descendants.select { own?(_1, root) }.sort_by(&:name).map do |klass|
         actions = klass.abstract? ? [] : klass.action_methods.to_a.sort #: Array[String]
         { name: "::#{klass.name}", actions:,
-          callbacks: action_callbacks(klass), defined: defined(klass, root) }
+          callbacks: action_callbacks(klass), defined: defined(klass, root), after_raise: after_raise?(klass, root) }
       end
     end
 
@@ -2206,6 +2206,34 @@ def self.check_scripts = @check_scripts
           only: only.empty? ? nil : names.(only.first),
           except: except.flat_map { names.(_1) }.uniq.sort,
           conditional: !others.empty? || !rest.empty? || only.size > 1 }
+      end
+    end
+
+    # Whether code of the app's can run on the controller once an action
+    # has raised: a handler rescue_from names, or an around callback of the
+    # app's own, whose code after the action can sit in an ensure. Without
+    # either, an error leaves the controller for the exceptions app, which
+    # reads none of its state. A library's around callback, such as an error
+    # reporter's, counts as reading none of the app's variables, as a
+    # library method called on self does for Assigned.
+    # @rbs klass: untyped
+    # @rbs root: String
+    #: (untyped, String) -> bool
+    def self.after_raise?(klass, root)
+      return true if klass.respond_to?(:rescue_handlers) && !klass.rescue_handlers.empty?
+
+      chain = klass.__callbacks[:process_action] or return false
+      chain.any? do |callback|
+        next false unless callback.kind == :around
+
+        filter = callback.filter
+        location = case filter
+                   when Symbol, String
+                     (klass.instance_method(filter).source_location if klass.method_defined?(filter) || klass.private_method_defined?(filter))
+                   when Proc then filter.source_location
+                   end
+        # A callback whose code cannot be found is taken to be the app's.
+        location.nil? || !place(location, root).nil?
       end
     end
 

@@ -163,6 +163,12 @@ class AssignedTest < Minitest::Test
   # a method that reads the parcel and no private method goes uncalled.
   PLAIN = FILES.merge("app/controllers/parcels_controller.rb" => PARCELS.sub("  helper_method :weight_text\n", "").sub("  def weight_text = @parcel.weight.to_s\n", "")).freeze
 
+  #: (String) -> Array[String]
+  def settled_in_basket(methods)
+    text = "class Basket\n  #{methods}\nend\n"
+    Sigfactory::Assigned.variables({ "lib/basket.rb" => text }, [], plain: true).select(&:settled?).map(&:name)
+  end
+
   def verdicts(files: PLAIN, controllers: self.controllers(files))
     Sigfactory::Assigned.variables(files, controllers).to_h { ["#{_1.owner} #{_1.name}", _1] }
   end
@@ -232,16 +238,50 @@ class AssignedTest < Minitest::Test
       end
     RUBY
     variables = Sigfactory::Assigned.variables({ "lib/basket.rb" => text }, [], plain: true)
-    assert_equal ["@count"], variables.select(&:settled?).map(&:name)
+    assert_equal ["@count", "@label"], variables.select(&:settled?).map(&:name)
   end
 
-  def test_initialize_settles_a_read_but_a_first_read_by_or_assignment_does_not
+  # `@stops ||= []` reads an unset @stops only to write over it.
+  def test_initialize_settles_a_read_and_so_does_a_first_read_by_or_assignment
     found = verdicts
     assert found.fetch("::Courier @route").settled?
-    refute found.fetch("::Courier @stops").settled?
+    assert found.fetch("::Courier @stops").settled?
     leg = found.fetch("::Courier @leg")
     refute leg.settled?
     assert_equal "::Courier#leg reads it before a write", leg.reason
+  end
+
+  # A memo that only `@x ||= v` takes has no nil: the nil of the unset
+  # variable is never handed on, since v takes its place at once.
+  def test_a_plain_memo_that_only_or_assignment_takes_has_no_nil
+    assert_equal ["@price"], settled_in_basket("def price = @price ||= 1")
+  end
+
+  # `&&=` and `+=` hand on the old value, nil included.
+  def test_and_assignment_and_operator_assignment_still_read_the_old_value
+    assert_empty settled_in_basket("def price = @price ||= 1\n  def double = @price &&= 2")
+    assert_empty settled_in_basket("def price = @price ||= 1\n  def bump = @price += 1")
+  end
+
+  # A bare read in another method, defined?, or instance_variable_get can
+  # come before the first `||=`, and sees nil.
+  def test_another_read_of_a_memo_keeps_nil
+    assert_empty settled_in_basket("def price = @price ||= 1\n  def show = @price.to_s")
+    assert_empty settled_in_basket("def price = @price ||= 1\n  def set? = defined?(@price)")
+    assert_empty settled_in_basket("def price = @price ||= 1\n  def peek = instance_variable_get(:@price)")
+    assert_empty settled_in_basket("def price = @price ||= 1\n  def peek(name) = instance_variable_get(name)")
+  end
+
+  # v runs while the variable is still unset.
+  def test_a_read_in_the_value_of_or_assignment_keeps_nil
+    assert_empty settled_in_basket("def price = @price ||= @price.to_i")
+    assert_empty settled_in_basket("def price = @price ||= base\n  def base = @price.to_i")
+  end
+
+  # The same holds in an app, where every way into a method counts.
+  def test_an_app_memo_keeps_nil_where_a_text_fetches_it
+    files = PLAIN.merge("lib/peek.rb" => "class Peek\n  def peek(courier) = courier.instance_variable_get(:@stops)\nend\n")
+    refute verdicts(files:).fetch("::Courier @stops").settled?
   end
 
   def test_a_write_in_a_block_does_not_count_after_the_block

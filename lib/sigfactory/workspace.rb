@@ -18,6 +18,7 @@ require_relative "outline"
 require_relative "parameters"
 require_relative "plain"
 require_relative "receivers"
+require_relative "replaced"
 require_relative "results"
 require_relative "signatures"
 require_relative "view_variables"
@@ -975,7 +976,9 @@ module Sigfactory
       reads = checked.flat_map { |path| Outline.variable_reads(File.read(File.join(@root, path), encoding: "UTF-8")).map { |line, written, read| [path, line, written, read] } } #: Array[[String, Integer, String, String]]
       texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
       hierarchy = receivers(texts.values, facts)
-      concerns = Assigned.concerns(Assigned::Code.new(texts), facts.controllers, hierarchy)
+      code = Assigned::Code.new(texts)
+      concerns = Assigned.concerns(code, facts.controllers, hierarchy)
+      replaced = Replaced.writes(code, facts.controllers)
       decisions = Results::NONE
       touched = [] #: Array[String]
       rounds = 0
@@ -989,7 +992,7 @@ module Sigfactory
         touched |= changed
         project.reread_signatures(changed)
         results = project.results(typed)
-        assignments = project.assignments(typed)
+        assignments = Replaced.applied(project.assignments(typed), replaced)
         reached = project.calls(typed)
         unchecked = Parameters.words(project.failed.keys.select { checked.include?(_1) }.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] })
         rounds += 1

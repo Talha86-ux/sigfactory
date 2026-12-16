@@ -137,11 +137,23 @@ module Sigfactory
 
       attr_reader module_reads: Set[Symbol]
 
+      @fetches_any: bool
+
+      @fetched: Set[Symbol]
+
       @written: Hash[String, Set[Symbol]]
 
       # @rbs files: Hash[String, String]
       # : (Hash[String, String]) -> void
       def initialize: (Hash[String, String]) -> void
+
+      # Whether some text can fetch the variable's value without a read
+      # that the flow sees: `instance_variable_get` with its name, with a
+      # name that is not a literal, or an eval of a string. Such a fetch
+      # can hand on the nil of an unset variable, which `@x ||= v` never
+      # does.
+      # : (Symbol) -> bool
+      def fetches?: (Symbol) -> bool
 
       # The facts already omit skipped callbacks. A conditional earlier
       # callback may still read the variable, even if it need not run.
@@ -179,6 +191,13 @@ module Sigfactory
 
       # : (Prism::Node) -> Array[Symbol]
       def self.writes: (Prism::Node) -> Array[Symbol]
+
+      # : (Prism::Node) -> void
+      def fetches: (Prism::Node) -> void
+
+      # Whether the node holds `@name ||= v`.
+      # : (Prism::Node, Symbol) -> bool
+      def self.replaces?: (Prism::Node, Symbol) -> bool
 
       # : (Prism::Node) -> Array[Prism::InstanceVariableReadNode]
       def self.reads: (Prism::Node) -> Array[Prism::InstanceVariableReadNode]
@@ -247,10 +266,21 @@ module Sigfactory
       # : ([String, Symbol], bool) -> void
       def called: ([ String, Symbol ], bool) -> void
 
+      # Whether some text can fetch the value without a read the flow sees.
+      # : () -> bool
+      def fetched?: () -> bool
+
       private
 
       # : (String?, Integer?, String?) -> Variable
       def verdict: (String?, Integer?, String?) -> Variable
+
+      # A plain gem's callers can call any method first, so every def
+      # starts with the variable unset. It is settled when no def, no body
+      # outside a def, and no module reads it, and only `@x ||= v` takes it:
+      # the nil it finds goes nowhere.
+      # : () -> bool
+      def only_replaced?: () -> bool
 
       # Whether each def starts with the variable written: an action when
       # every controller that runs it writes it first, a private or

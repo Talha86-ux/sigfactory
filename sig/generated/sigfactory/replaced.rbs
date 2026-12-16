@@ -1,0 +1,99 @@
+# Generated from lib/sigfactory/replaced.rb with RBS::Inline
+
+module Sigfactory
+  # Finds the writes of an instance variable whose nil no one can read,
+  # because a later `@x ||= v` in the same statements replaces it first:
+  #
+  #   @repo = Repo.where(name: name).first unless name.blank?
+  #   @repo ||= Repo.new(attributes)
+  #
+  # The first write can store nil, but nothing reads @repo before the
+  # second one gives it a value, so the variable's type need not hold the
+  # nil of that write. Without this, the nil reaches every read of @repo
+  # in the class, and every value built from those reads goes untyped.
+  #
+  # Only a controller's or a mailer's def counts, and only where no code of
+  # its own runs after an action raised (the facts' after_raise): there an
+  # error in between leaves the object for the exceptions app, which reads
+  # none of its variables. A plain object's caller could rescue the error
+  # and read the variable through a reader, so it is not counted.
+  #
+  # What runs between the two writes, and v itself, which runs while the
+  # variable is nil, must not read it: no read of it, no yield or super,
+  # no self handed on as a value, none of the calls that read every
+  # variable (render and the like), and no app method that does any of
+  # these, followed through the def each controller that runs the action
+  # finds. A library method called on self counts as reading none of the
+  # app's variables, as Assigned counts it, apart from EXPOSES.
+  #
+  # It is pure: the app's Ruby texts, read by Assigned::Code, and the
+  # facts' controllers in, the places of those writes out. It knows Prism
+  # and nothing of Steep or files.
+  module Replaced
+    # The calls on self that read every instance variable, or run code
+    # sigfactory does not read.
+    EXPOSES: Set[Symbol]
+
+    # Each write, as [path, line, name], whose nil a later `||=` replaces
+    # before anything can read it.
+    # @rbs code: Assigned::Code
+    # @rbs controllers: Array[Facts::Controller]
+    # : (Assigned::Code, Array[Facts::Controller]) -> Set[[String, Integer, String]]
+    def self.writes: (Assigned::Code, Array[Facts::Controller]) -> Set[[ String, Integer, String ]]
+
+    # The writes of each statement list of one def whose nil is replaced.
+    class Pairs
+      @code: Assigned::Code
+
+      @hosts: Array[Facts::Controller]
+
+      # @rbs code: Assigned::Code
+      # @rbs hosts: Array[Facts::Controller]
+      # : (Assigned::Code, Array[Facts::Controller]) -> void
+      def initialize: (Assigned::Code, Array[Facts::Controller]) -> void
+
+      # @rbs node: Prism::Node?
+      # @rbs &block: (Prism::InstanceVariableWriteNode) -> void
+      # : (Prism::Node?) { (Prism::InstanceVariableWriteNode) -> void } -> void
+      def each: (Prism::Node?) { (Prism::InstanceVariableWriteNode) -> void } -> void
+
+      private
+
+      # @rbs list: Array[Prism::Node]
+      # @rbs &block: (Prism::InstanceVariableWriteNode) -> void
+      # : (Array[Prism::Node]) { (Prism::InstanceVariableWriteNode) -> void } -> void
+      def statements: (Array[Prism::Node]) { (Prism::InstanceVariableWriteNode) -> void } -> void
+
+      # The write a statement is: `@x = v`, alone or under a modifier if
+      # or unless with no other branch.
+      # @rbs statement: Prism::Node
+      # : (Prism::Node) -> Prism::InstanceVariableWriteNode?
+      def write_of: (Prism::Node) -> Prism::InstanceVariableWriteNode?
+
+      # Whether running the node cannot read the variable.
+      # @rbs node: Prism::Node
+      # @rbs parent: Prism::Node?
+      # @rbs host: Facts::Controller
+      # @rbs name: Symbol
+      # @rbs seen: Set[String]
+      # : (Prism::Node, Prism::Node?, Facts::Controller, Symbol, Set[String]) -> bool
+      def quiet?: (Prism::Node, Prism::Node?, Facts::Controller, Symbol, Set[String]) -> bool
+
+      # A call on self reads the variable when it is one of EXPOSES, or when
+      # the def the controller finds for it may.
+      # @rbs node: Prism::CallNode
+      # @rbs host: Facts::Controller
+      # @rbs name: Symbol
+      # @rbs seen: Set[String]
+      # : (Prism::CallNode, Facts::Controller, Symbol, Set[String]) -> bool
+      def self_call_quiet?: (Prism::CallNode, Facts::Controller, Symbol, Set[String]) -> bool
+    end
+
+    # The writes with the nil of each replaced one taken out of its type,
+    # and a write whose type was only nil left out.
+    # @rbs assignments: Array[Results::Assignment]
+    # @rbs replaced: Set[[String, Integer, String]]
+    # : (Array[Results::Assignment], Set[[String, Integer, String]]) -> Array[Results::Assignment]
+    def self.applied: (Array[Results::Assignment], Set[[ String, Integer, String ]]) -> Array[Results::Assignment]
+  end
+end

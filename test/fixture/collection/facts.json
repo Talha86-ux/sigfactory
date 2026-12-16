@@ -1,5 +1,5 @@
 {
-  "sigfactory": 59,
+  "sigfactory": 60,
   "read_from": "app",
   "ruby": "4.0",
   "rails": "8.1.4.1",
@@ -34901,7 +34901,8 @@
           "path": "app/mailers/receipt_mailer.rb",
           "line": 16
         }
-      }
+      },
+      "after_raise": false
     }
   ],
   "templates": [],

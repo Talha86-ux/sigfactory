@@ -138,7 +138,9 @@ class PlainProjectTest < Minitest::Test
       variables = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("variables")
       basket = variables.select { _1["owner"] == "::Basket" }.to_h { [_1["name"], _1] }
       assert_equal "::Integer", basket.fetch("@count")["type"]
-      assert_equal "::Integer | nil", basket.fetch("@price")["type"]
+      # Only `@price ||= 1` takes @price, and the nil it finds is never
+      # handed on, so the memo has no nil.
+      assert_equal "::Integer", basket.fetch("@price")["type"]
       assert_nil basket.fetch("@item")["type"]
       assert_includes basket.fetch("@item")["reason"], "attribute writer"
     end

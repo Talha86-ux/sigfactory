@@ -54,7 +54,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 59 #: Integer
+    FORMAT = 60 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -596,13 +596,27 @@ module Sigfactory
 
     # A controller or a mailer that the app defines: the actions Rails
     # runs on it, its before_action callbacks in the order the chain runs
-    # them, and where each instance method is written in the app's code.
+    # them, where each instance method is written in the app's code, and
+    # whether code of its own can run once an action has raised (a
+    # rescue_from handler or an around callback). Left out, that is taken
+    # to be so, which is what a caller that does not ask can assume.
     Controller = Data.define(
       :name, #: String
       :actions, #: Array[String]
       :callbacks, #: Array[ActionCallback]
-      :defined #: Hash[String, Place]
+      :defined, #: Hash[String, Place]
+      :after_raise #: bool
     )
+
+    class Controller
+      # @rbs name: String
+      # @rbs actions: Array[String]
+      # @rbs callbacks: Array[ActionCallback]
+      # @rbs defined: Hash[String, Place]
+      # @rbs after_raise: bool
+      #: (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], ?after_raise: bool) -> void
+      def initialize(name:, actions:, callbacks:, defined:, after_raise: true) = super
+    end
 
     # A template of the app, as its handler compiled it in the booted app:
     # its path under the root, its handler and format, the controller or
@@ -1077,7 +1091,8 @@ module Sigfactory
             only = found["only"].value.nil? ? nil : found.each("only") { _1.as(String) }
             ActionCallback.new(method: found.optional("method", String), only:, except: found.each("except") { _1.as(String) }, conditional: found.boolean("conditional"))
           end,
-          defined: places
+          defined: places,
+          after_raise: boolean("after_raise")
         )
       end
 

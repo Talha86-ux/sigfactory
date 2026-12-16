@@ -898,6 +898,18 @@ module Sigfactory
     # : (untyped) -> Array[Hash[Symbol, untyped]]
     def self.action_callbacks: (untyped) -> Array[Hash[Symbol, untyped]]
 
+    # Whether code of the app's can run on the controller once an action
+    # has raised: a handler rescue_from names, or an around callback of the
+    # app's own, whose code after the action can sit in an ensure. Without
+    # either, an error leaves the controller for the exceptions app, which
+    # reads none of its state. A library's around callback, such as an error
+    # reporter's, counts as reading none of the app's variables, as a
+    # library method called on self does for Assigned.
+    # @rbs klass: untyped
+    # @rbs root: String
+    # : (untyped, String) -> bool
+    def self.after_raise?: (untyped, String) -> bool
+
     # Where each instance method of the class is defined, for a method
     # whose definition is in the app's code: a call on self finds its def
     # through this, across the concerns and superclasses that hold it.

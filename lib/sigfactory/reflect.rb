@@ -311,7 +311,7 @@ def self.check_db = @check_db
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 51,
+        sigfactory: 52,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -355,7 +355,10 @@ def self.check_db = @check_db
       facts[:typed_methods] = typed_methods(filled(asked["typed_methods"], expansions), root)
       # Last: it loads library code the boot did not, which may add to
       # Ruby's own classes, as rspec-expectations adds `should`.
-      facts[:test_libraries] = declared && test_libraries(asked["test_libraries"], reader, declared, (_ = facts[:outside]) || [])
+      # The names the checked code writes that the boot does not answer,
+      # as a test helper's require may define them.
+      missing = (referenced || []).reject { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) }
+      facts[:test_libraries] = declared && test_libraries(asked["test_libraries"], reader, declared, (_ = facts[:outside]) || [], missing)
       File.write(path, JSON.generate(facts))
     end
 
@@ -374,8 +377,10 @@ def self.check_db = @check_db
     # described as an outside one less the ones read already. A module
     # the app's boot loaded answers with the first require too: the helper
     # would have loaded it, as Bundler.require does for a gem of the test
-    # group. A require that raises or exits is kept with the class of
-    # the error, and nothing else.
+    # group. The classes and modules the checked code names, as missing
+    # lists them, that answer only once a file is required are described
+    # with it too, but are not modules for a spec group. A require that
+    # raises or exits is kept with the class of the error, and nothing else.
     # The requires run in a child process that cannot reach a database:
     # any gem's file may connect when it loads, as Rails' own test helper
     # does, and nothing a require changes reaches the facts but the plain
@@ -384,15 +389,16 @@ def self.check_db = @check_db
     # @rbs reader: Namespaces
     # @rbs declared: Set[String]
     # @rbs known: Array[Hash[Symbol, untyped]]
-    #: (Hash[String, untyped]?, Namespaces, Set[String], Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
-    def self.test_libraries(asked, reader, declared, known)
+    # @rbs missing: Array[Hash[String, untyped]]
+    #: (Hash[String, untyped]?, Namespaces, Set[String], Array[Hash[Symbol, untyped]], ?Array[Hash[String, untyped]]) -> Array[Hash[Symbol, untyped]]
+    def self.test_libraries(asked, reader, declared, known, missing = [])
       return [] unless asked
 
       requires = asked.fetch("requires") #: Array[Hash[String, String]]
       return [] if requires.empty?
       none = [] #: Array[untyped]
       unless Process.respond_to?(:fork)
-        return requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: "this Ruby cannot fork a process that keeps the database away", error: nil, modules: none, outside: none } }
+        return requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: "this Ruby cannot fork a process that keeps the database away", error: nil, modules: none, outside: none, named: none } }
       end
 
       from, to = IO.pipe
@@ -400,9 +406,9 @@ def self.check_db = @check_db
         from.close
         found = begin
           refuse_databases
-          helper_requires(requires, asked.fetch("modules"), reader, declared, known)
+          helper_requires(requires, asked.fetch("modules"), reader, declared, known, missing)
         rescue Exception => e # rubocop:disable Lint/RescueException
-          requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: nil, error: e.class.name, modules: none, outside: none } }
+          requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: nil, error: e.class.name, modules: none, outside: none, named: none } }
         end
         to.write(JSON.generate(found))
         to.close
@@ -442,13 +448,16 @@ def self.check_db = @check_db
     # @rbs reader: Namespaces
     # @rbs declared: Set[String]
     # @rbs known: Array[Hash[Symbol, untyped]]
-    #: (Array[Hash[String, String]], Array[String], Namespaces, Set[String], Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
-    def self.helper_requires(requires, modules, reader, declared, known)
-      seen = known.to_set { _1.dig(:namespace, :name) }
+    # @rbs missing: Array[Hash[String, untyped]]
+    #: (Array[Hash[String, String]], Array[String], Namespaces, Set[String], Array[Hash[Symbol, untyped]], Array[Hash[String, untyped]]) -> Array[Hash[Symbol, untyped]]
+    def self.helper_requires(requires, modules, reader, declared, known, missing)
+      booted = known.to_set { _1.dig(:namespace, :name) }
+      seen = booted.dup
       given = [] #: Array[String]
+      named = [] #: Array[String]
       requires.map do |wanted|
         feature = wanted.fetch("feature")
-        entry = { feature: feature, helper: wanted.fetch("helper"), gem: nil, skipped: nil, error: nil, modules: [], outside: [] } #: Hash[Symbol, untyped]
+        entry = { feature: feature, helper: wanted.fetch("helper"), gem: nil, skipped: nil, error: nil, modules: [], outside: [], named: [] } #: Hash[Symbol, untyped]
         spec = Gem.loaded_specs.each_value.find { |gem| gem.full_require_paths.any? { File.file?(File.join(_1, "#{feature}.rb")) } }
         next entry.merge(skipped: "it is no lib file of a gem in the app's bundle") unless spec
         next entry.merge(gem: spec.name, skipped: "it is a file of a Rails component, whose test parts come from contracts, not from a require") if RAILS_GEMS.include?(spec.name)
@@ -467,7 +476,12 @@ def self.check_db = @check_db
         given.concat(answering)
         described = reader.outside([], declared, answering).reject { seen.include?(_1.dig(:namespace, :name)) }
         seen.merge(described.map { _1.dig(:namespace, :name) })
-        entry.merge(gem: spec.name, modules: answering, outside: described)
+        answered = missing.filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) }.uniq - named
+        named.concat(answered)
+        # A name may also be a module asked about, which the rows of the
+        # modules describe only where a spec group can include it.
+        found = reader.outside([], declared, answered).reject { booted.include?(_1.dig(:namespace, :name)) }
+        entry.merge(gem: spec.name, modules: answering, outside: described, named: found)
       end
     end
 

@@ -813,11 +813,12 @@ module Sigfactory
       # @rbs decisions: Results::Decisions
       def initialize(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil) #: void
         @module_calls = calls
-        # The test libraries matter only where a spec group can include them.
+        # The modules of the test libraries matter only where a spec group
+        # can include them.
         # The rules of Rails' test classes hold only where the contracts
         # that stand on the bodies of the rule stand in the app.
         unrouted = ROUTED_TESTS.to_h { [_1, Contracts.unrouted(contracts, facts.bodies, _1)] }
-        merged = Signatures.merge(outlines.any? { _1.name.start_with?("#{Specs::NAMESPACE}::") } ? facts.tested : facts, declared, outlines,
+        merged = Signatures.merge(facts.tested(groups: outlines.any? { _1.name.start_with?("#{Specs::NAMESPACE}::") }), declared, outlines,
                                   unrouted.select { _2.nil? }.keys)
         untested = Contracts.untested(contracts, facts.bodies, VIEW_TEST_CASE)
         @tested = untested ? {} : Signatures.helpers_under_test(facts, declared, outlines)

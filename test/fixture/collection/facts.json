@@ -1,5 +1,5 @@
 {
-  "sigfactory": 51,
+  "sigfactory": 52,
   "read_from": "app",
   "ruby": "4.0",
   "rails": "8.1.4.1",
@@ -30217,7 +30217,8 @@
       "skipped": "it is a file of a Rails component, whose test parts come from contracts, not from a require",
       "error": null,
       "modules": [],
-      "outside": []
+      "outside": [],
+      "named": []
     }
   ]
 }

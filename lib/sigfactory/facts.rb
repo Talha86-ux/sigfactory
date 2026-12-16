@@ -51,7 +51,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 51 #: Integer
+    FORMAT = 52 #: Integer
 
 
     # How the facts were read: by booting the app, or from the text alone.
@@ -443,7 +443,8 @@ module Sigfactory
     # where it is in none, and why Reflect did not require it, or the class
     # of what the require raised. Otherwise Reflect required it once every
     # other fact was read, and the modules asked about that answered from
-    # then on are described as outside ones.
+    # then on are described as outside ones, and so are the classes and
+    # modules the checked code names that answer only once it is.
     TestLibrary = Data.define(
       :feature, #: String
       :helper, #: String
@@ -451,16 +452,20 @@ module Sigfactory
       :skipped, #: String?
       :error, #: String?
       :modules, #: Array[String]
-      :outside #: Array[Outside]
+      :outside, #: Array[Outside]
+      :named #: Array[Outside]
     )
 
     # The facts with the outside classes and modules of the test libraries
-    # among the outside ones, less the ones the boot read already.
-    #: () -> Facts
-    def tested
+    # among the outside ones, less the ones the boot read already: the
+    # ones the checked code names, and the modules asked about where a
+    # spec group can include them.
+    # @rbs groups: bool
+    #: (groups: bool) -> Facts
+    def tested(groups:)
       libraries = test_libraries or return self
       known = (outside || []).to_set { _1.namespace.name }
-      added = libraries.flat_map(&:outside).reject { known.include?(_1.namespace.name) }.uniq { _1.namespace.name }
+      added = libraries.flat_map { groups ? [*_1.outside, *_1.named] : _1.named }.reject { known.include?(_1.namespace.name) }.uniq { _1.namespace.name }
       added.empty? ? self : with(outside: [*outside, *added])
     end
 
@@ -690,6 +695,12 @@ module Sigfactory
     #: (String) -> Facts
     def self.load(path) = parse(File.read(path, encoding: "UTF-8"))
 
+    # @rbs found: Outside
+    #: (Outside) -> Hash[Symbol, untyped]
+    def self.outside_value(found)
+      { library: found.library, namespace: namespace_value(found.namespace), app_methods: found.app_methods.map(&:to_json_value) }
+    end
+
     # @rbs namespace: Namespace
     #: (Namespace) -> Hash[Symbol, untyped]
     def self.namespace_value(namespace)
@@ -752,7 +763,7 @@ module Sigfactory
         untyped_constants: untyped_constants,
         anonymous_concerns: anonymous_concerns.map(&:to_h),
         application_object: application_object && { superclass: application_object.superclass, methods: application_object.defined_methods.map(&:to_json_value) },
-        test_libraries: test_libraries&.map { { feature: _1.feature, helper: _1.helper, gem: _1.gem, skipped: _1.skipped, error: _1.error, modules: _1.modules, outside: _1.outside.map { |found| { library: found.library, namespace: Facts.namespace_value(found.namespace), app_methods: found.app_methods.map(&:to_json_value) } } } }
+        test_libraries: test_libraries&.map { { feature: _1.feature, helper: _1.helper, gem: _1.gem, skipped: _1.skipped, error: _1.error, modules: _1.modules, outside: _1.outside.map { |found| Facts.outside_value(found) }, named: _1.named.map { |found| Facts.outside_value(found) } } }
       }
     end
 
@@ -835,7 +846,7 @@ module Sigfactory
           untyped_constants: names("untyped_constants"),
           anonymous_concerns: each("anonymous_concerns") { AnonymousConcern.new(path: _1.fetch("path", String), line: _1.fetch("line", Integer), hosts: _1["hosts"].value.nil? ? nil : _1.names("hosts")) },
           application_object: self["application_object"].value.nil? ? nil : self["application_object"].then { |found| ApplicationObject.new(superclass: found.fetch("superclass", String), defined_methods: found.each("methods") { _1.defined_method }) },
-          test_libraries: self["test_libraries"].value.nil? ? nil : each("test_libraries") { TestLibrary.new(feature: _1.fetch("feature", String), helper: _1.fetch("helper", String), gem: _1.optional("gem", String), skipped: _1.optional("skipped", String), error: _1.optional("error", String), modules: _1.names("modules"), outside: _1.each("outside") { |found| Outside.new(library: found.optional("library", String), namespace: found["namespace"].namespace, app_methods: found.each("app_methods") { |method| method.defined_method }) }) }
+          test_libraries: self["test_libraries"].value.nil? ? nil : each("test_libraries") { TestLibrary.new(feature: _1.fetch("feature", String), helper: _1.fetch("helper", String), gem: _1.optional("gem", String), skipped: _1.optional("skipped", String), error: _1.optional("error", String), modules: _1.names("modules"), outside: _1.each("outside") { |found| found.test_outside }, named: _1.each("named") { |found| found.test_outside }) }
         )
       end
 
@@ -887,6 +898,12 @@ module Sigfactory
           reply = Reader.new(value, "#{reader.at}[#{name.inspect}]")
           [name, value.nil? || value == "below" ? value : reply.defined_method]
         end
+      end
+
+      # An outside class or module a test library answers for.
+      #: () -> Outside
+      def test_outside
+        Outside.new(library: optional("library", String), namespace: self["namespace"].namespace, app_methods: each("app_methods") { |method| method.defined_method })
       end
 
       #: () -> Namespace

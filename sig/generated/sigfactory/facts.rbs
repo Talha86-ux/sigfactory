@@ -671,7 +671,8 @@ module Sigfactory
     # where it is in none, and why Reflect did not require it, or the class
     # of what the require raised. Otherwise Reflect required it once every
     # other fact was read, and the modules asked about that answered from
-    # then on are described as outside ones.
+    # then on are described as outside ones, and so are the classes and
+    # modules the checked code names that answer only once it is.
     class TestLibrary < Data
       attr_reader feature(): String
 
@@ -687,18 +688,23 @@ module Sigfactory
 
       attr_reader outside(): Array[Outside]
 
-      def self.new: (String feature, String helper, String? gem, String? skipped, String? error, Array[String] modules, Array[Outside] outside) -> instance
-                  | (feature: String, helper: String, gem: String?, skipped: String?, error: String?, modules: Array[String], outside: Array[Outside]) -> instance
+      attr_reader named(): Array[Outside]
 
-      def self.members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :outside ]
+      def self.new: (String feature, String helper, String? gem, String? skipped, String? error, Array[String] modules, Array[Outside] outside, Array[Outside] named) -> instance
+                  | (feature: String, helper: String, gem: String?, skipped: String?, error: String?, modules: Array[String], outside: Array[Outside], named: Array[Outside]) -> instance
 
-      def members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :outside ]
+      def self.members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :outside, :named ]
+
+      def members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :outside, :named ]
     end
 
     # The facts with the outside classes and modules of the test libraries
-    # among the outside ones, less the ones the boot read already.
-    # : () -> Facts
-    def tested: () -> Facts
+    # among the outside ones, less the ones the boot read already: the
+    # ones the checked code names, and the modules asked about where a
+    # spec group can include them.
+    # @rbs groups: bool
+    # : (groups: bool) -> Facts
+    def tested: (groups: bool) -> Facts
 
     # The modules the test libraries answer for, in their order.
     # : () -> Array[String]
@@ -1056,6 +1062,10 @@ module Sigfactory
     # : (String) -> Facts
     def self.load: (String) -> Facts
 
+    # @rbs found: Outside
+    # : (Outside) -> Hash[Symbol, untyped]
+    def self.outside_value: (Outside) -> Hash[Symbol, untyped]
+
     # @rbs namespace: Namespace
     # : (Namespace) -> Hash[Symbol, untyped]
     def self.namespace_value: (Namespace) -> Hash[Symbol, untyped]
@@ -1100,6 +1110,10 @@ module Sigfactory
       # @rbs key: String
       # : (String) -> Hash[String, Method | "below" | nil]
       def replies: (String) -> Hash[String, Method | "below" | nil]
+
+      # An outside class or module a test library answers for.
+      # : () -> Outside
+      def test_outside: () -> Outside
 
       # : () -> Namespace
       def namespace: () -> Namespace

@@ -252,6 +252,9 @@ Reflect はほかの事実をすべて読んだあとで、そのうちアプリ
 アプリのファイルと Rails のファイルは require しません。`rails/test_help` は require するとテスト用データベースのスキーマを整えるからです。
 facts の `test_libraries` には、ファイルごとに、それを書いたヘルパー、gem、require しなかった理由、require が例外を出したり終了したりしたときはその例外のクラスを残します。
 一番外側の各グループはこれらのモジュールを include しますが、チェック対象のファイルが `config.expect_with` や `config.mock_with` に `:rspec` 以外を書いているときはしません。
+チェック対象のコードが書く名前で、そのファイルを require してはじめて答えるクラスやモジュールも、同じように書きます。
+たとえば `test/test_helper.rb` が `capybara/rails` を require して `ActionDispatch::IntegrationTest` に include する `Capybara::DSL` です。
+Minitest のテストでも spec でも同じです。
 `be_placed` のような、RSpec が `method_missing` で答える述語のマッチャーは、これまでどおり報告されます。
 
 **テストで残りやすい診断**

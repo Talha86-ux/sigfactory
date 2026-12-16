@@ -42,10 +42,10 @@ class TestLibrariesTest < Minitest::Test
           JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::FACTS)))
         end
         rails = { "feature" => "rails/test_help", "helper" => "test/test_helper.rb", "gem" => "railties",
-                  "skipped" => "it is a file of a Rails component, whose test parts come from contracts, not from a require", "error" => nil, "modules" => [], "outside" => [] }
+                  "skipped" => "it is a file of a Rails component, whose test parts come from contracts, not from a require", "error" => nil, "modules" => [], "outside" => [], "named" => [] }
         assert_equal [rails], none["test_libraries"]
         rows = found["test_libraries"].map { _1.slice("feature", "helper", "gem", "skipped", "error", "modules") }
-        assert_equal [rails.except("outside"),
+        assert_equal [rails.except("outside", "named"),
                       { "feature" => "rspec/rails", "helper" => "spec/rails_helper.rb", "gem" => "rspec-rails", "skipped" => nil, "error" => nil, "modules" => ["RSpec::Matchers"] },
                       { "feature" => "rspec/mocks", "helper" => "spec/support/mocks.rb", "gem" => "rspec-mocks", "skipped" => nil, "error" => nil, "modules" => ["RSpec::Mocks::ExampleMethods"] },
                       { "feature" => "no/such/file", "helper" => "spec/support/mocks.rb", "gem" => nil, "skipped" => "it is no lib file of a gem in the app's bundle", "error" => nil, "modules" => [] }], rows
@@ -139,6 +139,37 @@ end
       assert_equal %w[be_shiped], names, [out, err].join("\n---\n")
       status, out, err = Shop.sigfactory(dir, "check", "--frozen", "--no-baseline")
       assert_equal names, out.lines.grep(%r{\Aspec/}).map { _1[/does not have method `([^`]+)`/, 1] }, [status, out, err].join("\n---\n")
+    end
+  end
+
+  # A class or module the checked code names that answers only once a
+  # test helper requires its file goes into the signatures with its
+  # methods, as Capybara::DSL does where a helper requires capybara/rails
+  # and includes it in a test class. A test library module that no spec
+  # group includes stays out.
+  def test_a_name_a_helper_require_defines_reaches_the_tests
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      helper = File.join(dir, "test/test_helper.rb")
+      File.write(helper, File.read(helper).sub("require \"rails/test_help\"\n", "require \"rails/test_help\"\nrequire \"rspec/expectations\"\n") +
+                         "\nmodule ActiveSupport\n  class TestCase\n    include RSpec::Matchers\n  end\nend\n")
+      FileUtils.mkdir_p(File.join(dir, "test/models"))
+      File.write(File.join(dir, "test/models/matched_test.rb"), <<~TEST)
+        require "test_helper"
+
+        class MatchedTest < ActiveSupport::TestCase
+          test "matches" do
+            expect(regular.name).to eq("aki")
+            no_such_helper
+          end
+        end
+      TEST
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      names = out.lines.grep(%r{\Atest/models/matched_test}).map { _1[/does not have method `([^`]+)`/, 1] }
+      assert_equal %w[no_such_helper], names, [out, err].join("\n---\n")
+      rows = JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::FACTS)))["test_libraries"]
+      row = rows.find { _1["feature"] == "rspec/expectations" }
+      assert_includes row["named"].map { _1.dig("namespace", "name") }, "RSpec::Matchers"
     end
   end
 end

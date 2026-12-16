@@ -96,6 +96,9 @@ class ContractTypesTest < Minitest::Test
       { ahead: [ahead("LoudPath", "module")] } => "LoudPath answers the name ahead of #{OWNER}",
       { ahead: [ahead("Rails::MailersController", "class"), ahead(nil, "module")] } => "a module with no name answers the name ahead of #{OWNER}",
       { ahead: [ahead(nil, "singleton")] } => "a singleton with no name answers the name ahead of #{OWNER}",
+      # The singleton of a class the signatures know, which they give no
+      # method of that name of its own.
+      { ahead: [ahead("ReceiptMailer", "singleton")] } => "the singleton of ReceiptMailer answers the name ahead of #{OWNER}",
       # A class the signatures know that does not carry the name: the
       # app says it answers, and nothing sigfactory writes says so.
       { ahead: [ahead("ActionMailer::Base", "class")] } => "ActionMailer::Base answers the name ahead of #{OWNER}"
@@ -112,6 +115,14 @@ class ContractTypesTest < Minitest::Test
     names = C::Contract.new(name: "paths", premises: [PREMISE], typed: [MEMBER.with(type: "() -> ::AbstractController::Path")], guards: [], assumed: [])
     assert_equal frame.("its type names AbstractController::Path, which no signature the app reads declares"), reasons(facts, [names])
     assert_equal plain, written(facts, [names]).fetch(FILE)
+  end
+
+  # The singleton of a class that no signature declares is reached by no
+  # checked call, and one whose signature declares the method itself
+  # carries its own member, so neither keeps the type away.
+  def test_a_singleton_no_checked_call_reaches_through_the_mixin_leaves_it_typed
+    assert_includes written(facts(held: { ahead: [ahead("NoSignature::Grammar", "singleton")] })).fetch(FILE), TYPED
+    assert_includes written(facts(held: { ahead: [ahead("ActionMailer::Base", "singleton")] })).fetch(FILE), TYPED
   end
 
   # A subclass that defines the name itself carries its own member, so the

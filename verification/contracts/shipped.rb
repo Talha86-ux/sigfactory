@@ -78,7 +78,7 @@ module Contracts
           typed ||= if row[:generator]
                       generated(folder, row, reviewed, cache)
                     else
-                      member(folder, row, sources ||= locked(folder, lock, cache), lock, cache)
+                      member(folder, row, sources ||= locked(folder, lock, cache, reviewed), lock, cache)
                     end
           Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{method}", premises:, typed: [typed], guards: [], assumed: assumed(folder))
         end
@@ -358,12 +358,19 @@ module Contracts
 
     # The shop's locked source of each file the contract stands on, by
     # gem and path, as the pipeline reads it.
-    def self.locked(folder, lock, cache)
+    def self.locked(folder, lock, cache, reviewed)
       raise Refused, "#{folder.name} gives a type, and its member is read from the shop's locked gems: " \
                      "fill a cache with `ruby verification/dependencies/cache_shop.rb DIR` and run `#{COMMAND}`" unless cache
 
       files = {}
       stood(folder).each { |gem, path, markers| ((files[gem] ||= {})[path] ||= []).concat(markers) }
+      locked = Inventory.packages(lock, cache).map { _1[:name] }
+      absent = files.keys - locked
+      unless absent.empty?
+        raise Refused, "#{folder.name} stands on #{absent.join(', ')}, which the shop's lock lacks, and on #{(files.keys & locked).join(', ')}, which it holds: stand on one or the other" unless absent == files.keys
+
+        return archived_files(folder, files, reviewed, cache)
+      end
       read = {}
       by_path = stood(folder).to_h { |gem, path, _| [path, gem] }
       evidence = LockedFiles.evidence(lock, cache, files:) do |path, source|
@@ -373,6 +380,32 @@ module Contracts
       raise Refused, "#{folder.name}: the shop's lock does not hold the lines the contract stands on, so no member can be read from it" unless evidence
 
       read
+    end
+
+    # The source of each file the contract stands on, for a gem the shop's
+    # lock lacks, such as a parser library no Rails app needs: read from
+    # the archive of each version the reviewed list names for a def of the
+    # file, as a generator's body is. Every version must hold every
+    # marker, and give the one text, so the member's shape is not a pick
+    # among versions.
+    def self.archived_files(folder, files, reviewed, cache)
+      files.each_with_object({}) do |(gem, paths), read|
+        paths.each do |path, markers|
+          ids = reviewed.filter_map { |key, entry| entry["reviewed"]&.values if key.start_with?("#{gem} #{path} ") }.flatten.uniq.sort
+          raise Refused, "#{folder.name} stands on #{gem} #{path}, which the shop's lock lacks, and the reviewed list holds no def of it to name a version" if ids.empty?
+
+          texts = ids.map do |id|
+            source = archived(cache, id, path) or raise Refused, "#{folder.name} stands on #{gem} #{path}, and the cache has no #{id}: run `#{ARCHIVES}`"
+            missing = markers.reject { |marker| Array(marker).any? { MethodDigests.find(source, _1) } }
+            raise Refused, "#{folder.name}: #{id} #{path} does not hold #{missing.map(&:inspect).join(', ')}" unless missing.empty?
+
+            source
+          end
+          raise Refused, "#{folder.name} stands on #{gem} #{path}, whose text differs among #{ids.join(', ')}: the member is read from one text" unless texts.uniq.size == 1
+
+          read[[gem, path]] = texts.first
+        end
+      end
     end
 
     # The member that `gives` names: the def of the method in a file the

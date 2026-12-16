@@ -51,15 +51,19 @@ class ShippedTest < Minitest::Test
     %(    gives "#{method}", "#{type}", by: #{by}\n)
   end
 
-  # The made-up gem's locked files, in place of the archives of a cache.
+  # The made-up gem's locked files, in place of the archives of a cache,
+  # with the gems in the shop's lock.
   def locked(sources = { STAMP => SOURCE })
     original = LockedFiles.method(:evidence)
+    packages = Inventory.method(:packages)
     LockedFiles.define_singleton_method(:evidence) do |_lock, _cache, files:, partial: [], &block|
       files.values.flat_map(&:keys).to_h { [_1, block.(_1, sources.fetch(_1))] }
     end
+    Inventory.define_singleton_method(:packages) { |_lock, _cache| [{ name: "activesupport" }, { name: "parcel_post" }] }
     yield
   ensure
     LockedFiles.define_singleton_method(:evidence, original)
+    Inventory.define_singleton_method(:packages, packages)
   end
 
   def text(dir, reviewed: REVIEWED, cache: "/cache", members: nil) = Contracts::Shipped.text(root: dir, reviewed:, lock: "", cache:, members:)
@@ -79,6 +83,18 @@ def test_the_contract_folders_give_the_committed_file
   guarded = C.read(committed).select { _1.guards.any? }.to_h { [_1.name, _1] } unless cache
   assert_equal committed, Contracts::Shipped.text(cache:, members:, guarded:)
 end
+
+  # A gem the shop's lock lacks is read from its archive at each version
+  # the reviewed list names, and every version must give the one text.
+  def test_a_gem_the_shop_does_not_lock_is_read_from_the_reviewed_archives
+    dir = root("gems/parcel_post/stamp_archives" => HEAD + gives)
+    both = ->(older, newer) { archive(older, "parcel_post-1.1.0").tap { FileUtils.cp(File.join(archive(newer), "parcel_post-1.2.0.gem"), _1) } }
+    member = C.read(locked { text(dir) }).flat_map(&:typed)
+    assert_equal member, C.read(text(dir, cache: both.(SOURCE, SOURCE))).flat_map(&:typed)
+    assert_match(/stands on parcel_post #{STAMP}, and the cache has no parcel_post-1\.1\.0/, assert_raises(Contracts::Shipped::Refused) { text(dir, cache: archive(SOURCE)) }.message)
+    assert_match(/whose text differs among parcel_post-1\.1\.0, parcel_post-1\.2\.0/, assert_raises(Contracts::Shipped::Refused) { text(dir, cache: both.(SOURCE, SOURCE.sub("1)", "2)"))) }.message)
+    assert_match(/parcel_post-1\.1\.0 #{STAMP} does not hold "ParcelPost::Stamp#code: @code"/, assert_raises(Contracts::Shipped::Refused) { text(dir, cache: both.(SOURCE.sub("@code", "@mark"), SOURCE)) }.message)
+  end
 
   def test_one_gives_is_one_shipped_contract
     dir = root("gems/parcel_post/stamp_codes" => HEAD + gives)

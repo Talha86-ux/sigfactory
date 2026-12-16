@@ -1425,6 +1425,16 @@ module Sigfactory
         reported.any? { !_1.singleton && _1.name == name } || @declared.answers?(owner, :instance, name)
       end
 
+      # Whether the signatures declare the method on the object of the
+      # module named itself, not through a module it extends: a mixin's
+      # method would carry the very type the caller withholds.
+      # @rbs owner: String
+      # @rbs name: String
+      #: (String, String) -> bool
+      def own_singleton_method?(owner, name)
+        (@facts.namespace(owner)&.defined_methods || []).any? { _1.singleton && _1.name == name } || @declared.member?(owner, :singleton, name)
+      end
+
       # Whether the module named is one outside the app's code that no
       # signature declares, and the booted app reports the method on it.
       # @rbs owner: String
@@ -1989,8 +1999,13 @@ module Sigfactory
         answer.ahead.each do |ahead|
           name = ahead.name
           next if name && ahead.kind == "class" && (!known?(name) || instance_method?(name, answer.name))
+          # A singleton is named by its object. Its own def hides the method
+          # in RBS where a signature declares the object's own method, and
+          # where none declares the object, no checked call reaches it.
+          next if name && ahead.kind == "singleton" && (!known?(name) || own_singleton_method?(name, answer.name))
 
-          reason = "#{name || "a #{ahead.kind} with no name"} answers the name ahead of #{answer.owner}"
+          who = ahead.kind == "singleton" && name ? "the singleton of #{name}" : name
+          reason = "#{who || "a #{ahead.kind} with no name"} answers the name ahead of #{answer.owner}"
           wrapper = name && ahead.kind == "module" ? types[[name, answer.name]] : nil
           return reason unless wrapper
           return "#{reason} with another type" unless wrapper == type

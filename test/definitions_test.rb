@@ -205,6 +205,16 @@ class DefinitionsTest < Minitest::Test
     assert card
   end
 
+  # The singleton of a class or module is named by it, so the signatures
+  # can say whether that one declares the method itself.
+  def test_the_singleton_of_a_class_is_named_by_the_class
+    stamping = DefinitionsProbe.const_set(:Stamping, Module.new { def stamp_all = 1 })
+    DefinitionsProbe.const_set(:Press, Class.new { extend stamping })
+    assert_equal [], typed("Stamping", "stamp_all").fetch(:ahead)
+    DefinitionsProbe::Press.define_singleton_method(:stamp_all) { 2 }
+    assert_equal [{ name: "DefinitionsProbe::Press", kind: "singleton" }], typed("Stamping", "stamp_all").fetch(:ahead)
+  end
+
   # Ruby says which methods are its own readers of a variable. The same
   # name made any other way reads as no reader, the alias of a reader as
   # attr_internal leaves one reads the attribute's variable, and a method

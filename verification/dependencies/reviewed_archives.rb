@@ -26,9 +26,12 @@ module ReviewedArchives
   CURL = %w[curl --fail --silent --show-error --location --retry 2 --proto =https].freeze
 
   # The archive ids ("devise-5.0.4") of each reviewed body of each
-  # generator a `gives` or a `guards` names, and of each version of the
-  # file that holds a value a guard stands on.
-  def self.ids(reviewed, root = Contracts::ROOT)
+  # generator a `gives` or a `guards` names, of each version of the file
+  # that holds a value a guard stands on, and of each def in the files of
+  # a contract that gives a type and whose gem the shop's lock lacks: its
+  # member is read from those archives (Contracts::Shipped.archived_files).
+  def self.ids(reviewed, root = Contracts::ROOT, lock: File.read(Contracts::Shipped::LOCK))
+    locked = lock.scan(/^    ([^\s(]+) \(/).flatten.uniq
     Contracts.all(root).flat_map do |folder|
       rows = folder.implementation.gives + folder.implementation.guards
       made = rows.filter_map { _1[:generator] }.flat_map do |generator|
@@ -41,7 +44,10 @@ module ReviewedArchives
         held = Contracts::Shipped::VALUES.fetch(name)
         reviewed.select { |key, _| key.start_with?("#{held[:gem]} #{held[:path]} ") }.values.flat_map { (_1["reviewed"] || {}).values }
       end
-      made + values
+      unlocked = folder.implementation.gives.empty? || locked.include?(folder.gem) ? [] : Contracts::Shipped.stood(folder).flat_map do |gem, path, _|
+        reviewed.select { |key, _| key.start_with?("#{gem} #{path} ") }.values.flat_map { (_1["reviewed"] || {}).values }
+      end
+      made + values + unlocked
     end.uniq.sort
   end
 

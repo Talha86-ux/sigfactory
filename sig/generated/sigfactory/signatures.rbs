@@ -860,6 +860,14 @@ module Sigfactory
       # : (String, String) -> bool
       def instance_method?: (String, String) -> bool
 
+      # Whether the signatures declare the method on the object of the
+      # module named itself, not through a module it extends: a mixin's
+      # method would carry the very type the caller withholds.
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String) -> bool
+      def own_singleton_method?: (String, String) -> bool
+
       # Whether the module named is one outside the app's code that no
       # signature declares, and the booted app reports the method on it.
       # @rbs owner: String

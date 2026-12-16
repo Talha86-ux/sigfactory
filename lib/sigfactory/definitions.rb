@@ -332,9 +332,23 @@ module Sigfactory
                elsif answers.is_a?(Class) then "class"
                else "module"
                end
-        { name: Module.instance_method(:name).bind_call(answers), kind: kind }
+        { name: Module.instance_method(:name).bind_call(singleton_of(answers) || answers), kind: kind }
       end
       rows.uniq.sort_by { [_1.fetch(:kind).to_s, _1.fetch(:name).to_s] }
+    end
+
+    # The class or module whose own object a singleton class is, nil for
+    # any other module, or for the singleton of an object that is no
+    # module. A singleton has no name of its own, and the caller names it
+    # by its object, so a signature that declares the object's own
+    # method can be told apart from one that leaves it to a mixin.
+    # @rbs holder: Module
+    #: (Module) -> Module?
+    def self.singleton_of(holder)
+      return nil unless holder.is_a?(Class) && holder.singleton_class?
+
+      object = holder.attached_object
+      object.is_a?(Module) ? object : nil
     end
 
     # The gem a file belongs to and its path in the gem; for a file of the

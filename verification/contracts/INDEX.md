@@ -1196,6 +1196,17 @@ The route helpers of a test of Action Dispatch: an integration test answers them
 - Takes for true: no file of the application defines the methods below again, or method_missing in a test
 - Lean model: none
 
+### rule_blocks
+
+The block of a Parslet rule runs with self the parser whose method the rule defines, which is also the block's one argument.
+
+- Folder: [gems/parslet/rule_blocks](gems/parslet/rule_blocks/)
+- Reads the signatures after: `with_application`
+- Stands on parslet: 4 lines of 2 files
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: no file of the application defines rule again on a parser class, or calls the block that rule keeps in another way
+- Lean model: none
+
 ### saved_belongs_to_readers
 
 The reader of a belongs_to whose key column is NOT NULL and has a foreign key to the target's table gives the target on a saved record: it is nil only until the record is saved.

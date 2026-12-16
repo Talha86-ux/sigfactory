@@ -3597,6 +3597,66 @@
       "routed_tests": []
     },
     {
+      "name": "parslet/rule_blocks: Parslet::ClassMethods#rule",
+      "premises": [
+        {
+          "gem": "parslet",
+          "path": "lib/parslet.rb",
+          "key": "Parslet::ClassMethods#rule@0",
+          "bodies": [
+            "e5ae4dec6a1450369cd9c488e71f90d8b43f857d6adb0957d2f9cb1b7c092c55"
+          ]
+        },
+        {
+          "gem": "parslet",
+          "path": "lib/parslet/atoms/entity.rb",
+          "key": "Parslet::Atoms::Entity#initialize@0",
+          "bodies": [
+            "84aaab2b6f6776d458985b739416ddfdc2dbf92128b6eb8df24072f63a8279b1"
+          ]
+        },
+        {
+          "gem": "parslet",
+          "path": "lib/parslet/atoms/entity.rb",
+          "key": "Parslet::Atoms::Entity#parslet@0",
+          "bodies": [
+            "819795e2f70a2dbce9e9ef3bb3f8f34a865ed84bc40eaa30eaf536201ec6b847"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Parslet::ClassMethods",
+          "name": "rule",
+          "gem": "parslet",
+          "path": "lib/parslet.rb",
+          "shape": "(untyped name, ?untyped opts)",
+          "type": "(untyped name, ?untyped opts) ?{ (instance) [self: instance] -> untyped } -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Parslet::ClassMethods#rule",
+            "Parslet::Atoms::Entity#initialize",
+            "Parslet::Atoms::Entity#parslet"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "railties/application_surface: Rails::<<self#application",
       "premises": [
         {

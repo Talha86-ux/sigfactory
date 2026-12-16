@@ -1,5 +1,5 @@
 {
-  "sigfactory_contracts": 16,
+  "sigfactory_contracts": 17,
   "digests": "tree-1",
   "contracts": [
     {
@@ -675,6 +675,9 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -742,6 +745,9 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -2265,6 +2271,9 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -2371,6 +2380,9 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -2468,6 +2480,9 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -2537,6 +2552,9 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -2633,6 +2651,9 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -2711,6 +2732,9 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -2771,6 +2795,9 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -2849,6 +2876,9 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -2918,6 +2948,9 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },

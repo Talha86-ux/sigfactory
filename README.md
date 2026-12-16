@@ -73,6 +73,8 @@ To check the app's tests too without changing the Steepfile, add `Sigfactory.che
 
 `Sigfactory.check_db = true` does the same for `db/`, the migrations and the schema files, in the same target. Off by default: a migration calls the schema statements through `method_missing`, which sigfactory does not declare yet, so each one is a check line.
 
+When a helper requires `rspec/rails`, a group with a literal `type:` gets the matching request, controller, helper, routing or feature module where the checked configuration holds. A direct call to `config.infer_spec_type_from_file_location!` in the helper lets the folder supply a missing type. A computed type stays unknown. `sigfactory untyped` explains why a group has no module.
+
 ### A gem with no Rails app
 
 In a folder with exactly one `*.gemspec` and no `bin/rails`, `init`, `rbs`, `check`, and `untyped` read the project from its text and run none of its code. The Steepfile is read as Steep reads it. sigfactory writes an `untyped` skeleton of each class and module the checked files define: its methods, its constants, and, for a `Struct.new` or `Data.define` class with literal members, its readers and `new`. It gives no type of its own yet. `sigfactory untyped` lists what the text does not settle, such as a `define_method`, a `def` in a block, or a `method_missing`. `config/sigfactory.rb` is read for its switches as written, and each takes `true` or `false`.

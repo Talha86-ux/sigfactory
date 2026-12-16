@@ -224,8 +224,21 @@ module Sigfactory
     # spelling of a mixin Ruby knows only as an anonymous module.
     # @rbs facts: Facts
     # @rbs checked: Array[String]
-    # : (Facts, Array[String]) -> Array[Outline::Namespace]
-    def outlines: (Facts, Array[String]) -> Array[Outline::Namespace]
+    # @rbs group_reasons: Hash[String, String]
+    # : (Facts, Array[String], ?group_reasons: Hash[String, String]) -> Array[Outline::Namespace]
+    def outlines: (Facts, Array[String], ?group_reasons: Hash[String, String]) -> Array[Outline::Namespace]
+
+    # Nested groups inherit their parent's modules. Only an outer group
+    # with no type can take a type from its folder.
+    # @rbs facts: Facts
+    # @rbs found: Array[Outline::Namespace]
+    # @rbs groups: Hash[String, [String, Specs::Group]]
+    # @rbs types: Hash[String, String]
+    # @rbs inference: bool
+    # @rbs derived: bool
+    # @rbs reasons: Hash[String, String]
+    # : (Facts, Array[Outline::Namespace], Hash[String, [String, Specs::Group]], Hash[String, String], bool, bool, Hash[String, String]) -> Array[Specs::Included]
+    def spec_mixins: (Facts, Array[Outline::Namespace], Hash[String, [ String, Specs::Group ]], Hash[String, String], bool, bool, Hash[String, String]) -> Array[Specs::Included]
 
     # The outlines with the modules that `config.include` mixes into
     # example groups: a module for every group added to each group that

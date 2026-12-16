@@ -51,7 +51,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 52 #: Integer
+    FORMAT = 53 #: Integer
 
 
     # How the facts were read: by booting the app, or from the text alone.
@@ -452,6 +452,8 @@ module Sigfactory
       :skipped, #: String?
       :error, #: String?
       :modules, #: Array[String]
+      :group_modules, #: Array[String]
+      :group_bodies, #: Array[Body]
       :outside, #: Array[Outside]
       :named #: Array[Outside]
     )
@@ -763,7 +765,7 @@ module Sigfactory
         untyped_constants: untyped_constants,
         anonymous_concerns: anonymous_concerns.map(&:to_h),
         application_object: application_object && { superclass: application_object.superclass, methods: application_object.defined_methods.map(&:to_json_value) },
-        test_libraries: test_libraries&.map { { feature: _1.feature, helper: _1.helper, gem: _1.gem, skipped: _1.skipped, error: _1.error, modules: _1.modules, outside: _1.outside.map { |found| Facts.outside_value(found) }, named: _1.named.map { |found| Facts.outside_value(found) } } }
+        test_libraries: test_libraries&.map { { feature: _1.feature, helper: _1.helper, gem: _1.gem, skipped: _1.skipped, error: _1.error, modules: _1.modules, group_modules: _1.group_modules, group_bodies: _1.group_bodies.map(&:to_h), outside: _1.outside.map { |found| Facts.outside_value(found) }, named: _1.named.map { |found| Facts.outside_value(found) } } }
       }
     end
 
@@ -846,7 +848,8 @@ module Sigfactory
           untyped_constants: names("untyped_constants"),
           anonymous_concerns: each("anonymous_concerns") { AnonymousConcern.new(path: _1.fetch("path", String), line: _1.fetch("line", Integer), hosts: _1["hosts"].value.nil? ? nil : _1.names("hosts")) },
           application_object: self["application_object"].value.nil? ? nil : self["application_object"].then { |found| ApplicationObject.new(superclass: found.fetch("superclass", String), defined_methods: found.each("methods") { _1.defined_method }) },
-          test_libraries: self["test_libraries"].value.nil? ? nil : each("test_libraries") { TestLibrary.new(feature: _1.fetch("feature", String), helper: _1.fetch("helper", String), gem: _1.optional("gem", String), skipped: _1.optional("skipped", String), error: _1.optional("error", String), modules: _1.names("modules"), outside: _1.each("outside") { |found| found.test_outside }, named: _1.each("named") { |found| found.test_outside }) }
+          test_libraries: self["test_libraries"].value.nil? ? nil : each("test_libraries") { TestLibrary.new(feature: _1.fetch("feature", String), helper: _1.fetch("helper", String), gem: _1.optional("gem", String), skipped: _1.optional("skipped", String), error: _1.optional("error", String), modules: _1.names("modules"), group_modules: _1.names("group_modules"), group_bodies: _1.each("group_bodies") { |item| Body.new(gem: item.fetch("gem", String), version: item.optional("version", String), path: item.fetch("path", String), key: item.fetch("key", String),
+                                                                           digest: item.optional("digest", String), state: item.one_of("state", BODY_STATES), detail: item.optional("detail", String)) }, outside: _1.each("outside") { |found| found.test_outside }, named: _1.each("named") { |found| found.test_outside }) }
         )
       end
 

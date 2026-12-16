@@ -238,6 +238,8 @@ end
       :guards, #: Array[Guard]
       :assumed, #: Array[String]
       :forwards, #: Array[String]
+      :spec_groups, #: Hash[String, String]
+      :spec_folders, #: Hash[String, String]
       :renders, #: Array[String]
       :writes, #: Array[String]
       :answered, #: Array[Answered]
@@ -252,13 +254,15 @@ end
       # @rbs guards: Array[Guard]
       # @rbs assumed: Array[String]
       # @rbs forwards: Array[String]
+      # @rbs spec_groups: Hash[String, String]
+      # @rbs spec_folders: Hash[String, String]
       # @rbs renders: Array[String]
       # @rbs writes: Array[String]
       # @rbs answered: Array[Answered]
       # @rbs helper_tests: Array[String]
       # @rbs routed_tests: Array[String]
-      #: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String]) -> void
-      def initialize(name:, premises:, typed:, guards:, assumed:, forwards: [], renders: [], writes: [], answered: [], helper_tests: [], routed_tests: []) = super
+      #: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?forwards: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String]) -> void
+      def initialize(name:, premises:, typed:, guards:, assumed:, forwards: [], spec_groups: {}, spec_folders: {}, renders: [], writes: [], answered: [], helper_tests: [], routed_tests: []) = super
     end
 
     # The methods of one file of a gem that the booted app is asked about.
@@ -610,7 +614,7 @@ end
       rows = contracts.sort_by(&:name).map do |contract|
         { name: contract.name, premises: contract.premises.map(&:to_h), typed: contract.typed.map(&:to_h), guards: contract.guards.map(&:to_h),
           answered: contract.answered.map(&:to_h), assumed: contract.assumed, forwards: contract.forwards, renders: contract.renders,
-          writes: contract.writes, helper_tests: contract.helper_tests, routed_tests: contract.routed_tests }
+          writes: contract.writes, spec_groups: contract.spec_groups, spec_folders: contract.spec_folders, helper_tests: contract.helper_tests, routed_tests: contract.routed_tests }
       end
       "#{JSON.pretty_generate({ sigfactory_contracts: FORMAT, digests: TreeDigest.form_name, contracts: rows })}\n"
     end
@@ -680,6 +684,8 @@ end
           assumed: list(contract["assumed"], "#{at}.assumed").map { string(_1, "#{at}.assumed") },
           forwards: list(contract["forwards"], "#{at}.forwards").map { string(_1, "#{at}.forwards") },
           renders: list(contract["renders"], "#{at}.renders").map { string(_1, "#{at}.renders") },
+          spec_groups: hash(contract["spec_groups"], "#{at}.spec_groups").transform_values { string(_1, "#{at}.spec_groups") },
+          spec_folders: hash(contract["spec_folders"], "#{at}.spec_folders").transform_values { string(_1, "#{at}.spec_folders") },
           writes: list(contract["writes"], "#{at}.writes").map { string(_1, "#{at}.writes") },
           helper_tests: list(contract["helper_tests"], "#{at}.helper_tests").map { string(_1, "#{at}.helper_tests") },
           routed_tests: list(contract["routed_tests"], "#{at}.routed_tests").map { string(_1, "#{at}.routed_tests") },

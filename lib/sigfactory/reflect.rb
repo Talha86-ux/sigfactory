@@ -313,7 +313,7 @@ def self.check_db = @check_db
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 52,
+        sigfactory: 53,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -407,7 +407,7 @@ def self.check_db = @check_db
       return [] if requires.empty?
       none = [] #: Array[untyped]
       unless Process.respond_to?(:fork)
-        return requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: "this Ruby cannot fork a process that keeps the database away", error: nil, modules: none, outside: none, named: none } }
+        return requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: "this Ruby cannot fork a process that keeps the database away", error: nil, modules: none, group_modules: none, group_bodies: none, outside: none, named: none } }
       end
 
       from, to = IO.pipe
@@ -415,9 +415,9 @@ def self.check_db = @check_db
         from.close
         found = begin
           refuse_databases
-          helper_requires(requires, asked.fetch("modules"), reader, declared, known, missing)
+          helper_requires(requires, asked.fetch("modules"), reader, declared, known, missing, asked)
         rescue Exception => e # rubocop:disable Lint/RescueException
-          requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: nil, error: e.class.name, modules: none, outside: none, named: none } }
+          requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: nil, error: e.class.name, modules: none, group_modules: none, group_bodies: none, outside: none, named: none } }
         end
         to.write(JSON.generate(found))
         to.close
@@ -428,6 +428,28 @@ def self.check_db = @check_db
       from.close
       Process.wait(pid)
       JSON.parse(text, symbolize_names: true)
+    end
+
+    # Compare literal directory names and choices only. Never run a
+    # regular expression from the application.
+    # @rbs expected: Hash[String, String]
+    #: (Hash[String, String]) -> bool
+    def self.group_folders?(expected)
+      mappings = Object.const_get("RSpec::Rails::DIRECTORY_MAPPINGS")
+      return false unless mappings.is_a?(Hash)
+
+      found = {} #: Hash[String, String]
+      mappings.each do |type, parts|
+        return false unless type.is_a?(Symbol) && parts.is_a?(Array) && parts.size == 2 && parts.first == "spec"
+
+        path = parts.last
+        return false unless path.is_a?(String) && path.match?(/\A(?:\w+|\(\w+(?:\|\w+)+\))\z/)
+
+        path.delete("()").split("|").each { |folder| found[folder] ||= type.to_s }
+      end
+      expected.all? { |folder, type| found[folder] == type }
+    rescue NameError
+      false
     end
 
     # Raised where a require in the child reaches for a database.
@@ -457,16 +479,17 @@ def self.check_db = @check_db
     # @rbs reader: Namespaces
     # @rbs declared: Set[String]
     # @rbs known: Array[Hash[Symbol, untyped]]
+    # @rbs asked: Hash[String, untyped]
     # @rbs missing: Array[Hash[String, untyped]]
-    #: (Array[Hash[String, String]], Array[String], Namespaces, Set[String], Array[Hash[Symbol, untyped]], Array[Hash[String, untyped]]) -> Array[Hash[Symbol, untyped]]
-    def self.helper_requires(requires, modules, reader, declared, known, missing)
+    #: (Array[Hash[String, String]], Array[String], Namespaces, Set[String], Array[Hash[Symbol, untyped]], Array[Hash[String, untyped]], Hash[String, untyped]) -> Array[Hash[Symbol, untyped]]
+    def self.helper_requires(requires, modules, reader, declared, known, missing, asked)
       booted = known.to_set { _1.dig(:namespace, :name) }
       seen = booted.dup
       given = [] #: Array[String]
       named = [] #: Array[String]
       requires.map do |wanted|
         feature = wanted.fetch("feature")
-        entry = { feature: feature, helper: wanted.fetch("helper"), gem: nil, skipped: nil, error: nil, modules: [], outside: [], named: [] } #: Hash[Symbol, untyped]
+        entry = { feature: feature, helper: wanted.fetch("helper"), gem: nil, skipped: nil, error: nil, modules: [], group_modules: [], group_bodies: [], outside: [], named: [] } #: Hash[Symbol, untyped]
         spec = Gem.loaded_specs.each_value.find { |gem| gem.full_require_paths.any? { File.file?(File.join(_1, "#{feature}.rb")) } }
         next entry.merge(skipped: "it is no lib file of a gem in the app's bundle") unless spec
         next entry.merge(gem: spec.name, skipped: "it is a file of a Rails component, whose test parts come from contracts, not from a require") if RAILS_GEMS.include?(spec.name)
@@ -483,7 +506,26 @@ def self.check_db = @check_db
           next entry.merge(gem: spec.name, skipped: "the adapter does not include the mock methods")
         end
         given.concat(answering)
-        described = reader.outside([], declared, answering).reject { seen.include?(_1.dig(:namespace, :name)) }
+        # Group modules are conditional. Keep them out of the list of
+        # modules that every group receives, even when boot loaded them.
+        groups = [] #: Array[String]
+        if feature == "rspec/rails" && spec.name == "rspec-rails"
+          names = asked.fetch("groups") #: Array[String]
+          groups = names.select { reader.holds?(_1) }
+          entry[:group_modules] = groups
+          answers = bodies(asked.fetch("group_bodies"), Dir.pwd) || []
+          # The directory table is a constant, outside the reviewed
+          # inference method. A different table can change the first match.
+          unless group_folders?(asked.fetch("folders"))
+            answers.each do |answer|
+              next unless answer[:key].include?("infer_spec_type_from_file_location!")
+
+              answer.merge!(state: "unsettled", detail: "the spec directory mappings differ")
+            end
+          end
+          entry[:group_bodies] = answers
+        end
+        described = reader.outside([], declared, answering + groups).reject { seen.include?(_1.dig(:namespace, :name)) }
         seen.merge(described.map { _1.dig(:namespace, :name) })
         answered = missing.filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) }.uniq - named
         named.concat(answered)

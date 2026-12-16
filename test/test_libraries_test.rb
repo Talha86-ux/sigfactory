@@ -8,6 +8,52 @@ require_relative "test_helper"
 # every other fact is read, and the spec groups include the modules
 # rspec-core mixes into every group.
 class TestLibrariesTest < Minitest::Test
+  def test_a_group_uses_the_helper_rule_only_for_a_missing_type_and_reviewed_bodies
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      helper = "spec/rails_helper.rb"
+      path = "spec/requests/order_spec.rb"
+      FileUtils.mkdir_p(File.join(dir, "spec/requests"))
+      File.write(File.join(dir, helper), "require \"rspec/rails\"\n")
+      File.write(File.join(dir, path), <<~SPEC)
+        RSpec.describe Order do
+          context "when paid" do
+          end
+        end
+        RSpec.describe Order, type: :helper do
+        end
+        RSpec.describe Order, type: kind do
+        end
+      SPEC
+      status, out, err = Shop.sigfactory(dir, "facts")
+      assert_equal 0, status, [out, err].join("\n")
+      facts = Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS))
+      reasons = {}
+      names = lambda do |given|
+        reasons.clear
+        found = Sigfactory::Workspace.new(dir).outlines(given, [helper, path], group_reasons: reasons)
+        found.filter_map do |row|
+          next unless row.name.start_with?("Sigfactory::Specs::")
+
+          row.includes.map(&:path).grep(/ExampleGroup$/)
+        end
+      end
+      request = ["RSpec::Rails::RequestExampleGroup"]
+      explicit = ["RSpec::Rails::HelperExampleGroup"]
+      assert_equal [[], [], explicit, []], names.call(facts)
+      assert_includes reasons.keys, "#{path}:1"
+      File.open(File.join(dir, helper), "a") { _1.puts "RSpec.configure do |config|\n  config.infer_spec_type_from_file_location!\nend" }
+      assert_equal [request, [], explicit, []], names.call(facts)
+      assert_equal ["#{path}:7"], reasons.keys
+      changed = facts.test_libraries.map { |lib| lib.with(group_bodies: lib.group_bodies.map { _1.with(digest: "0" * 64) }) }
+      assert_equal [[], [], [], []], names.call(facts.with(test_libraries: changed))
+      assert_match(/RSpec::Rails/, reasons.fetch("#{path}:1"))
+      File.open(File.join(dir, helper), "a") { _1.puts "RSpec.configure { |c| c.define_derived_metadata { |m| m[:type] = :helper } }" }
+      assert_equal [[], [], [], []], names.call(facts)
+      assert_match(/derived metadata/, reasons.fetch("#{path}:5"))
+    end
+  end
+
   RAILS_HELPER = <<~RUBY
     require "rspec/rails"
     require_relative "support/mocks"
@@ -42,10 +88,10 @@ class TestLibrariesTest < Minitest::Test
           JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::FACTS)))
         end
         rails = { "feature" => "rails/test_help", "helper" => "test/test_helper.rb", "gem" => "railties",
-                  "skipped" => "it is a file of a Rails component, whose test parts come from contracts, not from a require", "error" => nil, "modules" => [], "outside" => [], "named" => [] }
+                  "skipped" => "it is a file of a Rails component, whose test parts come from contracts, not from a require", "error" => nil, "modules" => [], "outside" => [], "named" => [], "group_modules" => [], "group_bodies" => [] }
         assert_equal [rails], none["test_libraries"]
         rows = found["test_libraries"].map { _1.slice("feature", "helper", "gem", "skipped", "error", "modules") }
-        assert_equal [rails.except("outside", "named"),
+        assert_equal [rails.except("outside", "named", "group_modules", "group_bodies"),
                       { "feature" => "rspec/rails", "helper" => "spec/rails_helper.rb", "gem" => "rspec-rails", "skipped" => nil, "error" => nil, "modules" => ["RSpec::Matchers"] },
                       { "feature" => "rspec/mocks", "helper" => "spec/support/mocks.rb", "gem" => "rspec-mocks", "skipped" => nil, "error" => nil, "modules" => ["RSpec::Mocks::ExampleMethods"] },
                       { "feature" => "no/such/file", "helper" => "spec/support/mocks.rb", "gem" => nil, "skipped" => "it is no lib file of a gem in the app's bundle", "error" => nil, "modules" => [] }], rows

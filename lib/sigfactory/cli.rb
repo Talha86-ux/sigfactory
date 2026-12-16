@@ -1051,7 +1051,9 @@ module Sigfactory
     def untyped(json:, all: false)
       project = Project.open(@workspace.root)
       declared, facts = declared_facts(project)
-      sources = outlines(project, facts)
+      reasons = {} #: Hash[String, String]
+      sources = @workspace.outlines(facts, project.checked_files, group_reasons: reasons)
+      groups = reasons.map { |where, why| [where, Facts::Untyped.new(subject: "spec group", reason: why, fix: nil, library: nil)] } #: Array[[String, Facts::Untyped]]
       decisions = Results::NONE
       _, decisions, = write_signatures(project, facts, declared, sources) if facts.types_from_bodies
       owned = facts.models.flat_map { |model| model.untyped.map { [model.name, _1] } } #: Array[[String, Facts::Untyped]]
@@ -1073,7 +1075,7 @@ module Sigfactory
          Facts::Untyped.new(subject: "callback #{refusal.callback.split("#").last} (#{refusal.path}:#{refusal.line})",
                             reason: "#{refusal.reason}, so the defs it runs before keep nil", fix: nil, library: nil)]
       end #: Array[[String, Facts::Untyped]]
-      entries = owned + unread + tests + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files))
+      entries = owned + unread + tests + groups + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files))
       sorted = entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.map(&:first)
       if json
         sorted.each { |owner, entry| @out.puts JSON.generate({ owner: owner, subject: entry.subject, reason: entry.reason, fix: entry.fix, library: entry.library }) }

@@ -103,6 +103,17 @@ module Contracts
                                               forwards: [method])
         end
       end
+      # The checker reads these modules from the test bundle. The
+      # contract only decides which groups get them.
+      contracts += Contracts.all(root).flat_map do |folder|
+        folder.implementation.spec_groups.map do |row|
+          raise Refused, "#{folder.folder}: only a gem can configure spec groups" unless folder.gem
+
+          premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
+          Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}", premises:, typed: [], guards: [],
+            assumed: assumed(folder), spec_groups: row.fetch(:groups), spec_folders: row.fetch(:folders))
+        end
+      end
       # A method that renders a partial needs no file of the lock either.
       contracts += Contracts.all(root).flat_map do |folder|
         folder.implementation.renders.map do |row|

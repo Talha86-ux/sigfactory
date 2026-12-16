@@ -43,6 +43,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -123,6 +125,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -192,6 +196,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -270,6 +276,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -326,6 +334,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -391,6 +401,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -460,6 +472,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -538,6 +552,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -581,6 +597,8 @@
       ],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -781,6 +799,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -856,6 +876,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -896,6 +918,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": [
         "ActionDispatch::IntegrationTest"
@@ -930,6 +954,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": [
         "ActionDispatch::SystemTestCase"
@@ -974,6 +1000,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -1052,6 +1080,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [
         "ActionView::TestCase"
       ],
@@ -1329,6 +1359,8 @@
         "ActionView::Helpers::RenderingHelper#render"
       ],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -1674,6 +1706,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -1757,6 +1791,8 @@
       "writes": [
         "ActiveRecord::AttributeMethods::Write#_write_attribute"
       ],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -1821,6 +1857,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -1866,6 +1904,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -1987,6 +2027,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -2108,6 +2150,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -2957,6 +3001,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -3056,6 +3102,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -3146,6 +3194,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -3226,6 +3276,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -3297,6 +3349,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -3359,6 +3413,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -3439,6 +3495,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -3510,6 +3568,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -3572,6 +3632,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -3614,6 +3676,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -3656,6 +3720,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -3698,6 +3764,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -3740,6 +3808,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -3782,6 +3852,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -3824,6 +3896,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -3856,6 +3930,8 @@
       ],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -3903,6 +3979,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -4069,6 +4147,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -4156,6 +4236,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -4243,6 +4325,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -4321,6 +4405,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -4372,6 +4458,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -4441,6 +4529,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -4492,6 +4582,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -4534,6 +4626,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -4585,6 +4679,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -4627,6 +4723,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -4678,6 +4776,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -4788,6 +4888,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -4848,6 +4950,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -4898,6 +5002,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -4964,6 +5070,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -5014,6 +5122,8 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     },
@@ -5052,6 +5162,62 @@
       "forwards": [],
       "renders": [],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "rspec-rails/spec_groups",
+      "premises": [
+        {
+          "gem": "rspec-rails",
+          "path": "lib/rspec/rails/configuration.rb",
+          "key": "RSpec::Rails.add_test_type_configurations@0",
+          "bodies": [
+            "fce5ab2f427571406f2a795b55ab35886bf396f5c8a48825afab50c49c905178"
+          ]
+        },
+        {
+          "gem": "rspec-rails",
+          "path": "lib/rspec/rails/configuration.rb",
+          "key": "RSpec::Rails.initialize_configuration@0",
+          "bodies": [
+            "5746eb0a3169c5d672862312fec8f1a2bfbf86ea4bd6b3c091a281cc018d4e15"
+          ]
+        },
+        {
+          "gem": "rspec-rails",
+          "path": "lib/rspec/rails/configuration.rb",
+          "key": "RSpec::Rails#infer_spec_type_from_file_location!@0",
+          "bodies": [
+            "923fc62bdb1ae16bc542dc7c74310776f9221f0c500d410069d7102f004e7481"
+          ]
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_groups": {
+        "controller": "RSpec::Rails::ControllerExampleGroup",
+        "helper": "RSpec::Rails::HelperExampleGroup",
+        "request": "RSpec::Rails::RequestExampleGroup",
+        "routing": "RSpec::Rails::RoutingExampleGroup",
+        "feature": "RSpec::Rails::FeatureExampleGroup"
+      },
+      "spec_folders": {
+        "controllers": "controller",
+        "helpers": "helper",
+        "requests": "request",
+        "integration": "request",
+        "api": "request",
+        "routing": "routing",
+        "features": "feature"
+      },
       "helper_tests": [],
       "routed_tests": []
     },
@@ -5207,6 +5373,8 @@
         "Turbo::StreamsHelper#turbo_stream"
       ],
       "writes": [],
+      "spec_groups": {},
+      "spec_folders": {},
       "helper_tests": [],
       "routed_tests": []
     }

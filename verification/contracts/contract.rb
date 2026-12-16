@@ -77,11 +77,23 @@ module Contracts
         contract.instance_variable_set(:@gives, [])
         contract.instance_variable_set(:@guards, [])
         contract.instance_variable_set(:@forwards, [])
+        contract.instance_variable_set(:@spec_groups, [])
         contract.instance_variable_set(:@renders, [])
         contract.instance_variable_set(:@writes, [])
         contract.instance_variable_set(:@helper_tests, [])
         contract.instance_variable_set(:@routed_tests, [])
         contract.instance_variable_set(:@answers, [])
+      end
+
+      # The same type must select the same module for an explicit type
+      # and for a missing type supplied from a path.
+      def spec_groups(groups = nil, folders: nil, by: nil)
+        return @spec_groups unless groups
+
+        raise ArgumentError, "a folder needs a group type" unless (folders.values - groups.keys).empty?
+        raise ArgumentError, "a group needs reviewed methods" if by.nil? || by.empty?
+
+        @spec_groups << { groups:, folders:, by: }
       end
 
       attr_reader :premises, :parts, :partial, :unloaded, :run_time_values, :observers, :assumptions, :derived, :questions, :certified_with

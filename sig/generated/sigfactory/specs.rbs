@@ -45,12 +45,14 @@ module Sigfactory
 
       attr_reader type(): String?
 
-      def self.new: (Integer line, String name, String? type) -> instance
-                  | (line: Integer, name: String, type: String?) -> instance
+      attr_reader infer(): bool
 
-      def self.members: () -> [ :line, :name, :type ]
+      def self.new: (Integer line, String name, String? type, bool infer) -> instance
+                  | (line: Integer, name: String, type: String?, infer: bool) -> instance
 
-      def members: () -> [ :line, :name, :type ]
+      def self.members: () -> [ :line, :name, :type, :infer ]
+
+      def members: () -> [ :line, :name, :type, :infer ]
     end
 
     # A module that `config.include` mixes into example groups: into every
@@ -122,6 +124,16 @@ module Sigfactory
     # @rbs arguments: Prism::ArgumentsNode?
     # : (Prism::ArgumentsNode?) -> String?
     def self.type: (Prism::ArgumentsNode?) -> String?
+
+    # A computed type or a hash supplied by a splat can beat the path.
+    # @rbs arguments: Prism::ArgumentsNode?
+    # : (Prism::ArgumentsNode?) -> bool
+    def self.missing_type?: (Prism::ArgumentsNode?) -> bool
+
+    # Only a direct call on the helper's configuration enables inference.
+    # @rbs program: Prism::ProgramNode
+    # : (Prism::ProgramNode) -> bool
+    def self.inference?: (Prism::ProgramNode) -> bool
 
     # The option of RSpec's configuration that keeps each framework module
     # in every group: a module of a test library goes into the groups only

@@ -212,6 +212,12 @@ module Sigfactory
     # : (Hash[String, untyped]?, Namespaces, Set[String], Array[Hash[Symbol, untyped]], ?Array[Hash[String, untyped]]) -> Array[Hash[Symbol, untyped]]
     def self.test_libraries: (Hash[String, untyped]?, Namespaces, Set[String], Array[Hash[Symbol, untyped]], ?Array[Hash[String, untyped]]) -> Array[Hash[Symbol, untyped]]
 
+    # Compare literal directory names and choices only. Never run a
+    # regular expression from the application.
+    # @rbs expected: Hash[String, String]
+    # : (Hash[String, String]) -> bool
+    def self.group_folders?: (Hash[String, String]) -> bool
+
     # Raised where a require in the child reaches for a database.
     class DatabaseRefused < StandardError
     end
@@ -229,9 +235,10 @@ module Sigfactory
     # @rbs reader: Namespaces
     # @rbs declared: Set[String]
     # @rbs known: Array[Hash[Symbol, untyped]]
+    # @rbs asked: Hash[String, untyped]
     # @rbs missing: Array[Hash[String, untyped]]
-    # : (Array[Hash[String, String]], Array[String], Namespaces, Set[String], Array[Hash[Symbol, untyped]], Array[Hash[String, untyped]]) -> Array[Hash[Symbol, untyped]]
-    def self.helper_requires: (Array[Hash[String, String]], Array[String], Namespaces, Set[String], Array[Hash[Symbol, untyped]], Array[Hash[String, untyped]]) -> Array[Hash[Symbol, untyped]]
+    # : (Array[Hash[String, String]], Array[String], Namespaces, Set[String], Array[Hash[Symbol, untyped]], Array[Hash[String, untyped]], Hash[String, untyped]) -> Array[Hash[Symbol, untyped]]
+    def self.helper_requires: (Array[Hash[String, String]], Array[String], Namespaces, Set[String], Array[Hash[Symbol, untyped]], Array[Hash[String, untyped]], Hash[String, untyped]) -> Array[Hash[Symbol, untyped]]
 
     # The forms a value of an expansion has to fit: a scope and a singular
     # go into a method's name, and a model and a listed class are class

@@ -155,6 +155,7 @@ module Sigfactory
       request = File.join(@root, ".sigfactory", "request.#{Process.pid}.json")
       begin
         libraries = ({ asked: Signatures::STANDARD_LIBRARIES.sort, read: read.sort } if declared)
+        groups = @contracts.select { !_1.spec_groups.empty? }
         bodies = Contracts.asked(@contracts).map(&:to_h)
         answering = Contracts.answering(@contracts)
         typed = Contracts.typed(@contracts).map { |owner, name, expands| { owner: owner, name: name, expands: expands, answered_by: answering[[owner, name]] }.compact }
@@ -162,7 +163,8 @@ module Sigfactory
         File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
                                             expansions: (expanded unless expanded.empty?),
-                                            test_libraries: ({ requires: helpers.map { |feature, helper| { feature: feature, helper: helper } }, modules: Specs::FRAMEWORKS.keys } if declared) }),
+                                            test_libraries: ({ requires: helpers.map { |feature, helper| { feature: feature, helper: helper } }, modules: Specs::FRAMEWORKS.keys,
+                                                               groups: groups.flat_map { _1.spec_groups.values }, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups).map(&:to_h) } if declared) }),
                    encoding: "UTF-8")
         output, status = unbundled { Open3.capture2e(RbConfig.ruby, rails, "runner", RUNNER, scratch, request, chdir: @root) }
         unless status.success? && File.file?(scratch)
@@ -429,14 +431,17 @@ module Sigfactory
     # spelling of a mixin Ruby knows only as an anonymous module.
     # @rbs facts: Facts
     # @rbs checked: Array[String]
-    #: (Facts, Array[String]) -> Array[Outline::Namespace]
-    def outlines(facts, checked)
+    # @rbs group_reasons: Hash[String, String]
+    #: (Facts, Array[String], ?group_reasons: Hash[String, String]) -> Array[Outline::Namespace]
+    def outlines(facts, checked, group_reasons: {})
       tags = [] #: Array[String]
       # The autoloaders can load a host outside the checker's paths.
       checking = checked.to_set
       included = [] #: Array[Specs::Included]
       types = {} #: Hash[String, String]
       derived = false
+      inference = false
+      groups = {} #: Hash[String, [String, Specs::Group]]
       others = [] #: Array[Symbol]
       empty = [] #: Array[String]
       extra = facts.route_extensions.empty? ? empty : facts.inputs.files.keys.select { _1.end_with?(".rb") && facts.inputs.autoloaded?(_1) } - facts.unloaded
@@ -448,12 +453,18 @@ module Sigfactory
           included.concat(Specs.included(program))
           others.concat(Specs.other_frameworks(program))
           others << :mock_with if text.include?("mock_with") && Specs.mock_choice(program) == :unknown
+          inference ||= %w[spec/spec_helper.rb spec/rails_helper.rb].include?(path) && Specs.inference?(program)
         end
         derived ||= checking.include?(path) && text.include?("define_derived_metadata")
         if !facts.inputs.autoloaded?(path) || facts.unloaded.include?(path)
-          if checking.include?(path) && text.include?("type")
+          if checking.include?(path) && (path.start_with?("spec/") || text.include?("type"))
             parsed = Prism.parse(text)
-            Specs.groups(parsed.value, path).each { |group| (type = group.type) && types[group.name] = type } if parsed.success?
+            if parsed.success?
+              Specs.groups(parsed.value, path).each do |group|
+                types[group.name] = group.type if group.type
+                groups[group.name] = [path, group] if path.start_with?("spec/")
+              end
+            end
           end
           Outline.of(text, hooks: HOOKS, path: path)
         elsif (checking.include?(path) && text.include?("private_constant")) || (!facts.route_extensions.empty? && text.include?(Outline::ROUTES))
@@ -472,6 +483,10 @@ module Sigfactory
       end
       # Derived metadata can change a group's type after its call is
       # written, so a module chosen by type is read only where none is.
+      unless groups.empty?
+        rails = spec_mixins(facts, found, groups, types, inference, derived, group_reasons)
+        included = rails + included
+      end
       included = included.reject(&:type) if derived
       # A test library's module joins every group where no file chose
       # another framework for it.
@@ -479,6 +494,51 @@ module Sigfactory
       included = [*tested, *included]
       found = in_every_group(found, included.uniq, types) unless included.empty?
       tags.empty? ? found : [*found, tag_builder(tags.uniq.sort)]
+    end
+
+    # Nested groups inherit their parent's modules. Only an outer group
+    # with no type can take a type from its folder.
+    # @rbs facts: Facts
+    # @rbs found: Array[Outline::Namespace]
+    # @rbs groups: Hash[String, [String, Specs::Group]]
+    # @rbs types: Hash[String, String]
+    # @rbs inference: bool
+    # @rbs derived: bool
+    # @rbs reasons: Hash[String, String]
+    #: (Facts, Array[Outline::Namespace], Hash[String, [String, Specs::Group]], Hash[String, String], bool, bool, Hash[String, String]) -> Array[Specs::Included]
+    def spec_mixins(facts, found, groups, types, inference, derived, reasons)
+      rules = @contracts.select { !_1.spec_groups.empty? }
+      libraries = facts.test_libraries || []
+      bodies = libraries.flat_map(&:group_bodies)
+      modules = libraries.flat_map(&:group_modules)
+      answers = Contracts.standing(rules, bodies)
+      rule = answers.find(&:stands?)&.contract
+      missing = answers.first&.broken&.first
+      outer = found.select { _1.superclass&.path == "::#{Specs::EXAMPLE_GROUP}" }.to_set(&:name)
+      groups.each do |name, pair|
+        path, group = pair
+        next if !outer.include?(name) && group.infer
+
+        type = group.type
+        if !derived && rule && inference && group.infer && outer.include?(name)
+          folder = path.split("/")[1]
+          type = rule.spec_folders[folder] if folder
+          types[name] = type if type
+        end
+        reason = if derived
+                   "derived metadata can change the group type"
+                 elsif !rule
+                   missing && !bodies.empty? ? "#{missing.method_name} #{missing.here}" : "no helper loaded a checked Rails spec configuration"
+                 elsif !type
+                   group.infer ? "no literal type or enabled folder rule gives the group a type" : "the group type is not a literal symbol"
+                 elsif !(mod = rule.spec_groups[type]) || !modules.include?(mod)
+                   "no checked module for the spec type #{type}"
+                 end
+        reasons["#{path}:#{group.line}"] = reason if reason
+      end
+      return [] unless rule && !derived
+
+      rule.spec_groups.filter_map { |type, mod| Specs::Included.new(path: mod, type: type) if modules.include?(mod) }
     end
 
     # The outlines with the modules that `config.include` mixes into

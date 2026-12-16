@@ -57,7 +57,8 @@ module Sigfactory
     Group = Data.define(
       :line, #: Integer
       :name, #: String
-      :type #: String?
+      :type, #: String?
+      :infer #: bool
     )
 
     # A module that `config.include` mixes into example groups: into every
@@ -125,7 +126,8 @@ module Sigfactory
       until queue.empty?
         node = queue.shift
         line = opening(node) or next
-        found << Group.new(line: line, name: name(path, line), type: (type(node.arguments) if node.is_a?(Prism::CallNode)))
+        arguments = node.is_a?(Prism::CallNode) ? node.arguments : nil
+        found << Group.new(line: line, name: name(path, line), type: type(arguments), infer: missing_type?(arguments))
         block = node.is_a?(Prism::CallNode) ? node.block : nil
         body = block.is_a?(Prism::BlockNode) ? block.body : nil
         queue.concat(body.body) if body.is_a?(Prism::StatementsNode)
@@ -186,9 +188,50 @@ module Sigfactory
       last = arguments&.arguments&.last
       return nil unless last.is_a?(Prism::KeywordHashNode) || last.is_a?(Prism::HashNode)
 
-      found = last.elements.find { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) && _1.key.unescaped == "type" }
+      return nil if last.elements.any? { !_1.is_a?(Prism::AssocNode) || !_1.key.is_a?(Prism::SymbolNode) }
+
+      keys = last.elements.select { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) && _1.key.unescaped == "type" }
+      return nil unless keys.one?
+
+      found = keys.first
       value = found.is_a?(Prism::AssocNode) ? found.value : nil
       value.is_a?(Prism::SymbolNode) ? value.unescaped : nil
+    end
+
+    # A computed type or a hash supplied by a splat can beat the path.
+    # @rbs arguments: Prism::ArgumentsNode?
+    #: (Prism::ArgumentsNode?) -> bool
+    def self.missing_type?(arguments)
+      args = arguments&.arguments || []
+      return false if args.any? { _1.is_a?(Prism::SplatNode) }
+
+      last = args.last
+      return args.size <= 1 || last.is_a?(Prism::StringNode) || last.is_a?(Prism::SymbolNode) unless last.is_a?(Prism::KeywordHashNode) || last.is_a?(Prism::HashNode)
+
+      last.elements.all? { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) && _1.key.unescaped != "type" }
+    end
+
+    # Only a direct call on the helper's configuration enables inference.
+    # @rbs program: Prism::ProgramNode
+    #: (Prism::ProgramNode) -> bool
+    def self.inference?(program)
+      program.statements.body.any? do |node|
+        next false unless configure?(node) && node.is_a?(Prism::CallNode)
+
+        block = node.block
+        next false unless block.is_a?(Prism::BlockNode)
+
+        config = block.parameters.is_a?(Prism::BlockParametersNode) ? block.parameters.parameters&.requireds&.first : nil
+        body = block.body
+        next false unless config.is_a?(Prism::RequiredParameterNode) && body.is_a?(Prism::StatementsNode)
+
+        body.body.any? do |call|
+          next false unless call.is_a?(Prism::CallNode) && call.name == :infer_spec_type_from_file_location! && !call.arguments && !call.block
+
+          receiver = call.receiver
+          receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == config.name
+        end
+      end
     end
 
     # The option of RSpec's configuration that keeps each framework module

@@ -88,6 +88,8 @@ sigfactory がまだ型をつけないヘルパーをテストが呼ぶので、
 マイグレーションはスキーマの命令を `method_missing` 経由で呼び、sigfactory はまだそれを宣言しないので、その 1 つずつが検査の行になります。
 そのため既定ではオフです。
 
+ヘルパーが `rspec/rails` を読み込み、確認済みの設定が使われているとき、グループの `type:` に直接書いたシンボルに応じて request、controller、helper、routing、feature のモジュールを取り込みます。ヘルパーで `config.infer_spec_type_from_file_location!` を直接呼ぶと、型の指定がないときだけフォルダ名から補います。式で指定した型は推測しません。モジュールを選べない理由は `sigfactory untyped` で確認できます。
+
 ### Rails アプリのない gem
 
 `*.gemspec` がちょうど 1 つあり `bin/rails` がないフォルダでは、`init`、`rbs`、`check`、`untyped` がプロジェクトをテキストから読み、そのコードを一切実行しません。

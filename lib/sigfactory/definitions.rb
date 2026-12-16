@@ -121,6 +121,14 @@ module Sigfactory
       owner = constant(match[1].to_s) or return ["unloaded", "the app cannot load #{match[1]}"]
       target = owner
       target = owner.singleton_class if match[2] || match[3] == "."
+      # This def sits in config.instance_exec. The receiver is the
+      # existing configuration, not the module that encloses the def.
+      if key == "RSpec::Rails#infer_spec_type_from_file_location!@0"
+        config = constant("RSpec")&.instance_variable_get(:@configuration)
+        return ["unloaded", "RSpec has no configuration"] unless config
+
+        target = config.singleton_class
+      end
       active = begin
         target.instance_method(match[4].to_s.to_sym)
       rescue NameError

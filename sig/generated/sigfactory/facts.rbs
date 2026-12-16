@@ -686,16 +686,20 @@ module Sigfactory
 
       attr_reader modules(): Array[String]
 
+      attr_reader group_modules(): Array[String]
+
+      attr_reader group_bodies(): Array[Body]
+
       attr_reader outside(): Array[Outside]
 
       attr_reader named(): Array[Outside]
 
-      def self.new: (String feature, String helper, String? gem, String? skipped, String? error, Array[String] modules, Array[Outside] outside, Array[Outside] named) -> instance
-                  | (feature: String, helper: String, gem: String?, skipped: String?, error: String?, modules: Array[String], outside: Array[Outside], named: Array[Outside]) -> instance
+      def self.new: (String feature, String helper, String? gem, String? skipped, String? error, Array[String] modules, Array[String] group_modules, Array[Body] group_bodies, Array[Outside] outside, Array[Outside] named) -> instance
+                  | (feature: String, helper: String, gem: String?, skipped: String?, error: String?, modules: Array[String], group_modules: Array[String], group_bodies: Array[Body], outside: Array[Outside], named: Array[Outside]) -> instance
 
-      def self.members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :outside, :named ]
+      def self.members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :group_modules, :group_bodies, :outside, :named ]
 
-      def members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :outside, :named ]
+      def members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :group_modules, :group_bodies, :outside, :named ]
     end
 
     # The facts with the outside classes and modules of the test libraries

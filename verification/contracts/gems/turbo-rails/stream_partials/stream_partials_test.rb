@@ -18,7 +18,7 @@ class StreamPartialsTest < Minitest::Test
   def test_it_renders_through_turbo_stream_and_writes_no_signature
     text, = written("stream_partials", text: BEFORE, sources: SOURCES, seen: SEEN)
     assert_equal BEFORE, text
-    assert_equal [{ method: "Turbo::StreamsHelper#turbo_stream", by: Contracts::StreamPartials::BY }], Contracts::StreamPartials.renders
+    assert_equal [{ method: "Turbo::StreamsHelper#turbo_stream", by: Contracts::StreamPartials::BY, bodies: {} }], Contracts::StreamPartials.renders
   end
 
   # Reflect reads the partial of a call of these actions, so the two

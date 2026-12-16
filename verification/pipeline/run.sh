@@ -432,17 +432,22 @@ unset 'took[validate contracts]'
 # Then the checks run at the same time.
 stage
 certificates=()
-certified() {
-  # The writer prints the LEAN_PATH of the models that the certificate
-  # needs: the contract's own, after those of the contracts it certifies
-  # with.
-  bundle exec ruby verification/contracts/certify.rb "$1" "$output/contracts/$1" > "$output/contracts/$1/lean_path"
-}
+written=()
 while IFS=$'\t' read -r -u 3 contract folder model reads; do
   certificates+=("certificate $contract")
-  job "certificate $contract" certified "$contract"
+  written+=("$contract")
 done 3< "$output/contracts.txt"
-joined
+# One Ruby loads the contracts and forks a writer for each, up to
+# SIGFACTORY_JOBS at a time: a Ruby of its own for each writer spent most
+# of its time loading them. Each writer leaves the LEAN_PATH of the models
+# its certificate needs in lean_path: the contract's own, after those of
+# the contracts it certifies with. Its time goes to its contract's line.
+certificate_times=$(mktemp)
+SIGFACTORY_JOBS=$job_limit bundle exec ruby verification/contracts/certify.rb --each "$output/contracts" "$certificate_times" "${written[@]}"
+while IFS=$'\t' read -r contract ms; do
+  took["certificate $contract"]=$((${took["certificate $contract"]:-0} + ms))
+done < "$certificate_times"
+rm -f "$certificate_times"
 checked() {
   LEAN_PATH="$(cat "$(dirname "$1")/lean_path")" lean "$1"
 }

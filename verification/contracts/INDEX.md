@@ -1204,6 +1204,18 @@ The helper a test of Action View tests: a direct subclass of ActionView::TestCas
 - Takes for true: no file of the application defines the methods below again
 - Lean model: none
 
+### migrations
+
+A migration and a schema file: the names a migration answers through its connection, the block of create_table and change_table, and the self of ActiveRecord::Schema[version].define, where every database configuration names one adapter.
+
+- Folder: [gems/activerecord/migrations](gems/activerecord/migrations/)
+- Reads the signatures after: `with_application`
+- Stands on activerecord: 46 lines of 9 files
+- Stands on activesupport: 1 line of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: no code of the app defines method_missing, create_table, or change_table on a migration ahead of Active Record's, and no code of the app replaces the adapter's create_table_definition or update_table_definition
+- Lean model: none
+
 ### partial_renders
 
 A partial Action View renders by a name written as a literal: `render "name"` and `render partial: "name"`, with or without object: and collection:, in a template, a controller, or a mailer, runs with the view that renders it, or with the view context of the controller or the mailer that does. A template that renders an instance variable renders the name its controller wrote to it, in that controller's view.

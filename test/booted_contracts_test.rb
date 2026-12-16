@@ -673,9 +673,16 @@ class BootedContractsTest < Minitest::Test
     # The shop holds no Devise, no delegated_type, and no fixture file, so
     # it fills none; its application is the one Rails.application returns,
     # and each of its models with a table fills the members Active Record
-    # makes for it.
+    # makes for it. Its one database names SQLite, so a migration sends on
+    # to that adapter's methods, which do not include the migration's own.
     models = Shop.facts.models.map { { "model" => _1.name } }.sort_by { _1.fetch("model") }
-    assert_equal({ "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "fixture_sets" => [], "models" => models, "rails_application" => [{ "application" => "Shop::Application" }], "unsettled_fixture_sets" => [] }, Shop.facts.expansions)
+    expansions = Shop.facts.expansions
+    statements = expansions.fetch("migration_statements").map { _1.fetch("statement") }
+    assert_includes statements, "add_column"
+    refute_includes statements, "say"
+    assert_equal({ "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "fixture_sets" => [], "models" => models,
+                   "migration_tables" => [{ "definition" => "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition", "table" => "ActiveRecord::ConnectionAdapters::Table" }],
+                   "rails_application" => [{ "application" => "Shop::Application" }], "unsettled_fixture_sets" => [] }, expansions.except("migration_statements"))
     assert_equal C.typed(C.expand(C.shipped, Shop.facts.expansions)).map { _1.take(2) }, Shop.facts.typed_methods.map { [_1.owner, _1.name] }.sort
     assert_equal Sigfactory::Facts::FORMAT, JSON.parse(File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS))).fetch("sigfactory")
   end

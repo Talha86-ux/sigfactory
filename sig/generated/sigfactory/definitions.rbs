@@ -120,8 +120,9 @@ module Sigfactory
     # : (String?, Integer?, String) -> [String, String?]
     def self.definition: (String?, Integer?, String) -> [ String, String? ]
 
-    # Whether a def of the name without a receiver starts on the line, as
-    # a statement or as the argument of one, such as `private def name`.
+    # Whether a def of the name starts on the line, with no receiver or
+    # `self.` (a method of the object, which Ruby asks about the same
+    # way), as a statement or as the argument of one, such as `private def name`.
     # @rbs node: Prism::Node
     # @rbs line: Integer
     # @rbs name: String

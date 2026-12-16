@@ -138,7 +138,12 @@ module Sigfactory
     # Why the booted app gave no class to fill a type with, by the name of
     # the values (Reflect::EXPANSIONS).
     UNFILLED = {
-      "rails_application" => "sigfactory types it as the app's application class, and here Rails.application is not an instance of a named class, so it stays untyped"
+      "rails_application" => "sigfactory types it as the app's application class, and here Rails.application is not an instance of a named class, so it stays untyped",
+      "migration_tables" => "sigfactory types its block with what the adapter of the app's database makes, and the booted app does not settle one adapter " \
+                            "(its database configurations name several, its migration strategy is not Active Record's own, or its adapter makes tables with code sigfactory did not read), " \
+                            "so it stays untyped",
+      "migration_statements" => "it sends each name it does not define to the connection of the database being migrated, and the booted app does not settle one adapter " \
+                                "(its database configurations name several, or its migration strategy is not Active Record's own), so sigfactory declares none of them"
     }.freeze #: Hash[String, String]
     # How a contract names the object of a module or class, whose methods
     # the skeleton writes with `self.`: the reviewed list keys a def of
@@ -1937,6 +1942,14 @@ module Sigfactory
 
           leave(owner, "method #{"self." if singleton}#{member.name}", UNFILLED.fetch(source, "sigfactory types it with a class the booted app names, and the app named none, so it stays untyped"),
                 "declare #{member.name} on #{owner} in the app's own signature files if you know its type there")
+        end
+        # A library that answers names in method_missing, where the booted
+        # app gave none of them for a reason UNFILLED says.
+        contracts.flat_map(&:answered).each do |answer|
+          source = answer.expands
+          next unless source && UNFILLED.key?(source) && (expansions&.fetch(source, nil) || []).empty? && outside?(answer.owner)
+
+          leave(answer.owner, "the names #{answer.answered_by} answers", UNFILLED.fetch(source), "declare the ones the app calls on #{answer.owner} in the app's own signature files")
         end
       end
 

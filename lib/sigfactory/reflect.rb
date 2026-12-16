@@ -593,7 +593,8 @@ def self.check_scripts = @check_scripts
       "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/,
       "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,
-      "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/
+      "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/,
+      "statement" => /\A[a-z_]\w*[?!]?\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
     }.freeze #: Hash[String, Regexp]
 
     # The keys each value of an expansion fills, which a template of it
@@ -606,7 +607,9 @@ def self.check_scripts = @check_scripts
       "rails_application" => %w[application],
       "fixture_sets" => %w[accessor model names],
       "unsettled_fixture_sets" => %w[accessor],
-      "factory_attributes" => %w[accessor]
+      "factory_attributes" => %w[accessor],
+      "migration_statements" => %w[statement],
+      "migration_tables" => %w[definition table]
     }.freeze #: Hash[String, Array[String]]
 
     # The values a template of a shipped contract is filled with, by the
@@ -683,7 +686,12 @@ def self.check_scripts = @check_scripts
       "unsettled_fixture_sets" => -> { FixtureSets.read(Rails.root.to_s).reject { _1.key?("names") } },
       # FactoryBot's definition proxy answers any name it does not define
       # (FactoryAttributes).
-      "factory_attributes" => -> { FactoryAttributes.read(File.realpath(Rails.root.to_s)) }
+      "factory_attributes" => -> { FactoryAttributes.read(File.realpath(Rails.root.to_s)) },
+      # A migration answers each public method of its connection through
+      # method_missing, and create_table and change_table yield what that
+      # connection makes (Migrations).
+      "migration_statements" => -> { Migrations.statements },
+      "migration_tables" => -> { Migrations.tables }
     }.freeze #: Hash[String, ^() -> Array[Hash[String, String]]]
 
     # Whether a model is a concrete class with a table in the app's
@@ -775,6 +783,72 @@ def self.check_scripts = @check_scripts
       end
     end
 
+    # What a migration's connection is, where the booted app settles it.
+    # A migration answers a name it does not define through method_missing,
+    # which sends it to the execution strategy, and Rails's own strategy
+    # (Migration::DefaultStrategy) sends it to the connection of the
+    # database being migrated. That can be any database configuration of
+    # any environment, so the connection's class is settled only where
+    # every configuration names one adapter class, and the strategy is
+    # Rails's own: elsewhere both lists are empty. The configurations are
+    # read as the app gives them; none is connected to.
+    module Migrations
+      # The modules of Active Record whose create_table_definition and
+      # update_table_definition the shipped contract read: the abstract
+      # adapter's and each adapter's own. An adapter whose methods another
+      # module answers, as one a gem ships, makes tables no one read, and
+      # its tables are not settled.
+      TABLE_MAKERS = %w[
+        ActiveRecord::ConnectionAdapters::SchemaStatements ActiveRecord::ConnectionAdapters::SQLite3::SchemaStatements
+        ActiveRecord::ConnectionAdapters::PostgreSQL::SchemaStatements ActiveRecord::ConnectionAdapters::MySQL::SchemaStatements
+      ].freeze #: Array[String]
+
+      # Each public method of the adapter that ActiveRecord::Migration
+      # does not hold itself, as the value of "migration_statements".
+      #: () -> Array[Hash[String, String]]
+      def self.statements
+        adapter = self.adapter or return []
+
+        migration = Object.const_get("ActiveRecord::Migration") #: untyped
+        names = adapter.public_instance_methods.reject { migration.method_defined?(_1) || migration.private_method_defined?(_1) }
+        names.map(&:to_s).sort.map { { "statement" => _1 } }
+      end
+
+      # The classes of what the adapter's create_table and change_table
+      # yield, as the value of "migration_tables": the adapter makes them
+      # in create_table_definition and update_table_definition, which only
+      # build the object, so they are called on an adapter that was never
+      # connected.
+      #: () -> Array[Hash[String, String]]
+      def self.tables
+        adapter = self.adapter or return []
+        return [] unless %i[create_table_definition update_table_definition].all? { TABLE_MAKERS.include?(Module.instance_method(:name).bind_call(adapter.instance_method(_1).owner)) }
+
+        unconnected = adapter.allocate #: untyped
+        definition = Module.instance_method(:name).bind_call(unconnected.__send__(:create_table_definition, "sigfactory").class)
+        table = Module.instance_method(:name).bind_call(unconnected.__send__(:update_table_definition, "sigfactory", nil).class)
+        definition && table ? [{ "definition" => definition, "table" => table }] : []
+      rescue StandardError, ScriptError
+        []
+      end
+
+      # The one adapter class of every database configuration, nil where
+      # there are several, none, or the strategy is another.
+      #: () -> Class?
+      def self.adapter
+        return nil unless defined?(ActiveRecord::Migration::DefaultStrategy)
+
+        active_record = Object.const_get(:ActiveRecord) #: untyped
+        return nil unless active_record.migration_strategy.equal?(Object.const_get("ActiveRecord::Migration::DefaultStrategy"))
+
+        base = Object.const_get("ActiveRecord::Base") #: untyped
+        adapters = base.configurations.configurations.map(&:adapter_class).uniq
+        adapters.one? && adapters.first.is_a?(Class) ? adapters.first : nil
+      rescue StandardError, ScriptError
+        nil
+      end
+    end
+
     # The names a FactoryBot definition file may call on the definition
     # proxy, which answers each name it does not define in method_missing.
     # It reads each file as text and never loads it: loading would run the
@@ -863,14 +937,15 @@ def self.check_scripts = @check_scripts
       end
     end
 
-    # The classes an expansion's values name that a filled type returns,
-    # as the app's own subclass of Rails::Application: the app has to
+    # The classes an expansion's values name that a filled type returns or
+    # yields, as the app's own subclass of Rails::Application or the table
+    # definition of the database's adapter: the app has to
     # describe each, as any class outside its code that it leans on. A
     # model is the app's own, and is read with the models.
     # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
     #: (Hash[String, Array[Hash[String, String]]]?) -> Array[String]
     def self.expanded_classes(expansions)
-      (expansions || {}).values.flatten.filter_map { _1["application"] }.uniq - [APPLICATION_OBJECT]
+      (expansions || {}).values.flatten.flat_map { _1.values_at("application", "definition", "table").compact }.uniq - [APPLICATION_OBJECT]
     end
 
     # The class each `Path[number]` the checked code writes gives, as an

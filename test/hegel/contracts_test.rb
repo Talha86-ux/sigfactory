@@ -5,8 +5,8 @@ require "sigfactory/contracts"
 require "hegel"
 
 # Whatever the contracts and whatever the app answered: a contract stands
-# exactly when each method it stands on is the one Ruby runs with a body
-# that was checked, the app is asked about every such method, and the
+# when each required method runs a checked body. An optional owner can be
+# unloaded. The app is asked about every such method, and the
 # shipped file gives back what was written.
 class ContractsPropertyTest < Minitest::Test
   include Hegel::Syntax::Methods
@@ -22,7 +22,7 @@ class ContractsPropertyTest < Minitest::Test
   def contracts(tc)
     tc.draw(arrays(sampled_from(%w[folds cuts mixes dries]), max_size: 4, unique: true)).map do |name|
       premises = tc.draw(arrays(sampled_from(METHODS), max_size: 4, unique: true)).map do |gem, path, key|
-        C::Premise.new(gem: gem, path: path, key: key, bodies: tc.draw(arrays(sampled_from(DIGESTS), max_size: 3, unique: true)))
+        C::Premise.new(gem: gem, path: path, key: key, where_loaded: tc.draw(sampled_from([true, false])), bodies: tc.draw(arrays(sampled_from(DIGESTS), max_size: 3, unique: true)))
       end
       members = tc.draw(arrays(sampled_from(%w[fold cut mix]), max_size: 2, unique: true)).map { C::Member.new(owner: name.capitalize, name: _1, gem: "paper", path: "lib/sheet.rb", shape: "()", type: "() -> ::String", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil) }
       C::Contract.new(name: name, premises: premises, typed: members, guards: [], assumed: [])
@@ -46,6 +46,8 @@ class ContractsPropertyTest < Minitest::Test
       standing.each do |found|
         holds = found.contract.premises.select do |premise|
           answer = by_key[[premise.gem, premise.path, premise.key]]
+          next true if premise.where_loaded && answer&.state == "unloaded"
+
           answer && answer.state == "active" && premise.bodies.include?(answer.digest)
         end
         assert_equal found.contract.premises - holds, found.broken.map(&:premise)

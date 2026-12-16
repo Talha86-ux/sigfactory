@@ -85,8 +85,12 @@ Steepfile を変えずにアプリのテストも検査するには、`config/si
 sigfactory がまだ型をつけないヘルパーをテストが呼ぶので、既定ではオフです。
 
 `Sigfactory.check_db = true` は、同じターゲットで `db/` のマイグレーションとスキーマのファイルも読ませます。
-マイグレーションはスキーマの命令を `method_missing` 経由で呼び、sigfactory はまだそれを宣言しないので、その 1 つずつが検査の行になります。
-そのため既定ではオフです。
+マイグレーションはスキーマの命令を `method_missing` 経由で呼び、それは接続に送られます。
+どのデータベース設定も 1 つのアダプターを指し、マイグレーションの実行戦略が Active Record のものなら、sigfactory はアダプターのメソッドをマイグレーションに宣言します。
+さらに `create_table` と `change_table` のブロックにアダプターが作るものの型を付け、`ActiveRecord::Schema[8.1].define` のブロックの self にも型を付けます。
+そのため `t.strng` や `add_colum` は検査の行になります。
+それ以外のアプリでは命令を宣言しないので、その 1 つずつが検査の行になります。
+既定ではオフです。
 
 `Sigfactory.check_scripts = true` は、同じターゲットでアプリのほかの Ruby ファイルも読ませます。
 `config/`、`lib/`、Rake タスク、`Rakefile`、`config.ru`、そして `bin/` と `script/` にある Ruby のシバンで始まるスクリプトです。

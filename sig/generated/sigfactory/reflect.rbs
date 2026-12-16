@@ -315,6 +315,42 @@ module Sigfactory
       def self.model: (String) -> String?
     end
 
+    # What a migration's connection is, where the booted app settles it.
+    # A migration answers a name it does not define through method_missing,
+    # which sends it to the execution strategy, and Rails's own strategy
+    # (Migration::DefaultStrategy) sends it to the connection of the
+    # database being migrated. That can be any database configuration of
+    # any environment, so the connection's class is settled only where
+    # every configuration names one adapter class, and the strategy is
+    # Rails's own: elsewhere both lists are empty. The configurations are
+    # read as the app gives them; none is connected to.
+    module Migrations
+      # The modules of Active Record whose create_table_definition and
+      # update_table_definition the shipped contract read: the abstract
+      # adapter's and each adapter's own. An adapter whose methods another
+      # module answers, as one a gem ships, makes tables no one read, and
+      # its tables are not settled.
+      TABLE_MAKERS: Array[String]
+
+      # Each public method of the adapter that ActiveRecord::Migration
+      # does not hold itself, as the value of "migration_statements".
+      # : () -> Array[Hash[String, String]]
+      def self.statements: () -> Array[Hash[String, String]]
+
+      # The classes of what the adapter's create_table and change_table
+      # yield, as the value of "migration_tables": the adapter makes them
+      # in create_table_definition and update_table_definition, which only
+      # build the object, so they are called on an adapter that was never
+      # connected.
+      # : () -> Array[Hash[String, String]]
+      def self.tables: () -> Array[Hash[String, String]]
+
+      # The one adapter class of every database configuration, nil where
+      # there are several, none, or the strategy is another.
+      # : () -> Class?
+      def self.adapter: () -> Class?
+    end
+
     # The names a FactoryBot definition file may call on the definition
     # proxy, which answers each name it does not define in method_missing.
     # It reads each file as text and never loads it: loading would run the
@@ -366,8 +402,9 @@ module Sigfactory
     # : (Array[Hash[String, untyped]]?, ?Array[String]?) -> Hash[String, Array[Hash[String, String]]]?
     def self.expansions: (Array[Hash[String, untyped]]?, ?Array[String]?) -> Hash[String, Array[Hash[String, String]]]?
 
-    # The classes an expansion's values name that a filled type returns,
-    # as the app's own subclass of Rails::Application: the app has to
+    # The classes an expansion's values name that a filled type returns or
+    # yields, as the app's own subclass of Rails::Application or the table
+    # definition of the database's adapter: the app has to
     # describe each, as any class outside its code that it leans on. A
     # model is the app's own, and is read with the models.
     # @rbs expansions: Hash[String, Array[Hash[String, String]]]?

@@ -28,7 +28,10 @@ module Sigfactory
 
     # A method of a library that a contract stands on: key names its def
     # in the file, as Bodies does, and bodies are the digests of the bodies
-    # that were checked.
+    # that were checked. A premise where_loaded holds also where the app
+    # cannot load its owner: it is one of several modules, as the schema
+    # statements of each database adapter, of which the app runs the one
+    # it loads, and Reflect settles that one before a type stands on it.
     class Premise < Data
       attr_reader gem(): String
 
@@ -38,12 +41,24 @@ module Sigfactory
 
       attr_reader bodies(): Array[String]
 
-      def self.new: (String gem, String path, String key, Array[String] bodies) -> instance
-                  | (gem: String, path: String, key: String, bodies: Array[String]) -> instance
+      attr_reader where_loaded(): bool
 
-      def self.members: () -> [ :gem, :path, :key, :bodies ]
+      def self.new: (String gem, String path, String key, Array[String] bodies, bool where_loaded) -> instance
+                  | (gem: String, path: String, key: String, bodies: Array[String], where_loaded: bool) -> instance
 
-      def members: () -> [ :gem, :path, :key, :bodies ]
+      def self.members: () -> [ :gem, :path, :key, :bodies, :where_loaded ]
+
+      def members: () -> [ :gem, :path, :key, :bodies, :where_loaded ]
+    end
+
+    class Premise
+      # @rbs gem: String
+      # @rbs path: String
+      # @rbs key: String
+      # @rbs bodies: Array[String]
+      # @rbs where_loaded: bool
+      # : (gem: String, path: String, key: String, bodies: Array[String], ?where_loaded: bool) -> void
+      def initialize: (gem: String, path: String, key: String, bodies: Array[String], ?where_loaded: bool) -> void
     end
 
     # def in `class << self`.
@@ -596,5 +611,10 @@ module Sigfactory
     # @rbs at: String
     # : (untyped, String) -> String
     def self.string: (untyped, String) -> String
+
+    # @rbs value: untyped
+    # @rbs at: String
+    # : (untyped, String) -> bool
+    def self.boolean: (untyped, String) -> bool
   end
 end

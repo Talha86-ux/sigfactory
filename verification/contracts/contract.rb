@@ -67,6 +67,7 @@ module Contracts
         contract.instance_variable_set(:@evidence, {})
         contract.instance_variable_set(:@partial, [])
         contract.instance_variable_set(:@unloaded, [])
+        contract.instance_variable_set(:@where_loaded, [])
         contract.instance_variable_set(:@run_time_values, {})
         contract.instance_variable_set(:@observers, [])
         contract.instance_variable_set(:@conformance_gems, nil)
@@ -96,7 +97,7 @@ module Contracts
         @spec_groups << { groups:, shared:, folders:, by: }
       end
 
-      attr_reader :premises, :parts, :partial, :unloaded, :run_time_values, :observers, :assumptions, :derived, :questions, :certified_with
+      attr_reader :premises, :parts, :partial, :unloaded, :where_loaded, :run_time_values, :observers, :assumptions, :derived, :questions, :certified_with
 
       # Whose gems the contract's own conformance runs on: nil for the gems
       # the pipeline's conformances share, :target for the target's own,
@@ -127,12 +128,19 @@ module Contracts
       # registering the type that a gem's engine registers at boot. The
       # lines are then held by the locked archive alone, and the
       # conformance runs in a bundle that does not hold the gem.
-      def stands_on(gem, files = {}, part: nil, partial: false, loaded: true, **more, &evidence)
+      #
+      # `where_loaded: true` says that each of these files is one of
+      # several, as the schema statements of each database adapter, of
+      # which an app runs the one it loads. The gem holds a type that
+      # stands on them where the app cannot load a method's owner, and
+      # holds the app to the body of each one it loads.
+      def stands_on(gem, files = {}, part: nil, partial: false, loaded: true, where_loaded: false, **more, &evidence)
         # The files may come with no braces around them, which Ruby hands
         # over beside `part:`.
         files = files.merge(more)
         @partial.concat(files.keys) if partial
         @unloaded.concat(files.keys) unless loaded
+        @where_loaded.concat(files.keys) if where_loaded
         held = part ? (@parts[part] ||= {}) : @premises
         (held[gem] ||= {}).merge!(files)
         files.each_key { @evidence[_1] = evidence } if evidence

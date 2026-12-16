@@ -31,13 +31,27 @@ module Sigfactory
 
     # A method of a library that a contract stands on: key names its def
     # in the file, as Bodies does, and bodies are the digests of the bodies
-    # that were checked.
+    # that were checked. A premise where_loaded holds also where the app
+    # cannot load its owner: it is one of several modules, as the schema
+    # statements of each database adapter, of which the app runs the one
+    # it loads, and Reflect settles that one before a type stands on it.
     Premise = Data.define(
       :gem, #: String
       :path, #: String
       :key, #: String
-      :bodies #: Array[String]
+      :bodies, #: Array[String]
+      :where_loaded #: bool
     )
+
+    class Premise
+      # @rbs gem: String
+      # @rbs path: String
+      # @rbs key: String
+      # @rbs bodies: Array[String]
+      # @rbs where_loaded: bool
+      #: (gem: String, path: String, key: String, bodies: Array[String], ?where_loaded: bool) -> void
+      def initialize(gem:, path:, key:, bodies:, where_loaded: false) = super
+    end
 
     # An instance method the contract types. gem and path name the file
     # the owner's definition was written in when the contract was checked;
@@ -581,6 +595,7 @@ end
     # @rbs answer: Facts::Body?
     #: (Premise, Facts::Body?) -> Broken?
     def self.broken(premise, answer)
+      return nil if premise.where_loaded && answer&.state == "unloaded"
       return Broken.new(premise: premise, state: "unanswered", detail: nil, version: nil) unless answer
       return Broken.new(premise: premise, state: answer.state, detail: answer.detail, version: answer.version) unless answer.state == "active"
 
@@ -658,7 +673,8 @@ end
             premise = hash(found, "#{at}.premises[#{place}]")
             Premise.new(gem: string(premise["gem"], "#{at}.premises[#{place}].gem"), path: string(premise["path"], "#{at}.premises[#{place}].path"),
                         key: string(premise["key"], "#{at}.premises[#{place}].key"),
-                        bodies: list(premise["bodies"], "#{at}.premises[#{place}].bodies").map { string(_1, "#{at}.premises[#{place}].bodies") })
+                        bodies: list(premise["bodies"], "#{at}.premises[#{place}].bodies").map { string(_1, "#{at}.premises[#{place}].bodies") },
+                        where_loaded: boolean(premise["where_loaded"], "#{at}.premises[#{place}].where_loaded"))
           end,
           typed: list(contract["typed"], "#{at}.typed").each_with_index.map do |found, place|
             member = hash(found, "#{at}.typed[#{place}]")
@@ -788,5 +804,10 @@ end
     # @rbs at: String
     #: (untyped, String) -> String
     def self.string(value, at) = value.is_a?(String) ? value : raise(Invalid, "#{at}: expected string, got #{value.inspect}")
+
+    # @rbs value: untyped
+    # @rbs at: String
+    #: (untyped, String) -> bool
+    def self.boolean(value, at) = [true, false].include?(value) ? value : raise(Invalid, "#{at}: expected true or false, got #{value.inspect}")
   end
 end

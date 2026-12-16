@@ -252,14 +252,15 @@ module Sigfactory
       ["unread", nil]
     end
 
-    # Whether a def of the name without a receiver starts on the line, as
-    # a statement or as the argument of one, such as `private def name`.
+    # Whether a def of the name starts on the line, with no receiver or
+    # `self.` (a method of the object, which Ruby asks about the same
+    # way), as a statement or as the argument of one, such as `private def name`.
     # @rbs node: Prism::Node
     # @rbs line: Integer
     # @rbs name: String
     #: (Prism::Node, Integer, String) -> bool
     def self.def_at?(node, line, name)
-      return true if node.is_a?(Prism::DefNode) && node.location.start_line == line && node.receiver.nil? && node.name.to_s == name
+      return true if node.is_a?(Prism::DefNode) && node.location.start_line == line && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) && node.name.to_s == name
 
       node.compact_child_nodes.any? { (_1.location.start_line.._1.location.end_line).cover?(line) && def_at?(_1, line, name) }
     end

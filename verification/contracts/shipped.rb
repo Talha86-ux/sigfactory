@@ -236,7 +236,8 @@ module Contracts
 
     # A name of each kind for each value an app fills a type with, so that
     # the type parses.
-    STAND_INS = { scope: "scope", model: "Model", listed: "Listed", singular: "singular", application: "Application", accessor: "accessor", names: ":name" }.freeze
+    STAND_INS = { scope: "scope", model: "Model", listed: "Listed", singular: "singular", application: "Application", accessor: "accessor", names: ":name",
+                  statement: "statement", definition: "Definition", table: "Table" }.freeze
 
     # The member of the methods that one def of the library makes for each
     # value the app holds. Its evidence is the generator's reviewed body:
@@ -374,7 +375,7 @@ module Contracts
       bodies = (entry["reviewed"] || {}).keys.sort
       raise Refused, "#{folder.name} stands by #{method}, and nobody read a body of it" if bodies.empty?
 
-      Sigfactory::Contracts::Premise.new(gem:, path:, key: "#{method}@0", bodies:)
+      Sigfactory::Contracts::Premise.new(gem:, path:, key: "#{method}@0", bodies:, where_loaded: folder.implementation.where_loaded.include?(path))
     end
 
     # The shop's locked source of each file the contract stands on, by
@@ -445,11 +446,14 @@ module Contracts
       written_in = answered_by || owner.delete_suffix("::<<self")
       singleton = !answered_by && written_in != owner
       held = "#{answered_by ? "#{answered_by}##{name}" : method}@0"
+      # `def self.name` keys its body `Owner.name`, and a def in
+      # `class << self` keys it `Owner::<<self#name`: both are the method.
+      bodies = [held, *("#{written_in}.#{name}@0" if singleton)]
       found = sources.filter_map do |(gem, path), source|
         written = Sigfactory::Outline.of(source).find { _1.name == written_in }&.defined_methods&.find { _1.singleton == singleton && _1.name == name }
         next unless written
 
-        [gem, path, written, Sigfactory::Bodies.of(source).any? { _1.key == held }]
+        [gem, path, written, Sigfactory::Bodies.of(source).any? { bodies.include?(_1.key) }]
       end
       raise Refused, "#{folder.name} gives #{method}, and no file it stands on in the shop's lock defines it" if found.empty?
       raise Refused, "#{folder.name} gives #{method}, which #{found.map { _2 }.join(' and ')} define: stand on one" if found.size > 1

@@ -2225,13 +2225,22 @@ module Sigfactory
             # session may have a private method or take different keywords.
             if (target = answer.forwards_to)
               next unless stood.broken.empty?
-              next unless typed&.any? do |entry|
-                entry.owner == target.partition("#").first && entry.name == answer.name && entry.state == "defined" &&
-                  (parameters = entry.parameters) && "#{Signatures.parameters(parameters)} -> untyped" == answer.type
+              live = typed&.find do |entry|
+                entry.owner == target.partition("#").first && entry.name == answer.name && entry.state == "defined"
               end
+              parameters = live&.parameters or next
+              # The library can add optional keywords. Keep the required
+              # shape checked by the contract and read each extra keyword
+              # from the public method, never from a version number.
+              base = parameters.dup
+              while (last = base.last) && last.kind == "key" && last.name&.match?(KEYWORD) &&
+                    "#{Signatures.parameters(base)} -> untyped" != answer.type
+                base.pop
+              end
+              next unless "#{Signatures.parameters(base)} -> untyped" == answer.type
 
               leave(answer.owner, "method #{answer.name}", answer.untyped.to_s)
-              (found[answer.owner] ||= []) << [answer.name, answer.type]
+              (found[answer.owner] ||= []) << [answer.name, "#{Signatures.parameters(parameters)} -> untyped"]
               next
             end
             # For forwarded names, only the live reader and the

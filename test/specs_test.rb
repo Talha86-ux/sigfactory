@@ -38,7 +38,14 @@ class SpecsTest < Minitest::Test
     end
   RUBY
 
-  def group(line) = "Sigfactory::Specs::SpecModelsOrderSpecRbL#{line}"
+  def group(line) = Sigfactory::Specs.name(PATH, line)
+
+  def test_a_directory_and_a_word_keep_separate_groups
+    paths = %w[spec/models/gift/order_spec.rb spec/models/gift_order_spec.rb]
+    names = paths.map { |path| Sigfactory::Outline.of(SPEC, path: path).last.name }
+    assert_equal 2, names.uniq.size
+    assert_equal paths.map { Sigfactory::Specs.name(_1, 14) }, names
+  end
 
   # A group gets a class named by the file and its line, a subclass of the
   # group around it or of RSpec's. Its lets and defs are its methods. A

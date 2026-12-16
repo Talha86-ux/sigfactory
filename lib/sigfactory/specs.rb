@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require "digest/sha2"
 require "prism"
 
 module Sigfactory
@@ -82,14 +83,13 @@ module Sigfactory
     end
 
     # The name of the class of the group that opens on the line of the
-    # file, a path from the root: the path's words and the line, so two
-    # groups never share one.
+    # file. Keep the path in the digest because a directory and a word
+    # separated by an underscore can give the same class name.
     # @rbs path: String
     # @rbs line: Integer
     #: (String, Integer) -> String
     def self.name(path, line)
-      words = path.split(/[^A-Za-z0-9]+/).reject(&:empty?).map { |word| word.sub(/\A./, &:upcase) }
-      "#{NAMESPACE}::#{words.join}L#{line}"
+      "#{NAMESPACE}::Group#{Digest::SHA256.hexdigest(path)}L#{line}"
     end
 
     # The line a block opens on, when it opens with `do` on a line that

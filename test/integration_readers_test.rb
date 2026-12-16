@@ -64,6 +64,13 @@ class IntegrationReadersTest < Minitest::Test
     names = %w[flash process session]
     expected = declarations(data, pattern)
     assert_equal names, expected.map { _1[/def (\w+):/, 1] }
+    extra = %w[query body].map { Sigfactory::Facts::Parameter.new(kind: "key", name: _1) }
+    extended = data.typed_methods.map do |entry|
+      next entry unless entry.owner == "ActionDispatch::Integration::Session" && entry.name == "process"
+
+      entry.with(parameters: entry.parameters + extra)
+    end
+    assert_match(/\?query: untyped, \?body: untyped\) -> untyped$/, declarations(data.with(typed_methods: extended), /def process:/).first)
     Hegel.test(test_cases: 20, seed: 12) do |tc|
       missing = tc.draw(sampled_from(names))
       other = data.typed_methods.find { _1.owner == "ActionDispatch::Integration::Session" && _1.name == (missing == "process" ? "flash" : "process") }

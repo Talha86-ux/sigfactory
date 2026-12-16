@@ -14,6 +14,8 @@
 - With types from bodies on, a controller's or mailer's instance variable no longer takes nil from a write that `@x ||= v` replaces before anything can read it, as in `@repo = Repo.where(...).first unless name.blank?` followed by `@repo ||= Repo.new(...)`. Nothing between the two writes, and nothing in `v`, may read the variable: no read of it, no `yield` or `super`, no `self` handed on, no `render`, and no method of the app that does any of these. Where a `rescue_from` handler or an around callback of the app's own can run after an action raises, the nil stays. A read by `@x ||= v` itself no longer counts as a read before a write, in an app or a plain gem, since the nil it can see goes nowhere: a memo that only `@x ||= v` takes has no nil. `&&=`, `+=`, a bare read, `defined?`, `instance_variable_get`, and a read in `v` still keep the nil. The facts format is 60.
 - A mailer action now marks its class call with the view folders Rails searches, so a rename tool can move its templates too. The facts format is now 61.
 
+- Spec groups in different files keep separate classes even when the words in their paths match.
+
 - Model specs get the Rails model group. Groups with the assertion adapter can call `assert` when the assertion module has it.
 
 - A helper spec can call the methods of the module it describes and the named routes of its test controller.
@@ -22,7 +24,7 @@
 
 - A mailbox spec gets the mailbox group when Rails registers it with RSpec. A module without its type filter no longer supplies methods.
 
-- Integration tests and request specs can call `session`, `flash` and `process` when the runner forwards them to a public session method with the same parameters. Their results stay untyped.
+- Integration tests and request specs can call `session`, `flash` and `process` when the runner forwards them to a public session method with the checked parameters. Additional optional keywords come from the public method. Their results stay untyped.
 
 - In a mailer, `mail` and `message` are `Mail::Message` where no signature the app reads declares them, so a misspelled call on the mail an action makes is now refused, and a call such as `mail(...).subject` is no longer an untyped call. Both were untyped. Each type is written only while the app holds the bodies sigfactory checked, and both stay untyped where a file of the app's checked code writes `@_message` or calls a method named `process` or `message=`. `sigfactory assumed` prints that the types take for granted that the app reads them inside the mailer's action. `deliver_now` and `deliver_later` stay untyped.
 

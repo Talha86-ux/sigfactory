@@ -78,8 +78,8 @@ module Sigfactory
     def self.group?: (Prism::Node) -> bool
 
     # The name of the class of the group that opens on the line of the
-    # file, a path from the root: the path's words and the line, so two
-    # groups never share one.
+    # file. Keep the path in the digest because a directory and a word
+    # separated by an underscore can give the same class name.
     # @rbs path: String
     # @rbs line: Integer
     # : (String, Integer) -> String

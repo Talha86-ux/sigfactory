@@ -191,8 +191,23 @@ class TestLibrariesTest < Minitest::Test
       File.write(File.join(dir, "Steepfile"), File.read(File.join(dir, "Steepfile")).sub(/^(  check .*)$/) { "#{$1}, \"spec\"" })
       # The shop has the gem, but normally does not load the engine.
       File.open(File.join(dir, "config/application.rb"), "a") { _1.puts 'require "action_mailbox"' }
-      %w[requests controllers mailboxes].each { FileUtils.mkdir_p(File.join(dir, "spec", _1)) }
+      %w[requests controllers mailboxes helpers].each { FileUtils.mkdir_p(File.join(dir, "spec", _1)) }
       File.write(File.join(dir, "spec/rails_helper.rb"), "require \"rspec/rails\"\nRSpec.configure do |config|\n  config.infer_spec_type_from_file_location!\nend\n")
+      FileUtils.mkdir_p(File.join(dir, "app/helpers"))
+      File.write(File.join(dir, "app/helpers/parcel_helper.rb"), "module ParcelHelper\n  def parcel_label = 'parcel'\nend\n")
+      File.write(File.join(dir, "spec/helpers/parcel_helper_spec.rb"), <<~RUBY)
+        RSpec.describe ParcelHelper do
+          it "names a parcel" do
+            parcel_label
+            order_path(1)
+          end
+        end
+        RSpec.describe "another helper" do
+          it "does not include the parcel helper" do
+            parcel_label
+          end
+        end
+      RUBY
       File.write(File.join(dir, "spec/mailboxes/parcel_mailbox_spec.rb"), <<~RUBY)
         RSpec.describe "parcel" do
           it "delivers" do
@@ -230,7 +245,7 @@ class TestLibrariesTest < Minitest::Test
       RBS
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       names = out.lines.grep(%r{\Aspec/}).map { _1[/does not have method `([^`]+)`/, 1] }
-      assert_equal %w[no_such_helper], names, [out, err].join("\n---\n")
+      assert_equal %w[no_such_helper parcel_label], names.sort, [out, err].join("\n---\n")
     end
   end
 

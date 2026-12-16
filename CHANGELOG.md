@@ -14,6 +14,8 @@
 - With types from bodies on, a controller's or mailer's instance variable no longer takes nil from a write that `@x ||= v` replaces before anything can read it, as in `@repo = Repo.where(...).first unless name.blank?` followed by `@repo ||= Repo.new(...)`. Nothing between the two writes, and nothing in `v`, may read the variable: no read of it, no `yield` or `super`, no `self` handed on, no `render`, and no method of the app that does any of these. Where a `rescue_from` handler or an around callback of the app's own can run after an action raises, the nil stays. A read by `@x ||= v` itself no longer counts as a read before a write, in an app or a plain gem, since the nil it can see goes nowhere: a memo that only `@x ||= v` takes has no nil. `&&=`, `+=`, a bare read, `defined?`, `instance_variable_get`, and a read in `v` still keep the nil. The facts format is 60.
 - A mailer action now marks its class call with the view folders Rails searches, so a rename tool can move its templates too. The facts format is now 61.
 
+- A helper spec can call the methods of the module it describes and the named routes of its test controller.
+
 - A relation's and an association proxy's copy of a model's class method now carries `%a{forwards_to: ::Model.name}` (or `::Module#name` for a module the model extends), where the app holds the bodies of Active Record's relation delegation that sigfactory checked. A rename tool reads the mark and renames the class method and its calls on a relation together.
 
 - A mailbox spec gets the mailbox group when Rails registers it with RSpec. A module without its type filter no longer supplies methods.

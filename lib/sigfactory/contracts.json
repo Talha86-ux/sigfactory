@@ -11219,7 +11219,9 @@
       "typed": [],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "the test controller uses the routes of the application"
+      ],
       "forwards": [],
       "renders": [],
       "writes": [],
@@ -11246,6 +11248,148 @@
       },
       "helper_tests": [],
       "routed_tests": []
+    },
+    {
+      "name": "rspec-rails/spec_groups: helper tests RSpec::Rails::HelperExampleGroup",
+      "premises": [
+        {
+          "gem": "rspec-core",
+          "path": "lib/rspec/core/metadata.rb",
+          "key": "RSpec::Core::Metadata::ExampleGroupHash#described_class@0",
+          "bodies": [
+            "2d0757d599fb226b96d531903afdc410be38e5c11b310ceabf3f3fb506d0947e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rspec-rails",
+          "path": "lib/rspec/rails/example/helper_example_group.rb",
+          "key": "RSpec::Rails::HelperExampleGroup::ClassMethods#determine_constant_from_test_name@0",
+          "bodies": [
+            "e17445f4428d04d1acb1856c18f7490bfe5a4944617b0128f80585fe489fa6ae"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/test_case.rb",
+          "key": "ActionView::TestCase::Behavior::ClassMethods#determine_default_helper_class@0",
+          "bodies": [
+            "3d6cddc6e59eaa80235126830f1d52370b5ee507c2568ee751f91a0cf55bddbe"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/test_case.rb",
+          "key": "ActionView::TestCase::Behavior::ClassMethods#helper_class@0",
+          "bodies": [
+            "cc0a3400226c91080286c6c6f3e315652e55e888de95ed8b98a1e867dfcc3e63"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/test_case.rb",
+          "key": "ActionView::TestCase::Behavior::ClassMethods#new@0",
+          "bodies": [
+            "a312714633dcfabd5737f939aa88a591a5c0a3707d76f190451fa4c6e6e7f153"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/test_case.rb",
+          "key": "ActionView::TestCase::Behavior::ClassMethods#include_helper_modules!@0",
+          "bodies": [
+            "d7849ce45d5bc505b93bdb62f1e5e02c6d25fbcbc38a1768a1060fe9d44c718b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/helpers.rb",
+          "key": "AbstractController::Helpers::Resolution#modules_for_helpers@0",
+          "bodies": [
+            "e4054c952f594f9dff6c2abe8097c3be41d7c45d7d4a8802b4d46a1a400c0c2e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/helpers.rb",
+          "key": "AbstractController::Helpers::ClassMethods#helper@0",
+          "bodies": [
+            "07f2bbb674e2344031d7b1e50748db8927e15e464c3294961f59ff26445e13f6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the test controller uses the routes of the application"
+      ],
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [
+        "RSpec::Rails::HelperExampleGroup"
+      ],
+      "routed_tests": []
+    },
+    {
+      "name": "rspec-rails/spec_groups: routed tests RSpec::Rails::HelperExampleGroup",
+      "premises": [
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/test_case.rb",
+          "key": "ActionView::TestCase::Behavior#setup_with_controller@0",
+          "bodies": [
+            "bae6de8e07daadf0449a79efd0d2aafe142503bc5df8227647f94da6c15bc8b2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/test_case.rb",
+          "key": "ActionView::TestCase::Behavior#method_missing@0",
+          "bodies": [
+            "3de24121cb397fe17e2d09b4f22b7ed075234803b4fde4f62ad2204492937583"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the test controller uses the routes of the application"
+      ],
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": [
+        "RSpec::Rails::HelperExampleGroup"
+      ]
     },
     {
       "name": "turbo-rails/stream_partials: renders Turbo::StreamsHelper#turbo_stream",

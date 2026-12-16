@@ -85730,6 +85730,24 @@
       "gem": "actionview",
       "version": "8.1.4.1",
       "path": "lib/action_view/test_case.rb",
+      "key": "ActionView::TestCase::Behavior#method_missing@0",
+      "digest": "3de24121cb397fe17e2d09b4f22b7ed075234803b4fde4f62ad2204492937583",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionview",
+      "version": "8.1.4.1",
+      "path": "lib/action_view/test_case.rb",
+      "key": "ActionView::TestCase::Behavior#setup_with_controller@0",
+      "digest": "bae6de8e07daadf0449a79efd0d2aafe142503bc5df8227647f94da6c15bc8b2",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionview",
+      "version": "8.1.4.1",
+      "path": "lib/action_view/test_case.rb",
       "key": "ActionView::TestCase::Behavior::ClassMethods#determine_default_helper_class@0",
       "digest": "3d6cddc6e59eaa80235126830f1d52370b5ee507c2568ee751f91a0cf55bddbe",
       "state": "active",
@@ -87320,6 +87338,15 @@
       "detail": null
     },
     {
+      "gem": "rspec-core",
+      "version": "3.13.7",
+      "path": "lib/rspec/core/metadata.rb",
+      "key": "RSpec::Core::Metadata::ExampleGroupHash#described_class@0",
+      "digest": "2d0757d599fb226b96d531903afdc410be38e5c11b310ceabf3f3fb506d0947e",
+      "state": "unloaded",
+      "detail": "the app cannot load RSpec::Core::Metadata::ExampleGroupHash"
+    },
+    {
       "gem": "rspec-expectations",
       "version": "3.13.6",
       "path": "lib/rspec/matchers.rb",
@@ -87390,6 +87417,15 @@
       "digest": "5746eb0a3169c5d672862312fec8f1a2bfbf86ea4bd6b3c091a281cc018d4e15",
       "state": "unloaded",
       "detail": "the app cannot load RSpec::Rails"
+    },
+    {
+      "gem": "rspec-rails",
+      "version": "8.1.0",
+      "path": "lib/rspec/rails/example/helper_example_group.rb",
+      "key": "RSpec::Rails::HelperExampleGroup::ClassMethods#determine_constant_from_test_name@0",
+      "digest": "e17445f4428d04d1acb1856c18f7490bfe5a4944617b0128f80585fe489fa6ae",
+      "state": "unloaded",
+      "detail": "the app cannot load RSpec::Rails::HelperExampleGroup::ClassMethods"
     },
     {
       "gem": "turbo-rails",

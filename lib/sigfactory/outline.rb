@@ -989,6 +989,11 @@ module Sigfactory
         name = Specs.name(path, line)
         builder = (@found[name] ||= Builder.new(name, "class"))
         builder.spec = true
+        # Only an outer description can name the module without looking
+        # through a parent group's metadata.
+        if !frame && (first = node.arguments&.arguments&.first) && (described = constant_path(first))
+          builder.tests = Reference.new(path: described, nesting: [])
+        end
         outer = frame&.nesting || []
         parent = frame ? "::#{frame.builder.name}" : "::#{Specs::EXAMPLE_GROUP}"
         builder.superclass = Reference.new(path: parent, nesting: [])

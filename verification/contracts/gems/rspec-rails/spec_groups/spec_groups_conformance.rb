@@ -15,6 +15,7 @@ Contracts::Conformance.run("spec_groups", on: :archives, dependencies_of: %w[rsp
   # Give it an empty shop without booting an application or serving a request.
   class ParcelShop < Rails::Application
     config.root = __dir__
+    config.secret_key_base = "parcel" * 16
   end
   check.observing { require "rspec/rails" }
   config = RSpec.configuration
@@ -45,6 +46,22 @@ Contracts::Conformance.run("spec_groups", on: :archives, dependencies_of: %w[rsp
     metadata = { file_path: "./spec/#{folder}/parcel_spec.rb" }
     config.apply_derived_metadata_to(metadata)
     [folder, metadata.fetch(:type).to_s]
+  end
+  module ParcelHelper
+    def parcel_label = "parcel"
+  end
+  check.observing do
+    group = RSpec.describe(ParcelHelper, type: :helper) {}
+    example = group.new
+    check.holds("the module named by the group supplies its methods") do
+      group.described_class.equal?(ParcelHelper) && group.helper_class.equal?(ParcelHelper) && example.parcel_label == "parcel"
+    end
+    example.setup_with_controller
+    routes = ActionDispatch::Routing::RouteSet.new
+    routes.draw { get "/parcel", to: "parcels#show", as: :parcel }
+    controller = example.controller
+    controller.extend(routes.url_helpers)
+    check.holds("a route of the test controller reaches the group") { example.parcel_path == "/parcel" }
   end
   explicit = { file_path: "./spec/requests/parcel_spec.rb", type: :helper }
   config.apply_derived_metadata_to(explicit)

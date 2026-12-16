@@ -705,8 +705,10 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
-    #: (Facts, Declarations, Array[Outline::Namespace]) -> Hash[String, String]
-    def self.helpers_under_test(facts, declared, outlines)
+    # @rbs groups: Array[String]
+    # @rbs view_tests: bool
+    #: (Facts, Declarations, Array[Outline::Namespace], ?Array[String], ?view_tests: bool) -> Hash[String, String]
+    def self.helpers_under_test(facts, declared, outlines, groups = [], view_tests: true)
       names = Set.new([*facts.namespaces.map(&:name), *facts.models.map(&:name), *outlines.map(&:name)])
       known = ->(name) { names.include?(name) || declared.declared?(name) } #: ^(String) -> bool
       kinds = facts.namespaces.to_h { [_1.name, _1.kind] }
@@ -714,7 +716,11 @@ module Sigfactory
       module_named = ->(name) { kinds.key?(name) ? kinds.fetch(name) == "module" : declared.module?(name) } #: ^(String) -> bool
       found = {} #: Hash[String, String]
       outlines.each do |outline|
-        next unless outline.superclass&.then { resolve(_1, known) } == VIEW_TEST_CASE
+        if outline.name.start_with?("#{Specs::NAMESPACE}::")
+          next unless outline.tests && outline.includes.any? { groups.include?(_1.path) }
+        else
+          next unless view_tests && outline.superclass&.then { resolve(_1, known) } == VIEW_TEST_CASE
+        end
 
         helper = helper_under_test(outline, known, module_named)
         found[outline.name] = helper if helper
@@ -898,12 +904,27 @@ module Sigfactory
         # The rules of Rails' test classes hold only where the contracts
         # that stand on the bodies of the rule stand in the app.
         unrouted = ROUTED_TESTS.to_h { [_1, Contracts.unrouted(contracts, facts.bodies, _1)] }
-        merged = Signatures.merge(facts.tested(groups: outlines.any? { _1.name.start_with?("#{Specs::NAMESPACE}::") }).raked, declared, outlines,
-                                  unrouted.select { _2.nil? }.keys)
+        # A spec helper loads the group modules after boot. Only the
+        # bodies seen there can establish how the group answers a call.
+        libraries = facts.test_libraries || []
+        modules = libraries.flat_map(&:group_modules)
+        group_rules = contracts.select { (_1.helper_tests + _1.routed_tests).intersect?(modules) }
+        held = Contracts.standing(group_rules, libraries.flat_map(&:group_bodies)).select(&:stands?).map(&:contract)
         untested = Contracts.untested(contracts, facts.bodies, VIEW_TEST_CASE)
         @mailer_forwards = Contracts.unforwarded(contracts, facts.bodies, "ActionMailer::Base::<<self#method_missing").nil?
         @relation_forwards = Contracts.unforwarded(contracts, facts.bodies, RELATION_FORWARD).nil?
-        @tested = untested ? {} : Signatures.helpers_under_test(facts, declared, outlines)
+        @tested = Signatures.helpers_under_test(facts, declared, outlines, held.flat_map(&:helper_tests), view_tests: untested.nil?)
+        # A spec group is a class of our own. Including its helper here
+        # also gives the helper to the nested groups that inherit it.
+        outlines = outlines.map do |outline|
+          if outline.name.start_with?("#{Specs::NAMESPACE}::") && (helper = @tested[outline.name])
+            outline.with(includes: [*outline.includes, Outline::Reference.new(path: "::#{helper}", nesting: [])])
+          else
+            outline
+          end
+        end
+        merged = Signatures.merge(facts.tested(groups: outlines.any? { _1.name.start_with?("#{Specs::NAMESPACE}::") }).raked, declared, outlines,
+                                  unrouted.select { _2.nil? }.keys + held.flat_map(&:routed_tests))
         # A class or module outside the app's code that a standard library
         # of RBS's declares, where the check does not read that library, is
         # the Steepfile's to name: a skeleton would stand in the way of the

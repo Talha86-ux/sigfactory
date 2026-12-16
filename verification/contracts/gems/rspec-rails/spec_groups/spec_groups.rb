@@ -18,6 +18,36 @@ module Contracts
     stands_on "activesupport", "lib/active_support/concern.rb" => [
       "ActiveSupport::Concern#append_features: @_dependencies.each { |dep| base.include(dep) }"
     ]
+    stands_on "rspec-core", "lib/rspec/core/metadata.rb" => [
+      "RSpec::Core::Metadata::ExampleGroupHash#described_class: candidate = metadata[:description_args].first"
+    ]
+    stands_on "rspec-rails", "lib/rspec/rails/example/helper_example_group.rb" => [
+      "RSpec::Rails::HelperExampleGroup::ClassMethods#determine_constant_from_test_name: described_class if yield(described_class)"
+    ]
+    stands_on "actionview", "lib/action_view/test_case.rb" => [
+      "ActionView::TestCase::Behavior::ClassMethods#determine_default_helper_class: Module === constant && !(Class === constant)",
+      "ActionView::TestCase::Behavior::ClassMethods#helper_class: @helper_class ||= determine_default_helper_class(name)",
+      "ActionView::TestCase::Behavior::ClassMethods#new: include_helper_modules!",
+      "ActionView::TestCase::Behavior::ClassMethods#include_helper_modules!: include _helpers",
+      "ActionView::TestCase::Behavior#setup_with_controller: @controller = controller_class.new",
+      "ActionView::TestCase::Behavior#method_missing: @controller.__send__(selector, ...)"
+    ]
+    stands_on "actionpack", "lib/abstract_controller/helpers.rb" => [
+      "AbstractController::Helpers::Resolution#modules_for_helpers: module_or_helper_prefix",
+      "AbstractController::Helpers::ClassMethods#helper: _helpers_for_modification.include(mod)"
+    ]
+    at_run_time "described helper", free: "only a constant that names a module as the first argument of an outer helper group supplies methods"
+    at_run_time "helper routes", assumed: "the test controller uses the routes of the application"
+    assumes "the group does not replace its described class or helper class and runs the controller setup before it calls a route"
+    HELPER = "RSpec::Rails::HelperExampleGroup"
+    helper_tests HELPER, by: %w[RSpec::Core::Metadata::ExampleGroupHash#described_class
+      RSpec::Rails::HelperExampleGroup::ClassMethods#determine_constant_from_test_name
+      ActionView::TestCase::Behavior::ClassMethods#determine_default_helper_class
+      ActionView::TestCase::Behavior::ClassMethods#helper_class ActionView::TestCase::Behavior::ClassMethods#new
+      ActionView::TestCase::Behavior::ClassMethods#include_helper_modules!
+      AbstractController::Helpers::Resolution#modules_for_helpers AbstractController::Helpers::ClassMethods#helper]
+    routed_tests HELPER, by: %w[ActionView::TestCase::Behavior#setup_with_controller ActionView::TestCase::Behavior#method_missing]
+
     at_run_time "type", free: "the group names a type or the file path supplies one where the helper enables it"
     at_run_time "module filters", guarded: "the configuration holds the module with the type alone as its filter"
     at_run_time "directory mappings", guarded: "the rules use only the directory mappings the loaded library holds"

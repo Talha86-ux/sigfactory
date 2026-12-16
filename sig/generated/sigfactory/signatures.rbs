@@ -474,8 +474,10 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
-    # : (Facts, Declarations, Array[Outline::Namespace]) -> Hash[String, String]
-    def self.helpers_under_test: (Facts, Declarations, Array[Outline::Namespace]) -> Hash[String, String]
+    # @rbs groups: Array[String]
+    # @rbs view_tests: bool
+    # : (Facts, Declarations, Array[Outline::Namespace], ?Array[String], ?view_tests: bool) -> Hash[String, String]
+    def self.helpers_under_test: (Facts, Declarations, Array[Outline::Namespace], ?Array[String], ?view_tests: bool) -> Hash[String, String]
 
     # The helper module of one test of Action View (helpers_under_test).
     # @rbs outline: Outline::Namespace

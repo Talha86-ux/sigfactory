@@ -87,7 +87,7 @@ module Numbers
   # and the check's with both switches on. Empty when it has both.
   def self.missing(document)
     reasons = []
-    reasons << "run.sh exited #{document["status"]}: #{Array(document["log"]).last(3).join(" / ")}" unless document["status"].zero?
+    reasons << "run.sh exited #{document["status"]}: #{stops(Array(document["log"])).join(" / ")}" unless document["status"].zero?
     full = document["full_check"]
     if full.nil?
       reasons << "the gem's check with both switches on did not run (see the gem's status and log in the document)"
@@ -95,6 +95,14 @@ module Numbers
       reasons << "the gem's check with both switches on exited #{full["status"]}"
     end
     reasons
+  end
+
+  # The lines that say why the pipeline stopped, and its last line. A run
+  # prints its notes after its stops, so the last lines alone named notes
+  # that stop nothing and sent a reader to the wrong methods.
+  def self.stops(log)
+    stopped = log.grep(/stopped/).first(3)
+    (stopped + log.last(stopped.empty? ? 3 : 1)).uniq
   end
 
   # How long the check took, when full_check.rb wrote it.

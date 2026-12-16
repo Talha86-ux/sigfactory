@@ -149,11 +149,12 @@ class NumbersTest < Minitest::Test
       assert_equal 1, JSON.parse(out).dig("full_check", "status")
       assert_includes err, "parcels: the gem's check with both switches on exited 1"
 
-      File.write("#{dir}/run.log", "premise stopped: a body that is not on the list\n")
+      File.write("#{dir}/run.log", "premise stopped: a body that is not on the list\nobserved: a note\nobserved: another note\nexit 1: the run\n")
       out, err, status = Open3.capture3(*command, "1", "--full-check", "#{dir}/full_check.json", "0", "--require-numbers")
       refute status.success?
       assert_equal 1, JSON.parse(out)["status"]
-      assert_includes err, "parcels: run.sh exited 1"
+      assert_includes err, "parcels: run.sh exited 1: premise stopped: a body that is not on the list / exit 1: the run"
+      refute_includes err, "observed", "a note stops nothing"
       refute_includes err, "both switches", "the gem's numbers stand apart from the pipeline's"
     end
   end

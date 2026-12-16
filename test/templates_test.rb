@@ -358,4 +358,37 @@ class TemplatesTest < Minitest::Test
       assert File.exist?(File.join(dir, "tmp/other.txt"))
     end
   end
+
+  EAGER = {
+    "app/views/receipt_mailer/receipt.html.erb" => <<~ERB,
+      <p><%= amount(1) %> <%= total_line(2) %> <%= store_name %></p>
+      <p><%= number_with_delimiter(1000) %> <%= link_to("Order", order_url(@order)) %></p>
+      <p><%= amout(3) %></p>
+    ERB
+    "config/initializers/eager.rb" => "Rails.application.config.eager_load = true\n"
+  }.freeze
+
+  # An app that loads eagerly, as a test environment does on CI, builds
+  # the view class of each controller and mailer before Reflect looks,
+  # and each includes the helpers. The helpers still run in a view, so a
+  # template reads its helpers, Action View, the route helpers, and the
+  # helper methods, and only the misspelled call is refused.
+  def test_a_template_reads_its_helpers_when_the_app_loads_eagerly
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      EAGER.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_templates = true\n", mode: "a")
+      status, out, err = Shop.sigfactory(dir, "facts", "--json")
+      assert_equal [0, ""], [status, err]
+      self_types = JSON.parse(out).fetch("namespaces").to_h { [_1.fetch("name"), _1.fetch("self_type")] }
+      assert_equal ["ActionView::Base", "ActionView::Base"], self_types.values_at("MoneyHelper", "ReceiptsHelper")
+
+      _, on, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal ["app/views/receipt_mailer/receipt.html.erb:3:0"], on.lines.grep(%r{\Aapp/views/}).map { _1[/\A[^:]+:\d+:\d+/] }
+      assert_includes on, "amout"
+    end
+  end
 end

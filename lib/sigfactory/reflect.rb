@@ -2449,7 +2449,12 @@ module Sigfactory
       # @rbs mod: untyped
       #: (untyped) -> String?
       def self_type(mod)
-        holders = @classes.select { _1 < mod }
+        # A view class Rails builds for a controller or a mailer, as eager
+        # loading or a call of view_context_class does, includes the
+        # helpers too. It is where they run, so it holds no helper away
+        # from the view.
+        view = lookup(VIEW)
+        holders = @classes.select { _1 < mod && !(view && _1 < view) }
         # Rails mixes the app's helpers into every view through a module,
         # never into a class of the app's, so a view is their self.
         return VIEW if holders.empty? && helper?(mod)

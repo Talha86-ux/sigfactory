@@ -257,7 +257,7 @@ module Sigfactory
       facts = @workspace.fresh_facts(declared, libraries: project.missing_collection.nil?, checked: project.checked_files, reading: standard_libraries(project))
       # The second read of declared_facts reads the Rake files' facts.
       project.raking(!(facts.rake_files&.extends || []).empty?)
-      @workspace.with_checked(facts, project.checked_files)
+      @workspace.with_checked(facts, project.checked_files, declared)
     end
 
     # The standard libraries of RBS's whose signatures the project reads.
@@ -679,7 +679,7 @@ module Sigfactory
         declared = declarations(project)
         # The names a run reads from the checked files are part of the
         # facts the decisions were kept for, as fresh_facts gives them.
-        facts = frozen_facts(declared.claims)&.then { @workspace.with_checked(_1, project.checked_files) }
+        facts = frozen_facts(declared.claims)&.then { @workspace.with_checked(_1, project.checked_files, declared) }
       else
         declared, facts = declared_facts(project)
       end

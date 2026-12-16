@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- With both `check_tests` and `spec_constants` on, a spec can read a root constant it sets before use. Its value stays untyped.
+
 - A callback that can return before a write no longer promises that value to the action or its view.
 
 - Turn on `check_config` to check configuration files and read the application as self in its verified configure block. Report when the receiver is unknown.

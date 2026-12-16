@@ -1,0 +1,27 @@
+# Generated from lib/sigfactory/spec_constants.rb with RBS::Inline
+
+module Sigfactory
+  # A root declaration in RBS is visible in every checked file. Give it
+  # only to a name confined to one spec, after its unconditional write.
+  # The spec never runs here, so this says nothing about the value.
+  class SpecConstants
+    @uses: Hash[String, Integer]
+
+    @local: Hash[String, Integer]
+
+    @dynamic: bool
+
+    # : () -> void
+    def initialize: () -> void
+
+    # Count even spellings we cannot resolve. A second write, a qualified
+    # path or a reference in a different namespace must rule the name out.
+    # @rbs path: String
+    # @rbs text: String
+    # : (String, String) -> void
+    def read: (String, String) -> void
+
+    # : () -> Array[String]
+    def names: () -> Array[String]
+  end
+end

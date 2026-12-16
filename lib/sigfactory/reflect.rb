@@ -190,6 +190,24 @@ def self.check_config = @check_config
   #: () -> bool
   def self.trace_delegates = @trace_delegates
 
+# @rbs!
+#   self.@spec_constants: bool
+
+@spec_constants = false
+
+# A checked spec may declare a root value for its own use. This
+# switch never loads the spec or guesses the type of that value.
+# @rbs on: bool
+#: (bool) -> void
+def self.spec_constants=(on)
+  raise ArgumentError, "config/sigfactory.rb: spec_constants takes true or false, not #{on.inspect}" unless on == true || on == false
+
+  @spec_constants = on
+end
+
+#: () -> bool
+def self.spec_constants = @spec_constants
+
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
     # and what an assignment or a query condition accepts. A subclass is not
@@ -395,7 +413,7 @@ def self.check_config = @check_config
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 66,
+        sigfactory: 67,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -435,6 +453,7 @@ def self.check_config = @check_config
         check_tasks: Sigfactory.check_tasks,
         check_scripts: Sigfactory.check_scripts,
         check_config: Sigfactory.check_config,
+        spec_constants: Sigfactory.spec_constants,
         untyped_constants: untyped_constants,
         anonymous_concerns: anonymous_concerns(root, inputs),
         application_object: object

@@ -166,12 +166,13 @@ module Sigfactory
 
     # The facts with the values a run fills from the checked files
     # (Contracts::CHECKED_EXPANSIONS), which the facts never keep: the
-    # names of RSpec's dynamic matchers the checked files call. Signatures
+    # spec constants and names of dynamic matchers in those files. Signatures
     # keeps the ones whose predicate a class or module holds.
     # @rbs facts: Facts
     # @rbs checked: Array[String]
-    # : (Facts, Array[String]) -> Facts
-    def with_checked: (Facts, Array[String]) -> Facts
+    # @rbs declared: Declarations
+    # : (Facts, Array[String], Declarations) -> Facts
+    def with_checked: (Facts, Array[String], Declarations) -> Facts
 
     # The test helpers that load the libraries of the tests, from the root.
     TEST_HELPERS: Array[String]

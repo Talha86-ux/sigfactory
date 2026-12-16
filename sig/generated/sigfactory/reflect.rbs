@@ -130,6 +130,17 @@ module Sigfactory
   # : () -> bool
   def self.trace_delegates: () -> bool
 
+  self.@spec_constants: bool
+
+  # A checked spec may declare a root value for its own use. This
+  # switch never loads the spec or guesses the type of that value.
+  # @rbs on: bool
+  # : (bool) -> void
+  def self.spec_constants=: (bool) -> void
+
+  # : () -> bool
+  def self.spec_constants: () -> bool
+
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
     # and what an assignment or a query condition accepts. A subclass is not

@@ -11,7 +11,7 @@ module Sigfactory
   module Plain
     # The switches config/sigfactory.rb can set for such a project, each
     # off by default as Reflect holds it.
-    SWITCHES = %w[types_from_bodies check_templates check_tests check_db check_tasks check_scripts check_config].freeze #: Array[String]
+    SWITCHES = %w[types_from_bodies check_templates check_tests check_db check_tasks check_scripts check_config spec_constants].freeze #: Array[String]
 
     # The config's text cannot be read without running it.
     class Unreadable < StandardError; end

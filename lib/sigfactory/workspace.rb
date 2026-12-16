@@ -20,6 +20,7 @@ require_relative "plain"
 require_relative "rake_files"
 require_relative "receivers"
 require_relative "replaced"
+require_relative "spec_constants"
 require_relative "results"
 require_relative "signatures"
 require_relative "view_variables"
@@ -253,7 +254,7 @@ module Sigfactory
         routes: empty, route_extensions: empty, route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, delegate_links: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, answers: empty,
-        types_from_bodies: switches.fetch("types_from_bodies"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"),
+        types_from_bodies: switches.fetch("types_from_bodies"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
         untyped_constants: empty, constants: empty, anonymous_concerns: empty, application_object: nil, test_libraries: nil, rake_files: nil
       )
       FileUtils.mkdir_p(File.join(@root, ".sigfactory"))
@@ -325,16 +326,22 @@ module Sigfactory
 
     # The facts with the values a run fills from the checked files
     # (Contracts::CHECKED_EXPANSIONS), which the facts never keep: the
-    # names of RSpec's dynamic matchers the checked files call. Signatures
+    # spec constants and names of dynamic matchers in those files. Signatures
     # keeps the ones whose predicate a class or module holds.
     # @rbs facts: Facts
     # @rbs checked: Array[String]
-    #: (Facts, Array[String]) -> Facts
-    def with_checked(facts, checked)
+    # @rbs declared: Declarations
+    #: (Facts, Array[String], Declarations) -> Facts
+    def with_checked(facts, checked, declared)
+      local = SpecConstants.new if facts.check_tests && facts.spec_constants
       names = [] #: Array[String]
       rows = {} #: Hash[String, Array[Hash[String, String]]]
-      checked.select { _1.end_with?(".rb") }.sort.each do |path|
+      checked.sort.each do |path|
+        next unless local || path.end_with?(".rb")
         text = File.read(File.join(@root, path), encoding: "UTF-8")
+        local&.read(path, text)
+        next unless path.end_with?(".rb")
+
         names.concat(Outline.matchers(text))
         Outline.custom_matchers(text).each do |source, name, line|
           entry = name ? { "accessor" => name } : { "place" => "#{path}:#{line}" }
@@ -342,6 +349,10 @@ module Sigfactory
         end
       end
       rows["predicate_matchers"] = names.uniq.sort.map { { "accessor" => _1 } } unless names.empty?
+      if local
+        names_to_add = local.names.reject { declared.declared?(_1) || facts.namespace(_1) || facts.untyped_constants.include?(_1) }
+        facts = facts.with(constants: facts.constants | names_to_add) unless names_to_add.empty?
+      end
       return facts if rows.empty?
 
       facts.with(expansions: (facts.expansions || {}).merge(rows.transform_values(&:uniq)))

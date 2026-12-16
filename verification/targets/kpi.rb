@@ -192,12 +192,12 @@ module Kpi
   # sigfactory that the run measured. The premise counts are the ratchet's,
   # which premises.rb --check holds equal to the counts of the checkout.
   #
-  # measure.rb loads the gem, which needs Steep, so it is required only
-  # here: keep_runs.rb reads a kept document with Ruby alone.
+  # Only a new run needs the measurement code. Keep the require
+  # here so keep_runs.rb reads a saved document with Ruby alone.
   def self.trust(root)
     require_relative "../metrics/measure"
     verification = File.join(root, "verification")
-    lean = Metrics.lean(verification)
+    lean = Metrics.lean_totals(Metrics.lean_models(verification))
     { "shipped_contracts" => JSON.parse(File.read(File.join(root, "lib/sigfactory/contracts.json"))).fetch("contracts").size,
       "contracts" => File.read(File.join(verification, "contracts/INDEX.md")).scan(/^- Folder: /).size,
       "lean_models" => lean.fetch(:models), "lean_theorems" => lean.fetch(:theorems),

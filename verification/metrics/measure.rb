@@ -24,25 +24,37 @@ module Metrics
   # Steps a Rails feature has reached on one target, weakest first.
   FEATURE_STAGES = %w[open shop target].freeze
 
-  def self.lean(root = VERIFICATION)
+  def self.lean_models(root)
     # A folder contract keeps its model in its folder (contracts/README.md).
     # Before the area layout every model sat directly in verification/.
     models = (Dir[File.join(root, "lean", "*.lean")] + Dir[File.join(root, "contracts", "**", "*.lean")]).sort
     models = Dir[File.join(root, "*.lean")].sort if models.empty?
+    models
+  end
+
+  def self.lean(root = VERIFICATION)
+    models = lean_models(root)
     sources = Dir[File.join(root, "**", "*.{rb,sh}")].reject { _1.include?("/targets/") || _1.end_with?("_test.rb") }
     texts = sources.to_h { [_1, File.read(_1, encoding: "UTF-8")] }
     folders = folder_stages(File.join(root, "contracts"))
     stages = models.to_h do |path|
       [File.basename(path, ".lean"), folders[File.expand_path(path)] || stage_of(File.basename(path, ".lean"), texts)]
     end
+    lean_totals(models).merge(
+      stages: STAGES.to_h { |stage| [stage, stages.count { _2 == stage }] },
+      by_model: stages
+    )
+  end
+
+  # The dashboard only needs the totals. Reading each stage also loads
+  # the contract implementations, which can need the checker.
+  def self.lean_totals(models)
     bodies = models.map { File.read(_1, encoding: "UTF-8") }
     {
       models: models.size,
       theorems: bodies.sum { _1.scan(/^\s*(?:private\s+)?(?:theorem|lemma)\s/).size },
       sorry: bodies.sum { _1.scan(/\bsorry\b/).size },
-      axioms: bodies.sum { _1.scan(/^\s*axiom\s/).size },
-      stages: STAGES.to_h { |stage| [stage, stages.count { _2 == stage }] },
-      by_model: stages
+      axioms: bodies.sum { _1.scan(/^\s*axiom\s/).size }
     }
   end
 

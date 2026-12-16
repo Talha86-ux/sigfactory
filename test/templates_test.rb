@@ -271,7 +271,46 @@ class TemplatesTest < Minitest::Test
       assert_equal [], order.unrendered&.owners
       assert_equal ["::CartsController"], templates.fetch("app/views/carts/_label.html.erb").owners
       assert_nil templates.fetch("app/views/shared/_label.html.erb").rendered_by
-      assert_empty templates.fetch("app/views/orders/_notice.html.erb").owners
+      # Nothing known renders shared/_unknown, so the partial it renders
+      # keeps the view of its folder's owner.
+      assert_equal ["::OrdersController"], templates.fetch("app/views/orders/_notice.html.erb").owners
+    end
+  end
+
+  # A layout no one owns can run a partial in any view, and a helper
+  # renders in the views that mix it in. Neither moves a partial that
+  # known views render to the view of no one owner, whose skeleton lacks
+  # the helpers each of them has: a partial in its owner's folder keeps
+  # that owner, and one in a shared folder runs in the views that are
+  # known.
+  def test_a_caller_whose_view_is_not_known_keeps_the_known_views
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      RENDERED.merge(
+        "app/views/orders/show.html.erb" => %(<%= render "shared/badged" %>\n<%= render "orders/flag" %>\n),
+        "app/views/carts/show.html.erb" => %(<%= render "shared/badged" %>\n),
+        "app/views/layouts/application.html.erb" => %(<%= render "shared/badged" %>\n<%= yield %>\n),
+        "app/helpers/flags_helper.rb" => %(module FlagsHelper\n  def flag = render(partial: "orders/flag")\nend\n),
+        "app/views/shared/_badged.html.erb" => "<%= badge(3) %>\n",
+        "app/views/orders/_flag.html.erb" => "<%= badge(4) %>\n"
+      ).each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      status, _, err = Shop.sigfactory(dir, "rbs")
+      assert_equal [0, ""], [status, err]
+      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      templates = facts.templates.to_h { [_1.path, _1] }
+      badged = templates.fetch("app/views/shared/_badged.html.erb")
+      assert_equal [%w[::CartsController ::OrdersController], %w[app/views/carts/show.html.erb app/views/orders/show.html.erb]],
+                   [badged.owners, badged.rendered_by]
+      assert_equal [%w[::OrdersController], nil], [templates.fetch("app/views/orders/_flag.html.erb").owners, templates.fetch("app/views/orders/_flag.html.erb").rendered_by]
+
+      project = Sigfactory::Project.open(dir)
+      project.reading(facts.libraries&.loaded || [])
+      project.templating(Sigfactory::Templates.read(facts, [RENDERS]))
+      found = project.diagnostics.map(&:first).select { %w[app/views/shared/_badged.html.erb app/views/orders/_flag.html.erb].include?(_1.path) }
+      assert_empty found, found.map(&:message).inspect
     end
   end
 

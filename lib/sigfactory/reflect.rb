@@ -1253,10 +1253,16 @@ def self.check_tests = @check_tests
       calls = partial ? rendered.fetch(place.virtual, []) : [] #: Array[[String?, String?]]
       owners = [fact[:owner]].compact #: Array[String]
       by = nil #: Array[String]?
-      unless calls.empty?
-        # A single unknown caller keeps us from assuming any one view.
-        owners = calls.any? { _1.first.nil? } ? [] : calls.filter_map(&:first).uniq.sort #: Array[String]
-        by = calls.filter_map(&:last).uniq.sort unless owners.empty?
+      # A caller whose view is not known, such as a helper or a template no
+      # owner renders, could run the partial in any view. Then the partial
+      # keeps the view of its folder's owner, as it did before Reflect
+      # asked the owners for their prefixes, or, in a folder no one owns,
+      # the views of the callers that are known: the view of no one owner
+      # would refuse the helpers every real caller has.
+      known = calls.filter_map(&:first).uniq.sort
+      unless known.empty? || (owners.any? && calls.any? { _1.first.nil? })
+        owners = known
+        by = calls.select(&:first).filter_map(&:last).uniq.sort
       end
       locals = undeclared_locals(fact[:code], owners, contexts) if fact[:code] && partial && fact[:locals].nil?
       [owners, by, locals]
@@ -1291,14 +1297,18 @@ def self.check_tests = @check_tests
         [owner, nil]
       end #: Hash[String, Array[String]?]
       partials = Hash.new { |hash, key| hash[key] = [] } #: Hash[String, Array[[String, Array[String]]]]
-      pending = [] #: Array[[String, String?, String?]]
+      # Each call keeps the folder of the code that makes it: where the
+      # caller's view is not known, a bare name is read in that folder and
+      # then in application/, as Reflect read every name before it asked
+      # the owners for their prefixes.
+      pending = [] #: Array[[String, String?, String?, String]]
       facts.each do |fact|
         place = places.fetch(fact[:path])
         names = fact[:code] ? partial_names(template_tree(fact[:code]), bare: true, streams:) : [] #: Array[String]
         if place.respond_to?(:partial?) && place.partial?
           partials[place.virtual] << [fact[:path], names]
         else
-          names.each { pending << [_1, fact[:owner], fact[:path]] }
+          names.each { pending << [_1, fact[:owner], fact[:path], place.prefix.to_s] }
         end
       end
       { "app/controllers" => "_controller", "app/mailers" => "", "app/helpers" => nil }.each do |dir, suffix|
@@ -1306,7 +1316,7 @@ def self.check_tests = @check_tests
           text = File.read(File.join(root, dir, inside), encoding: "UTF-8")
           prefix = suffix && inside.delete_suffix(".rb").delete_suffix(suffix)
           renderer = prefix && owners[prefix]
-          partial_names(Ripper.sexp(text), bare: false, streams:).each { pending << [_1, renderer, renderer] }
+          partial_names(Ripper.sexp(text), bare: false, streams:).each { pending << [_1, renderer, renderer, prefix.to_s] }
         rescue StandardError
           next
         end
@@ -1321,39 +1331,37 @@ def self.check_tests = @check_tests
           partials.each do |path, files|
             next if found.key?(path)
 
-            files.each { |file, names| names.each { pending << [_1, nil, file] } }
+            files.each { |file, names| names.each { pending << [_1, nil, file, places.fetch(file).prefix.to_s] } }
           end
         end
         while (call = pending.shift)
-          name, owner, source = call
+          name, owner, source, folder = call
           folders = owner && prefixes[owner]
           owner = nil unless folders || name.include?("/")
-          partial_paths(name, folders, paths).each do |path|
+          partial_paths(name, folders || [folder, "application"].uniq, paths).each do |path|
             # Follow a cycle just once per owner, keeping every source.
             seen = found[path].any? { _1.first == owner }
             found[path] << [owner, source]
             next if seen
 
-            partials.fetch(path).each { |file, names| names.each { pending << [_1, owner, file] } }
+            partials.fetch(path).each { |file, names| names.each { pending << [_1, owner, file, places.fetch(file).prefix.to_s] } }
           end
         end
       end
       found
     end
 
-    # An explicit path bypasses lookup prefixes. Without a known prefix
-    # any matching file may run in a view we cannot name.
+    # The partial a name finds: a name with a folder in that folder, and a
+    # bare name in the first of the folders that holds it.
     # @rbs name: String
-    # @rbs folders: Array[String]?
+    # @rbs folders: Array[String]
     # @rbs paths: Set[String]
-    #: (String, Array[String]?, Set[String]) -> Array[String]
+    #: (String, Array[String], Set[String]) -> Array[String]
     def self.partial_paths(name, folders, paths)
       if name.include?("/")
         folder, name = File.split(name)
         folders = [folder]
       end
-      return paths.select { File.basename(_1) == "_#{name}" }.to_a unless folders
-
       folders.each do |folder|
         path = "#{folder}/_#{name}".delete_prefix("/")
         return [path] if paths.include?(path)

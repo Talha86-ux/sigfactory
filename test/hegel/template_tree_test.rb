@@ -20,7 +20,6 @@ class TemplateTreeTest < Minitest::Test
       paths = folders.reverse.filter_map { |folder| "#{folder}/_label" if tc.draw(booleans) }.to_set
       reader = Sigfactory::Reflect
       assert_equal paths.to_a.last(1), reader.partial_paths("label", folders, paths)
-      assert_equal paths, reader.partial_paths("label", nil, paths).to_set
       assert_empty reader.partial_paths("shared/label", folders, paths)
     end
   end

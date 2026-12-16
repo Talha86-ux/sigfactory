@@ -577,13 +577,13 @@ module Sigfactory
     # : (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, String], ?streams: bool) -> Hash[String, Array[[String?, String?]]]
     def self.renderers: (String, Array[Hash[Symbol, untyped]], Hash[String, untyped], Hash[String, String], ?streams: bool) -> Hash[String, Array[[ String?, String? ]]]
 
-    # An explicit path bypasses lookup prefixes. Without a known prefix
-    # any matching file may run in a view we cannot name.
+    # The partial a name finds: a name with a folder in that folder, and a
+    # bare name in the first of the folders that holds it.
     # @rbs name: String
-    # @rbs folders: Array[String]?
+    # @rbs folders: Array[String]
     # @rbs paths: Set[String]
-    # : (String, Array[String]?, Set[String]) -> Array[String]
-    def self.partial_paths: (String, Array[String]?, Set[String]) -> Array[String]
+    # : (String, Array[String], Set[String]) -> Array[String]
+    def self.partial_paths: (String, Array[String], Set[String]) -> Array[String]
 
     # The partial names a Ripper tree renders as literals: the name of a
     # `partial:` option, and in a template the first argument when it is a

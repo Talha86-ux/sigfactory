@@ -7,7 +7,7 @@ require "tmpdir"
 require_relative "full_check"
 
 class FullCheckTest < Minitest::Test
-  def shop(status, templates: true)
+  def shop(status, templates: true, tests: false)
     Dir.mktmpdir do |dir|
       Dir.mkdir("#{dir}/config")
       Dir.mkdir("#{dir}/.sigfactory")
@@ -20,7 +20,8 @@ class FullCheckTest < Minitest::Test
           facts)
             grep -q "^Sigfactory.types_from_bodies = true" config/sigfactory.rb
             grep -q "^Sigfactory.check_templates = true" config/sigfactory.rb
-            echo "{\"check_templates\":$TEMPLATES,\"types_from_bodies\":true}" > .sigfactory/facts.json ;;
+            if grep -q "^Sigfactory.check_tests = true" config/sigfactory.rb; then tests=true; else tests=false; fi
+            echo "{\"check_templates\":$TEMPLATES,\"types_from_bodies\":true,\"check_tests\":$tests}" > .sigfactory/facts.json ;;
           rbs) touch generated ;;
           check)
             test -f generated
@@ -28,6 +29,9 @@ class FullCheckTest < Minitest::Test
             if test "$STATUS" = 1; then
               echo '{"path":"app/shop.rb","line":2,"column":3,"id":"Ruby::NoMethod","message":"missing price","finding_id":"a"}'
               echo '{"path":"app/shop.rb","line":4,"column":5,"id":"Ruby::NoMethod","message":"missing price","folded_into":"a"}'
+              echo '{"path":"test/shop_test.rb","line":6,"column":5,"id":"Ruby::NoMethod","message":"missing price","folded_into":"a"}'
+              echo '{"path":"spec/shop_spec.rb","line":8,"column":5,"id":"Ruby::NoMethod","message":"missing price","folded_into":"a"}'
+              echo '{"path":"test/cart_test.rb","line":3,"column":1,"id":"Ruby::NoMethod","message":"missing total","finding_id":"b"}'
             fi
             exit "$STATUS" ;;
           *) exit 2 ;;
@@ -36,7 +40,7 @@ class FullCheckTest < Minitest::Test
       File.chmod(0o755, "#{dir}/bundle")
       path = "#{dir}/full_check.json"
       env = { "PATH" => "#{dir}:#{ENV.fetch("PATH")}", "TEMPLATES" => templates.to_s, "STATUS" => status.to_s }
-      ok = system(env, RbConfig.ruby, File.join(__dir__, "full_check.rb"), dir, "shop", path, err: File::NULL)
+      ok = system(env, RbConfig.ruby, File.join(__dir__, "full_check.rb"), dir, "shop", path, *("--tests" if tests), err: File::NULL)
       yield ok, File.exist?(path) && JSON.parse(File.read(path))
     end
   end
@@ -45,8 +49,23 @@ class FullCheckTest < Minitest::Test
     shop(1) do |ok, report|
       assert ok
       assert_equal [true, true, "scarp", "shop"], report.values_at("check_templates", "types_from_bodies", "checker", "target_commit")
-      assert_equal [2, 4], report.fetch("diagnostics").map { _1.fetch("line") }
-      assert_equal 1, report.dig("check", "lines")
+      assert_equal [2, 4, 6, 8, 3], report.fetch("diagnostics").map { _1.fetch("line") }
+      assert_equal 2, report.dig("check", "lines")
+      assert_kind_of Integer, report.fetch("seconds")
+      refute report.key?("check_tests")
+    end
+  end
+
+  # With --tests the switch is on and only the places in test/ and spec/
+  # count. The first of them folded into a place in app/ takes over its
+  # group, so the group keeps one first read.
+  def test_the_tests_keep_their_own_places
+    shop(1, tests: true) do |ok, report|
+      assert ok
+      assert report.fetch("check_tests")
+      assert_equal [6, 8, 3], report.fetch("diagnostics").map { _1.fetch("line") }
+      assert_equal ["a", nil, "b"], report.fetch("diagnostics").map { _1["finding_id"] }
+      assert_equal({ "places" => 3, "lines" => 2, "groups" => 2 }, report.fetch("check"))
     end
   end
 

@@ -43,6 +43,12 @@ So a line that moved keeps its verdict, and a place whose code changed is `ungra
 A place in a template at line 0, whose line the template's handler did not give, stands on the text of the whole file.
 To grade, list the ungraded places of a run's `full_check.json` with `ledger.rb ungraded`, fill in `verdict` (`real`, `false`, or `unsure`), `cause`, and `ticket`, and load the table with `ledger.rb add`.
 
+### The tests (`check_tests`)
+
+The same keys as `lines`, `places`, `real`, `false`, `unsure`, and `ungraded` above, for the places in `test/` and `spec/` only, with `check_tests` on too (`full_check.rb --tests`, after the app's check).
+They stay apart from `check` until they are graded, so the goal does not move with lines no one has read.
+The ledger keys them as it keys the app's, and `numbers.rb` says how long that check took (`full_check_tests.seconds`).
+
 ## C. Hand-written signatures (`hand_written`)
 
 | Key | Meaning |

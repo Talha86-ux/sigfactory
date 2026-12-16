@@ -126,6 +126,19 @@ class NumbersTest < Minitest::Test
     end
   end
 
+  # The check of the tests stands beside the app's, with how long it took.
+  def test_the_command_reads_the_check_of_the_tests
+    Dir.mktmpdir do |dir|
+      output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 12)
+      place = { "path" => "test/crate_test.rb", "line" => 2, "column" => 0, "id" => "Ruby::NoMethod", "message" => "m", "finding_id" => "a" }
+      File.write("#{dir}/tests.json", JSON.generate("seconds" => 41, "diagnostics" => [place]))
+      document = JSON.parse(IO.popen(["ruby", File.join(__dir__, "numbers.rb"), "parcels", output, "0", "--full-check-tests", "#{dir}/tests.json", "0"], &:read))
+      assert_equal({ "status" => 0, "places" => 1, "lines" => 1, "groups" => 1, "seconds" => 41 }, document["full_check_tests"])
+      assert_equal [1, 1], document.dig("kpi", "check_tests").values_at("lines", "places")
+      assert_nil document["full_check"]
+    end
+  end
+
   # How the run went is said beside the numbers, and two runs of one
   # commit, one with kept conformance results and one with none, are held
   # to the same numbers on everything else the pipeline gives.

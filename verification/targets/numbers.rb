@@ -2,7 +2,7 @@
 
 # The numbers of one run of run.sh on one target, as one JSON document:
 #   ruby verification/targets/numbers.rb <target> <output folder> <exit status> [--started TIME]
-#     [--gem FOLDER STATUS] [--renamable FOLDER STATUS] [--full-check FILE STATUS] [--ledger FILE]
+#     [--gem FOLDER STATUS] [--renamable FOLDER STATUS] [--full-check FILE STATUS] [--full-check-tests FILE STATUS] [--ledger FILE]
 # The scheduled job (.github/workflows/targets.yml) writes one per target
 # and keeps them, so a ticket names two runs and compares them instead of
 # running the target again. It reads the last stage of the output folder
@@ -28,7 +28,10 @@
 # With --full-check, it also reads full_check.rb's output: the target
 # checked with both types_from_bodies and check_templates on. With
 # --ledger, the ledger of graded check lines (ledger.rb) gives each place
-# of that check its verdict, or none when no one graded it yet.
+# of that check its verdict, or none when no one graded it yet. With
+# --full-check-tests, it reads full_check.rb --tests: the places in test/
+# and spec/ with check_tests on too, which the tests' own KPI counts apart
+# from the app's.
 #
 # The document ends with the run's KPIs (kpi.rb, docs/metrics.md), which
 # the dashboard reads: each one, or null with the reason it is missing.
@@ -58,15 +61,25 @@ module Numbers
   # trust: the KPIs of the checkout itself (Kpi.trust), the same for every
   # target; read from ROOT when not given.
   # full_check: full_check.rb's file and exit status.
+  # full_check_tests: the same of full_check.rb --tests.
   # ledger: the file of the ledger of graded check lines.
   def self.of(target:, output:, status:, sigfactory:, started: nil, gem: nil, renamable: nil, full_check: nil, ledger: nil,
-              trust: nil, finished: Time.now.utc)
+              full_check_tests: nil, trust: nil, finished: Time.now.utc)
     document = measured(target:, output:, status:, sigfactory:, started:, gem:, renamable:)
     diagnostics = full_diagnostics(full_check)
     document["full_check"] = full_numbers(full_check.fetch(:status), diagnostics) if full_check
+    tests = full_diagnostics(full_check_tests)
+    document["full_check_tests"] = full_numbers(full_check_tests.fetch(:status), tests).merge(seconds(full_check_tests)) if full_check_tests
     document.merge("kpi" => Kpi.of(document, renamable: renamable&.fetch(:folder), target_dir: File.join(__dir__, target),
                                              trust: trust || (@trust ||= Kpi.trust(ROOT)), finished:,
-                                             full_check: diagnostics, ledger: ledger && Ledger.read(ledger)))
+                                             full_check: diagnostics, full_check_tests: tests, ledger: ledger && Ledger.read(ledger)))
+  end
+
+  # How long the check took, when full_check.rb wrote it.
+  def self.seconds(full_check)
+    file = full_check.fetch(:file)
+    found = File.file?(file) ? JSON.parse(File.read(file))["seconds"] : nil
+    found ? { "seconds" => found } : {}
   end
 
   def self.full_diagnostics(full_check)
@@ -188,17 +201,17 @@ elsif $PROGRAM_NAME == __FILE__
   at = args.index("--ledger")
   ledger = at && args.slice!(at, 2).last
   usage = "usage: numbers.rb <target> <output folder> <exit status> [--started TIME] [--gem FOLDER STATUS] [--renamable FOLDER STATUS]" \
-          " [--full-check FILE STATUS] [--ledger FILE] | numbers.rb same <document> <document>"
-  gem, renamable, full_check = %w[--gem --renamable --full-check].map do |option|
+          " [--full-check FILE STATUS] [--full-check-tests FILE STATUS] [--ledger FILE] | numbers.rb same <document> <document>"
+  gem, renamable, full_check, full_check_tests = %w[--gem --renamable --full-check --full-check-tests].map do |option|
     at = args.index(option)
     next unless at
 
     place, status = args.slice!(at, 3).drop(1)
     abort usage unless status.to_s.match?(/\A\d+\z/)
-    { (option == "--full-check" ? :file : :folder) => place, status: Integer(status) }
+    { (option.start_with?("--full-check") ? :file : :folder) => place, status: Integer(status) }
   end
   abort usage unless args.size == 3 && args[2].match?(/\A\d+\z/)
   target, output, status = args
   sigfactory = IO.popen(["git", "-C", __dir__, "rev-parse", "HEAD"], &:read).strip
-  puts JSON.pretty_generate(Numbers.of(target:, output:, status: Integer(status), sigfactory:, started:, gem:, renamable:, full_check:, ledger:))
+  puts JSON.pretty_generate(Numbers.of(target:, output:, status: Integer(status), sigfactory:, started:, gem:, renamable:, full_check:, full_check_tests:, ledger:))
 end

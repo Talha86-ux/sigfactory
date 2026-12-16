@@ -57,9 +57,9 @@ module Dashboard
     end
   end
 
-  def self.graded
+  def self.graded(group = "check")
     lambda do |kpi|
-      found = kpi["check"] || {}
+      found = kpi[group] || {}
       # The verdicts count places, which a repeated finding has several of.
       lines = found["places"]
       graded = %w[real false unsure].map { found[_1] }
@@ -92,6 +92,13 @@ module Dashboard
       chart("check-off", "Check lines, every switch off", "スイッチを全部切ったときの行数", value: at("check", "switches_off")),
       chart("check-bodies", "Check lines, types from bodies on", "本文から型をつけたときの行数", value: at("check", "types_from_bodies")),
       chart("check-all", "Check lines, every switch on", "スイッチを全部入れたときの行数", value: at("check", "lines"))
+    ]],
+    # The tests stand apart from the app's lines until they are graded,
+    # so the goals do not move with lines no one has read.
+    ["Check lines in tests", "テストの check の行", [
+      chart("tests-all", "Check lines in tests, every switch on", "テストも検査したときのテストの行数", value: at("check_tests", "lines")),
+      chart("tests-false", "False check lines in tests", "テストのうその指摘の行数", value: at("check_tests", "false")),
+      chart("tests-graded", "Share of check lines in tests graded", "テストの指摘のうち本物かうそかを決めた割合", format: :share, value: graded("check_tests"))
     ]],
     ["Types", "型", [
       chart("types-methods", "Own methods typed", "型がついた自分のメソッド", value: at("types", "methods_typed")),

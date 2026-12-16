@@ -88,6 +88,32 @@ class KpiTest < Minitest::Test
       document["full_check"] = { "status" => 1 }
       kpi = Kpi.of(document, renamable: nil, target_dir: "#{dir}/parcels", trust: TRUST, full_check: nil, ledger:)
       assert_equal Kpi::FULL_FAILED, kpi["check"]["reasons"]["lines"]
+      assert_equal Kpi::TESTS_SWITCH, kpi["check_tests"]["reasons"]["lines"]
+    end
+  end
+
+  # The tests' places are counted and graded as the app's are, under a
+  # key of their own, and the app's count does not move with them.
+  def test_the_tests_are_a_kpi_of_their_own
+    Dir.mktmpdir do |dir|
+      output = record(dir)
+      FileUtils.mkdir_p("#{dir}/parcels/test")
+      lines = ["class CrateTest", "  def test_weight = crate.grams", "end"]
+      File.write("#{dir}/parcels/test/crate_test.rb", lines.join("\n") + "\n")
+      place = { "path" => "test/crate_test.rb", "line" => 2, "column" => 26, "id" => "Ruby::NoMethod", "message" => "no grams" }
+      ledger = [{ "key" => Ledger.key(target: "parcels", path: place["path"], code: place["id"], message: place["message"], line: 2, column: 26, lines:),
+                  "target" => "parcels", "verdict" => "false" }]
+      document = Numbers.measured(target: "parcels", output:, status: 0, sigfactory: "a" * 40, started: nil,
+                                  gem: { folder: "#{dir}/own", status: 0 }, renamable: nil)
+      document["full_check_tests"] = { "status" => 0, "lines" => 2, "places" => 2, "groups" => 0, "seconds" => 40 }
+      tests = [place, place.merge("line" => 3, "message" => "no box")]
+      kpi = Kpi.of(document, renamable: nil, target_dir: "#{dir}/parcels", trust: TRUST, full_check_tests: tests, ledger:)
+      assert_equal({ "lines" => 2, "places" => 2, "real" => 0, "false" => 1, "unsure" => 0, "ungraded" => 1 }, kpi["check_tests"])
+      assert_equal Kpi::BOTH_SWITCHES, kpi["check"]["reasons"]["lines"]
+
+      document["full_check_tests"] = { "status" => 1 }
+      kpi = Kpi.of(document, renamable: nil, target_dir: "#{dir}/parcels", trust: TRUST, full_check_tests: nil, ledger:)
+      assert_equal Kpi::TESTS_FAILED, kpi["check_tests"]["reasons"]["lines"]
     end
   end
 

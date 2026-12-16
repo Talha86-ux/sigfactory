@@ -241,6 +241,12 @@ jobs:
                 ruby verification/targets/full_check.rb "$app" "$revision" "$RUNNER_TEMP/renamable/full_check.json" >> "$RUNNER_TEMP/own.log" 2>&1 ||
                   fullstatus=$?
                 full=(--full-check "$RUNNER_TEMP/renamable/full_check.json" "$fullstatus")
+                # The tests as well, as a KPI of their own. Last again: it
+                # turns check_tests on in the copy.
+                testsstatus=0
+                ruby verification/targets/full_check.rb "$app" "$revision" "$RUNNER_TEMP/renamable/full_check_tests.json" --tests >> "$RUNNER_TEMP/own.log" 2>&1 ||
+                  testsstatus=$?
+                full+=(--full-check-tests "$RUNNER_TEMP/renamable/full_check_tests.json" "$testsstatus")
               fi
             fi
             tail -n 3 "$RUNNER_TEMP/own.log" || true
@@ -281,6 +287,7 @@ jobs:
             ${{ runner.temp }}/renamable/controller_variables.json
             ${{ runner.temp }}/renamable/changes.json
             ${{ runner.temp }}/renamable/full_check.json
+            ${{ runner.temp }}/renamable/full_check_tests.json
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -312,6 +319,7 @@ jobs:
             ${{ runner.temp }}/renamable/refusal_sets.json
             ${{ runner.temp }}/renamable/unresolved.json
             ${{ runner.temp }}/renamable/full_check.json
+            ${{ runner.temp }}/renamable/full_check_tests.json
             ${{ runner.temp }}/renamable/renamable.log
 
           if-no-files-found: warn

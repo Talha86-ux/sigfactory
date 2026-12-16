@@ -28,6 +28,8 @@ module Kpi
   NO_LEDGER = "the run could not read the ledger of graded check lines"
   BOTH_SWITCHES = "the run did not check the target with both types_from_bodies and check_templates on"
   FULL_FAILED = "the check with both switches on failed"
+  TESTS_SWITCH = "the run did not check the target's tests with check_tests on"
+  TESTS_FAILED = "the check with check_tests on failed"
   TEMPLATES = "only the templates mode of a compare run compiles the templates"
   ROUTES = "the checker does not read routes compiled yet"
   NOT_TIMED = "the run does not time sigfactory's own commands yet"
@@ -44,9 +46,11 @@ module Kpi
   # finished: when the job ended, to say how long it took.
   # full_check: the diagnostics of full_check.rb, or nil when the run did
   # not check with both switches on.
+  # full_check_tests: the places in test/ and spec/ of full_check.rb
+  # --tests, or nil when the run did not check the tests.
   # ledger: the entries of the ledger of graded check lines, or nil when
   # the run could not read it.
-  def self.of(document, renamable:, target_dir:, trust:, finished: Time.now.utc, full_check: nil, ledger: nil)
+  def self.of(document, renamable:, target_dir:, trust:, finished: Time.now.utc, full_check: nil, full_check_tests: nil, ledger: nil)
     gem = document["gem"] || {}
     names = document["renamable"] || {}
     own = gem["own_results"] || {}
@@ -62,6 +66,7 @@ module Kpi
       "rename" => rename(names, renamable_why || missing(names, %w[asked renamable renamable_with_other_assumptions fixed_names free_renamable])),
       "check" => check(gem, own, gem_why || missing(gem, %w[check_lines]) || missing(own, %w[check_lines]),
                        full: document["full_check"], diagnostics: full_check, ledger:, target: document["target"], target_dir:),
+      "check_tests" => all_on(document["full_check_tests"], full_check_tests, ledger, document["target"], target_dir, absent: TESTS_SWITCH, failed: TESTS_FAILED),
       "hand_written" => hand_written(target_dir, own, gem_why || missing(own, %w[methods_typed])),
       "types" => types(own, gem_why || missing(own, %w[methods methods_typed ivars ivars_typed untyped_calls])),
       "refusals" => refusals(names, sets, renamable_why || missing(names, %w[refused groups refused_by_reason])),
@@ -101,11 +106,14 @@ module Kpi
     found.merge("switches_off" => gem.fetch("check_lines"), "types_from_bodies" => own.fetch("check_lines"))
   end
 
-  def self.all_on(full, diagnostics, ledger, target, target_dir)
+  # B, tests: the same counts of the places in test/ and spec/ with
+  # check_tests on too. They stay apart from the app's lines until they
+  # are graded, so the goal-1 numbers do not move with ungraded lines.
+  def self.all_on(full, diagnostics, ledger, target, target_dir, absent: BOTH_SWITCHES, failed: FULL_FAILED)
     counted = %w[lines places]
     graded = %w[real false unsure ungraded]
-    why = if full.nil? then BOTH_SWITCHES
-          elsif full["status"] != 0 || diagnostics.nil? then FULL_FAILED
+    why = if full.nil? then absent
+          elsif full["status"] != 0 || diagnostics.nil? then failed
           end
     return nulls(counted + graded, why) if why
 

@@ -123,10 +123,12 @@ class TemplatesTest < Minitest::Test
 
   LOOSE = {
     "app/views/receipt_mailer/receipt.html.erb" => <<~ERB,
+      <%= yield %>
       <%= render "receipt_mailer/total", order: @order %>
     ERB
     "app/views/receipt_mailer/_total.html.erb" => <<~ERB
       <p><%= order.number %> <%= store_name %> <%= store_nmae %></p>
+      <%= yield %>
     ERB
   }.freeze
 
@@ -144,6 +146,7 @@ class TemplatesTest < Minitest::Test
       assert_equal [0, ""], [status, err]
       facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
       templates = facts.templates.to_h { [_1.path, _1] }
+      assert_equal %w[app/views/receipt_mailer/receipt.html.erb], templates.fetch("app/views/receipt_mailer/_total.html.erb").rendered_by
       assert_equal %w[order store_nmae], templates.fetch("app/views/receipt_mailer/_total.html.erb").undeclared_locals
       assert_nil templates.fetch("app/views/receipt_mailer/receipt.html.erb").undeclared_locals
 

@@ -532,7 +532,7 @@ module Sigfactory
     # method Action View makes, so it can yield, as a layout or a partial
     # that takes a block does, and Ruby refuses a yield outside a method:
     # read at the top, such a template gave no tree, and no name in it was
-    # read. So it is read inside a def.
+    # read. Start the def on line zero to keep each token on its line.
     # @rbs code: String
     # : (String) -> untyped
     def self.template_tree: (String) -> untyped

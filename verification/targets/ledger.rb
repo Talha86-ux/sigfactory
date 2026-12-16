@@ -7,6 +7,7 @@
 #
 #   ruby verification/targets/ledger.rb add <ledger.jsonl> <target> <checkout> --by NAME [--at TIME] < comment
 #   ruby verification/targets/ledger.rb ungraded <ledger.jsonl> <target> <checkout> <full_check.json>
+#   ruby verification/targets/ledger.rb rekey <ledger.jsonl> <target> <checkout>
 #
 # The ledger lives on the targets branch, one file per target
 # (ledger/<target>.jsonl), and the Targets run reads it. A place is keyed
@@ -22,6 +23,9 @@
 #
 # `ungraded` prints the places of a full check that the ledger does not
 # grade, as a table in the same form, for the next grading.
+#
+# `rekey` keys the entries again after the key changed, on the checkout
+# they were graded on.
 
 require "digest"
 require "json"
@@ -39,6 +43,10 @@ module Ledger
   # in a template whose line the handler did not give: it is keyed by the
   # whole file, so any change to the file ungrades it.
   def self.key(target:, path:, code:, message:, line:, column:, lines:)
+    place_key(target:, path:, code:, message: shape(message), line:, column:, lines:)
+  end
+
+  def self.place_key(target:, path:, code:, message:, line:, column:, lines:)
     return nil unless lines && line.between?(0, lines.size)
     return digest([target, path, code, message, column, lines.map(&:strip)]) if line.zero?
 
@@ -49,6 +57,95 @@ module Ledger
   end
 
   def self.digest(parts) = Digest::SHA256.hexdigest(JSON.generate(parts)).slice(0, 16)
+
+  # The message as the key reads it. Between two runs the checker can
+  # print one type in two ways: the members of a union or an intersection
+  # in another order, and a fresh type variable with another number, since
+  # the counter moves with all the code checked before. The key reads
+  # neither, so a place keeps its verdict when only those moved.
+  #
+  # It numbers the fresh variables of the whole message by where they
+  # first stand, sorts the members of each type, and does both again,
+  # since sorting can move the first.
+  def self.shape(message)
+    2.times { message = fresh(message).gsub(/`([^`]*)`/) { "`#{sorted(Regexp.last_match(1))}`" } }
+    message
+  end
+
+  def self.fresh(text)
+    numbers = {}
+    text.gsub(/\b([A-Z]\w*)\((\d+)\)/) { "#{$1}(#{numbers[$2] ||= numbers.size + 1})" }
+  end
+
+  OPENING = { "(" => ")", "[" => "]", "{" => "}" }.freeze
+
+  # The text with the members of each union and intersection sorted, in
+  # every group and at the top. Text whose brackets do not close is kept
+  # as it is.
+  def self.sorted(text)
+    out = +""
+    at = 0
+    while at < text.size
+      char = text[at]
+      unless OPENING.key?(char)
+        out << char
+        at += 1
+        next
+      end
+      close = closing(text, at)
+      return text unless close
+
+      out << char << members(sorted(text[at + 1...close])) << text[close]
+      at = close + 1
+    end
+    members(out)
+  end
+
+  def self.closing(text, from)
+    stack = []
+    (from...text.size).each do |at|
+      char = text[at]
+      if OPENING.key?(char)
+        stack << OPENING[char]
+      elsif OPENING.value?(char)
+        return nil unless stack.pop == char
+        return at if stack.empty?
+      end
+    end
+    nil
+  end
+
+  # A group's members in order, when the group is one union or one
+  # intersection. A list (parameters, type arguments) is not reordered.
+  def self.members(text)
+    return text unless split(text, ", ").size == 1
+
+    [" | ", " & "].each do |sign|
+      parts = split(text, sign)
+      return parts.sort.join(sign) if parts.size > 1
+    end
+    text
+  end
+
+  # The parts of text between each sign that is outside every bracket.
+  def self.split(text, sign)
+    parts = [+""]
+    depth = 0
+    at = 0
+    while at < text.size
+      char = text[at]
+      depth += 1 if OPENING.key?(char)
+      depth -= 1 if OPENING.value?(char)
+      if depth.zero? && text[at, sign.size] == sign
+        parts << +""
+        at += sign.size
+        next
+      end
+      parts.last << char
+      at += 1
+    end
+    parts
+  end
 
   # The lines of a file of the checkout, cached by path.
   class Checkout
@@ -141,7 +238,27 @@ module Ledger
 
     kept = entries.to_h { [_1.fetch("key"), _1] }
     added.each { kept[_1.fetch("key")] = _1 }
-    kept.values.sort_by { [_1["target"], _1["path"], _1["line"], _1["column"].to_i, _1["code"], _1["message"], _1["key"]] }
+    ordered(kept.values)
+  end
+
+  def self.ordered(entries) = entries.sort_by { [_1["target"], _1["path"], _1["line"], _1["column"].to_i, _1["code"], _1["message"], _1["key"]] }
+
+  # The ledger with each entry of the target keyed as `key` keys it now,
+  # where the checkout still holds the code it was graded on: the key
+  # read from the message as written matches. An entry whose code changed
+  # keeps its key, which no place matches. When two entries come to one
+  # key, the one graded last stands.
+  def self.rekey(entries, target:, checkout:)
+    rekeyed = entries.map do |entry|
+      next entry unless entry["target"] == target
+
+      place = { target:, path: entry.fetch("path"), code: entry.fetch("code"), line: entry.fetch("line"),
+                column: entry["column"], lines: checkout.lines(entry.fetch("path")) }
+      next entry unless place_key(**place, message: entry.fetch("message")) == entry.fetch("key")
+
+      entry.merge("key" => key(**place, message: entry.fetch("message")))
+    end
+    ordered(rekeyed.sort_by { _1["graded_at"].to_s }.to_h { [_1.fetch("key"), _1] }.values)
   end
 
   def self.write(path, entries)
@@ -181,7 +298,8 @@ end
 
 if $PROGRAM_NAME == __FILE__
   usage = "usage: ledger.rb add <ledger.jsonl> <target> <checkout> --by NAME [--at TIME] < comment\n" \
-          "       ledger.rb ungraded <ledger.jsonl> <target> <checkout> <full_check.json>"
+          "       ledger.rb ungraded <ledger.jsonl> <target> <checkout> <full_check.json>\n" \
+          "       ledger.rb rekey <ledger.jsonl> <target> <checkout>"
   args = ARGV.dup
   option = ->(name) { (at = args.index(name)) && args.slice!(at, 2).last }
   command = args.shift
@@ -203,6 +321,14 @@ if $PROGRAM_NAME == __FILE__
     file, target, root, full = args
     diagnostics = JSON.parse(File.read(full)).fetch("diagnostics")
     print Ledger.ungraded(diagnostics, target:, checkout: Ledger::Checkout.new(root), entries: Ledger.read(file))
+  when "rekey"
+    abort usage unless args.size == 3
+    file, target, root = args
+    before = Ledger.read(file)
+    after = Ledger.rekey(before, target:, checkout: Ledger::Checkout.new(root))
+    Ledger.write(file, after)
+    changed = (after.map { _1["key"] } - before.map { _1["key"] }).size
+    warn "keyed again #{changed}; the ledger holds #{after.size} (was #{before.size})"
   else
     abort usage
   end

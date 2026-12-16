@@ -114,6 +114,49 @@ class LedgerTest < Minitest::Test
     end
   end
 
+  # The checker can print one type with its members in another order, or
+  # a fresh variable with another number, from one run to the next.
+  def test_a_type_printed_another_way_keeps_its_verdict
+    Dir.mktmpdir do |dir|
+      shop(dir)
+      members = ["::Integer", "::String", "nil", "::Array[(::Symbol | nil)]"]
+      add(dir, comment(row(message: "Type `(#{members.join(" | ")})` has no `^(T(17)) -> U(18)`")))
+      Hegel.test(test_cases: 30, seed: 11) do |tc|
+        order = tc.draw(permutations(members))
+        start = tc.draw(integers(min_value: 1, max_value: 500))
+        message = "Type `(#{order.join(" | ")})` has no `^(T(#{start})) -> U(#{start + 1})`"
+        assert_equal 1, count(dir, [diagnostic(3, message)])["false"], message
+      end
+      assert_equal 1, count(dir, [diagnostic(3, "Type `(::String | nil)` has no `^(T(1)) -> U(2)`")])["ungraded"],
+                   "a union of other members is another place"
+      assert_equal 1, count(dir, [diagnostic(3, "Type `(#{members.join(" | ")})` has no `^(T(1)) -> U(1)`")])["ungraded"],
+                   "one variable in place of two is another place"
+      assert_equal "`^(::A, ::B | nil) -> [::C, ::A]`", Ledger.shape("`^(::A, ::B | nil) -> [::C, ::A]`"),
+                   "a list keeps its order"
+    end
+  end
+
+  # An entry keyed before the key read the type's shape gets the new key
+  # where the checkout still holds the code it was graded on.
+  def test_rekey_keys_the_entries_of_unchanged_code_again
+    Dir.mktmpdir do |dir|
+      checkout = shop(dir)
+      old = ->(message) { Ledger.place_key(target: "parcels", path: "app/models/crate.rb", code: "Ruby::NoMethod", message:, line: 3, column: 4, lines: checkout.lines("app/models/crate.rb")) }
+      entry = ->(message, verdict, at) { { "key" => old.(message), "target" => "parcels", "path" => "app/models/crate.rb", "line" => 3, "column" => 4,
+                                         "code" => "Ruby::NoMethod", "message" => message, "verdict" => verdict, "graded_at" => at } }
+      gone = entry.("Type `(nil | ::Float)` lost", "real", "2026-12-15T00:00:00Z").merge("key" => "0123456789abcdef")
+      entries = [entry.("Type `(nil | ::String)` no", "false", "2026-12-15T00:00:00Z"),
+                 entry.("Type `(::String | nil)` no", "unsure", "2026-12-16T00:00:00Z"), entry.("no grams", "real", "2026-12-15T00:00:00Z"), gone]
+      rekeyed = Ledger.rekey(entries, target: "parcels", checkout:)
+      assert_equal [["Type `(::String | nil)` no", "unsure"], ["Type `(nil | ::Float)` lost", "real"], ["no grams", "real"]],
+                   rekeyed.map { _1.values_at("message", "verdict") }.sort
+      assert_includes rekeyed, gone, "code that changed keeps its key"
+      assert_equal rekeyed, Ledger.rekey(rekeyed, target: "parcels", checkout:), "a second rekey changes nothing"
+      assert_equal 1, Ledger.count([diagnostic(3, "Type `(nil | ::String)` no")], target: "parcels", checkout:, entries: rekeyed)["unsure"]
+      assert_equal 1, Ledger.count([diagnostic(3)], target: "parcels", checkout:, entries: rekeyed)["real"]
+    end
+  end
+
   # A template's place with no known line is keyed by its whole file.
   def test_a_place_with_no_line_stands_on_the_whole_file
     Dir.mktmpdir do |dir|

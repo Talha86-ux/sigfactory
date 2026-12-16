@@ -1,10 +1,10 @@
 {
-  "sigfactory": 47,
+  "sigfactory": 48,
   "read_from": "app",
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
-    "digest": "edd96c5174f9f8aeb6540c47004675deca883734852d8eb60f952a1f0b98b8ad",
+    "digest": "4ba90641c2f357907ff5f66ed69d3a8f12e8b263bf98f0e1d7f38201ecc3130d",
     "patterns": [
       "Gemfile.lock",
       "db/schema.rb",
@@ -26,12 +26,18 @@
       "app/models/concerns/**/*.rb",
       "app/services/**/*.rb",
       "app/views/**/*",
+      "factories.rb",
+      "factories/**/*.rb",
+      "test/factories.rb",
+      "test/factories/**/*.rb",
+      "spec/factories.rb",
+      "spec/factories/**/*.rb",
       "sig/**/*.rbs",
       "Steepfile",
       "rbs_collection.lock.yaml"
     ],
     "files": {
-      "Gemfile.lock": "2a7a037b0fb55f572c46e852fc6948490e8c57742229793b34f4eb927ff779d4",
+      "Gemfile.lock": "162ddf1f7f7420bab06fec5cf6ee145758eee027f4af8baf7b7c58f410bd7715",
       "Steepfile": "1a123d9b0c58f078d3926433723abb0c76232864f1c01a1f545638fc6d924739",
       "app/channels/application_cable/channel.rb": "d4b6a7cbfcc12df0beaef86e4aaa0e9788aa6949c832985eedd518f03d72d72c",
       "app/channels/application_cable/connection.rb": "dcea84ee636dad131e8418bd75bec7ad1f486203c5bd8f873e8a410ead4df846",
@@ -70290,6 +70296,1579 @@
       "app_methods": []
     },
     {
+      "library": "factory_bot",
+      "namespace": {
+        "name": "FactoryBot",
+        "kind": "module",
+        "superclass": null,
+        "includes": [],
+        "extends": [
+          "FactoryBot::Syntax::Default"
+        ],
+        "self_type": null,
+        "constants": [
+          "Deprecation",
+          "VERSION"
+        ],
+        "defined_methods": [
+          {
+            "name": "aliases",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "aliases=",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "aliases_for",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "attribute"
+              ]
+            ]
+          },
+          {
+            "name": "automatically_define_enum_traits",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "automatically_define_enum_traits=",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "build_stubbed_starting_id=",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "starting_id"
+              ]
+            ]
+          },
+          {
+            "name": "definition_file_paths",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "definition_file_paths=",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "factories",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "find_definitions",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "lint",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "args"
+              ]
+            ]
+          },
+          {
+            "name": "register_strategy",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "strategy_name"
+              ],
+              [
+                "req",
+                "strategy_class"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "reload",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "rewind_sequence",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "rewind_sequences",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "sequence_setting_timeout",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "sequence_setting_timeout=",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          },
+          {
+            "name": "set_sequence",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "strategy_by_name",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "use_parent_strategy",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "use_parent_strategy=",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "val"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "factory_bot",
+      "namespace": {
+        "name": "FactoryBot::Decorator",
+        "kind": "class",
+        "superclass": "BasicObject",
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "initialize",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "component"
+              ]
+            ]
+          },
+          {
+            "name": "method_missing",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "respond_to_missing?",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "opt",
+                "include_private"
+              ]
+            ]
+          },
+          {
+            "name": "send",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "const_missing",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "factory_bot",
+      "namespace": {
+        "name": "FactoryBot::Decorator::AttributeHash",
+        "kind": "class",
+        "superclass": "FactoryBot::Decorator",
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "attributes",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "initialize",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "component"
+              ],
+              [
+                "opt",
+                "attributes"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "factory_bot",
+      "namespace": {
+        "name": "FactoryBot::DefinitionProxy",
+        "kind": "class",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [
+          "UNPROXIED_METHODS"
+        ],
+        "defined_methods": [
+          {
+            "name": "__declare_attribute__",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "req",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "__fetch_or_register_sequence",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "sequence"
+              ]
+            ]
+          },
+          {
+            "name": "__valid_association_options?",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "add_attribute",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "after",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "association",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "rest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "before",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "callback",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "child_factories",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "factory",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "opt",
+                "options"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "initialize",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "definition"
+              ],
+              [
+                "opt",
+                "transient"
+              ]
+            ]
+          },
+          {
+            "name": "initialize_with",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "method_missing",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "sequence",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "rest",
+                "args"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "singleton_method_added",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ]
+            ]
+          },
+          {
+            "name": "skip_create",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "to_create",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "trait",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "traits_for_enum",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "attribute_name"
+              ],
+              [
+                "opt",
+                "values"
+              ]
+            ]
+          },
+          {
+            "name": "transient",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "factory_bot",
+      "namespace": {
+        "name": "FactoryBot::Evaluator",
+        "kind": "class",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "__override_names__",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "association",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "factory_name"
+              ],
+              [
+                "rest",
+                "traits_and_overrides"
+              ]
+            ]
+          },
+          {
+            "name": "attribute_lists",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "attribute_lists=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "attribute_lists?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "increment_sequence",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "sequence"
+              ],
+              [
+                "key",
+                "scope"
+              ]
+            ]
+          },
+          {
+            "name": "initialize",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "build_strategy"
+              ],
+              [
+                "opt",
+                "overrides"
+              ]
+            ]
+          },
+          {
+            "name": "instance",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "instance=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "method_missing",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "method_name"
+              ],
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "respond_to_missing?",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "method_name"
+              ],
+              [
+                "opt",
+                "_include_private"
+              ]
+            ]
+          },
+          {
+            "name": "__class_attr_attribute_lists",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "__class_attr_attribute_lists=",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "new_value"
+              ]
+            ]
+          },
+          {
+            "name": "attribute_list",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "attribute_lists",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "attribute_lists=",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "value"
+              ]
+            ]
+          },
+          {
+            "name": "attribute_lists?",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "define_attribute",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "factory_bot",
+      "namespace": {
+        "name": "FactoryBot::Syntax",
+        "kind": "module",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "factory_bot",
+      "namespace": {
+        "name": "FactoryBot::Syntax::Default",
+        "kind": "module",
+        "superclass": null,
+        "includes": [
+          "FactoryBot::Syntax::Methods"
+        ],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "define",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "modify",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "factory_bot",
+      "namespace": {
+        "name": "FactoryBot::Syntax::Default::DSL",
+        "kind": "class",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "after",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "before",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "callback",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "factory",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "opt",
+                "options"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "initialize_with",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "sequence",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "skip_create",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "to_create",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "trait",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "run",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "block"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "factory_bot",
+      "namespace": {
+        "name": "FactoryBot::Syntax::Methods",
+        "kind": "module",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "attributes_for",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "rest",
+                "traits_and_overrides"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "attributes_for_list",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "req",
+                "amount"
+              ],
+              [
+                "rest",
+                "traits_and_overrides"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "attributes_for_pair",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "rest",
+                "traits_and_overrides"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "build",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "rest",
+                "traits_and_overrides"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "build_list",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "req",
+                "amount"
+              ],
+              [
+                "rest",
+                "traits_and_overrides"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "build_pair",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "rest",
+                "traits_and_overrides"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "build_stubbed",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "rest",
+                "traits_and_overrides"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "build_stubbed_list",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "req",
+                "amount"
+              ],
+              [
+                "rest",
+                "traits_and_overrides"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "build_stubbed_pair",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "rest",
+                "traits_and_overrides"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "create",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "rest",
+                "traits_and_overrides"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "create_list",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "req",
+                "amount"
+              ],
+              [
+                "rest",
+                "traits_and_overrides"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "create_pair",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "rest",
+                "traits_and_overrides"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "generate",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "uri_parts"
+              ],
+              [
+                "key",
+                "scope"
+              ]
+            ]
+          },
+          {
+            "name": "generate_list",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "uri_parts"
+              ],
+              [
+                "req",
+                "count"
+              ],
+              [
+                "key",
+                "scope"
+              ]
+            ]
+          },
+          {
+            "name": "increment_sequence",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "sequence"
+              ],
+              [
+                "key",
+                "scope"
+              ]
+            ]
+          },
+          {
+            "name": "null",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "rest",
+                "traits_and_overrides"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "null_list",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "req",
+                "amount"
+              ],
+              [
+                "rest",
+                "traits_and_overrides"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "null_pair",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "name"
+              ],
+              [
+                "rest",
+                "traits_and_overrides"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "factory_bot",
+      "namespace": {
+        "name": "FactoryBot::SyntaxRunner",
+        "kind": "class",
+        "superclass": null,
+        "includes": [
+          "FactoryBot::Syntax::Methods"
+        ],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
       "library": "globalid",
       "namespace": {
         "name": "GlobalID",
@@ -79009,6 +80588,30 @@
       "nesting": []
     },
     {
+      "path": "::FactoryBot::Decorator::AttributeHash",
+      "nesting": []
+    },
+    {
+      "path": "::FactoryBot::DefinitionProxy",
+      "nesting": []
+    },
+    {
+      "path": "::FactoryBot::Evaluator",
+      "nesting": []
+    },
+    {
+      "path": "::FactoryBot::Syntax::Default",
+      "nesting": []
+    },
+    {
+      "path": "::FactoryBot::Syntax::Default::DSL",
+      "nesting": []
+    },
+    {
+      "path": "::FactoryBot::SyntaxRunner",
+      "nesting": []
+    },
+    {
       "path": "::GiftCoupon",
       "nesting": []
     },
@@ -80257,6 +81860,240 @@
       "digest": null,
       "state": "missing",
       "detail": "the bundle has no such gem"
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/attribute/dynamic.rb",
+      "key": "FactoryBot::Attribute::Dynamic#to_proc@0",
+      "digest": "f5301ae2e17253e814a26164844c69358c86784a922ca89a60b3678c05ce0cb1",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/attribute_assigner.rb",
+      "key": "FactoryBot::AttributeAssigner#build_class_instance@0",
+      "digest": "8abea6cb8c46853b02ecff2e930644ca53fc449d6da4f73c08c461691b079464",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/attribute_assigner.rb",
+      "key": "FactoryBot::AttributeAssigner#method_tracking_evaluator@0",
+      "digest": "6926e63f33dfb30c99801ec857e59222671346091ecf5c38ef86d3550028791a",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/callback.rb",
+      "key": "FactoryBot::Callback#run@0",
+      "digest": "93ee4b4d4e91323190282521fc4ed74958d33f7f5f3e5c204586a9ed50667ae2",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/callback.rb",
+      "key": "FactoryBot::Callback#syntax_runner@0",
+      "digest": "be074db8fe94f83d98f801b78af47bdcc27b20c09e9c2064e42698425d73dcda",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/definition.rb",
+      "key": "FactoryBot::Definition#after@0",
+      "digest": "29b9a25fff355897fe00ba690a5fdab7be0f7c8cdf285d0e60e74cfd18878cd4",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/definition.rb",
+      "key": "FactoryBot::Definition#before@0",
+      "digest": "031ba4106d417dd07efc0870c1682197a4e4ce9ac5930f025bb0a5aa8ad9f712",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/definition.rb",
+      "key": "FactoryBot::Definition#callback@0",
+      "digest": "a36c418a5b3245c215a937f9725a3d32bef30e5dab319fe85fe9219e3f729d67",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/definition.rb",
+      "key": "FactoryBot::Definition#define_constructor@0",
+      "digest": "af330a631cf19a2723231f0c590e888d1ae3d6452971d2f2083006d87a14deec",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/definition_proxy.rb",
+      "key": "FactoryBot::DefinitionProxy#__declare_attribute__@0",
+      "digest": "ab7b703fb03def09e343762150d417cf87d3e90ee75b07e2667e5146aa41ddaa",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/definition_proxy.rb",
+      "key": "FactoryBot::DefinitionProxy#__valid_association_options?@0",
+      "digest": "c5cbb79d7b000d7e186a50e968f5cf5efb637a4f1b835c26847cc5bdac69edd4",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/definition_proxy.rb",
+      "key": "FactoryBot::DefinitionProxy#add_attribute@0",
+      "digest": "02b386ab52c9fb820d80dc2fbf257453f940de7e80330734de07db71801f2d85",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/definition_proxy.rb",
+      "key": "FactoryBot::DefinitionProxy#association@0",
+      "digest": "781709c24dba6c5cc518f6dabd23834a32207e3b005230d086ce6910942f1ac6",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/definition_proxy.rb",
+      "key": "FactoryBot::DefinitionProxy#factory@0",
+      "digest": "26b2cc9a2587c96bddaef2da0ccfa1d27d2147e5774b394b756db4f798dab374",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/definition_proxy.rb",
+      "key": "FactoryBot::DefinitionProxy#initialize_with@0",
+      "digest": "4a61f4ddaef7040a06daceb895a02177d2ff3be4524e50c6bafbfa81b276b698",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/definition_proxy.rb",
+      "key": "FactoryBot::DefinitionProxy#method_missing@0",
+      "digest": "0c47bc5136a170df95036c97d67b4ce5fb592f31f7a3caf36565620253c44bf0",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/definition_proxy.rb",
+      "key": "FactoryBot::DefinitionProxy#trait@0",
+      "digest": "4ade84d52f2e3b44337f5b10c5776e82ca5d890e5662207d39f73adcb49a2515",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/definition_proxy.rb",
+      "key": "FactoryBot::DefinitionProxy#transient@0",
+      "digest": "e6d00477ddc6a58d8d76ddfad7b887b612e9b75d07d891564f62cce73f17f810",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/evaluator.rb",
+      "key": "FactoryBot::Evaluator.define_attribute@0",
+      "digest": "a2b309f5c0192ea35207d6aaf96639a82f22395affab08db39b9f091619ab096",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/evaluator_class_definer.rb",
+      "key": "FactoryBot::EvaluatorClassDefiner#evaluator_class@0",
+      "digest": "246f209efe0e2bdbf31deecb1b1cc5275fa2b4c4777b1eda6ca0d2edb95f68ee",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/evaluator_class_definer.rb",
+      "key": "FactoryBot::EvaluatorClassDefiner#initialize@0",
+      "digest": "f3163f7d62ce34be8a38ba9c89da894394f741fa8f13ff99c1f481a422d7bd40",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/syntax/default.rb",
+      "key": "FactoryBot::Syntax::Default#define@0",
+      "digest": "84cc08186c95a670b1e46f5b0b01467d50765746b08800967afac2649577e9a0",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/syntax/default.rb",
+      "key": "FactoryBot::Syntax::Default::DSL#factory@0",
+      "digest": "ee542e23abbb9fa52cf4b223796a63928422415d524c16d44ee7c943f14e2763",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/syntax/default.rb",
+      "key": "FactoryBot::Syntax::Default::DSL#trait@0",
+      "digest": "dd94ed9b38a421daedde6704ec41e49b9e27033ed222c2a2a36cec6bf0f11464",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/syntax/default.rb",
+      "key": "FactoryBot::Syntax::Default::DSL.run@0",
+      "digest": "2ddd092f1cb55620b82959f5746b07b446823b7825d60d60ac916ec1f5c5af75",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/trait.rb",
+      "key": "FactoryBot::Trait#initialize@0",
+      "digest": "9e667f3896315e6f0ee36d490e3a2a208b64ff23734bac6c8bd1008ceae515cd",
+      "state": "active",
+      "detail": null
     },
     {
       "gem": "mail",
@@ -82310,6 +84147,116 @@
       "ahead": []
     },
     {
+      "owner": "FactoryBot::DefinitionProxy",
+      "name": "after",
+      "state": "defined",
+      "gem": "factory_bot",
+      "path": "lib/factory_bot/definition_proxy.rb",
+      "defined_as": "statement",
+      "defined_by": "34cec2596fafa4c13a55080b72ba5fac4b2b19a0d42fc144f90e6bef2cf1b14a",
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "FactoryBot::DefinitionProxy",
+      "name": "before",
+      "state": "defined",
+      "gem": "factory_bot",
+      "path": "lib/factory_bot/definition_proxy.rb",
+      "defined_as": "statement",
+      "defined_by": "34cec2596fafa4c13a55080b72ba5fac4b2b19a0d42fc144f90e6bef2cf1b14a",
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "FactoryBot::DefinitionProxy",
+      "name": "callback",
+      "state": "defined",
+      "gem": "factory_bot",
+      "path": "lib/factory_bot/definition_proxy.rb",
+      "defined_as": "statement",
+      "defined_by": "34cec2596fafa4c13a55080b72ba5fac4b2b19a0d42fc144f90e6bef2cf1b14a",
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "FactoryBot::DefinitionProxy",
+      "name": "factory",
+      "state": "defined",
+      "gem": "factory_bot",
+      "path": "lib/factory_bot/definition_proxy.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "FactoryBot::DefinitionProxy",
+      "name": "initialize_with",
+      "state": "defined",
+      "gem": "factory_bot",
+      "path": "lib/factory_bot/definition_proxy.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "FactoryBot::DefinitionProxy",
+      "name": "trait",
+      "state": "defined",
+      "gem": "factory_bot",
+      "path": "lib/factory_bot/definition_proxy.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "FactoryBot::DefinitionProxy",
+      "name": "transient",
+      "state": "defined",
+      "gem": "factory_bot",
+      "path": "lib/factory_bot/definition_proxy.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "FactoryBot::Syntax::Default",
+      "name": "define",
+      "state": "defined",
+      "gem": "factory_bot",
+      "path": "lib/factory_bot/syntax/default.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "FactoryBot::Syntax::Default::DSL",
+      "name": "factory",
+      "state": "defined",
+      "gem": "factory_bot",
+      "path": "lib/factory_bot/syntax/default.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "FactoryBot::Syntax::Default::DSL",
+      "name": "trait",
+      "state": "defined",
+      "gem": "factory_bot",
+      "path": "lib/factory_bot/syntax/default.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
       "owner": "FalseClass",
       "name": "blank?",
       "state": "defined",
@@ -82412,6 +84359,7 @@
   "expansions": {
     "delegated_types": [],
     "devise_mappings": [],
+    "factory_attributes": [],
     "fixture_sets": [],
     "models": [
       {

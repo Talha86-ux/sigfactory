@@ -66,4 +66,13 @@ class AnsweredTypesTest < Minitest::Test
     nowhere = { "fixture_sets" => [{ "accessor" => "customers", "model" => "Nowhere", "names" => ":aki" }] }
     assert_match(/names Nowhere/, reasons(facts(expansions: nowhere), outlines).first)
   end
+  def test_with_no_statement_every_instance_answers
+    # As FactoryBot's definition proxy answers each name it does not
+    # define: the name needs no statement, and no require is asked for.
+    anywhere = READERS.with(answered: [ANSWER.with(enabled_by: nil)])
+    lines = Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines, [anywhere]).values.join.lines.grep(/def customers:/).join
+    assert_includes lines, TYPED
+    unrequired = Shop.outlines.reject { _1.name == OWNER } + Sigfactory::Outline.of(HELPER.sub("require \"rails/test_help\"\n", ""))
+    assert_includes Sigfactory::Signatures.of(facts, Shop.declarations, unrequired, [anywhere]).values.join, TYPED
+  end
 end

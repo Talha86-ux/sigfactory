@@ -334,9 +334,12 @@ module Sigfactory
       members = @contracts.flat_map(&:typed)
       # A member made for each value of the app names its owner with a key,
       # such as a model of the app, which the app's own code already names.
-      # A guard names its owner and the classes its type names.
+      # A guard and a name a library answers name their owner and the
+      # classes their type names.
       guards = @contracts.flat_map(&:guards)
-      owners = members.map { _1.owner.delete_suffix(Signatures::SINGLETON) } | guards.map(&:owner) | guards.flat_map { _1.type.scan(Contracts::NAMED).flatten }
+      answered = @contracts.flat_map(&:answered)
+      owners = members.map { _1.owner.delete_suffix(Signatures::SINGLETON) } | guards.map(&:owner) | guards.flat_map { _1.type.scan(Contracts::NAMED).flatten } |
+               answered.map(&:owner) | answered.flat_map { _1.type.scan(Contracts::NAMED).flatten }
       typed = (Contracts.names(members) | owners).reject { declared.declared?(_1) || _1.include?("%{") }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
       # The class of an example group's class is RSpec's, which the checked
       # code never names (Specs).

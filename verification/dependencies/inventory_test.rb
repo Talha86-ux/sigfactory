@@ -119,7 +119,7 @@ class InventoryTest < Minitest::Test
       lock = File.read(File.expand_path("../../test/fixture/shop/Gemfile.lock", __dir__))
       File.write(File.join(cache, "rack-3.2.9.gem"), "bad")
       report = Inventory.report(lock, cache)
-      assert_equal 67, report[:summary][:unavailable]
+      assert_equal 68, report[:summary][:unavailable]
       bundler = report.fetch(:gems).find { _1[:name] == "bundler" }
       assert bundler.fetch(:toolchain)
       assert_equal "no cached variant", bundler.fetch(:error)

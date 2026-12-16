@@ -1974,12 +1974,15 @@ module Sigfactory
         standing.each do |stood|
           stood.contract.answered.each do |answer|
             statements = ran.fetch(answer.owner, [])
-            next unless outside?(answer.owner) && statements.include?(answer.enabled_by)
+            # With no statement to run, every instance of the library's
+            # class answers, so the name goes wherever the class has a skeleton.
+            enabled_by = answer.enabled_by
+            next unless outside?(answer.owner) && (enabled_by.nil? || statements.include?(enabled_by))
 
             subject = "method #{answer.name}"
             reason, fix = broken_premise(stood)
-            if reason.nil? && (required = answer.required) && !statements.include?("require #{required.inspect}")
-              reason = "#{answer.answered_by} answers it once `#{answer.enabled_by}` has run, and the file that runs that in #{answer.owner} does not require #{required.inspect}, " \
+            if reason.nil? && enabled_by && (required = answer.required) && !statements.include?("require #{required.inspect}")
+              reason = "#{answer.answered_by} answers it once `#{enabled_by}` has run, and the file that runs that in #{answer.owner} does not require #{required.inspect}, " \
                        "which sigfactory takes as where #{answer.answered_by.split("#").first} comes from, so it stays untyped"
               fix = "require #{required.inspect} in that file"
             end

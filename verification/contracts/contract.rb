@@ -235,7 +235,10 @@ module Contracts
       # `%{accessor}`, with `expands:`. `untyped:` declares the name with
       # no type, and says why. `overridden_by:` names the methods whose
       # call anywhere in the app's code can change what the library
-      # answers, which leaves the name untyped.
+      # answers, which leaves the name untyped. Without `enabled_by:`, every
+      # instance of the library's own class answers, as FactoryBot's
+      # definition proxy answers any name it does not define, so the gem
+      # declares the name wherever the facts describe the class.
       def answers(method = nil, type = nil, by: nil, answered_by: nil, enabled_by: nil, required: nil, expands: nil, untyped: nil, overridden_by: [])
         return @answers if method.nil?
 
@@ -245,7 +248,7 @@ module Contracts
         raise ArgumentError, "answers #{method}: by: names the methods the answer stands on, answered_by: among them" unless answered_by.is_a?(String) && by.include?(answered_by)
         wrong = by.reject { _1.is_a?(String) && _1.match?(PREMISE_METHOD) }
         raise ArgumentError, "answers #{method}: by: names each method as Owner#name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
-        raise ArgumentError, "answers #{method}: enabled_by: is the statement the class body runs, as \"fixtures :all\"" unless enabled_by.is_a?(String) && !enabled_by.strip.empty?
+        raise ArgumentError, "answers #{method}: enabled_by: is the statement the class body runs, as \"fixtures :all\", or is left out" unless enabled_by.nil? || (enabled_by.is_a?(String) && !enabled_by.strip.empty?)
         raise ArgumentError, "answers #{method}: the name or type holds %{...} exactly when expands: names where the app reads the values" unless (method + type).include?("%{") == !expands.nil?
 
         @answers << { method:, type:, by:, answered_by:, enabled_by:, required:, expands:, untyped:, overridden_by: Array(overridden_by) }

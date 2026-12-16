@@ -48,7 +48,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 47 #: Integer
+    FORMAT = 48 #: Integer
 
 
     # How the facts were read: by booting the app, or from the text alone.

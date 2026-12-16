@@ -179,13 +179,15 @@ end
     # why, as `sigfactory untyped` prints it. overridden_by names the
     # methods that, called anywhere in the app's checked code, can change
     # what the library answers, as set_fixture_class changes a set's
-    # class: such a call leaves the name untyped.
+    # class: such a call leaves the name untyped. With no enabled_by,
+    # every instance of owner answers, as FactoryBot's definition proxy
+    # answers each name it does not define.
     Answered = Data.define(
       :owner, #: String
       :name, #: String
       :type, #: String
       :answered_by, #: String
-      :enabled_by, #: String
+      :enabled_by, #: String?
       :required, #: String?
       :expands, #: String?
       :by, #: Array[String]
@@ -629,7 +631,7 @@ end
     def self.answered(found, at)
       row = hash(found, at)
       entry = Answered.new(owner: string(row["owner"], "#{at}.owner"), name: string(row["name"], "#{at}.name"), type: string(row["type"], "#{at}.type"),
-                           answered_by: string(row["answered_by"], "#{at}.answered_by"), enabled_by: string(row["enabled_by"], "#{at}.enabled_by"),
+                           answered_by: string(row["answered_by"], "#{at}.answered_by"), enabled_by: optional(row, "enabled_by", at),
                            required: optional(row, "required", at), expands: optional(row, "expands", at),
                            by: list(row["by"], "#{at}.by").map { string(_1, "#{at}.by") }, untyped: optional(row, "untyped", at),
                            overridden_by: list(row["overridden_by"], "#{at}.overridden_by").map { string(_1, "#{at}.overridden_by") })

@@ -226,6 +226,47 @@ module Sigfactory
       def self.model: (String) -> String?
     end
 
+    # The names a FactoryBot definition file may call on the definition
+    # proxy, which answers each name it does not define in method_missing.
+    # It reads each file as text and never loads it: loading would run the
+    # app's test code. Every name a file calls with no receiver counts,
+    # wherever the call is, so the list can be wider than the calls that
+    # reach the proxy, and a wider list is still true of the proxy: it
+    # answers any name. A name the proxy answers with a def, its own or an
+    # ancestor's as the booted app holds it, is left out.
+    module FactoryAttributes
+      # The paths FactoryBot reads definitions from where the app sets none:
+      # each as a folder and as one file with .rb added.
+      PATHS: Array[String]
+
+      # Each name, as the value of the expansion "factory_attributes".
+      # @rbs root: String
+      # : (String) -> Array[Hash[String, String]]
+      def self.read: (String) -> Array[Hash[String, String]]
+
+      # FactoryBot's definition proxy, where the app has loaded it.
+      # : () -> Module?
+      def self.proxy: () -> Module?
+
+      # The glob patterns of the definition files under the root, from the
+      # paths FactoryBot reads (definition_file_paths) where it is loaded,
+      # else none: the facts read these files, so a change to one reads the
+      # app again.
+      # @rbs root: String
+      # : (String) -> Array[String]
+      def self.patterns: (String) -> Array[String]
+
+      # The definition files under the root, sorted.
+      # @rbs root: String
+      # : (String) -> Array[String]
+      def self.files: (String) -> Array[String]
+
+      # The name of each call with no receiver in the tree.
+      # @rbs node: untyped
+      # : (untyped) -> Array[String]
+      def self.calls: (untyped) -> Array[String]
+    end
+
     # The values of each expansion a row of the request names, or the
     # request names alone, as it does for a name a library answers in
     # method_missing, which has no def to ask about; nil when it names

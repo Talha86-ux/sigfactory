@@ -227,7 +227,7 @@ def self.check_tests = @check_tests
       root = File.realpath(Rails.root.to_s)
       roots = autoload_roots(root)
       views = view_roots(root)
-      patterns = Inputs::FACTS + roots.map { "#{_1}/**/*.rb" } + views.map { "#{_1}/**/*" } + Inputs::SIGNATURES
+      patterns = Inputs::FACTS + roots.map { "#{_1}/**/*.rb" } + views.map { "#{_1}/**/*" } + FactoryAttributes.patterns(root) + Inputs::SIGNATURES
       inputs = Inputs.read(root, patterns + required(root, patterns))
       ActiveRecord::Base.singleton_class.prepend(EnumRecorder)
       ActiveRecord::Base.singleton_class.prepend(ScopeRecorder)
@@ -289,7 +289,7 @@ def self.check_tests = @check_tests
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 47,
+        sigfactory: 48,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -351,7 +351,8 @@ def self.check_tests = @check_tests
 
       "rails_application" => %w[application],
       "fixture_sets" => %w[accessor model names],
-      "unsettled_fixture_sets" => %w[accessor]
+      "unsettled_fixture_sets" => %w[accessor],
+      "factory_attributes" => %w[accessor]
     }.freeze #: Hash[String, Array[String]]
 
     # The values a template of a shipped contract is filled with, by the
@@ -425,7 +426,10 @@ def self.check_tests = @check_tests
       # test/fixtures, and a test reads a set by the name with `/` made
       # `_` (FixtureSets.read).
       "fixture_sets" => -> { FixtureSets.read(Rails.root.to_s).select { _1.key?("names") } },
-      "unsettled_fixture_sets" => -> { FixtureSets.read(Rails.root.to_s).reject { _1.key?("names") } }
+      "unsettled_fixture_sets" => -> { FixtureSets.read(Rails.root.to_s).reject { _1.key?("names") } },
+      # FactoryBot's definition proxy answers any name it does not define
+      # (FactoryAttributes).
+      "factory_attributes" => -> { FactoryAttributes.read(File.realpath(Rails.root.to_s)) }
     }.freeze #: Hash[String, ^() -> Array[Hash[String, String]]]
 
     # Whether a model is a concrete class with a table in the app's
@@ -514,6 +518,73 @@ def self.check_tests = @check_tests
         typed = name #: untyped
         found = typed.safe_constantize #: untyped
         found.is_a?(Class) && found < base && found.name == name ? name : nil
+      end
+    end
+
+    # The names a FactoryBot definition file may call on the definition
+    # proxy, which answers each name it does not define in method_missing.
+    # It reads each file as text and never loads it: loading would run the
+    # app's test code. Every name a file calls with no receiver counts,
+    # wherever the call is, so the list can be wider than the calls that
+    # reach the proxy, and a wider list is still true of the proxy: it
+    # answers any name. A name the proxy answers with a def, its own or an
+    # ancestor's as the booted app holds it, is left out.
+    module FactoryAttributes
+      # The paths FactoryBot reads definitions from where the app sets none:
+      # each as a folder and as one file with .rb added.
+      PATHS = %w[factories test/factories spec/factories].freeze #: Array[String]
+
+      # Each name, as the value of the expansion "factory_attributes".
+      # @rbs root: String
+      #: (String) -> Array[Hash[String, String]]
+      def self.read(root)
+        proxy = self.proxy or return []
+
+        require "prism"
+        names = files(root).flat_map { calls(Prism.parse(File.read(_1, encoding: "UTF-8")).value) }.uniq
+        names.reject { proxy.method_defined?(_1) || proxy.private_method_defined?(_1) }.sort.map { { "accessor" => _1 } }
+      end
+
+      # FactoryBot's definition proxy, where the app has loaded it.
+      #: () -> Module?
+      def self.proxy
+        return nil unless Object.const_defined?(:FactoryBot, false)
+
+        factory_bot = Object.const_get(:FactoryBot, false) #: untyped
+        return nil unless factory_bot.is_a?(Module) && factory_bot.const_defined?(:DefinitionProxy, false)
+
+        found = factory_bot.const_get(:DefinitionProxy, false) #: untyped
+        found.is_a?(Class) ? found : nil
+      end
+
+      # The glob patterns of the definition files under the root, from the
+      # paths FactoryBot reads (definition_file_paths) where it is loaded,
+      # else none: the facts read these files, so a change to one reads the
+      # app again.
+      # @rbs root: String
+      #: (String) -> Array[String]
+      def self.patterns(root)
+        return [] unless proxy
+
+        factory_bot = Object.const_get(:FactoryBot, false) #: untyped
+        paths = factory_bot.respond_to?(:definition_file_paths) ? Array(factory_bot.definition_file_paths) : PATHS #: Array[untyped]
+        paths.filter_map do |path|
+          full = File.expand_path(path.to_s, root)
+          full.start_with?("#{root}/") ? full.delete_prefix("#{root}/") : nil
+        end.flat_map { ["#{_1}.rb", "#{_1}/**/*.rb"] }
+      end
+
+      # The definition files under the root, sorted.
+      # @rbs root: String
+      #: (String) -> Array[String]
+      def self.files(root) = patterns(root).flat_map { Dir.glob(_1, base: root) }.uniq.sort.map { File.join(root, _1) }.select { File.file?(_1) }
+
+      # The name of each call with no receiver in the tree.
+      # @rbs node: untyped
+      #: (untyped) -> Array[String]
+      def self.calls(node)
+        found = node.is_a?(Prism::CallNode) && node.receiver.nil? ? [node.name.to_s] : [] #: Array[String]
+        found + node.compact_child_nodes.flat_map { calls(_1) }
       end
     end
 

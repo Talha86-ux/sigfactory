@@ -675,7 +675,7 @@ class BootedContractsTest < Minitest::Test
     # and each of its models with a table fills the members Active Record
     # makes for it.
     models = Shop.facts.models.map { { "model" => _1.name } }.sort_by { _1.fetch("model") }
-    assert_equal({ "delegated_types" => [], "devise_mappings" => [], "fixture_sets" => [], "models" => models, "rails_application" => [{ "application" => "Shop::Application" }], "unsettled_fixture_sets" => [] }, Shop.facts.expansions)
+    assert_equal({ "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "fixture_sets" => [], "models" => models, "rails_application" => [{ "application" => "Shop::Application" }], "unsettled_fixture_sets" => [] }, Shop.facts.expansions)
     assert_equal C.typed(C.expand(C.shipped, Shop.facts.expansions)).map { _1.take(2) }, Shop.facts.typed_methods.map { [_1.owner, _1.name] }.sort
     assert_equal Sigfactory::Facts::FORMAT, JSON.parse(File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS))).fetch("sigfactory")
   end
@@ -1136,5 +1136,40 @@ class BootedContractsTest < Minitest::Test
       assert_match(/method find_each: sigfactory types it only while ActiveRecord::Batches#find_each of activerecord is the method it checked/, out)
     end
   end
-end
+  FACTORIES = <<~RUBY
+    FactoryBot.define do
+      factory :customer do
+        name { "Aki" }
+        caption "wrong"
+        after(:create) { |customer| customer.nope }
+        trait :quiet do
+          label { name.upcase }
+        end
+      end
+    end
+  RUBY
 
+  # FactoryBot answers each name a definition file calls on its proxy in
+  # method_missing, so the facts hold the names the app's files call, and
+  # the skeleton of the proxy declares them with the types of the blocks.
+  def test_the_shipped_contract_declares_the_attributes_of_the_definition_files
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "test/factories/customers.rb", FACTORIES)
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      names = JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::FACTS))).dig("expansions", "factory_attributes").map { _1.fetch("accessor") }
+      # factory, trait, and after are the proxy's own, so they are no attributes.
+      assert_equal %w[caption label name], names
+      proxy = File.read(File.join(dir, "sig/sigfactory/factory_bot/definition_proxy.rbs"))
+      assert_includes proxy, "  def caption: (?nil, *untyped) ?{ (untyped) [self: ::FactoryBot::Evaluator] -> untyped } -> untyped | (::Hash[untyped, untyped], *untyped) -> untyped\n"
+      refute_includes proxy, "  def nope: "
+      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "test/factories/customers.rb")
+      assert_equal 1, status
+      assert_equal ["test/factories/customers.rb:4:4: [error] Cannot find compatible overloading of method `caption` of type `::FactoryBot::DefinitionProxy`\n",
+                    "test/factories/customers.rb:7:14: [error] Type `::FactoryBot::Evaluator` does not have method `name`\n"].sort,
+                   out.lines.grep(/customers\.rb/).sort
+    end
+  end
+end

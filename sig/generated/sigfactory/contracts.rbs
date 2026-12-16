@@ -184,7 +184,9 @@ module Sigfactory
     # why, as `sigfactory untyped` prints it. overridden_by names the
     # methods that, called anywhere in the app's checked code, can change
     # what the library answers, as set_fixture_class changes a set's
-    # class: such a call leaves the name untyped.
+    # class: such a call leaves the name untyped. With no enabled_by,
+    # every instance of owner answers, as FactoryBot's definition proxy
+    # answers each name it does not define.
     class Answered < Data
       attr_reader owner(): String
 
@@ -194,7 +196,7 @@ module Sigfactory
 
       attr_reader answered_by(): String
 
-      attr_reader enabled_by(): String
+      attr_reader enabled_by(): String?
 
       attr_reader required(): String?
 
@@ -206,8 +208,8 @@ module Sigfactory
 
       attr_reader overridden_by(): Array[String]
 
-      def self.new: (String owner, String name, String type, String answered_by, String enabled_by, String? required, String? expands, Array[String] by, String? untyped, Array[String] overridden_by) -> instance
-                  | (owner: String, name: String, type: String, answered_by: String, enabled_by: String, required: String?, expands: String?, by: Array[String], untyped: String?, overridden_by: Array[String]) -> instance
+      def self.new: (String owner, String name, String type, String answered_by, String? enabled_by, String? required, String? expands, Array[String] by, String? untyped, Array[String] overridden_by) -> instance
+                  | (owner: String, name: String, type: String, answered_by: String, enabled_by: String?, required: String?, expands: String?, by: Array[String], untyped: String?, overridden_by: Array[String]) -> instance
 
       def self.members: () -> [ :owner, :name, :type, :answered_by, :enabled_by, :required, :expands, :by, :untyped, :overridden_by ]
 

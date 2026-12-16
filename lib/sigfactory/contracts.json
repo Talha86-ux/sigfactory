@@ -2429,6 +2429,702 @@
       "writes": []
     },
     {
+      "name": "factory_bot/definitions: FactoryBot::DefinitionProxy#after",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/delegation.rb",
+          "key": "Module#delegate@0",
+          "bodies": [
+            "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91"
+          ]
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#after@0",
+          "bodies": [
+            "29b9a25fff355897fe00ba690a5fdab7be0f7c8cdf285d0e60e74cfd18878cd4"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#callback@0",
+          "bodies": [
+            "a36c418a5b3245c215a937f9725a3d32bef30e5dab319fe85fe9219e3f729d67"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/callback.rb",
+          "key": "FactoryBot::Callback#run@0",
+          "bodies": [
+            "93ee4b4d4e91323190282521fc4ed74958d33f7f5f3e5c204586a9ed50667ae2"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/callback.rb",
+          "key": "FactoryBot::Callback#syntax_runner@0",
+          "bodies": [
+            "be074db8fe94f83d98f801b78af47bdcc27b20c09e9c2064e42698425d73dcda"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "FactoryBot::DefinitionProxy",
+          "name": "after",
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_proxy.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "(*untyped) ?{ (untyped, untyped) [self: ::FactoryBot::SyntaxRunner] -> untyped } -> untyped",
+          "defined_by": "34cec2596fafa4c13a55080b72ba5fac4b2b19a0d42fc144f90e6bef2cf1b14a",
+          "statement": "delegate :before, :after, :callback, to: :@definition",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "FactoryBot::Definition#after",
+            "FactoryBot::Definition#callback",
+            "FactoryBot::Callback#run",
+            "FactoryBot::Callback#syntax_runner"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": []
+    },
+    {
+      "name": "factory_bot/definitions: FactoryBot::DefinitionProxy#before",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/delegation.rb",
+          "key": "Module#delegate@0",
+          "bodies": [
+            "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91"
+          ]
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#before@0",
+          "bodies": [
+            "031ba4106d417dd07efc0870c1682197a4e4ce9ac5930f025bb0a5aa8ad9f712"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#callback@0",
+          "bodies": [
+            "a36c418a5b3245c215a937f9725a3d32bef30e5dab319fe85fe9219e3f729d67"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/callback.rb",
+          "key": "FactoryBot::Callback#run@0",
+          "bodies": [
+            "93ee4b4d4e91323190282521fc4ed74958d33f7f5f3e5c204586a9ed50667ae2"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/callback.rb",
+          "key": "FactoryBot::Callback#syntax_runner@0",
+          "bodies": [
+            "be074db8fe94f83d98f801b78af47bdcc27b20c09e9c2064e42698425d73dcda"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "FactoryBot::DefinitionProxy",
+          "name": "before",
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_proxy.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "(*untyped) ?{ (untyped, untyped) [self: ::FactoryBot::SyntaxRunner] -> untyped } -> untyped",
+          "defined_by": "34cec2596fafa4c13a55080b72ba5fac4b2b19a0d42fc144f90e6bef2cf1b14a",
+          "statement": "delegate :before, :after, :callback, to: :@definition",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "FactoryBot::Definition#before",
+            "FactoryBot::Definition#callback",
+            "FactoryBot::Callback#run",
+            "FactoryBot::Callback#syntax_runner"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": []
+    },
+    {
+      "name": "factory_bot/definitions: FactoryBot::DefinitionProxy#callback",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/delegation.rb",
+          "key": "Module#delegate@0",
+          "bodies": [
+            "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91"
+          ]
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#callback@0",
+          "bodies": [
+            "a36c418a5b3245c215a937f9725a3d32bef30e5dab319fe85fe9219e3f729d67"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/callback.rb",
+          "key": "FactoryBot::Callback#run@0",
+          "bodies": [
+            "93ee4b4d4e91323190282521fc4ed74958d33f7f5f3e5c204586a9ed50667ae2"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/callback.rb",
+          "key": "FactoryBot::Callback#syntax_runner@0",
+          "bodies": [
+            "be074db8fe94f83d98f801b78af47bdcc27b20c09e9c2064e42698425d73dcda"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "FactoryBot::DefinitionProxy",
+          "name": "callback",
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_proxy.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "(*untyped) ?{ (untyped, untyped) [self: ::FactoryBot::SyntaxRunner] -> untyped } -> untyped",
+          "defined_by": "34cec2596fafa4c13a55080b72ba5fac4b2b19a0d42fc144f90e6bef2cf1b14a",
+          "statement": "delegate :before, :after, :callback, to: :@definition",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "FactoryBot::Definition#callback",
+            "FactoryBot::Callback#run",
+            "FactoryBot::Callback#syntax_runner"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": []
+    },
+    {
+      "name": "factory_bot/definitions: FactoryBot::DefinitionProxy#factory",
+      "premises": [
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_proxy.rb",
+          "key": "FactoryBot::DefinitionProxy#factory@0",
+          "bodies": [
+            "26b2cc9a2587c96bddaef2da0ccfa1d27d2147e5774b394b756db4f798dab374"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/syntax/default.rb",
+          "key": "FactoryBot::Syntax::Default::DSL#factory@0",
+          "bodies": [
+            "ee542e23abbb9fa52cf4b223796a63928422415d524c16d44ee7c943f14e2763"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "FactoryBot::DefinitionProxy",
+          "name": "factory",
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_proxy.rb",
+          "shape": "(untyped name, ?untyped options)",
+          "type": "(untyped name, ?untyped options) ?{ (::FactoryBot::DefinitionProxy) [self: ::FactoryBot::DefinitionProxy] -> untyped } -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "FactoryBot::DefinitionProxy#factory",
+            "FactoryBot::Syntax::Default::DSL#factory"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": []
+    },
+    {
+      "name": "factory_bot/definitions: FactoryBot::DefinitionProxy#initialize_with",
+      "premises": [
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_proxy.rb",
+          "key": "FactoryBot::DefinitionProxy#initialize_with@0",
+          "bodies": [
+            "4a61f4ddaef7040a06daceb895a02177d2ff3be4524e50c6bafbfa81b276b698"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#define_constructor@0",
+          "bodies": [
+            "af330a631cf19a2723231f0c590e888d1ae3d6452971d2f2083006d87a14deec"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/attribute_assigner.rb",
+          "key": "FactoryBot::AttributeAssigner#build_class_instance@0",
+          "bodies": [
+            "8abea6cb8c46853b02ecff2e930644ca53fc449d6da4f73c08c461691b079464"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/attribute_assigner.rb",
+          "key": "FactoryBot::AttributeAssigner#method_tracking_evaluator@0",
+          "bodies": [
+            "6926e63f33dfb30c99801ec857e59222671346091ecf5c38ef86d3550028791a"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "FactoryBot::DefinitionProxy",
+          "name": "initialize_with",
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_proxy.rb",
+          "shape": "()",
+          "type": "() ?{ () [self: ::FactoryBot::Decorator::AttributeHash] -> untyped } -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "FactoryBot::DefinitionProxy#initialize_with",
+            "FactoryBot::Definition#define_constructor",
+            "FactoryBot::AttributeAssigner#build_class_instance",
+            "FactoryBot::AttributeAssigner#method_tracking_evaluator"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": []
+    },
+    {
+      "name": "factory_bot/definitions: FactoryBot::DefinitionProxy#trait",
+      "premises": [
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_proxy.rb",
+          "key": "FactoryBot::DefinitionProxy#trait@0",
+          "bodies": [
+            "4ade84d52f2e3b44337f5b10c5776e82ca5d890e5662207d39f73adcb49a2515"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/trait.rb",
+          "key": "FactoryBot::Trait#initialize@0",
+          "bodies": [
+            "9e667f3896315e6f0ee36d490e3a2a208b64ff23734bac6c8bd1008ceae515cd"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "FactoryBot::DefinitionProxy",
+          "name": "trait",
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_proxy.rb",
+          "shape": "(untyped name)",
+          "type": "(untyped name) ?{ (::FactoryBot::DefinitionProxy) [self: ::FactoryBot::DefinitionProxy] -> untyped } -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "FactoryBot::DefinitionProxy#trait",
+            "FactoryBot::Trait#initialize"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": []
+    },
+    {
+      "name": "factory_bot/definitions: FactoryBot::DefinitionProxy#transient",
+      "premises": [
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_proxy.rb",
+          "key": "FactoryBot::DefinitionProxy#transient@0",
+          "bodies": [
+            "e6d00477ddc6a58d8d76ddfad7b887b612e9b75d07d891564f62cce73f17f810"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "FactoryBot::DefinitionProxy",
+          "name": "transient",
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_proxy.rb",
+          "shape": "()",
+          "type": "() { (::FactoryBot::DefinitionProxy) [self: ::FactoryBot::DefinitionProxy] -> untyped } -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "FactoryBot::DefinitionProxy#transient"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": []
+    },
+    {
+      "name": "factory_bot/definitions: FactoryBot::Syntax::Default#define",
+      "premises": [
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/syntax/default.rb",
+          "key": "FactoryBot::Syntax::Default#define@0",
+          "bodies": [
+            "84cc08186c95a670b1e46f5b0b01467d50765746b08800967afac2649577e9a0"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/syntax/default.rb",
+          "key": "FactoryBot::Syntax::Default::DSL.run@0",
+          "bodies": [
+            "2ddd092f1cb55620b82959f5746b07b446823b7825d60d60ac916ec1f5c5af75"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "FactoryBot::Syntax::Default",
+          "name": "define",
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/syntax/default.rb",
+          "shape": "()",
+          "type": "() { (::FactoryBot::Syntax::Default::DSL) [self: ::FactoryBot::Syntax::Default::DSL] -> untyped } -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "FactoryBot::Syntax::Default#define",
+            "FactoryBot::Syntax::Default::DSL.run"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": []
+    },
+    {
+      "name": "factory_bot/definitions: FactoryBot::Syntax::Default::DSL#factory",
+      "premises": [
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/syntax/default.rb",
+          "key": "FactoryBot::Syntax::Default::DSL#factory@0",
+          "bodies": [
+            "ee542e23abbb9fa52cf4b223796a63928422415d524c16d44ee7c943f14e2763"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "FactoryBot::Syntax::Default::DSL",
+          "name": "factory",
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/syntax/default.rb",
+          "shape": "(untyped name, ?untyped options)",
+          "type": "(untyped name, ?untyped options) ?{ (::FactoryBot::DefinitionProxy) [self: ::FactoryBot::DefinitionProxy] -> untyped } -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "FactoryBot::Syntax::Default::DSL#factory"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": []
+    },
+    {
+      "name": "factory_bot/definitions: FactoryBot::Syntax::Default::DSL#trait",
+      "premises": [
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/syntax/default.rb",
+          "key": "FactoryBot::Syntax::Default::DSL#trait@0",
+          "bodies": [
+            "dd94ed9b38a421daedde6704ec41e49b9e27033ed222c2a2a36cec6bf0f11464"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/trait.rb",
+          "key": "FactoryBot::Trait#initialize@0",
+          "bodies": [
+            "9e667f3896315e6f0ee36d490e3a2a208b64ff23734bac6c8bd1008ceae515cd"
+          ]
+        }
+      ],
+      "typed": [
+        {
+          "owner": "FactoryBot::Syntax::Default::DSL",
+          "name": "trait",
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/syntax/default.rb",
+          "shape": "(untyped name)",
+          "type": "(untyped name) ?{ (::FactoryBot::DefinitionProxy) [self: ::FactoryBot::DefinitionProxy] -> untyped } -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "FactoryBot::Syntax::Default::DSL#trait",
+            "FactoryBot::Trait#initialize"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": []
+    },
+    {
+      "name": "factory_bot/definitions: answers FactoryBot::DefinitionProxy#%{accessor}",
+      "premises": [
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_proxy.rb",
+          "key": "FactoryBot::DefinitionProxy#method_missing@0",
+          "bodies": [
+            "0c47bc5136a170df95036c97d67b4ce5fb592f31f7a3caf36565620253c44bf0"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_proxy.rb",
+          "key": "FactoryBot::DefinitionProxy#__declare_attribute__@0",
+          "bodies": [
+            "ab7b703fb03def09e343762150d417cf87d3e90ee75b07e2667e5146aa41ddaa"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_proxy.rb",
+          "key": "FactoryBot::DefinitionProxy#__valid_association_options?@0",
+          "bodies": [
+            "c5cbb79d7b000d7e186a50e968f5cf5efb637a4f1b835c26847cc5bdac69edd4"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_proxy.rb",
+          "key": "FactoryBot::DefinitionProxy#add_attribute@0",
+          "bodies": [
+            "02b386ab52c9fb820d80dc2fbf257453f940de7e80330734de07db71801f2d85"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_proxy.rb",
+          "key": "FactoryBot::DefinitionProxy#association@0",
+          "bodies": [
+            "781709c24dba6c5cc518f6dabd23834a32207e3b005230d086ce6910942f1ac6"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/attribute/dynamic.rb",
+          "key": "FactoryBot::Attribute::Dynamic#to_proc@0",
+          "bodies": [
+            "f5301ae2e17253e814a26164844c69358c86784a922ca89a60b3678c05ce0cb1"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/evaluator.rb",
+          "key": "FactoryBot::Evaluator.define_attribute@0",
+          "bodies": [
+            "a2b309f5c0192ea35207d6aaf96639a82f22395affab08db39b9f091619ab096"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/evaluator_class_definer.rb",
+          "key": "FactoryBot::EvaluatorClassDefiner#initialize@0",
+          "bodies": [
+            "f3163f7d62ce34be8a38ba9c89da894394f741fa8f13ff99c1f481a422d7bd40"
+          ]
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/evaluator_class_definer.rb",
+          "key": "FactoryBot::EvaluatorClassDefiner#evaluator_class@0",
+          "bodies": [
+            "246f209efe0e2bdbf31deecb1b1cc5275fa2b4c4777b1eda6ca0d2edb95f68ee"
+          ]
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [
+        {
+          "owner": "FactoryBot::DefinitionProxy",
+          "name": "%{accessor}",
+          "type": "(?nil, *untyped) ?{ (untyped) [self: ::FactoryBot::Evaluator] -> untyped } -> untyped | (::Hash[untyped, untyped], *untyped) -> untyped",
+          "answered_by": "FactoryBot::DefinitionProxy#method_missing",
+          "enabled_by": null,
+          "required": null,
+          "expands": "factory_attributes",
+          "by": [
+            "FactoryBot::DefinitionProxy#method_missing",
+            "FactoryBot::DefinitionProxy#__declare_attribute__",
+            "FactoryBot::DefinitionProxy#__valid_association_options?",
+            "FactoryBot::DefinitionProxy#add_attribute",
+            "FactoryBot::DefinitionProxy#association",
+            "FactoryBot::Attribute::Dynamic#to_proc",
+            "FactoryBot::Evaluator.define_attribute",
+            "FactoryBot::EvaluatorClassDefiner#initialize",
+            "FactoryBot::EvaluatorClassDefiner#evaluator_class"
+          ],
+          "untyped": null,
+          "overridden_by": []
+        }
+      ],
+      "assumed": [],
+      "forwards": [],
+      "renders": [],
+      "writes": []
+    },
+    {
       "name": "railties/application_surface: Rails::<<self#application",
       "premises": [
         {

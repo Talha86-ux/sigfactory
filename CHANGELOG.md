@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- In a FactoryBot definition file, `FactoryBot.define`, `factory`, `trait`, and `transient` blocks now run on FactoryBot's own objects, so a call there reaches FactoryBot's method and a misspelled one is reported. Each name a definition file calls on the definition proxy, such as `name { "Aki" }`, is declared on it: it takes a block that runs on the evaluator, nil, or a hash of options such as `factory:`, and a plain value such as `name "Aki"`, which FactoryBot refuses, is reported. An `after`, `before`, or `callback` block runs on FactoryBot's syntax runner, so `create_list` there reaches FactoryBot's method. A name a lazy block reads from the evaluator, such as `name` in `label { name.upcase }`, is not declared yet and is reported. This holds where the app holds the bodies of FactoryBot 6.7.0 that the shipped contract `factory_bot/definitions` checked. The facts format is 48.
+
+
 - An instance variable that a class and its subclass both write, such as `@user` in a controller's callback and in one of its actions, now gets one type on the class that writes it highest: the union of every write in the family, with nil. The subclass declares none. Before, the variable stayed untyped in each class. Two subclasses that each write it, and whose class does not, each declare their own type, since they never share an object.
 - A shared partial now looks up a bare render name in each controller or mailer’s view prefixes. An unknown caller leaves the view unknown.
 
@@ -9,7 +12,7 @@
 
 - A write of a column between the test of a reader and its read, such as `self.note = text` after `return unless coupon`, no longer counts as a change of `coupon`. A column writer that Rails generates changes only that column, its aliases, each `belongs_to` whose key is the column (the reader loads the target again), and each other singular association. This holds where the app holds the bodies of Active Record's writer and `belongs_to` reader that the shipped contract `activerecord/column_writes` checked; elsewhere any call can change the record, as before. The shipped contracts format is 14, with a `writes` list on each contract.
 
-- A partial that a template, a controller, or a mailer renders by a literal name is now read in their views only where the app holds the bodies of Action View's render, its partial, object, and collection renderers, and a controller's render path that sigfactory checked. Elsewhere it runs in the view of no one owner, `sigfactory untyped` says which method the app holds another body of, and a partial a Turbo stream renders is not read in its caller's view either. The facts format is 47.
+- A partial that a template, a controller, or a mailer renders by a literal name is now read in their views only where the app holds the bodies of Action View's render, its partial, object, and collection renderers, and a controller's render path that sigfactory checked. Elsewhere it runs in the view of no one owner, `sigfactory untyped` says which method the app holds another body of, and a partial a Turbo stream renders is not read in its caller's view either. The facts format is 48.
 
 - `find_each` and `find_in_batches` on a model, its relation, and its association proxy yield the model's records (an array of them for `find_in_batches`) to a block and return nil, and without a block return an `Enumerator` of them. The block took untyped before, so a misspelled column or method on a record there was not found. Where the app holds another def of either method, it stays untyped and `sigfactory untyped` says why.
 

@@ -539,6 +539,8 @@ So the server serves a boot only where each hook has nothing to undo in it: Acti
 With any other hook, or with something to undo, each conformance of the kind boots alone, and the server says why on its boot's error output.
 Then a child's evidence is the evidence of the same conformance booted alone: on the shop all 74 conformances left the same `.json` and `.closure` both ways, and `conformance_server_test.rb` holds it on an invented app.
 The server leaves no evidence of its own, and a step whose server did not boot runs its conformance alone.
+The shell sends `stop` to a server only once it is ready or has ended, since a FIFO drops a line written before its reader opens it, and a stop lost so left the run waiting on that server for good.
+Every wait on a server is bounded: a boot and the end after `stop` at `SIGFACTORY_SERVER_SECONDS` (900), one served conformance at `SIGFACTORY_CONFORMANCE_SECONDS` (1800). A step whose server did not boot in time runs alone, and a server past a bound is killed with its children; each says so in one line, and the run fails.
 That check sums the states over the conformances and fails when a conformance judged the whole list, displaced a reached method, or ran a reached method with a body that is not on the list, with one `premise stopped` line each.
 The generators load none of the app's gems and run without it.
 `metrics/measure.rb --evidence DIR` puts the sums in the history line, with the count of methods that stand on a conformance alone.

@@ -141,7 +141,14 @@ while (line = requests.gets)
   waiting << Thread.new(pid, place) do |child, reply|
     _, ended = Process.wait2(child)
     code = ended.exitstatus || (128 + ended.termsig)
-    File.write(File.join(reply, "reply"), "#{code}\n")
+    # Without a reader the open of a FIFO for writing waits, and a step
+    # that passed its bound has closed its end: so the open does not wait,
+    # and a reply nobody reads is dropped, as the step already failed.
+    begin
+      File.open(File.join(reply, "reply"), File::WRONLY | File::NONBLOCK) { _1.write("#{code}\n") }
+    rescue Errno::ENXIO, Errno::ENOENT
+      nil
+    end
   end
 end
 waiting.each(&:join)

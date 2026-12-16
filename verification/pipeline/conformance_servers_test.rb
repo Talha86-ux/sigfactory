@@ -21,15 +21,22 @@ class ConformanceServersTest < Minitest::Test
           echo "conformance_server: a child would run Interceptor" >&2
           exit 1
         fi
+        # A slow boot is still booting when the shell sends its stop.
+        [[ $7 != slow ]] || sleep 1
+        [[ $7 != stuck ]] || sleep 30
+        # As the server does: the requests are open before ready.
+        exec 3<> "$folder/requests"
         touch "$folder/ready"
-        read -r command < "$folder/requests"
+        read -r command <&3
         if [[ $7 == split ]]; then
           printf 1 > "$command/reply"
           sleep 1.3
           printf '0\n' > "$command/reply"
-          read -r command < "$folder/requests"
+          read -r command <&3
         elif [[ $7 == lost ]]; then
           exit 1
+        elif [[ $7 == hang ]]; then
+          sleep 30
         fi
         [[ $command == stop && $7 != crash ]]
       SH
@@ -43,7 +50,18 @@ class ConformanceServersTest < Minitest::Test
         serving=conformance-$1
         start_server conformance "$1"
         folder=$servers/$serving
-        if [[ $1 == split || $1 == lost ]]; then
+        if [[ $1 == stuck || $1 == hang ]]; then
+          export SIGFACTORY_SERVER_SECONDS=1 SIGFACTORY_CONFORMANCE_SECONDS=1
+          status=0
+          (run_conformance shop.rb) || status=$?
+          echo "$status"
+          status=0
+          stop_servers || status=$?
+          echo "stop $status"
+          exit 0
+        elif [[ $1 == slow ]]; then
+          until [[ -f $folder/parent ]]; do sleep 0.01; done
+        elif [[ $1 == split || $1 == lost ]]; then
           status=0
           (run_conformance shop.rb) || status=$?
           echo "$status"
@@ -64,6 +82,27 @@ class ConformanceServersTest < Minitest::Test
   def test_the_shell_can_wait_for_the_server_it_started
     _, error, status = run_shop("plain")
     assert status.success?, error
+  end
+
+  def test_a_stop_sent_while_the_server_boots_is_not_lost
+    _, error, status = run_shop("slow")
+    assert status.success?, error
+  end
+
+  def test_a_boot_that_does_not_end_is_bounded
+    output, error, status = run_shop("stuck")
+    assert status.success?, error
+    assert_equal "alone\n0\nstop 1\n", output
+    assert_includes error, "did not boot in 1 seconds, so shop.rb runs alone"
+    assert_includes error, "did not boot in 1 seconds, so it was killed"
+  end
+
+  def test_a_served_conformance_that_does_not_end_is_bounded
+    output, error, status = run_shop("hang")
+    assert status.success?, error
+    assert_equal "1\nstop 1\n", output
+    assert_includes error, "shop.rb did not end in 1 seconds"
+    assert_includes error, "did not end in 1 seconds after stop, so it was killed with its children"
   end
 
   def test_a_failed_boot_leaves_the_step_to_run_alone

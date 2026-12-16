@@ -8,6 +8,12 @@
 # that only booted. A step names its kind in `serving`; with none, or when
 # the server did not boot, the conformance runs alone as before, so a boot
 # that fails says why in the conformance's own output.
+#
+# Every wait on a server has a bound, so a server that hangs costs a line
+# and the bound, never the job's timeout: a boot waits at most
+# SIGFACTORY_SERVER_SECONDS (900), and so does the end of a server after
+# `stop`; one served conformance waits at most SIGFACTORY_CONFORMANCE_SECONDS
+# (1800), the most a whole run of the pipeline took on a target.
 servers=$(mktemp -d)
 serving=
 start_server() {
@@ -24,20 +30,68 @@ start_server() {
   ) > "$dir/boot.out" 2> "$dir/boot.err" < /dev/null &
   echo $! > "$dir/pid"
 }
+# Whether the server still runs. kill -0 also answers for a server that
+# ended and that the shell which started it has not reaped yet, and a step
+# runs in a subshell that cannot reap it, so a zombie counts as ended.
+server_alive() {
+  local stat
+  kill -0 "$1" 2> /dev/null || return 1
+  [[ -r /proc/$1/stat ]] || return 0
+  stat=$(< "/proc/$1/stat") || return 1
+  stat=${stat##*) }
+  [[ ${stat:0:1} != Z ]]
+}
+# Waits until the server's folder holds ready or the server ended, at most
+# SIGFACTORY_SERVER_SECONDS. Fails when the bound passed first.
+server_booted() {
+  local dir=$1 pid=$2 limit=$((SECONDS + ${SIGFACTORY_SERVER_SECONDS:-900}))
+  until [[ -f $dir/ready ]] || ! server_alive "$pid"; do
+    ((SECONDS < limit)) || return 1
+    sleep 0.05
+  done
+}
+# Ends a server that passed a bound, with the children it forked, which
+# would otherwise outlive the run.
+kill_server() {
+  pkill -KILL -P "$1" 2> /dev/null || true
+  kill -KILL "$1" 2> /dev/null || true
+}
 # Ends each server once its children have ended, and prints what a server
 # said of its own.
 stop_servers() {
-  local dir pid requests
+  local dir pid requests status=0 limit
   for dir in "$servers"/*/; do
     [[ -f $dir/pid ]] || continue
     pid=$(cat "$dir/pid")
-    if kill -0 "$pid" 2> /dev/null; then
+    # A FIFO keeps no line once its last open end closes, so a stop sent
+    # before the server opened its requests is lost, and the server then
+    # waits on them forever. The server opens them before it writes
+    # ready, so the stop goes only to a server that is ready.
+    if ! server_booted "$dir" "$pid"; then
+      echo "the conformance server of $(basename "$dir") did not boot in ${SIGFACTORY_SERVER_SECONDS:-900} seconds, so it was killed" >&2
+      kill_server "$pid"
+      wait "$pid" 2> /dev/null || true
+      status=1
+      continue
+    fi
+    if server_alive "$pid"; then
       exec {requests}<> "$dir/requests"
       echo stop >&"$requests"
       exec {requests}>&-
+      limit=$((SECONDS + ${SIGFACTORY_SERVER_SECONDS:-900}))
+      while server_alive "$pid" && ((SECONDS < limit)); do
+        sleep 0.05
+      done
+      if server_alive "$pid"; then
+        echo "the conformance server of $(basename "$dir") did not end in ${SIGFACTORY_SERVER_SECONDS:-900} seconds after stop, so it was killed with its children" >&2
+        kill_server "$pid"
+        wait "$pid" 2> /dev/null || true
+        status=1
+        continue
+      fi
     fi
     # A failed boot already sent the steps through alone.
-    wait "$pid" || [[ ! -f $dir/ready ]]
+    wait "$pid" || [[ ! -f $dir/ready ]] || status=1
     [[ ! -s $dir/server.err ]] || cat "$dir/server.err" >&2
     # A server that refused its boot says why on the boot's error output,
     # and each conformance of its kind ran alone: say it once here, so a
@@ -45,6 +99,7 @@ stop_servers() {
     [[ -f $dir/ready ]] || grep '^conformance_server: ' "$dir/boot.err" >&2 || true
   done
   rm -rf "$servers"
+  return "$status"
 }
 alone() {
   env "${evidence[@]}" bundle exec ruby -r "$root/verification/dependencies/run_evidence.rb" "$@"
@@ -57,13 +112,15 @@ run_conformance() {
     return
   fi
   pid=$(cat "$dir/pid")
-  until [[ -f $dir/ready ]]; do
-    if ! kill -0 "$pid" 2> /dev/null; then
-      alone "$@"
-      return
-    fi
-    sleep 0.05
-  done
+  if ! server_booted "$dir" "$pid"; then
+    echo "the conformance server of $serving did not boot in ${SIGFACTORY_SERVER_SECONDS:-900} seconds, so $1 runs alone" >&2
+    alone "$@"
+    return
+  fi
+  if [[ ! -f $dir/ready ]]; then
+    alone "$@"
+    return
+  fi
   request=$(mktemp -d)
   mkfifo "$request/reply"
   printf '%s\0' "${SIGFACTORY_OBSERVED:-}" "$(pwd -P)" "${BUNDLE_GEMFILE:-$(pwd -P)/Gemfile}" "$@" > "$request/request"
@@ -76,16 +133,21 @@ run_conformance() {
   exec {requests}>&-
   # A timed read keeps any digits it saw before the timeout. The next
   # read may see only the newline, or the last zero of a failing code.
-  local part
+  local part limit=$((SECONDS + ${SIGFACTORY_CONFORMANCE_SECONDS:-1800}))
   while true; do
     if read -r -t 1 -u "$reply" part; then
       status+=$part
       break
     fi
     status+=$part
-    if ! kill -0 "$pid" 2> /dev/null; then
+    if ! server_alive "$pid"; then
       status=1
       echo "the conformance server of $serving ended before $1 did" >&2
+      break
+    fi
+    if ((SECONDS >= limit)); then
+      status=1
+      echo "$1 did not end in ${SIGFACTORY_CONFORMANCE_SECONDS:-1800} seconds in the conformance server of $serving" >&2
       break
     fi
   done

@@ -356,9 +356,14 @@ module Renamable
   # Within the first kind of refusal keep the order in tydy's answer.
   def self.free_refusals(refused, counts)
     groups = {}
+    places = {}
     refused.each do |answer|
       next if Refusals.fixed?(answer)
 
+      # One example cannot show whether fixing a source clears every blocker.
+      places[answer.target] = answer.blockers.map do |place|
+        [place["path"], place["line"], place["reason"], answer.causes.fetch(place), place["fix"]]
+      end
       row = answer.blockers.min_by { Refusals::ORDER.index(Refusals.kind(_1.fetch("reason"))) }
       kind = row ? Refusals.kind(row.fetch("reason")) : "other"
       source = row ? answer.causes.fetch(row) : "no reason given"
@@ -386,7 +391,7 @@ module Renamable
     unless total + failed + counts.fetch("fixed_names") + counts.fetch("free_renamable") == counts.fetch("asked")
       raise "the free refusals do not add up to the methods asked about"
     end
-    { "tydy_failed" => failed, "groups" => groups.values.sort_by { [-_1["methods"], _1["kind"], _1["cause"]] } }
+    { "places" => places, "tydy_failed" => failed, "groups" => groups.values.sort_by { [-_1["methods"], _1["kind"], _1["cause"]] } }
   end
 
   def self.table(lines, head, rows)

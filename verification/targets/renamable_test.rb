@@ -14,19 +14,25 @@ class RenamableTest < Minitest::Test
   def test_the_first_free_refusals_partition_the_completed_answers
     view = { "reason" => "a template names price", "path" => "app/views/price.html.erb" }
     call = { "reason" => "the receiver is untyped", "path" => "app/models/order.rb" }
-    other = call.merge("line" => 3)
+    other = call.merge("line" => 3, "fix" => "type item")
     fixed = { "reason" => "the gem shop looks up price by name" }
     causes = { view => "template", call => "instance variable @item", other => "library method ::Shop#item returns untyped" }
-    answer = ->(rows) { Renamable::Answer.new("::Item#price", false, rows, [], causes) }
+    answer = ->(rows, name) { Renamable::Answer.new(name, false, rows, [], causes) }
     Hegel.test(test_cases: 40, seed: 11) do |tc|
       size = tc.draw(integers(min_value: 1, max_value: 12))
       failed = tc.draw(integers(min_value: 0, max_value: 2))
-      refused = [answer.call([view]), answer.call([call, fixed]), answer.call([other, call])]
-      refused.concat(Array.new(size) { answer.call([view, call, other]) })
+      refused = [answer.call([view], "view"), answer.call([call, fixed], "fixed"), answer.call([other, call], "price")]
+      refused.concat(Array.new(size) { |i| answer.call([view, call, other], "item#{i}") })
       allowed = [Renamable::Answer.new("::Order#total", true, [], [], {})]
       counts = Refusals.count(refused, allowed).merge("asked" => refused.size + 1 + failed, "tydy_failed" => failed)
       report = Renamable.free_refusals(refused, counts)
       assert_equal failed, report["tydy_failed"]
+      places = report.fetch("places")
+      assert_equal size + 2, places.size
+      refute places.key?("fixed")
+      assert_equal [[other["path"], 3, other["reason"], causes[other], "type item"],
+                    [call["path"], nil, call["reason"], causes[call], nil]], places.fetch("price")
+      assert_equal [causes[view], causes[call], causes[other]], places.fetch("item#{size - 1}").map { _1[3] }
       groups = report["groups"].to_h { [_1["cause"], _1["methods"]] }
       assert_equal({ "app/views" => 1, "instance variable" => size, causes[other] => 1 }, groups)
       report["groups"].each { assert_equal [_1["methods"], 3].min, _1["examples"].size }

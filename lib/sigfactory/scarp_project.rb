@@ -262,6 +262,11 @@ module Sigfactory
     #: () -> Hash[String, String]
     def failed = {}
 
+    # The command reads the whole folder on each run.
+    # @rbs _paths: Array[String]
+    #: (Array[String]) -> void
+    def reread_signatures(_paths) = reread
+
     # The next answer runs scarp again: the signatures may have changed.
     #: () -> void
     def reread

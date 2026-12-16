@@ -11,6 +11,8 @@
 
 - With types from bodies on, a method can use the type of a direct write or an action callback write when every read sees that value. The class keeps the union.
 
+- With types from bodies on, Steep reads only the signatures that changed after the first round.
+
 - For an untyped method result, `sigfactory untyped` now names the call or receiver the checker found untyped in the final expression.
 
 - A literal `define_method` block gets the instance type of the one class that holds the method at that line. An unknown or shared owner leaves the block as it was. Facts format 55 records where the method was installed.

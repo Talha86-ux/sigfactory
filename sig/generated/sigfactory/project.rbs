@@ -336,6 +336,12 @@ module Sigfactory
     # : (Array[String]) -> Array[Hash[String, untyped]]
     def call_files: (Array[String]) -> Array[Hash[String, untyped]]
 
+    # Only the generated signatures can change between rounds. Every
+    # source may use a changed type, so check all the sources again.
+    # @rbs paths: Array[String]
+    # : (Array[String]) -> void
+    def reread_signatures: (Array[String]) -> void
+
     # A project that answers results and assignments, reading the files
     # as this one does: this one.
     # : () -> Project

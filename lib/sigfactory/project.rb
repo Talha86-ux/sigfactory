@@ -558,6 +558,33 @@ module Sigfactory
       end
     end
     
+    # Only the generated signatures can change between rounds. Every
+    # source may use a changed type, so check all the sources again.
+    # @rbs paths: Array[String]
+    #: (Array[String]) -> void
+    def reread_signatures(paths)
+      return unless @loaded
+
+      # A full load skips absent files. Start with a fresh service so
+      # the declaration of a removed file cannot survive that load.
+      if paths.any? { !File.file?(File.join(@root, _1)) }
+        @service = nil
+        reread
+        return
+      end
+
+      changes = {} #: Hash[Pathname, Array[untyped]]
+      paths.each do |file|
+        path = Pathname(file)
+        next unless reads?(file)
+
+        changes[path] = [Steep::Services::ContentChange.string(source(file))]
+      end
+      service.update(changes: changes) unless changes.empty?
+      @alias_builder = nil
+      @checked.clear
+    end
+
     # A project that answers results and assignments, reading the files
     # as this one does: this one.
     #: () -> Project

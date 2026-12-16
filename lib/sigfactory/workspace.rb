@@ -912,8 +912,9 @@ module Sigfactory
       # its methods stay untyped rather than lose a nil.
       typed = checked - project.without_nil(checked)
       loop do
-        touched |= write_signatures(facts, declared, outlines, decisions, written: writes, calls:)
-        project.reread
+        changed = write_signatures(facts, declared, outlines, decisions, written: writes, calls:)
+        touched |= changed
+        project.reread_signatures(changed)
         results = project.results(typed)
         assignments = project.assignments(typed)
         reached = project.calls(typed)

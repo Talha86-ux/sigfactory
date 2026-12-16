@@ -16,6 +16,17 @@ end
 module ActiveRecord
   class Base
     def self.descendants: () -> Array[untyped]
+    def self.connection_handler: () -> ConnectionAdapters::ConnectionHandler
+    def self.connection_handler=: (ConnectionAdapters::ConnectionHandler) -> ConnectionAdapters::ConnectionHandler
+  end
+
+  class ConnectionNotEstablished < StandardError
+  end
+
+  module ConnectionAdapters
+    class ConnectionHandler
+      def connection_pool_list: (?untyped role) -> Array[untyped]
+    end
   end
 
   class Relation

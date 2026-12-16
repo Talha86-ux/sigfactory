@@ -245,6 +245,14 @@ sigfactory はグループの DSL をそのクラスの特異クラスに書き�
 ブロックを波かっこで書いたグループや `do` の後ろに同じ行で何かが続くグループ、`shared_examples` のブロック、ほかのブロックの中のグループは、これまでの self のままです。
 チェック対象のファイルの一番外側の `RSpec.configure` ブロックで、`config.include FactoryBot::Syntax::Methods` のように `config.include` が定数だけを渡したモジュールは、一番外側の各グループに include されるので、どのグループもそのメソッドに答えます。
 `config.include Helpers, type: :feature` のようにメタデータで選ぶモジュールは、一部のグループにしか届かないので include しません。
+rspec-core は、アプリが別のフレームワークを選ばないかぎり、`RSpec::Matchers` と `RSpec::Mocks::ExampleMethods` もすべてのグループに混ぜます。
+development での起動はふつうこれらを読み込みません。
+そこで sigfactory は、`test/test_helper.rb`・`spec/spec_helper.rb`・`spec/rails_helper.rb` が文字列そのままで `require` するファイルと、そこから `test/` か `spec/` の下へ `require_relative` するファイルを、動かさずに読みます。
+Reflect はほかの事実をすべて読んだあとで、そのうちアプリの bundle にある gem の lib のファイル(`rspec/rails` など)を require し、2 つのモジュールが答えるようになったら、アプリの外のクラスと同じように型なしで書きます。
+アプリのファイルと Rails のファイルは require しません。`rails/test_help` は require するとテスト用データベースのスキーマを整えるからです。
+facts の `test_libraries` には、ファイルごとに、それを書いたヘルパー、gem、require しなかった理由、require が例外を出したり終了したりしたときはその例外のクラスを残します。
+一番外側の各グループはこれらのモジュールを include しますが、チェック対象のファイルが `config.expect_with` や `config.mock_with` に `:rspec` 以外を書いているときはしません。
+`be_placed` のような、RSpec が `method_missing` で答える述語のマッチャーは、これまでどおり報告されます。
 
 **テストで残りやすい診断**
 読み込み済みの RBS に定義がないヘルパー（コレクションに型定義がないシステムテストの `visit` や `assert_text` など）の呼び出しは未定義メソッドのエラーになります。

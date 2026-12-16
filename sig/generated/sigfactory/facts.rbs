@@ -69,12 +69,14 @@ module Sigfactory
 
     attr_reader application_object(): Facts::ApplicationObject?
 
-    def self.new: (String read_from, String ruby, String rails, Inputs inputs, Array[String] route_extensions, Array[String] route_helpers, Array[Facts::Namespace] namespaces, Array[String] constants, Array[Facts::Model] models, Array[Facts::Tableless] tableless, Array[String] unloaded, Array[Facts::Outside]? outside, Array[Facts::Reference]? referenced, Facts::Libraries? libraries, Array[Facts::Body]? bodies, Array[Facts::TypedMethod]? typed_methods, Hash[String, Array[Hash[String, String]]]? expansions, Array[Facts::Patch] patches, Array[Facts::View] views, Array[Facts::Controller] controllers, Array[Facts::Template] templates, Array[String] config_options, Array[Facts::LoadHook] load_hooks, Array[Facts::Answer] answers, bool types_from_bodies, bool check_templates, bool check_tests, Array[String] untyped_constants, Array[Facts::AnonymousConcern] anonymous_concerns, Facts::ApplicationObject? application_object) -> instance
-                | (read_from: String, ruby: String, rails: String, inputs: Inputs, route_extensions: Array[String], route_helpers: Array[String], namespaces: Array[Facts::Namespace], constants: Array[String], models: Array[Facts::Model], tableless: Array[Facts::Tableless], unloaded: Array[String], outside: Array[Facts::Outside]?, referenced: Array[Facts::Reference]?, libraries: Facts::Libraries?, bodies: Array[Facts::Body]?, typed_methods: Array[Facts::TypedMethod]?, expansions: Hash[String, Array[Hash[String, String]]]?, patches: Array[Facts::Patch], views: Array[Facts::View], controllers: Array[Facts::Controller], templates: Array[Facts::Template], config_options: Array[String], load_hooks: Array[Facts::LoadHook], answers: Array[Facts::Answer], types_from_bodies: bool, check_templates: bool, check_tests: bool, untyped_constants: Array[String], anonymous_concerns: Array[Facts::AnonymousConcern], application_object: Facts::ApplicationObject?) -> instance
+    attr_reader test_libraries(): Array[Facts::TestLibrary]?
 
-    def self.members: () -> [ :read_from, :ruby, :rails, :inputs, :route_extensions, :route_helpers, :namespaces, :constants, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :answers, :types_from_bodies, :check_templates, :check_tests, :untyped_constants, :anonymous_concerns, :application_object ]
+    def self.new: (String read_from, String ruby, String rails, Inputs inputs, Array[String] route_extensions, Array[String] route_helpers, Array[Facts::Namespace] namespaces, Array[String] constants, Array[Facts::Model] models, Array[Facts::Tableless] tableless, Array[String] unloaded, Array[Facts::Outside]? outside, Array[Facts::Reference]? referenced, Facts::Libraries? libraries, Array[Facts::Body]? bodies, Array[Facts::TypedMethod]? typed_methods, Hash[String, Array[Hash[String, String]]]? expansions, Array[Facts::Patch] patches, Array[Facts::View] views, Array[Facts::Controller] controllers, Array[Facts::Template] templates, Array[String] config_options, Array[Facts::LoadHook] load_hooks, Array[Facts::Answer] answers, bool types_from_bodies, bool check_templates, bool check_tests, Array[String] untyped_constants, Array[Facts::AnonymousConcern] anonymous_concerns, Facts::ApplicationObject? application_object, Array[Facts::TestLibrary]? test_libraries) -> instance
+                | (read_from: String, ruby: String, rails: String, inputs: Inputs, route_extensions: Array[String], route_helpers: Array[String], namespaces: Array[Facts::Namespace], constants: Array[String], models: Array[Facts::Model], tableless: Array[Facts::Tableless], unloaded: Array[String], outside: Array[Facts::Outside]?, referenced: Array[Facts::Reference]?, libraries: Facts::Libraries?, bodies: Array[Facts::Body]?, typed_methods: Array[Facts::TypedMethod]?, expansions: Hash[String, Array[Hash[String, String]]]?, patches: Array[Facts::Patch], views: Array[Facts::View], controllers: Array[Facts::Controller], templates: Array[Facts::Template], config_options: Array[String], load_hooks: Array[Facts::LoadHook], answers: Array[Facts::Answer], types_from_bodies: bool, check_templates: bool, check_tests: bool, untyped_constants: Array[String], anonymous_concerns: Array[Facts::AnonymousConcern], application_object: Facts::ApplicationObject?, test_libraries: Array[Facts::TestLibrary]?) -> instance
 
-    def members: () -> [ :read_from, :ruby, :rails, :inputs, :route_extensions, :route_helpers, :namespaces, :constants, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :answers, :types_from_bodies, :check_templates, :check_tests, :untyped_constants, :anonymous_concerns, :application_object ]
+    def self.members: () -> [ :read_from, :ruby, :rails, :inputs, :route_extensions, :route_helpers, :namespaces, :constants, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :answers, :types_from_bodies, :check_templates, :check_tests, :untyped_constants, :anonymous_concerns, :application_object, :test_libraries ]
+
+    def members: () -> [ :read_from, :ruby, :rails, :inputs, :route_extensions, :route_helpers, :namespaces, :constants, :models, :tableless, :unloaded, :outside, :referenced, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :answers, :types_from_bodies, :check_templates, :check_tests, :untyped_constants, :anonymous_concerns, :application_object, :test_libraries ]
   end
 
   class Facts
@@ -659,6 +661,44 @@ module Sigfactory
     end
 
     APPLICATION_OBJECT: String
+
+    # A file a test helper of the app requires by a literal name, which the
+    # app's boot need not load: the helper, the gem the file is in, nil
+    # where it is in none, and why Reflect did not require it, or the class
+    # of what the require raised. Otherwise Reflect required it once every
+    # other fact was read, and the modules asked about that answered from
+    # then on are described as outside ones.
+    class TestLibrary < Data
+      attr_reader feature(): String
+
+      attr_reader helper(): String
+
+      attr_reader gem(): String?
+
+      attr_reader skipped(): String?
+
+      attr_reader error(): String?
+
+      attr_reader modules(): Array[String]
+
+      attr_reader outside(): Array[Outside]
+
+      def self.new: (String feature, String helper, String? gem, String? skipped, String? error, Array[String] modules, Array[Outside] outside) -> instance
+                  | (feature: String, helper: String, gem: String?, skipped: String?, error: String?, modules: Array[String], outside: Array[Outside]) -> instance
+
+      def self.members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :outside ]
+
+      def members: () -> [ :feature, :helper, :gem, :skipped, :error, :modules, :outside ]
+    end
+
+    # The facts with the outside classes and modules of the test libraries
+    # among the outside ones, less the ones the boot read already.
+    # : () -> Facts
+    def tested: () -> Facts
+
+    # The modules the test libraries answer for, in their order.
+    # : () -> Array[String]
+    def test_modules: () -> Array[String]
 
     # A class of a library the app stands on, with the modules a gem mixes
     # into it, by name, that no signature declares: the ones it includes,

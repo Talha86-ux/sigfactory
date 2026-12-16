@@ -1,0 +1,96 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+
+# The libraries a test helper requires. The shop's bundle holds
+# rspec-expectations and rspec-mocks in its test group, which its boot in
+# development does not load. Reflect requires the files a helper names once
+# every other fact is read, and the spec groups include the modules
+# rspec-core mixes into every group.
+class TestLibrariesTest < Minitest::Test
+  RAILS_HELPER = <<~RUBY
+    require "rspec/rails"
+    require_relative "support/mocks"
+  RUBY
+
+  SPEC = <<~RUBY
+    RSpec.describe Order do
+      it "reads the matchers and the mocks" do
+        order = Order.new
+        allow(order).to receive(:total).and_return(3)
+        expect(order.total).to eq(3)
+        expect(order).not_to be_nil
+        no_such_helper
+      end
+    end
+  RUBY
+
+  # The rspec gems are required only where a test helper requires them,
+  # and the step adds to its own section alone: without the helper, the
+  # facts are the same but for it. Rails' own test helper is never
+  # required, since it can change a database.
+  def test_a_helpers_requires_change_no_other_fact
+    Dir.mktmpdir do |with|
+      Dir.mktmpdir do |without|
+        [with, without].each { Shop.copy(_1, database: true) }
+        FileUtils.mkdir_p(File.join(with, "spec/support"))
+        File.write(File.join(with, "spec/rails_helper.rb"), RAILS_HELPER)
+        File.write(File.join(with, "spec/support/mocks.rb"), "require \"rspec/mocks\"\nrequire \"no/such/file\"\n")
+        found, none = [with, without].map do |dir|
+          status, out, err = Shop.sigfactory(dir, "facts")
+          assert_equal 0, status, [out, err].join("\n---\n")
+          JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::FACTS)))
+        end
+        rails = { "feature" => "rails/test_help", "helper" => "test/test_helper.rb", "gem" => "railties",
+                  "skipped" => "it is a file of a Rails component, whose test parts come from contracts, not from a require", "error" => nil, "modules" => [], "outside" => [] }
+        assert_equal [rails], none["test_libraries"]
+        rows = found["test_libraries"].map { _1.slice("feature", "helper", "gem", "skipped", "error", "modules") }
+        assert_equal [rails.except("outside"),
+                      { "feature" => "rspec/rails", "helper" => "spec/rails_helper.rb", "gem" => "rspec-rails", "skipped" => nil, "error" => nil, "modules" => ["RSpec::Matchers"] },
+                      { "feature" => "rspec/mocks", "helper" => "spec/support/mocks.rb", "gem" => "rspec-mocks", "skipped" => nil, "error" => nil, "modules" => ["RSpec::Mocks::ExampleMethods"] },
+                      { "feature" => "no/such/file", "helper" => "spec/support/mocks.rb", "gem" => nil, "skipped" => "it is no lib file of a gem in the app's bundle", "error" => nil, "modules" => [] }], rows
+        assert_equal none.except("test_libraries"), found.except("test_libraries")
+      end
+    end
+  end
+
+  # Every matcher and mock the spec calls passes; the one missing name is
+  # refused. Where a file names another mock framework, the mocks are not
+  # mixed in, and each call of them is refused.
+  def test_the_groups_answer_the_matchers_and_the_mocks
+    [nil, "RSpec.configure do |config|\n  config.mock_with :mocha\nend\n"].each do |config|
+      Dir.mktmpdir do |dir|
+        Shop.copy(dir, database: true)
+        File.write(File.join(dir, "Steepfile"), File.read(File.join(dir, "Steepfile")).sub(/^(  check .*)$/) { "#{$1}, \"spec\"" })
+        FileUtils.mkdir_p(File.join(dir, "spec/models"))
+        File.write(File.join(dir, "spec/models/order_spec.rb"), SPEC)
+        File.write(File.join(dir, "spec/rails_helper.rb"), "require \"rspec/expectations\"\nrequire \"rspec/mocks\"\n")
+        File.write(File.join(dir, "spec/spec_helper.rb"), config) if config
+        File.write(File.join(dir, "sig/rspec.rbs"), <<~RBS)
+          module RSpec
+            def self.describe: (*untyped) ?{ () -> untyped } -> untyped
+            def self.configure: () { (untyped) -> untyped } -> untyped
+          end
+        RBS
+        _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+        names = out.lines.grep(%r{\Aspec/}).map { _1[/does not have method `([^`]+)`/, 1] }
+        assert_equal config ? %w[allow receive no_such_helper] : %w[no_such_helper], names, [out, err].join("\n---\n")
+      end
+    end
+  end
+
+# A module the boot loaded answers with the first require of a helper,
+# as with a gem of the test group that Bundler.require loads.
+def test_a_module_the_boot_loaded_answers_with_the_first_require
+  Dir.mktmpdir do |dir|
+    Shop.copy(dir, database: true)
+    File.write(File.join(dir, "config/initializers/matchers.rb"), "require \"rspec/expectations\"\nrequire \"rspec/mocks\"\n")
+    File.write(File.join(dir, "spec/rails_helper.rb").tap { FileUtils.mkdir_p(File.dirname(_1)) }, "require \"rspec/rails\"\n")
+    status, out, err = Shop.sigfactory(dir, "facts")
+    assert_equal 0, status, [out, err].join("\n---\n")
+    rows = JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::FACTS)))["test_libraries"]
+    assert_equal({ "rspec/rails" => %w[RSpec::Matchers RSpec::Mocks::ExampleMethods] },
+                 rows.filter_map { [_1["feature"], _1["modules"]] if _1["gem"] == "rspec-rails" }.to_h)
+  end
+end
+end

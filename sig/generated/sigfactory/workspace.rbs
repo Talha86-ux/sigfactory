@@ -98,8 +98,10 @@ module Sigfactory
     # checked names the files the Steepfile checks, from the root: a
     # plain project is read from them.
     # @rbs checked: Array[String]
-    # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String]) -> Facts
-    def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String]) -> Facts
+    # helpers lists each file a test helper requires, with the helper.
+    # @rbs helpers: Array[[String, String]]
+    # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]]) -> Facts
+    def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[ String, String ]]) -> Facts
 
     # Why sigfactory can read neither a Rails app nor a plain project
     # here, nil when it can.
@@ -158,6 +160,16 @@ module Sigfactory
     # @rbs reading: Array[String]
     # : (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String]) -> Facts
     def fresh_facts: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String]) -> Facts
+
+    # The test helpers that load the libraries of the tests, from the root.
+    TEST_HELPERS: Array[String]
+
+    # Each file the test helpers require by a literal name, with the first
+    # helper that does, from the root, in the order they are read: the
+    # helpers, and each file under test/ or spec/ they require_relative by
+    # a literal path. Nothing of them runs.
+    # : () -> Array[[String, String]]
+    def test_requires: () -> Array[[ String, String ]]
 
     # The constants the checked files name that neither a signature nor
     # the source sigfactory reads defines, by where they are written. A

@@ -123,6 +123,25 @@ module Sigfactory
     # : (Prism::ArgumentsNode?) -> String?
     def self.type: (Prism::ArgumentsNode?) -> String?
 
+    # The option of RSpec's configuration that keeps each framework module
+    # in every group: a module of a test library goes into the groups only
+    # while no file names another framework for its option.
+    FRAMEWORKS: Hash[String, Symbol]
+
+    # The framework options a file sets to anything but `:rspec` alone,
+    # such as `config.mock_with :mocha`, in an `RSpec.configure` block at
+    # the top of the file.
+    # @rbs program: Prism::ProgramNode
+    # : (Prism::ProgramNode) -> Array[Symbol]
+    def self.other_frameworks: (Prism::ProgramNode) -> Array[Symbol]
+
+    # The files a test helper loads that an app's boot need not: the ones
+    # it names to `require` and to `require_relative` with a literal
+    # string, at the top of the file, as written.
+    # @rbs program: Prism::ProgramNode
+    # : (Prism::ProgramNode) -> Array[[Symbol, String]]
+    def self.requires: (Prism::ProgramNode) -> Array[[ Symbol, String ]]
+
     # Whether the call is `RSpec.configure` with a block.
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool

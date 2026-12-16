@@ -169,6 +169,51 @@ module Sigfactory
     # : (String, String) -> void
     def self.write: (String, String) -> void
 
+    # The gems that make up Rails. A file of one is never required for a
+    # test helper: what Rails' test parts give comes from contracts, and
+    # `rails/test_help` keeps the test database's schema on require.
+    RAILS_GEMS: Array[String]
+
+    # Each file the app's test helpers require by a literal name, as asked:
+    # required when it is a lib file of a gem in the app's bundle, never a
+    # file of the app and never one of Rails, with the modules asked about
+    # that answer once it is, each with the first require that ran, and
+    # described as an outside one less the ones read already. A module
+    # the app's boot loaded answers with the first require too: the helper
+    # would have loaded it, as Bundler.require does for a gem of the test
+    # group. A require that raises or exits is kept with the class of
+    # the error, and nothing else.
+    # The requires run in a child process that cannot reach a database:
+    # any gem's file may connect when it loads, as Rails' own test helper
+    # does, and nothing a require changes reaches the facts but the plain
+    # names the child writes back.
+    # @rbs asked: Hash[String, untyped]?
+    # @rbs reader: Namespaces
+    # @rbs declared: Set[String]
+    # @rbs known: Array[Hash[Symbol, untyped]]
+    # : (Hash[String, untyped]?, Namespaces, Set[String], Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
+    def self.test_libraries: (Hash[String, untyped]?, Namespaces, Set[String], Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
+
+    # Raised where a require in the child reaches for a database.
+    class DatabaseRefused < StandardError
+    end
+
+    # Leaves the child no database: the pools it took over from the boot are
+    # dropped without closing what the parent holds, and a new connection,
+    # through the pools or by establish_connection, raises.
+    # : () -> void
+    def self.refuse_databases: () -> void
+
+    # What the child writes back: each asked file, required where it may
+    # be, with the modules that answer from then on.
+    # @rbs requires: Array[Hash[String, String]]
+    # @rbs modules: Array[String]
+    # @rbs reader: Namespaces
+    # @rbs declared: Set[String]
+    # @rbs known: Array[Hash[Symbol, untyped]]
+    # : (Array[Hash[String, String]], Array[String], Namespaces, Set[String], Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
+    def self.helper_requires: (Array[Hash[String, String]], Array[String], Namespaces, Set[String], Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
+
     # The forms a value of an expansion has to fit: a scope and a singular
     # go into a method's name, and a model and a listed class are class
     # names, as is an application.
@@ -1074,6 +1119,11 @@ module Sigfactory
       # @rbs declared: Set[String]?
       # : (Set[String], Set[String], Set[String]?) -> Array[Hash[Symbol, untyped]]
       def views: (Set[String], Set[String], Set[String]?) -> Array[Hash[Symbol, untyped]]
+
+      # Whether the name is a class or module the process holds by it.
+      # @rbs name: String
+      # : (String) -> bool
+      def holds?: (String) -> bool
 
       private
 

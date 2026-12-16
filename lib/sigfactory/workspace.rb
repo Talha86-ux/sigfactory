@@ -141,8 +141,10 @@ module Sigfactory
     # checked names the files the Steepfile checks, from the root: a
     # plain project is read from them.
     # @rbs checked: Array[String]
-    #: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String]) -> Facts
-    def reflect(claims, declared = nil, referenced = nil, read = [], checked: [])
+    # helpers lists each file a test helper requires, with the helper.
+    # @rbs helpers: Array[[String, String]]
+    #: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]]) -> Facts
+    def reflect(claims, declared = nil, referenced = nil, read = [], checked: [], helpers: test_requires)
       reason = unbootable
       raise BootFailed.new(reason, "") if reason
       return read_text(declared, referenced, read, checked) if plain?
@@ -159,7 +161,8 @@ module Sigfactory
         expanded = Contracts.expanded(@contracts)
         File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
-                                            expansions: (expanded unless expanded.empty?) }),
+                                            expansions: (expanded unless expanded.empty?),
+                                            test_libraries: ({ requires: helpers.map { |feature, helper| { feature: feature, helper: helper } }, modules: Specs::FRAMEWORKS.keys } if declared) }),
                    encoding: "UTF-8")
         output, status = unbundled { Open3.capture2e(RbConfig.ruby, rails, "runner", RUNNER, scratch, request, chdir: @root) }
         unless status.success? && File.file?(scratch)
@@ -227,7 +230,7 @@ module Sigfactory
         outside: (empty if declared), referenced: referenced, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, answers: empty,
         types_from_bodies: switches.fetch("types_from_bodies"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"),
-        untyped_constants: empty, constants: empty, anonymous_concerns: empty, application_object: nil
+        untyped_constants: empty, constants: empty, anonymous_concerns: empty, application_object: nil, test_libraries: nil
       )
       FileUtils.mkdir_p(File.join(@root, ".sigfactory"))
       path = File.join(@root, FACTS)
@@ -278,16 +281,48 @@ module Sigfactory
       unasked = referenced && (asked.nil? || !(referenced - asked).empty?)
       known = current&.libraries
       unread = libraries && (known.nil? || known.read != (known.loaded & reading) || !(Signatures::STANDARD_LIBRARIES - known.asked).empty?)
-      return reflect(claims, names, referenced, reading) if current.nil? || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
+      helpers = test_requires
+      # The facts follow the requires of the test helpers, which no input names.
+      unrequired = libraries && current&.test_libraries&.map { [_1.feature, _1.helper] } != helpers
+      return reflect(claims, names, referenced, reading, helpers: helpers) if current.nil? || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || unrequired || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
 
       inputs = current.inputs.reread(@root)
       changes = inputs.changes_since(current.inputs)
       return current if changes.empty?
-      return reflect(claims, names, referenced, reading) unless changes.all? { Inputs.signature_only?(_1) }
+      return reflect(claims, names, referenced, reading, helpers: helpers) unless changes.all? { Inputs.signature_only?(_1) }
 
       refreshed = current.with(inputs: inputs, answers: claims.kept(current.answers))
       File.write(File.join(@root, FACTS), refreshed.to_json)
       refreshed
+    end
+
+    # The test helpers that load the libraries of the tests, from the root.
+    TEST_HELPERS = %w[test/test_helper.rb spec/spec_helper.rb spec/rails_helper.rb].freeze #: Array[String]
+
+    # Each file the test helpers require by a literal name, with the first
+    # helper that does, from the root, in the order they are read: the
+    # helpers, and each file under test/ or spec/ they require_relative by
+    # a literal path. Nothing of them runs.
+    #: () -> Array[[String, String]]
+    def test_requires
+      found = {} #: Hash[String, String]
+      queue = TEST_HELPERS.select { File.file?(File.join(@root, _1)) }
+      read = Set.new #: Set[String]
+      while (path = queue.shift)
+        next unless read.add?(path)
+
+        Specs.requires(Prism.parse_file(File.join(@root, path)).value).each do |kind, name|
+          if kind == :require
+            found[name] ||= path
+          else
+            full = File.expand_path(name.end_with?(".rb") ? name : "#{name}.rb", File.dirname(File.join(@root, path)))
+            relative = full.delete_prefix("#{File.expand_path(@root)}/")
+            # The app's boot loads config/environment.rb and what it requires.
+            queue << relative if relative != full && relative.start_with?("test/", "spec/") && File.file?(full)
+          end
+        end
+      end
+      found.to_a
     end
 
     # The constants the checked files name that neither a signature nor
@@ -374,12 +409,17 @@ module Sigfactory
       included = [] #: Array[Specs::Included]
       types = {} #: Hash[String, String]
       derived = false
+      others = [] #: Array[Symbol]
       empty = [] #: Array[String]
       extra = facts.route_extensions.empty? ? empty : facts.inputs.files.keys.select { _1.end_with?(".rb") && facts.inputs.autoloaded?(_1) } - facts.unloaded
       found = (checked | extra).sort.flat_map do |path|
         text = File.read(File.join(@root, path), encoding: "UTF-8")
         tags.concat(Outline.tags(text)) if checking.include?(path)
-        included.concat(Specs.included(Prism.parse(text).value)) if checking.include?(path) && text.include?("configure")
+        if checking.include?(path) && text.include?("configure")
+          program = Prism.parse(text).value
+          included.concat(Specs.included(program))
+          others.concat(Specs.other_frameworks(program))
+        end
         derived ||= checking.include?(path) && text.include?("define_derived_metadata")
         if !facts.inputs.autoloaded?(path) || facts.unloaded.include?(path)
           if checking.include?(path) && text.include?("type")
@@ -404,6 +444,10 @@ module Sigfactory
       # Derived metadata can change a group's type after its call is
       # written, so a module chosen by type is read only where none is.
       included = included.reject(&:type) if derived
+      # A test library's module joins every group where no file chose
+      # another framework for it.
+      tested = facts.test_modules.reject { others.include?(Specs::FRAMEWORKS.fetch(_1, :none)) }.map { Specs::Included.new(path: _1, type: nil) }
+      included = [*tested, *included]
       found = in_every_group(found, included.uniq, types) unless included.empty?
       tags.empty? ? found : [*found, tag_builder(tags.uniq.sort)]
     end

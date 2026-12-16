@@ -289,7 +289,7 @@ def self.check_tests = @check_tests
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 48,
+        sigfactory: 49,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -329,7 +329,119 @@ def self.check_tests = @check_tests
       # load the owner, and the rest describes the app as it was booted.
       facts[:bodies] = bodies(asked["bodies"], root)
       facts[:typed_methods] = typed_methods(filled(asked["typed_methods"], expansions), root)
+      # Last: it loads library code the boot did not, which may add to
+      # Ruby's own classes, as rspec-expectations adds `should`.
+      facts[:test_libraries] = declared && test_libraries(asked["test_libraries"], reader, declared, (_ = facts[:outside]) || [])
       File.write(path, JSON.generate(facts))
+    end
+
+    # The gems that make up Rails. A file of one is never required for a
+    # test helper: what Rails' test parts give comes from contracts, and
+    # `rails/test_help` keeps the test database's schema on require.
+    RAILS_GEMS = %w[
+      rails railties activesupport activemodel activerecord actionpack actionview
+      activejob actionmailer actioncable activestorage actiontext actionmailbox
+    ].freeze #: Array[String]
+
+    # Each file the app's test helpers require by a literal name, as asked:
+    # required when it is a lib file of a gem in the app's bundle, never a
+    # file of the app and never one of Rails, with the modules asked about
+    # that answer once it is, each with the first require that ran, and
+    # described as an outside one less the ones read already. A module
+    # the app's boot loaded answers with the first require too: the helper
+    # would have loaded it, as Bundler.require does for a gem of the test
+    # group. A require that raises or exits is kept with the class of
+    # the error, and nothing else.
+    # The requires run in a child process that cannot reach a database:
+    # any gem's file may connect when it loads, as Rails' own test helper
+    # does, and nothing a require changes reaches the facts but the plain
+    # names the child writes back.
+    # @rbs asked: Hash[String, untyped]?
+    # @rbs reader: Namespaces
+    # @rbs declared: Set[String]
+    # @rbs known: Array[Hash[Symbol, untyped]]
+    #: (Hash[String, untyped]?, Namespaces, Set[String], Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
+    def self.test_libraries(asked, reader, declared, known)
+      return [] unless asked
+
+      requires = asked.fetch("requires") #: Array[Hash[String, String]]
+      return [] if requires.empty?
+      none = [] #: Array[untyped]
+      unless Process.respond_to?(:fork)
+        return requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: "this Ruby cannot fork a process that keeps the database away", error: nil, modules: none, outside: none } }
+      end
+
+      from, to = IO.pipe
+      pid = fork do
+        from.close
+        found = begin
+          refuse_databases
+          helper_requires(requires, asked.fetch("modules"), reader, declared, known)
+        rescue Exception => e # rubocop:disable Lint/RescueException
+          requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: nil, error: e.class.name, modules: none, outside: none } }
+        end
+        to.write(JSON.generate(found))
+        to.close
+        exit!(0)
+      end
+      to.close
+      text = from.read
+      from.close
+      Process.wait(pid)
+      JSON.parse(text, symbolize_names: true)
+    end
+
+    # Raised where a require in the child reaches for a database.
+    class DatabaseRefused < StandardError; end
+
+    # Leaves the child no database: the pools it took over from the boot are
+    # dropped without closing what the parent holds, and a new connection,
+    # through the pools or by establish_connection, raises.
+    #: () -> void
+    def self.refuse_databases
+      return unless defined?(ActiveRecord::Base)
+
+      handler = ActiveRecord::Base.connection_handler
+      handler.connection_pool_list.each(&:discard!)
+      ActiveRecord::Base.connection_handler = ActiveRecord::ConnectionAdapters::ConnectionHandler.new
+      refuse = Module.new do
+        define_method(:establish_connection) { |*, **| Kernel.raise DatabaseRefused, "touched the database on require" }
+        define_method(:connection_pool) { Kernel.raise DatabaseRefused, "touched the database on require" }
+      end
+      ActiveRecord::Base.singleton_class.prepend(refuse)
+    end
+
+    # What the child writes back: each asked file, required where it may
+    # be, with the modules that answer from then on.
+    # @rbs requires: Array[Hash[String, String]]
+    # @rbs modules: Array[String]
+    # @rbs reader: Namespaces
+    # @rbs declared: Set[String]
+    # @rbs known: Array[Hash[Symbol, untyped]]
+    #: (Array[Hash[String, String]], Array[String], Namespaces, Set[String], Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
+    def self.helper_requires(requires, modules, reader, declared, known)
+      seen = known.to_set { _1.dig(:namespace, :name) }
+      given = [] #: Array[String]
+      requires.map do |wanted|
+        feature = wanted.fetch("feature")
+        entry = { feature: feature, helper: wanted.fetch("helper"), gem: nil, skipped: nil, error: nil, modules: [], outside: [] } #: Hash[Symbol, untyped]
+        spec = Gem.loaded_specs.each_value.find { |gem| gem.full_require_paths.any? { File.file?(File.join(_1, "#{feature}.rb")) } }
+        next entry.merge(skipped: "it is no lib file of a gem in the app's bundle") unless spec
+        next entry.merge(gem: spec.name, skipped: "it is a file of a Rails component, whose test parts come from contracts, not from a require") if RAILS_GEMS.include?(spec.name)
+
+        begin
+          require feature
+        rescue DatabaseRefused, ActiveRecord::ConnectionNotEstablished
+          next entry.merge(gem: spec.name, skipped: "it touched the database on require")
+        rescue ScriptError, StandardError, SystemExit => e
+          next entry.merge(gem: spec.name, error: e.class.name)
+        end
+        answering = modules.select { reader.holds?(_1) } - given
+        given.concat(answering)
+        described = reader.outside([], declared, answering).reject { seen.include?(_1.dig(:namespace, :name)) }
+        seen.merge(described.map { _1.dig(:namespace, :name) })
+        entry.merge(gem: spec.name, modules: answering, outside: described)
+      end
     end
 
     # The forms a value of an expansion has to fit: a scope and a singular
@@ -2474,6 +2586,11 @@ def self.check_tests = @check_tests
       rescue StandardError, ScriptError
         []
       end
+
+      # Whether the name is a class or module the process holds by it.
+      # @rbs name: String
+      #: (String) -> bool
+      def holds?(name) = !lookup(name).nil?
 
       private
 

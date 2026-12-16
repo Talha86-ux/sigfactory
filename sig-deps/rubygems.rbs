@@ -1,6 +1,7 @@
 # RubyGems' signature leaves out the parts of Specification that Project
 # reads to name the gem a signature file comes from, and that Reflect reads
-# to name the gem a class comes from.
+# to name the gem a class comes from, and the gem a test helper's file is
+# in.
 class Gem::Specification
   def self.each: () -> Enumerator[Gem::Specification, void]
   def self.default_stubs: (?String pattern) -> Array[Gem::BasicSpecification]
@@ -11,4 +12,5 @@ end
 class Gem::BasicSpecification
   def name: () -> String
   def full_gem_path: () -> String
+  def full_require_paths: () -> Array[String]
 end

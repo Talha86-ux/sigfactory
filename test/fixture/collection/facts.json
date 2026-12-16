@@ -1,10 +1,10 @@
 {
-  "sigfactory": 48,
+  "sigfactory": 49,
   "read_from": "app",
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
-    "digest": "1b27b02b61d1bcb4f28cb01d12c5ee6fd2540eff2bfda5d5049ea23dcf99e985",
+    "digest": "25677eb1a1582dbf8eeb8933f25b1eebaea73c84bc3c074a1bfe6f1909172864",
     "patterns": [
       "Gemfile.lock",
       "db/schema.rb",
@@ -37,7 +37,7 @@
       "rbs_collection.lock.yaml"
     ],
     "files": {
-      "Gemfile.lock": "162ddf1f7f7420bab06fec5cf6ee145758eee027f4af8baf7b7c58f410bd7715",
+      "Gemfile.lock": "7ce7748eb725e022760a825101e6d96eca2aa9a5c46a7802fd8707a72cc1f351",
       "Steepfile": "1a123d9b0c58f078d3926433723abb0c76232864f1c01a1f545638fc6d924739",
       "app/channels/application_cable/channel.rb": "d4b6a7cbfcc12df0beaef86e4aaa0e9788aa6949c832985eedd518f03d72d72c",
       "app/channels/application_cable/connection.rb": "dcea84ee636dad131e8418bd75bec7ad1f486203c5bd8f873e8a410ead4df846",
@@ -27429,5 +27429,16 @@
   "check_tests": false,
   "untyped_constants": [],
   "anonymous_concerns": [],
-  "application_object": null
+  "application_object": null,
+  "test_libraries": [
+    {
+      "feature": "rails/test_help",
+      "helper": "test/test_helper.rb",
+      "gem": "railties",
+      "skipped": "it is a file of a Rails component, whose test parts come from contracts, not from a require",
+      "error": null,
+      "modules": [],
+      "outside": []
+    }
+  ]
 }

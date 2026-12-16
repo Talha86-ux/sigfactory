@@ -36,7 +36,10 @@ class IntegrationReadersTest < Minitest::Test
   end
 
   def test_each_name_needs_its_own_live_reader
-    data = facts
+    # Only the two test classes take part in forwarding. Keep the full shop's
+    # declarations for the integration checks outside this property.
+    shop = facts
+    data = shop.with(models: [], namespaces: [], outside: shop.outside.select { %w[ActiveSupport::TestCase ActionDispatch::IntegrationTest].include?(_1.namespace.name) })
     names = %w[request response]
     assert_equal names.map { "def #{_1}: () -> untyped" }, declarations(data)
     Hegel.test(test_cases: 20, seed: 9) do |tc|

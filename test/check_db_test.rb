@@ -159,6 +159,28 @@ class CheckDbTest < Minitest::Test
     end
   end
 
+  # The schema statements of an adapter the app does not load need not
+  # hold, but the ones of the adapter it loads must: where the app's own
+  # file defines SQLite's create_table_definition again, the body that
+  # runs is not one sigfactory read, so the blocks stay untyped.
+  def test_a_loaded_adapter_with_another_body_leaves_the_tables_untyped
+    Dir.mktmpdir do |dir|
+      migrated(dir)
+      File.write(File.join(dir, "config/initializers/adapter.rb"), <<~RUBY)
+        ActiveSupport.on_load(:active_record_sqlite3adapter) do
+          ActiveRecord::ConnectionAdapters::SQLite3::SchemaStatements.module_eval do
+            private def create_table_definition(name, **options) = ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition.new(self, name, **options)
+          end
+        end
+      RUBY
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_empty out.lines.grep(%r{\Adb/.*TableDefinition}), out
+
+      _, untyped, = Shop.sigfactory(dir, "untyped")
+      assert_includes untyped, "ActiveRecord::ConnectionAdapters::SQLite3::SchemaStatements#create_table_definition"
+    end
+  end
+
   # With no target that checks app/, nothing reads db/, and untyped says
   # why the switch does nothing.
   def test_no_target_that_checks_app_leaves_db_unread_with_the_reason

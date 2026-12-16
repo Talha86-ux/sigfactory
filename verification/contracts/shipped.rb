@@ -473,7 +473,7 @@ module Contracts
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: Sigfactory::Signatures.parameters(written.parameters), type: row.fetch(:type),
                                         defined_by: nil, statement: nil, reads: nil, reaches: keeps, writers: row.fetch(:writers), generator: nil, expands: row[:expands],
-                                        answered_by:, by: row.fetch(:by))
+                                        answered_by:, by: row.fetch(:by), registry: row[:registry])
     end
 
     # The calls whose methods Ruby says are defined on one shared line of

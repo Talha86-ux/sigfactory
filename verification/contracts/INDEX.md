@@ -892,6 +892,18 @@ first, last, and take on a model, its relation, and its collection: one record o
 - Takes for true: a model's relation class, its collection class, and its own object answer first, last, and take with Active Record's own defs; the gem withholds the type where the app holds another
 - Lean model: none
 
+### record_persistence
+
+update, update!, assign_attributes, update_columns, update_column, increment, decrement, toggle, and their ! forms on a record: the arguments the registry builds from the model, and the result the body gives.
+
+- Folder: [gems/activerecord/record_persistence](gems/activerecord/record_persistence/)
+- Reads the signatures after: `record_finders`
+- Stands on activerecord: 24 lines of 4 files
+- Stands on activemodel: 2 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: a record answers these methods with Active Record's own defs, and its save and save! are Active Record's own: the gem withholds the type of a method the app holds another def of, not of a save the app redefines
+- Lean model: none
+
 ## After the stage `model_sheets`
 
 ### extended_collections

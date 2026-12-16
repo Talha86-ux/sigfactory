@@ -1,0 +1,117 @@
+# frozen_string_literal: true
+
+# The contract of the methods that write a record's attributes: update,
+# update!, assign_attributes, update_columns, update_column, increment,
+# decrement, toggle, and their ! forms, on a record of each model. Each
+# takes what the registry's entry of its name takes, built from the
+# model's writers or columns, and gives what the body gives: update the
+# save's status, update! true or a raise, assign_attributes nothing,
+# update_columns and update_column whether one row was written, the
+# counters and toggle the record itself, toggle! the save's status.
+# README.md beside this file says what it stands on.
+#
+# It gives the types to the gem alone, for a record of each model. The
+# pipeline types update and update! on its own sheets through the
+# updates contract, so this contract writes nothing there.
+#
+# Boundary: this file names the methods and their bodies, and nothing of
+# the application. It loads no gem; record_persistence_conformance.rb
+# runs the methods on the bundle's own Active Record.
+
+require_relative "../../../contract"
+
+module Contracts
+  class RecordPersistence < Contract
+    about "update, update!, assign_attributes, update_columns, update_column, increment, decrement, toggle, and their ! forms on a record: " \
+          "the arguments the registry builds from the model, and the result the body gives."
+    after "record_finders"
+
+    stands_on "activerecord",
+      "lib/active_record/persistence.rb" => [
+        "ActiveRecord::Persistence#update: assign_attributes(attributes)",
+        "ActiveRecord::Persistence#update: save",
+        "ActiveRecord::Persistence#update!: save!",
+        "ActiveRecord::Persistence#save: create_or_update(**options, &block)",
+        "ActiveRecord::Persistence#save: false",
+        "ActiveRecord::Persistence#save!: create_or_update(**options, &block) || raise(RecordNotSaved.new(\"Failed to save the record\", self))",
+        "ActiveRecord::Persistence#create_or_update: result != false",
+        "ActiveRecord::Persistence#update_column: update_columns(name => value, touch: touch)",
+        "ActiveRecord::Persistence#update_columns: affected_rows == 1",
+        "ActiveRecord::Persistence#increment: self",
+        "ActiveRecord::Persistence#increment!: increment(attribute, by)",
+        "ActiveRecord::Persistence#increment!: self",
+        "ActiveRecord::Persistence#decrement: increment(attribute, -by)",
+        "ActiveRecord::Persistence#decrement!: increment!(attribute, -by, touch: touch)",
+        "ActiveRecord::Persistence#toggle: self",
+        "ActiveRecord::Persistence#toggle!: toggle(attribute).update_attribute(attribute, self[attribute])",
+        "ActiveRecord::Persistence#update_attribute: save(validate: false)"
+      ],
+      "lib/active_record/validations.rb" => [
+        "ActiveRecord::Validations#save: perform_validations(options) ? super : false",
+        "ActiveRecord::Validations#save!: perform_validations(options) ? super : raise_validation_error"
+      ],
+      "lib/active_record/transactions.rb" => [
+        "ActiveRecord::Transactions#save: with_transaction_returning_status { super }",
+        "ActiveRecord::Transactions#save!: with_transaction_returning_status { super }",
+        "ActiveRecord::Transactions#with_transaction_returning_status: status = yield"
+      ],
+      "lib/active_record/callbacks.rb" => [
+        "ActiveRecord::Callbacks#increment!: touch ? _run_touch_callbacks { super } : super",
+        "ActiveRecord::Callbacks#create_or_update: _run_save_callbacks { super }"
+      ]
+    stands_on "activemodel",
+      "lib/active_model/attribute_assignment.rb" => [
+        "ActiveModel::AttributeAssignment#assign_attributes: return if new_attributes.empty?",
+        "ActiveModel::AttributeAssignment#assign_attributes: _assign_attributes(sanitize_for_mass_assignment(new_attributes))"
+      ]
+    at_run_time "the model's validations and save callbacks",
+      free: "a failed validation or a halted callback makes save false and save! raise, which the types say: update and toggle! give a bool, update! true"
+    at_run_time "the rows an update of columns finds", free: "update_columns gives whether it wrote one row, a bool either way"
+    # It runs each method on a record of a table of its own in memory,
+    # with a failed validation for update and update!, and on a row that
+    # is gone for update_columns.
+    observed_by "record_persistence_conformance"
+    assumes "a record answers these methods with Active Record's own defs, and its save and save! are Active Record's own: " \
+            "the gem withholds the type of a method the app holds another def of, not of a save the app redefines"
+
+    SAVE = ["ActiveRecord::Transactions#save", "ActiveRecord::Validations#save", "ActiveRecord::Persistence#save",
+      "ActiveRecord::Callbacks#create_or_update", "ActiveRecord::Persistence#create_or_update"].freeze
+    SAVE_BANG = ["ActiveRecord::Transactions#save!", "ActiveRecord::Validations#save!", "ActiveRecord::Persistence#save!",
+      "ActiveRecord::Callbacks#create_or_update", "ActiveRecord::Persistence#create_or_update"].freeze
+    ASSIGN = "ActiveModel::AttributeAssignment#assign_attributes"
+    WRAP = "ActiveRecord::Transactions#with_transaction_returning_status"
+    INCREMENT = ["ActiveRecord::Callbacks#increment!", "ActiveRecord::Persistence#increment!", "ActiveRecord::Persistence#increment"].freeze
+
+    # Each method: the module whose def answers on a record, the result
+    # the body gives, and the defs it stands on.
+    METHODS = {
+      "update" => ["ActiveRecord::Persistence", "bool", ["ActiveRecord::Persistence#update", ASSIGN, WRAP, *SAVE]],
+      "update!" => ["ActiveRecord::Persistence", "true", ["ActiveRecord::Persistence#update!", ASSIGN, WRAP, *SAVE_BANG]],
+      "assign_attributes" => ["ActiveModel::AttributeAssignment", "void", [ASSIGN]],
+      "update_columns" => ["ActiveRecord::Persistence", "bool", ["ActiveRecord::Persistence#update_columns"]],
+      "update_column" => ["ActiveRecord::Persistence", "bool", ["ActiveRecord::Persistence#update_column", "ActiveRecord::Persistence#update_columns"]],
+      "increment" => ["ActiveRecord::Persistence", "::%{model}", ["ActiveRecord::Persistence#increment"]],
+      "decrement" => ["ActiveRecord::Persistence", "::%{model}", ["ActiveRecord::Persistence#decrement", "ActiveRecord::Persistence#increment"]],
+      "toggle" => ["ActiveRecord::Persistence", "::%{model}", ["ActiveRecord::Persistence#toggle"]],
+      "increment!" => ["ActiveRecord::Callbacks", "::%{model}", INCREMENT],
+      "decrement!" => ["ActiveRecord::Persistence", "::%{model}", ["ActiveRecord::Persistence#decrement!", *INCREMENT]],
+      "toggle!" => ["ActiveRecord::Persistence", "bool",
+        ["ActiveRecord::Persistence#toggle!", "ActiveRecord::Persistence#toggle", "ActiveRecord::Persistence#update_attribute", *SAVE]]
+    }.freeze
+
+    # The type of each takes untyped parameters, (?): its arguments are
+    # the registry's entry of its name for the model, which the gem builds
+    # from the model's writers or columns. The contract holds the result,
+    # which the registry's entry must give.
+    METHODS.each do |name, (answered_by, result, by)|
+      gives "%{model}##{name}", "(?) -> #{result}", by:, expands: "models", answered_by:, registry: name
+    end
+
+    def self.write(page)
+      page.observed
+      nil
+    end
+
+    def self.examples(_probe, _report) = nil
+  end
+end

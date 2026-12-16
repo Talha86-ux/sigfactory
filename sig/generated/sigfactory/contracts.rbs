@@ -62,6 +62,13 @@ module Sigfactory
     # left untyped in an app, this one is left untyped too (`withdrawn`):
     # a type that reads through another method holds only while that
     # method holds its own.
+    #
+    # registry names an entry of Registry where the arguments of the
+    # method are built from each model, as update takes the model's
+    # writers: Signatures writes that entry's overloads for the model where
+    # the contract stands, and type holds the result the bodies give, which
+    # the entry must give too. Such a member is answered by an ancestor of a
+    # class made for each model.
     class Member < Data
       attr_reader owner(): String
 
@@ -93,12 +100,14 @@ module Sigfactory
 
       attr_reader by(): Array[String]
 
-      def self.new: (String owner, String name, String gem, String path, String shape, String type, String? defined_by, String? statement, String? reads, String? reaches, Array[String] writers, String? generator, String? expands, String? answered_by, Array[String] by) -> instance
-                  | (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, answered_by: String?, by: Array[String]) -> instance
+      attr_reader registry(): String?
 
-      def self.members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by ]
+      def self.new: (String owner, String name, String gem, String path, String shape, String type, String? defined_by, String? statement, String? reads, String? reaches, Array[String] writers, String? generator, String? expands, String? answered_by, Array[String] by, String? registry) -> instance
+                  | (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, answered_by: String?, by: Array[String], registry: String?) -> instance
 
-      def members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by ]
+      def self.members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by, :registry ]
+
+      def members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by, :registry ]
     end
 
     class Member
@@ -117,8 +126,9 @@ module Sigfactory
       # @rbs expands: String?
       # @rbs answered_by: String?
       # @rbs by: Array[String]
-      # : (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String]) -> void
-      def initialize: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String]) -> void
+      # @rbs registry: String?
+      # : (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?) -> void
+      def initialize: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?) -> void
 
       # How a `by:` list names the method.
       # : () -> String

@@ -65,25 +65,25 @@ class ::Tracking::Shipment < ::Tracking::Record
   def scans=: (::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Array[::Tracking::Scan]) -> (::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Array[::Tracking::Scan])
   def scan_ids: () -> ::Array[::Integer]
   def scan_ids=: (::Array[::Integer]) -> ::Array[::Integer]
+  def assign_attributes: (?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Array[::Tracking::Scan]) -> void
+                       | ({ ?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Array[::Tracking::Scan] } attributes) -> void
+                       | (::Hash[::String, untyped] attributes) -> void
+  def decrement: (:id | :number | :carrier | ::String attribute, ?untyped by) -> ::Tracking::Shipment
+  def decrement!: (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: untyped) -> ::Tracking::Shipment
+  def increment: (:id | :number | :carrier | ::String attribute, ?untyped by) -> ::Tracking::Shipment
+  def increment!: (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: untyped) -> ::Tracking::Shipment
+  def toggle: (:id | :number | :carrier | ::String attribute) -> ::Tracking::Shipment
+  def toggle!: (:id | :number | :carrier | ::String attribute) -> bool
   def update: (?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Array[::Tracking::Scan]) -> bool
             | ({ ?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Array[::Tracking::Scan] } attributes) -> bool
             | (::Hash[::String, untyped] attributes) -> bool
   def update!: (?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Array[::Tracking::Scan]) -> true
              | ({ ?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Array[::Tracking::Scan] } attributes) -> true
              | (::Hash[::String, untyped] attributes) -> true
-  def assign_attributes: (?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Array[::Tracking::Scan]) -> void
-                       | ({ ?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Array[::Tracking::Scan] } attributes) -> void
-                       | (::Hash[::String, untyped] attributes) -> void
+  def update_column: (:id | :number | :carrier | ::String name, untyped value, ?touch: untyped) -> bool
   def update_columns: (?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?touch: untyped) -> bool
                     | ({ ?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?touch: untyped } attributes) -> bool
                     | (::Hash[::String, untyped] attributes) -> bool
-  def update_column: (:id | :number | :carrier | ::String name, untyped value, ?touch: untyped) -> bool
-  def increment!: (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: untyped) -> ::Tracking::Shipment
-  def decrement!: (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: untyped) -> ::Tracking::Shipment
-  def increment: (:id | :number | :carrier | ::String attribute, ?untyped by) -> ::Tracking::Shipment
-  def decrement: (:id | :number | :carrier | ::String attribute, ?untyped by) -> ::Tracking::Shipment
-  def toggle: (:id | :number | :carrier | ::String attribute) -> ::Tracking::Shipment
-  def toggle!: (:id | :number | :carrier | ::String attribute) -> bool
   def _run_create_callbacks: () ?{ (untyped) -> untyped } -> untyped
   def _run_save_callbacks: () ?{ (untyped) -> untyped } -> untyped
   def _run_update_callbacks: () ?{ (untyped) -> untyped } -> untyped

@@ -192,8 +192,12 @@ module Contracts
       # the value, as `%{model}::ActiveRecord_Relation#find_each`,
       # `answered_by:` names that module, as `ActiveRecord::Batches`, and
       # `expands:` where the booted app reads the values. The def is the
-      # module's: by its name, or by `defined_by:` for a statement.
-      def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil, answered_by: nil)
+      # module's: by its name, or by `defined_by:` for a statement. Where
+      # the gem builds the arguments of such a method from each model, as
+      # the writers update takes, `registry:` names the gem's registry
+      # entry that builds them, and the type is the result the bodies give.
+      def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil, answered_by: nil,
+                registry: nil)
         return @gives if method.nil? && type.nil? && by.nil?
 
         form = if answered_by then ANSWERED_METHOD
@@ -206,6 +210,7 @@ module Contracts
           raise ArgumentError, "gives #{method}: a class made for each value answers with a def of its own module, so answered_by: goes with expands: and without generator:, reads:, and keeps:" if expands.nil? || generator || reads || keeps
         end
         raise ArgumentError, "gives #{method}: the type is a String of RBS" unless type.is_a?(String)
+        raise ArgumentError, "gives #{method}: registry: names the registry entry that builds the arguments for a class made for each model, so it goes with answered_by:" unless registry.nil? || (registry.is_a?(String) && answered_by)
         by = Array(by)
         raise ArgumentError, "gives #{method}: by: names the methods the type stands on, and is not empty" if by.empty?
         wrong = by.reject { _1.is_a?(String) && _1.match?(PREMISE_METHOD) }
@@ -233,7 +238,7 @@ module Contracts
         raise ArgumentError, "gives #{method}: the name and keeps: hold %{...} exactly when generator: names the def that makes the method" unless named == !generator.nil?
         raise ArgumentError, "gives #{method}: the type holds %{...} exactly when expands: names where the app reads the values" unless (named || !answered_by.nil? || type.include?("%{")) == !expands.nil?
 
-        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands:, answered_by: }
+        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands:, answered_by:, registry: }
 
       end
 

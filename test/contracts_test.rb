@@ -120,7 +120,7 @@ class ContractsTest < Minitest::Test
     good = JSON.parse(C.dump([FOLDS]))
     assert_match(/\Acontracts: not JSON/, refusal.("{"))
     assert_equal "contracts: expected object, got []", refusal.("[]")
-    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 17", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
+    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 18", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
     assert_equal %(contracts.digests: "tree-0", but this sigfactory writes tree-1), refusal.(JSON.generate(good.merge("digests" => "tree-0")))
     assert_equal "contracts.contracts[0].premises[1].bodies: expected string, got 3",
                  refusal.(JSON.generate(good.merge("contracts" => [good["contracts"][0].merge("premises" => [FOLD.to_h, CREASE.to_h.merge(bodies: [3])])])))
@@ -194,6 +194,11 @@ class ContractsTest < Minitest::Test
     assert_match(/answered by Paper::Stacking has a template owner/, refusal.(STACK.with(owner: "Paper::Pile", type: "() -> nil", expands: nil)))
     assert_match(/answered by Paper::Stacking has a template owner/, refusal.(STACK.with(generator: "Paper::Stacking.pile@0")))
     assert_match(/answered by Paper::Stacking has a template owner/, refusal.(STACK.with(name: "stack_%{model}")))
+    # A member whose arguments are a registry entry's keeps the name of
+    # the entry, and only a member answered for each model has one.
+    stacked = piles.with(typed: [STACK.with(type: "(?) -> nil", registry: "stack")])
+    assert_equal ["stack"], C.read(C.dump([stacked])).first.typed.map(&:registry)
+    assert_match(/names a registry entry is answered by an ancestor/, refusal.(CURRENT.with(registry: "stack")))
   end
 
   def test_the_types_name_the_classes_an_app_has_to_know

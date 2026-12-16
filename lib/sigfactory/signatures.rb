@@ -781,6 +781,7 @@ module Sigfactory
       # @rbs @before_enumerable: Hash[String, Array[[String, String]]]
       # @rbs @contracted: Hash[[String, String], String]
       # @rbs @answered: Array[[String, String]]
+      # @rbs @registered: Hash[[String, String], String]
       # @rbs @answered_names: Hash[String, Array[[String, String]]]
       # @rbs @guard_types: Hash[String, String]
       # @rbs @written: Hash[String, String]
@@ -1110,6 +1111,14 @@ module Sigfactory
       # @rbs owner: String
       #: (String) -> Array[String]
       def unanswered(owner) = @answered.filter_map { |at, name| name if at == owner && !@contracted.key?([at, name]) }.uniq.sort
+
+      # The registry entry whose overloads a contract's member writes for
+      # the method of the class named (Contracts::Member#registry), nil
+      # for a member whose type is its own.
+      # @rbs owner: String
+      # @rbs name: String
+      #: (String, String) -> String?
+      def registered(owner, name) = @registered.fetch([owner, name], nil)
 
       # The names a library answers in method_missing on the class named
       # (answered), each with its type.
@@ -1752,6 +1761,7 @@ module Sigfactory
       def contracted(standing, answers)
         types = {} #: Hash[[String, String], String]
         @answered = []
+        @registered = {}
         standing.each do |stood|
           stood.contract.typed.each do |member|
             # `Owner::<<self` is the owner's own object, whose methods the
@@ -1766,6 +1776,7 @@ module Sigfactory
               # so the app's answer gives the def's parameters.
               method = Facts::Method.new(name: member.name, singleton: singleton, visibility: "public", parameters: answer&.parameters || [])
               @answered << [member.owner, member.name]
+              @registered[[member.owner, member.name]] = member.registry if member.registry
             else
               method = contracted_method(member.owner, member.name) or next
             end
@@ -1823,7 +1834,9 @@ module Sigfactory
       # @rbs singleton: bool
       #: (String, bool) -> bool
       def model_made?(owner, singleton)
-        return !@facts.model(owner).nil? if singleton
+        # A record of a model answers with the modules Active Record
+        # mixes into every model, as the model's own object does.
+        return !@facts.model(owner).nil? if singleton || !@facts.model(owner).nil?
 
         made = owner[/\A(.+)::ActiveRecord_(?:Relation|Associations_CollectionProxy)\z/, 1]
         !made.nil? && !@facts.model(made).nil?
@@ -1936,7 +1949,7 @@ module Sigfactory
               method = contracted_method(guard.owner, name)
               answer = answers&.find { _1.owner == guard.owner && _1.name == name }
               member = Contracts::Member.new(owner: guard.owner, name:, gem: guard.gem, path: guard.path, shape:, type: "() -> untyped", defined_by: nil,
-                                             statement: nil, reads: nil, reaches: kept, writers: [], generator: guard.generator, expands: nil, answered_by: nil, by: [])
+                                             statement: nil, reads: nil, reaches: kept, writers: [], generator: guard.generator, expands: nil, answered_by: nil, by: [], registry: nil)
               reason = method ? withheld(stood, member, method, answer)&.first : "#{guard.owner} does not define #{name} in the app"
               [name, [reason, answer]]
             end
@@ -2585,6 +2598,11 @@ module Sigfactory
       # @rbs owner: String
       #: (String) -> Array[String]
       def unanswered(owner) = @writer.unanswered(owner)
+
+      # @rbs owner: String
+      # @rbs name: String
+      #: (String, String) -> String?
+      def registered(owner, name) = @writer.registered(owner, name)
       # The result type the checker's answers give the class method that a
       # relation of this model answers a name with: the owner's method, a
       # singleton one or one of a module the model extends.
@@ -4080,7 +4098,7 @@ module Sigfactory
         # type stands on the same bodies.
         key = singleton ? "#{owner}#{SINGLETON}" : owner
         answered = @skeleton.answered(key)
-        methods += answered.map { |name, type| define(name, [type], singleton: singleton, owner: owner) }
+        methods += answered.map { |name, type| define(name, registered(key, name, receiver, type) || [type], singleton: singleton, owner: owner) }
         withheld = @skeleton.unanswered(key)
         methods += withheld.map { define(_1, ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"], singleton: singleton, owner: owner) }
         entries = Registry::METHODS.select { _1.receivers.include?(receiver) }
@@ -4088,6 +4106,30 @@ module Sigfactory
 
         methods + delegated(receiver, scope_names + entries.map(&:name) + answered.map(&:first) + withheld + ["in_batches"]) + before_enumerable(receiver)
 
+      end
+
+      # The overloads of the registry entry a contract's member names for
+      # the method (Contracts::Member#registry), which the gem builds from
+      # the model, nil for a member whose type is its own. Such a member's
+      # type takes untyped parameters, `(?) -> R`, and holds the result R
+      # its bodies give; an entry that gives another leaves the method
+      # untyped: the arguments were built for a result nobody read.
+      # @rbs key: String
+      # @rbs name: String
+      # @rbs receiver: Symbol
+      # @rbs type: String
+      #: (String, String, Symbol, String) -> Array[String]?
+      def registered(key, name, receiver, type)
+        registry = @skeleton.registered(key, name) or return
+
+        result = RBS::Parser.parse_method_type(type)&.type&.return_type&.to_s
+        entry = Registry::METHODS.find { _1.name == registry && _1.receivers.include?(receiver) }
+        given = entry && returns(entry.returns)
+        return overloads(entry) if entry && given == result
+
+        reason = entry ? "the registry's #{registry} gives #{given}, and the bodies the contract read give #{result}" : "the registry has no #{registry} for this receiver"
+        @skeleton.leave("method #{name}", "sigfactory has a type for it, and #{reason}, so it stays untyped")
+        ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"]
       end
 
       # The methods the relation class of Active Record answers itself that

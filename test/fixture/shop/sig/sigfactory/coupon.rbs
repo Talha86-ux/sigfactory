@@ -108,25 +108,25 @@ class ::Coupon < ::ApplicationRecord
   def orders=: (::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order]) -> (::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order])
   def order_ids: () -> ::Array[::Order::Id]
   def order_ids=: (::Array[(::Order::Id | ::Integer | ::String)]) -> ::Array[(::Order::Id | ::Integer | ::String)]
+  def assign_attributes: (?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order], ?issuing: untyped) -> void
+                       | ({ ?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order], ?issuing: untyped } attributes) -> void
+                       | (::Hash[::String, untyped] attributes) -> void
+  def decrement: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> ::Coupon
+  def decrement!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> ::Coupon
+  def increment: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> ::Coupon
+  def increment!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> ::Coupon
+  def toggle: (:id | :code | :percent | :expires_on | :type | ::String attribute) -> ::Coupon
+  def toggle!: (:id | :code | :percent | :expires_on | :type | ::String attribute) -> bool
   def update: (?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order], ?issuing: untyped) -> bool
             | ({ ?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order], ?issuing: untyped } attributes) -> bool
             | (::Hash[::String, untyped] attributes) -> bool
   def update!: (?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order], ?issuing: untyped) -> true
              | ({ ?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order], ?issuing: untyped } attributes) -> true
              | (::Hash[::String, untyped] attributes) -> true
-  def assign_attributes: (?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order], ?issuing: untyped) -> void
-                       | ({ ?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order], ?issuing: untyped } attributes) -> void
-                       | (::Hash[::String, untyped] attributes) -> void
+  def update_column: (:id | :code | :percent | :expires_on | :type | ::String name, untyped value, ?touch: untyped) -> bool
   def update_columns: (?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?touch: untyped) -> bool
                     | ({ ?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?touch: untyped } attributes) -> bool
                     | (::Hash[::String, untyped] attributes) -> bool
-  def update_column: (:id | :code | :percent | :expires_on | :type | ::String name, untyped value, ?touch: untyped) -> bool
-  def increment!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> ::Coupon
-  def decrement!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> ::Coupon
-  def increment: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> ::Coupon
-  def decrement: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> ::Coupon
-  def toggle: (:id | :code | :percent | :expires_on | :type | ::String attribute) -> ::Coupon
-  def toggle!: (:id | :code | :percent | :expires_on | :type | ::String attribute) -> bool
   def issuing: () ?{ (?) -> untyped } -> untyped
   def issuing=: (untyped obj) ?{ (?) -> untyped } -> untyped
 

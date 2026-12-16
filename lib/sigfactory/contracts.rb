@@ -22,7 +22,7 @@ module Sigfactory
   module Contracts
     # The layout of the shipped file. A change an older sigfactory cannot
     # read raises it.
-    FORMAT = 17 #: Integer
+    FORMAT = 18 #: Integer
 
     FILE = File.expand_path("contracts.json", File.dirname(__FILE__)) #: String
 
@@ -96,6 +96,13 @@ module Sigfactory
 # left untyped in an app, this one is left untyped too (`withdrawn`):
 # a type that reads through another method holds only while that
 # method holds its own.
+#
+# registry names an entry of Registry where the arguments of the
+# method are built from each model, as update takes the model's
+# writers: Signatures writes that entry's overloads for the model where
+# the contract stands, and type holds the result the bodies give, which
+# the entry must give too. Such a member is answered by an ancestor of a
+# class made for each model.
 Member = Data.define(
       :owner, #: String
       :name, #: String
@@ -111,7 +118,8 @@ Member = Data.define(
   :generator, #: String?
   :expands, #: String?
   :answered_by, #: String?
-  :by #: Array[String]
+  :by, #: Array[String]
+  :registry #: String?
 )
 
 class Member
@@ -130,8 +138,9 @@ class Member
   # @rbs expands: String?
   # @rbs answered_by: String?
   # @rbs by: Array[String]
-  #: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String]) -> void
-  def initialize(owner:, name:, gem:, path:, shape:, type:, defined_by:, statement:, reads:, reaches:, writers:, generator:, expands:, answered_by: nil, by: []) = super
+  # @rbs registry: String?
+  #: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?) -> void
+  def initialize(owner:, name:, gem:, path:, shape:, type:, defined_by:, statement:, reads:, reaches:, writers:, generator:, expands:, answered_by: nil, by: [], registry: nil) = super
 
   # How a `by:` list names the method.
   #: () -> String
@@ -656,7 +665,8 @@ end
                                writers: list(member["writers"], "#{typed_at}.writers").map { string(_1, "#{typed_at}.writers") },
                                generator: optional(member, "generator", typed_at), expands: optional(member, "expands", typed_at),
                                answered_by: optional(member, "answered_by", typed_at),
-                               by: list(member["by"], "#{typed_at}.by").map { string(_1, "#{typed_at}.by") })
+                               by: list(member["by"], "#{typed_at}.by").map { string(_1, "#{typed_at}.by") },
+                               registry: optional(member, "registry", typed_at))
             # A template is filled by the app's values, and its values fill
             # only a template.
             unless entry.expands.nil? == [entry.owner, entry.name, entry.type, entry.reaches.to_s].none? { _1.include?("%{") }
@@ -670,6 +680,8 @@ end
               unless entry.generator.nil? && entry.owner.include?("%{") && [entry.name, entry.reaches.to_s, ancestor].none? { _1.include?("%{") }
                 raise Invalid, "#{typed_at}: a member answered by #{ancestor} has a template owner, and no generator, name, or reaches with %{...}"
               end
+            elsif entry.registry
+              raise Invalid, "#{typed_at}: a member that names a registry entry is answered by an ancestor of a class made for each model"
             elsif entry.generator.nil? != [entry.owner, entry.name, entry.reaches.to_s].none? { _1.include?("%{") }
               raise Invalid, "#{typed_at}: a member's owner, name, or reaches holds %{...} exactly when a generator makes the method"
             end

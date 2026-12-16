@@ -496,6 +496,8 @@ module Sigfactory
 
       @answered: Array[[ String, String ]]
 
+      @registered: Hash[[ String, String ], String]
+
       @answered_names: Hash[String, Array[[ String, String ]]]
 
       @guard_types: Hash[String, String]
@@ -694,6 +696,14 @@ module Sigfactory
       # @rbs owner: String
       # : (String) -> Array[String]
       def unanswered: (String) -> Array[String]
+
+      # The registry entry whose overloads a contract's member writes for
+      # the method of the class named (Contracts::Member#registry), nil
+      # for a member whose type is its own.
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String) -> String?
+      def registered: (String, String) -> String?
 
       # The names a library answers in method_missing on the class named
       # (answered), each with its type.
@@ -1346,6 +1356,11 @@ module Sigfactory
       # @rbs owner: String
       # : (String) -> Array[String]
       def unanswered: (String) -> Array[String]
+
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String) -> String?
+      def registered: (String, String) -> String?
 
       # The result type the checker's answers give the class method that a
       # relation of this model answers a name with: the owner's method, a
@@ -2067,6 +2082,19 @@ module Sigfactory
       # @rbs receiver: Symbol
       # : (Symbol) -> Array[String?]
       def query: (Symbol) -> Array[String?]
+
+      # The overloads of the registry entry a contract's member names for
+      # the method (Contracts::Member#registry), which the gem builds from
+      # the model, nil for a member whose type is its own. Such a member's
+      # type takes untyped parameters, `(?) -> R`, and holds the result R
+      # its bodies give; an entry that gives another leaves the method
+      # untyped: the arguments were built for a result nobody read.
+      # @rbs key: String
+      # @rbs name: String
+      # @rbs receiver: Symbol
+      # @rbs type: String
+      # : (String, String, Symbol, String) -> Array[String]?
+      def registered: (String, String, Symbol, String) -> Array[String]?
 
       # The methods the relation class of Active Record answers itself that
       # Enumerable answers too, untyped, where no signature declares that

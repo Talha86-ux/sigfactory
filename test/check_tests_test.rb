@@ -149,7 +149,8 @@ class CheckTestsTest < Minitest::Test
   def test_what_a_test_helper_mixes_in_reaches_the_tests_and_not_the_app
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      File.write(File.join(dir, "Steepfile"), STEEPFILE.sub('signature "sig"', 'signature "sig"' + "\n" + '  ignore_signature "sig/sigfactory/_tests"'))
+      original = Sigfactory::Init.steepfile(%w[app], [])
+      File.write(File.join(dir, "Steepfile"), original)
       File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
       File.write(File.join(dir, "app/models/stubbed.rb"), "class Stubbed\n  def self.total = Order.new.stubs(:total)\nend\n")
       File.write(File.join(dir, "test/models/stubbed_test.rb"), "class StubbedTest\n  def self.total = Order.new.stubs(:total)\nend\n")
@@ -169,11 +170,11 @@ class CheckTestsTest < Minitest::Test
       # An incomplete namespace would make the next check discard the patch.
       Sigfactory::Facts.parse(File.read(facts_path))
 
-      _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
-      assert_equal ["app/models/stubbed.rb:2:"], out.lines.grep(/stubbed/).map { _1[/\A[^:]+:\d+:/] }, out
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal ["app/models/stubbed.rb:2:"], out.lines.grep(/stubbed/).map { _1[/\A[^:]+:\d+:/] }, [out, err].join("\n")
       assert_includes out, "does not have method `stubs`"
       assert_equal "class ::Object\n  include ::Stubbing\nend\n", File.read(File.join(dir, "sig/sigfactory/_tests/object.rbs")).lines.drop(1).join
-      assert_equal STEEPFILE, File.read(File.join(dir, "Steepfile"))
+      assert_equal original, File.read(File.join(dir, "Steepfile"))
     end
   end
 end

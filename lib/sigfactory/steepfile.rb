@@ -132,12 +132,15 @@ module Sigfactory
       Prism.parse(source).value.statements.body.reverse_each do |node|
         next unless node.is_a?(Prism::CallNode) && node.receiver.nil? && node.name == :ignore_signature
 
-        node.arguments&.arguments&.reverse_each do |argument|
-          next unless argument.is_a?(Prism::StringNode) && signatures.include?(argument.unescaped)
+        args = node.arguments&.arguments
+        next unless args && args.all? { _1.is_a?(Prism::StringNode) }
 
-          place = argument.location
-          bytes[place.start_offset...place.end_offset] = "*[]"
-        end
+        kept = args.reject { _1.is_a?(Prism::StringNode) && signatures.include?(_1.unescaped) }
+        next if kept.size == args.size
+
+        place = node.location
+        replacement = kept.empty? ? "" : "ignore_signature(#{kept.map(&:slice).join(", ")})"
+        bytes[place.start_offset...place.end_offset] = replacement.b
       end
       bytes
     end

@@ -75,6 +75,7 @@ module Contracts
     # It finds records by String ids on a table of its own in memory, on
     # the model, a relation, and a collection, one id and several, and
     # with Strings that name no row.
+    accepts_string_ids
     observed_by "integer_keys_conformance"
     assumes "A model with the implicit id column does not set another primary key or another type for id outside its class body"
 

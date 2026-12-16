@@ -870,6 +870,7 @@ module Sigfactory
       # @rbs @tested: Hash[String, String]
       # @rbs @mailer_forwards: bool
       # @rbs @delegates: bool
+      # @rbs @string_ids: bool
       # @rbs @relation_forwards: bool
 
       attr_reader :files #: Hash[String, String]
@@ -891,6 +892,7 @@ module Sigfactory
       # Whether a contract that stands in the app says the relation's copy of
       # a model's class method runs that method.
       attr_reader :mailer_forwards #: bool
+      attr_reader :string_ids #: bool
       attr_reader :relation_forwards #: bool
 
       # @rbs facts: Facts
@@ -914,6 +916,7 @@ module Sigfactory
         untested = Contracts.untested(contracts, facts.bodies, VIEW_TEST_CASE)
         @mailer_forwards = Contracts.unforwarded(contracts, facts.bodies, "ActionMailer::Base::<<self#method_missing").nil?
         @delegates = Contracts.unforwarded(contracts, facts.bodies, "Module#delegate").nil?
+        @string_ids = Contracts.standing(contracts.select(&:string_ids), facts.bodies).any?(&:stands?)
         @relation_forwards = Contracts.unforwarded(contracts, facts.bodies, RELATION_FORWARD).nil?
         @tested = Signatures.helpers_under_test(facts, declared, outlines, held.flat_map(&:helper_tests), view_tests: untested.nil?)
         # A spec group is a class of our own. Including its helper here
@@ -2964,6 +2967,9 @@ module Sigfactory
       def rails?(name) = @writer.awaited || library?(name)
 
       #: () -> bool
+      def string_ids? = @writer.string_ids
+
+      #: () -> bool
       def relation_forwards? = @writer.relation_forwards
 
       # The class as a type with the arguments given, or with none where
@@ -3831,6 +3837,7 @@ module Sigfactory
       # @rbs @relation: String
       # @rbs @proxy: String
       # @rbs @key_reads: String
+      # @rbs @string_id: bool
       # @rbs @key_writes: String
       # @rbs @written: Set[[String, bool, String]]
       # @rbs @unsaved: Hash[String, String]
@@ -3850,6 +3857,10 @@ module Sigfactory
         @relation = "#{@name}::ActiveRecord_Relation"
         @proxy = "#{@name}::ActiveRecord_Associations_CollectionProxy"
         key = model.key_attribute
+        # The database casts an id used in a lookup. An assignment and
+        # a custom attribute still take only what their own type says.
+        @string_id = skeleton.string_ids? && !key.nil? && key.name == "id" && key.reads == "::Integer" && key.writes == "::Integer" &&
+                     %w[ActiveModel::Type::Integer ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer ActiveRecord::Type::UnsignedInteger].include?(key.type)
         @key_reads = key&.reads || "untyped" #: String
         @key_writes = key&.writes || "untyped" #: String
         @written = Set.new #: Set[[String, bool, String]]
@@ -4339,7 +4350,7 @@ module Sigfactory
         withheld = @skeleton.unanswered(key)
         methods += withheld.map { define(_1, ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"], singleton: singleton, owner: owner) }
         entries = Registry::METHODS.select { _1.receivers.include?(receiver) }
-        methods += entries.map { define(_1.name, overloads(_1), singleton: singleton, owner: owner) }
+        methods += entries.map { define(_1.name, overloads(_1, receiver), singleton: singleton, owner: owner) }
 
         methods + delegated(receiver, scope_names + entries.map(&:name) + answered.map(&:first) + withheld + ["in_batches"]) + before_enumerable(receiver)
 
@@ -4362,7 +4373,7 @@ module Sigfactory
         result = RBS::Parser.parse_method_type(type)&.type&.return_type&.to_s
         entry = Registry::METHODS.find { _1.name == registry && _1.receivers.include?(receiver) }
         given = entry && returns(entry.returns)
-        return overloads(entry) if entry && given == result
+        return overloads(entry, receiver) if entry && given == result
 
         reason = entry ? "the registry's #{registry} gives #{given}, and the bodies the contract read give #{result}" : "the registry has no #{registry} for this receiver"
         @skeleton.leave("method #{name}", "sigfactory has a type for it, and #{reason}, so it stays untyped")
@@ -4418,16 +4429,29 @@ module Sigfactory
         "%a{forwards_to: ::#{owner.owner}#{owner.singleton ? "." : "#"}#{name}} "
       end
 
+      # A loaded collection can look up a record without the database cast.
+      # Keep those signatures out of the cache shared by model and relation.
       # @rbs entry: Registry::Entry
-      #: (Registry::Entry) -> Array[String]
-      def overloads(entry) = @overloads[entry] ||= overloads_of(entry)
+      # @rbs receiver: Symbol
+      #: (Registry::Entry, Symbol) -> Array[String]
+      def overloads(entry, receiver)
+        return overloads_of(entry, false) if @string_id && receiver == :proxy && %i[key conditions].include?(entry.kind)
+
+        @overloads[entry] ||= overloads_of(entry, @string_id)
+      end
 
       # @rbs entry: Registry::Entry
-      #: (Registry::Entry) -> Array[String]
-      def overloads_of(entry)
+      # @rbs string_id: bool
+      #: (Registry::Entry, bool) -> Array[String]
+      def overloads_of(entry, string_id)
         returns = returns(entry.returns)
         written = case entry.kind
-        when :conditions then named(Signatures.conditions(@model, @facts), "conditions", entry, returns)
+        when :conditions
+          conditions = Signatures.conditions(@model, @facts)
+          if string_id && %w[where find_by find_by!].include?(entry.name)
+            conditions["id"] = "#{conditions.fetch("id")} | ::String"
+          end
+          named(conditions, "conditions", entry, returns)
         when :attributes
           [*named(Signatures.assignments(@model, writers), "attributes", entry, returns), "(::Hash[::String, untyped] attributes)#{block(entry)} -> #{returns}"]
         when :columns then column_overloads(entry, returns)
@@ -4448,7 +4472,8 @@ module Sigfactory
         when :relation then ["(#{@relation}) -> #{returns}"]
         when :key
           key = Signatures.group(@key_writes)
-          ["(#{key} id) -> #{returns}", "(::Array[#{key}] ids) -> ::Array[#{@name}]", "(#{key}, #{key}, *#{key}) -> ::Array[#{@name}]"]
+          single = string_id ? "(::Integer | ::String)" : key
+          ["(#{single} id) -> #{returns}", "(::Array[#{key}] ids) -> ::Array[#{@name}]", "(#{key}, #{key}, *#{key}) -> ::Array[#{@name}]"]
         else raise ArgumentError, "no writer for the #{entry.kind} kind"
         end
         names = Signatures.names(@model, entry.kind).map { Signatures.symbol(_1) }.join(" | ")

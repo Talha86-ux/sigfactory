@@ -97,6 +97,11 @@ module Contracts
         @spec_groups << { groups:, shared:, folders:, by: }
       end
 
+      # Ship the key rule only where the app holds every reviewed step
+      # from lookup to serialization.
+      def accepts_string_ids = @string_ids = true
+      def string_ids? = @string_ids == true
+
       attr_reader :premises, :parts, :partial, :unloaded, :where_loaded, :run_time_values, :observers, :assumptions, :derived, :questions, :certified_with
 
       # Whose gems the contract's own conformance runs on: nil for the gems

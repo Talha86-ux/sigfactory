@@ -91,6 +91,17 @@ module Contracts
           guarded.fetch(name) { raise Refused, "the committed file has no contract #{name}: run `#{COMMAND}`" }
         end
       end
+      # Unlike a return type this is one rule about the values a lookup
+      # takes. Its premises include the cached and uncached paths.
+      contracts += Contracts.all(root).filter_map do |folder|
+        next unless folder.implementation.string_ids?
+
+        by = stood(folder).flat_map { |_, _, markers| markers.map { _1.partition(": ").first } }.uniq
+        raise Refused, "#{folder.name}: no cast to check" if by.empty? || !folder.gem
+
+        Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: string ids", premises: by.map { premise(folder, _1, reviewed) },
+                                            typed: [], guards: [], assumed: assumed(folder), string_ids: true)
+      end
       # A method that forwards needs no file of the lock: what the app holds
       # of it is its reviewed body, and nothing else is written from it.
       contracts += Contracts.all(root).flat_map do |folder|

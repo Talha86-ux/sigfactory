@@ -50,7 +50,18 @@ class ConformanceServersTest < Minitest::Test
         serving=conformance-$1
         start_server conformance "$1"
         folder=$servers/$serving
-        if [[ $1 == stuck || $1 == hang ]]; then
+        if [[ $1 == stuck ]]; then
+          # Two steps that wait one after the other share the one bound.
+          export SIGFACTORY_SERVER_SECONDS=2
+          started=$SECONDS
+          (run_conformance shop.rb)
+          (run_conformance shop.rb)
+          echo "waited $((SECONDS - started < 4 ? 1 : 2)) bound"
+          status=0
+          stop_servers || status=$?
+          echo "stop $status"
+          exit 0
+        elif [[ $1 == hang ]]; then
           export SIGFACTORY_SERVER_SECONDS=1 SIGFACTORY_CONFORMANCE_SECONDS=1
           status=0
           (run_conformance shop.rb) || status=$?
@@ -92,9 +103,9 @@ class ConformanceServersTest < Minitest::Test
   def test_a_boot_that_does_not_end_is_bounded
     output, error, status = run_shop("stuck")
     assert status.success?, error
-    assert_equal "alone\n0\nstop 1\n", output
-    assert_includes error, "did not boot in 1 seconds, so shop.rb runs alone"
-    assert_includes error, "did not boot in 1 seconds, so it was killed"
+    assert_equal "alone\nalone\nwaited 1 bound\nstop 1\n", output
+    assert_includes error, "did not boot in 2 seconds, so shop.rb runs alone"
+    assert_includes error, "did not boot in 2 seconds, so it was killed"
   end
 
   def test_a_served_conformance_that_does_not_end_is_bounded

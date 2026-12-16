@@ -21,6 +21,9 @@ start_server() {
   [[ ! -d $dir ]] || return 0
   mkdir "$dir"
   mkfifo "$dir/requests"
+  # The bound on the boot runs from here, not from each step that waits,
+  # so once it passed every later step of the kind runs alone at once.
+  printf '%(%s)T\n' -1 > "$dir/started"
   # Keep the server as our child. A container's init may never reap
   # an orphan, and a dead server would still answer kill -0.
   (
@@ -42,11 +45,14 @@ server_alive() {
   [[ ${stat:0:1} != Z ]]
 }
 # Waits until the server's folder holds ready or the server ended, at most
-# SIGFACTORY_SERVER_SECONDS. Fails when the bound passed first.
+# SIGFACTORY_SERVER_SECONDS after the server started. Fails when the bound
+# passed first.
 server_booted() {
-  local dir=$1 pid=$2 limit=$((SECONDS + ${SIGFACTORY_SERVER_SECONDS:-900}))
+  local dir=$1 pid=$2 now limit
+  limit=$(($(cat "$dir/started") + ${SIGFACTORY_SERVER_SECONDS:-900}))
   until [[ -f $dir/ready ]] || ! server_alive "$pid"; do
-    ((SECONDS < limit)) || return 1
+    printf -v now '%(%s)T' -1
+    ((now < limit)) || return 1
     sleep 0.05
   done
 }

@@ -87,6 +87,7 @@ class TemplatesTest < Minitest::Test
       <% @order.line_items.where(quantity: 1).each do |item| %>
         <%= item.quantity %>
       <% end %>
+      <%= render "orders/line", order: @order %>
     ERB
     "app/views/orders/_line.html.erb" => <<~ERB
       <%# locals: (order:, note: nil) %>
@@ -367,6 +368,36 @@ class TemplatesTest < Minitest::Test
     end
   end
 
+  # A partial that no render sigfactory reads names, in a folder no owner
+  # holds, may run in any view or in none, so the checker does not read
+  # it. One that a helper renders is still read, in the view of no one
+  # owner, since the views that mix the helper in are its callers.
+  def test_a_partial_no_render_names_is_unread
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      RENDERED.merge(
+        "app/helpers/flags_helper.rb" => %(module FlagsHelper\n  def flag = render(partial: "shared/flag")\nend\n),
+        "app/views/shared/_flag.html.erb" => "flag\n",
+        "app/views/shared/_left.html.erb" => "<%= badge(3) %>\n"
+      ).each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      status, _, err = Shop.sigfactory(dir, "rbs")
+      assert_equal [0, ""], [status, err]
+      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      templates = facts.templates.to_h { [_1.path, _1] }
+      left = templates.fetch("app/views/shared/_left.html.erb")
+      assert_equal [nil, "no render sigfactory reads names it and its folder is no controller's or mailer's, so the views it runs in are not known"],
+                   [left.code, left.unread]
+      assert templates.fetch("app/views/shared/_flag.html.erb").code
+
+      status, out, err = Shop.sigfactory(dir, "untyped")
+      assert_equal [0, ""], [status, err]
+      assert_includes out, "app/views/shared/_left.html.erb"
+    end
+  end
+
   # A partial in a folder no one owns runs in the view of the owners whose
   # templates render it, and answers what all of them answer.
   def test_a_shared_partial_runs_in_the_view_of_the_owners_that_render_it
@@ -459,17 +490,18 @@ class TemplatesTest < Minitest::Test
       end
       # Only the stream renders _links, so where the stream is not known
       # its views are not known and the checker does not read it.
-      assert_equal [["app/views/shared/_quoted.html.erb", 1]], partials.([RENDERS])
+      assert_empty partials.([RENDERS])
       renders = Sigfactory::Contracts::Contract.new(name: "turbo-rails/stream_partials", premises: [], typed: [], guards: [], assumed: [],
                                                     renders: [Sigfactory::Templates::STREAM])
-      assert_equal [["app/views/shared/_quoted.html.erb", 1]], partials.([RENDERS, renders])
+      assert_empty partials.([RENDERS, renders])
       # Where Action View's render is not known, the stream is not read either.
-      assert_equal [["app/views/shared/_quoted.html.erb", 1]], partials.([renders])
+      assert_empty partials.([renders])
 
       _, out, = Shop.sigfactory(dir, "untyped", contracts: [RENDERS])
       assert_includes out, "template app/views/shared/_links.html.erb: no contract sigfactory ships says what Turbo::StreamsHelper#turbo_stream renders, " \
                            "so the views that render it are not known, so the checker does not read it"
-      assert_includes out, "template app/views/shared/_quoted.html.erb: no controller, mailer, or template renders it by a name sigfactory reads"
+      # An action given content renders no partial, so nothing names _quoted.
+      assert_includes out, "app/views/shared/_quoted.html.erb template: no render sigfactory reads names it"
       _, out, = Shop.sigfactory(dir, "untyped", contracts: [RENDERS, renders])
       refute_includes out, "_links.html.erb"
     end

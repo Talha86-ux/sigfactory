@@ -1280,6 +1280,14 @@ def self.check_db = @check_db
         same = other == [fact[:owners], fact[:rendered_by], fact[:undeclared_locals]]
         fact[:streamed] = same ? nil : { owners: other[0], rendered_by: other[1], undeclared_locals: other[2] }
         fact[:unrendered] = unrendered(fact, partial, contexts) if fact[:rendered_by] || fact[:streamed]&.[](:rendered_by)
+        # A partial that no render Reflect reads names, in a folder no
+        # owner holds, runs where a render with a name Reflect cannot read
+        # puts it, or nowhere. The view of no one owner would refuse the
+        # helpers of whatever view that is, so the checker does not read it.
+        next unless partial && fact[:owner].nil? && fact[:code] && !rendered.key?(place.virtual) && !streamed.key?(place.virtual)
+
+        fact.merge!(code: nil, undeclared_locals: nil, streamed: nil, unrendered: nil,
+                    unread: "no render sigfactory reads names it and its folder is no controller's or mailer's, so the views it runs in are not known")
       end
       facts
     end

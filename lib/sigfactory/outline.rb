@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "facts"
+require_relative "specs"
 
 module Sigfactory
   # The classes and modules a Ruby text defines, read from the text alone,
@@ -590,14 +591,18 @@ module Sigfactory
     # knows runs: the classes, modules, and constants in such a block are
     # read as if written around it, because a block defines a constant
     # where it is written, whatever self it runs with.
+    # Given the file's path, the example groups of an RSpec file are
+    # classes too (Specs), each with the defs and the memoized helpers of
+    # its block as its own methods.
     # @rbs text: String
     # @rbs hooks: Array[String]
-    #: (String, ?hooks: Array[String]) -> Array[Namespace]
-    def self.of(text, hooks: [])
+    # @rbs path: String?
+    #: (String, ?hooks: Array[String], ?path: String?) -> Array[Namespace]
+    def self.of(text, hooks: [], path: nil)
       result = Prism.parse(text)
       return [] unless result.success?
 
-      Reader.new(hooks).read(result.value)
+      Reader.new(hooks, path).read(result.value)
     end
 
     # Writers have no Ruby assignment for the checker to report.
@@ -620,6 +625,8 @@ module Sigfactory
       attr_reader :kind #: String
       attr_accessor :superclass #: Reference?
       attr_accessor :record #: Facts::Record?
+      # Whether the class is one RSpec makes for an example group.
+      attr_accessor :spec #: bool
       attr_reader :includes #: Array[Reference]
       attr_reader :extends #: Array[Reference]
       attr_reader :constants #: Array[String]
@@ -637,6 +644,7 @@ module Sigfactory
         @kind = kind
         @superclass = nil
         @record = nil
+        @spec = false
         @includes = []
         @extends = []
         @constants = []
@@ -688,12 +696,15 @@ module Sigfactory
 
       # @rbs @found: Hash[String, Builder]
       # @rbs @hooks: Array[String]
+      # @rbs @path: String?
 
       # @rbs hooks: Array[String]
-      def initialize(hooks) #: void
+      # @rbs path: String?
+      def initialize(hooks, path = nil) #: void
         @attribute_writers = []
         @found = {} #: Hash[String, Builder]
         @hooks = hooks
+        @path = path
       end
 
       # @rbs program: Prism::ProgramNode
@@ -722,6 +733,13 @@ module Sigfactory
       # @rbs frame: Frame?
       #: (Prism::Node, Frame?) -> void
       def statement(node, frame)
+        return group(node, frame) if spec?(node, frame)
+        # Ruby defines a class, a module, or a constant written in a
+        # group's block where the block is written, not on the group.
+        return if frame&.builder&.spec && (node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode) ||
+                                            node.is_a?(Prism::ConstantWriteNode) || node.is_a?(Prism::ConstantOrWriteNode))
+        return let(node, frame) if frame&.builder&.spec && node.is_a?(Prism::CallNode) && node.receiver.nil? && Specs::LETS.include?(node.name.to_s)
+
         case node
         when Prism::ClassNode, Prism::ModuleNode then namespace(node, frame)
         when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode then constant(node, frame)
@@ -736,6 +754,52 @@ module Sigfactory
         when Prism::AliasMethodNode then alias_of(node.new_name, node.old_name, frame)
         when Prism::UndefNode then node.names.each { remove(literal(_1), frame) }
         end
+      end
+
+      # Whether the call opens an example group that gets a class: the
+      # file's path is known, and the call is at the top of the file or in
+      # the block of a group that has one.
+      # @rbs node: Prism::Node
+      # @rbs frame: Frame?
+      #: (Prism::Node, Frame?) -> bool
+      def spec?(node, frame)
+        !@path.nil? && (frame.nil? || frame.builder.spec) && !Specs.opening(node).nil?
+      end
+
+      # The class of an example group, a subclass of the group around it or
+      # of RSpec's, and its block read as the class's body, with the
+      # nesting of the place the block is written.
+      # @rbs node: Prism::Node
+      # @rbs frame: Frame?
+      #: (Prism::Node, Frame?) -> void
+      def group(node, frame)
+        path = @path or return
+        line = Specs.opening(node) or return
+        return unless node.is_a?(Prism::CallNode) && (block = node.block).is_a?(Prism::BlockNode)
+
+        names = Specs::NAMESPACE.split("::")
+        names.each_index do |at|
+          module_name = names.take(at + 1).join("::")
+          @found[module_name] ||= Builder.new(module_name, "module")
+        end
+        name = Specs.name(path, line)
+        builder = (@found[name] ||= Builder.new(name, "class"))
+        builder.spec = true
+        outer = frame&.nesting || []
+        parent = frame ? "::#{frame.builder.name}" : "::#{Specs::EXAMPLE_GROUP}"
+        builder.superclass = Reference.new(path: parent, nesting: [])
+        statements(block.body, Frame.new(builder, false, outer))
+      end
+
+      # The methods a memoized helper defines on its group: the name its
+      # first argument gives as a literal, and `subject` for `subject`.
+      # @rbs node: Prism::CallNode
+      # @rbs frame: Frame
+      #: (Prism::CallNode, Frame) -> void
+      def let(node, frame)
+        named = literal(node.arguments&.arguments&.first)
+        names = node.name.to_s.start_with?("subject") ? ["subject", named] : [named]
+        names.compact.uniq.each { put(frame.builder, false, _1, "public", [], Object.new) }
       end
 
       # A call the caller says runs its block, such as a load hook.

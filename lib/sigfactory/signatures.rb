@@ -2297,7 +2297,7 @@ module Sigfactory
       end
 
       #: () -> Array[String]
-      def members = [*constants, *variable_lines, *included_hook, *class_of_includers, *test_blocks, *controller_macros, *record_methods, *defined_methods, *generated_methods, *mailer_actions, *model_class_methods]
+      def members = [*constants, *variable_lines, *included_hook, *class_of_includers, *test_blocks, *spec_blocks, *controller_macros, *record_methods, *defined_methods, *generated_methods, *mailer_actions, *model_class_methods]
 
       # The instance variables of a class that the checker's answers type.
       #: () -> Array[String]
@@ -2528,6 +2528,21 @@ module Sigfactory
         TEST_BLOCKS.filter_map do |name, parameters|
           "def self.#{name}: #{parameters} ?{ () [self: instance] -> untyped } -> untyped" unless written?(true, name)
         end
+      end
+
+      # The calls of an example group's class whose block runs on an
+      # instance of it, with that self, so a block the text cannot note,
+      # such as `it { ... }` on one line, reads the group's methods. A
+      # group in the block runs on a class of its own: one that gets a
+      # class says so on its line, and one that does not keeps the self
+      # around it, as the checker reads it without the class.
+      #: () -> Array[String]
+      def spec_blocks
+        return [] unless @name.start_with?("#{Specs::NAMESPACE}::")
+
+        blocks = Specs::INSTANCE_BLOCKS.map { |name, parameters| [name, "#{parameters} ?{ (*untyped) [self: instance] -> untyped } -> untyped"] } #: Array[[String, String]]
+        groups = Specs::GROUPS.map { [_1, "(*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped"] } #: Array[[String, String]]
+        (blocks + groups).filter_map { |name, type| "def self.#{spell(name) || name}: #{type}" unless written?(true, name) }
       end
 
       #: () -> Array[String]

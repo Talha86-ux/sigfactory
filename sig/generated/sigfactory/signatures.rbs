@@ -1365,6 +1365,15 @@ module Sigfactory
       # : () -> Array[String]
       def test_blocks: () -> Array[String]
 
+      # The calls of an example group's class whose block runs on an
+      # instance of it, with that self, so a block the text cannot note,
+      # such as `it { ... }` on one line, reads the group's methods. A
+      # group in the block runs on a class of its own: one that gets a
+      # class says so on its line, and one that does not keeps the self
+      # around it, as the checker reads it without the class.
+      # : () -> Array[String]
+      def spec_blocks: () -> Array[String]
+
       # : () -> Array[String]
       def defined_methods: () -> Array[String]
 

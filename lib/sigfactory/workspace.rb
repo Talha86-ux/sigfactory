@@ -334,7 +334,11 @@ module Sigfactory
       guards = @contracts.flat_map(&:guards)
       owners = members.map { _1.owner.delete_suffix(Signatures::SINGLETON) } | guards.map(&:owner) | guards.flat_map { _1.type.scan(Contracts::NAMED).flatten }
       typed = (Contracts.names(members) | owners).reject { declared.declared?(_1) || _1.include?("%{") }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
-      (written + named + opened + typed).uniq.sort_by { [_1.path, _1.nesting] }
+      # The class of an example group's class is RSpec's, which the checked
+      # code never names (Specs).
+      grouped = sources.any? { |text| Specs::GROUPS.any? { text.include?(_1) } && Outline.of(text, path: "spec").any? { _1.name.start_with?("#{Specs::NAMESPACE}::") } }
+      groups = grouped && !declared.declared?(Specs::EXAMPLE_GROUP) ? [Facts::Reference.new(path: "::#{Specs::EXAMPLE_GROUP}", nesting: none)] : [] #: Array[Facts::Reference]
+      (written + named + opened + typed + groups).uniq.sort_by { [_1.path, _1.nesting] }
     end
 
     # The calls whose block Rails runs once the framework it names loads,
@@ -362,7 +366,7 @@ module Sigfactory
         text = File.read(File.join(@root, path), encoding: "UTF-8")
         tags.concat(Outline.tags(text))
         if !facts.inputs.autoloaded?(path) || facts.unloaded.include?(path)
-          Outline.of(text, hooks: HOOKS)
+          Outline.of(text, hooks: HOOKS, path: path)
         elsif text.include?("private_constant")
           Outline.of(text, hooks: HOOKS).filter_map do |found|
             next if found.private_constants.empty? || facts.namespace(found.name).nil?

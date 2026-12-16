@@ -1,0 +1,93 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require "sigfactory/implements"
+
+# The example groups of an RSpec file. RSpec makes a class for each
+# `describe` or `context` block, a subclass of the group around it, and
+# runs the block on it; an example's, a hook's, and a `let`'s block runs on
+# an instance of it. Outline gives each group a class of its own, with the
+# defs and the memoized helpers of its block, and Implements says on the
+# block's line that the block is that class's.
+class SpecsTest < Minitest::Test
+  PATH = "spec/models/order_spec.rb"
+
+  SPEC = <<~RUBY
+    RSpec.describe Order do
+      let(:price) { 3 }
+      subject(:order) { Order.new }
+      # A constant written here is the place's, not the group's.
+
+      def doubled(number) = number * 2
+
+      it("reads a let on one line") { price.succ }
+
+      it "reads a let and a def" do
+        expect(doubled(price)).to eq(6)
+      end
+
+      describe "nested" do
+        let!(:total) { price + 1 }
+
+        it "reads the lets of both groups" do
+          expect(total + price).to eq(7)
+        end
+      end
+
+      context("on one line") { let(:hidden) { 1 } }
+    end
+  RUBY
+
+  def group(line) = "Sigfactory::Specs::SpecModelsOrderSpecRbL#{line}"
+
+  # A group gets a class named by the file and its line, a subclass of the
+  # group around it or of RSpec's. Its lets and defs are its methods. A
+  # constant in its block is the place's, not the group's, and a group
+  # whose block opens where no note can go gets no class.
+  def test_each_group_is_a_class_with_its_lets_and_defs
+    found = Sigfactory::Outline.of(SPEC, path: PATH).to_h { [_1.name, _1] }
+    assert_equal ["Sigfactory", "Sigfactory::Specs", group(1), group(14)], found.keys
+    assert_equal "::RSpec::Core::ExampleGroup", found.fetch(group(1)).superclass&.path
+    assert_equal "::#{group(1)}", found.fetch(group(14)).superclass&.path
+    assert_equal %w[doubled order price subject], found.fetch(group(1)).defined_methods.map(&:name)
+    assert_equal %w[total], found.fetch(group(14)).defined_methods.map(&:name)
+    assert_empty Sigfactory::Outline.of("describe Order do\n  LIMIT = 3\nend\n", path: PATH).flat_map(&:constants)
+    assert_empty Sigfactory::Outline.of(SPEC).select { _1.name.start_with?("Sigfactory") }
+  end
+
+  def test_the_block_of_each_group_with_a_class_is_noted_as_that_class
+    text = Sigfactory::Implements.annotate(SPEC, ->(_) { true }, ->(_) {}, ->(_) {}, PATH)
+    assert_equal "RSpec.describe Order do # @implements ::#{group(1)}\n", text.lines[0]
+    assert_equal "  describe \"nested\" do # @implements ::#{group(14)}\n", text.lines[13]
+    assert_equal SPEC.lines.size, text.lines.size
+    assert_equal 2, text.scan("@implements").size
+  end
+
+  # The shop has no RSpec in its bundle, so its own signatures stand in for
+  # the two names the groups need. Every call of a let, a def, and the
+  # matchers passes, on one line or in a `do` block, in the group and in
+  # the nested one; the one missing name is still refused.
+  def test_the_checker_reads_the_groups_on_the_shop
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "Steepfile"), File.read(File.join(dir, "Steepfile")).sub(/^(  check .*)$/) { "#{$1}, \"spec\"" })
+      FileUtils.mkdir_p(File.join(dir, "spec/models"))
+      File.write(File.join(dir, PATH), SPEC.sub("eq(7)", "eq(7)\n      no_such_helper"))
+      File.write(File.join(dir, "sig/rspec.rbs"), <<~RBS)
+        module RSpec
+          def self.describe: (*untyped) ?{ () -> untyped } -> untyped
+          module Core
+            class ExampleGroup
+              def expect: (untyped) -> untyped
+              def eq: (untyped) -> untyped
+            end
+          end
+        end
+      RBS
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      lines = out.lines.grep(%r{\Aspec/})
+      assert_equal 1, lines.size, [out, err].join("\n---\n")
+      assert_match(/\Aspec\/models\/order_spec\.rb:19:.*no_such_helper/, lines.first)
+    end
+  end
+end

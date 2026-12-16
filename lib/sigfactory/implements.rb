@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "specs"
 
 module Sigfactory
   # Tells the type checker which class or module the defs of a block
@@ -91,6 +92,11 @@ module Sigfactory
       walk(result.value, [], found, callbacks)
       lines = text.lines
       notes = {} #: Hash[Integer, String]
+      # RSpec runs an example group's block on the class it makes for the
+      # group, and the defs there are that class's (Specs).
+      if path
+        Specs.groups(result.value, path).each { notes[_1.line] = "@implements ::#{_1.name}" if known.call(_1.name) }
+      end
       found.each do |each|
         name = owned(each.name, instance_of) or next
         each = each.with(name: name)
@@ -285,13 +291,7 @@ module Sigfactory
     # ends with its parameters, where a comment can say its self.
     # @rbs block: Prism::Node?
     #: (Prism::Node?) -> Integer?
-    def self.do_line(block)
-      return unless block.is_a?(Prism::BlockNode) && block.opening == "do"
-
-      opening = block.opening_loc
-      rest = opening.slice_lines.byteslice((opening.start_column + 2)..).to_s
-      rest.match?(/\A[ \t]*(\|[^|#\n]*\|)?[ \t]*\r?\n?\z/) ? opening.start_line : nil
-    end
+    def self.do_line(block) = Specs.do_line(block)
 
     # The block of the call, when it opens with `do` on a line that ends with
     # its parameters, and its body defines a method.

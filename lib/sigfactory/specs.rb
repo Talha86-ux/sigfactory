@@ -1,0 +1,126 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "prism"
+
+module Sigfactory
+  # The example groups of an RSpec file, read from its text. RSpec makes a
+  # class for each `describe` or `context` block at run time, a subclass
+  # of the group around it, and runs the block with that class as self
+  # (ExampleGroup.subclass, then module_exec); an example's block, and
+  # each hook's and `let`'s, runs on an instance of it (instance_exec).
+  # The checker sees none of these classes, so a group here gets a name of
+  # its own, from the file and the line it opens on, which Outline gives a
+  # class and Implements gives the block. It knows Prism and nothing of
+  # Steep, Rails, or files. A group whose block opens where a comment
+  # cannot say its self, or that is not at the top of the file or in
+  # another group, has no class, and nor have the groups in it: they stay
+  # as the checker reads them now.
+  module Specs
+    # The module the classes of the groups are written in.
+    NAMESPACE = "Sigfactory::Specs" #: String
+
+    # The class RSpec makes every group a subclass of.
+    EXAMPLE_GROUP = "RSpec::Core::ExampleGroup" #: String
+
+    # The calls that open a group, as RSpec and Capybara's feature DSL
+    # define them on RSpec and on a group's class.
+    GROUPS = %w[
+      describe context example_group feature
+      xdescribe xcontext xfeature fdescribe fcontext ffeature
+    ].freeze #: Array[String]
+
+    # The calls of a group's class whose block runs on an instance of it:
+    # examples, hooks, and the memoized helpers, each with the parameters
+    # RBS writes for it. A hook's block takes no argument but `around`'s,
+    # which takes the example.
+    INSTANCE_BLOCKS = {
+      "it" => "(*untyped, **untyped)", "specify" => "(*untyped, **untyped)", "example" => "(*untyped, **untyped)",
+      "scenario" => "(*untyped, **untyped)", "xit" => "(*untyped, **untyped)", "xspecify" => "(*untyped, **untyped)",
+      "xexample" => "(*untyped, **untyped)", "xscenario" => "(*untyped, **untyped)", "fit" => "(*untyped, **untyped)",
+      "fspecify" => "(*untyped, **untyped)", "fexample" => "(*untyped, **untyped)", "focus" => "(*untyped, **untyped)",
+      "skip" => "(*untyped, **untyped)", "pending" => "(*untyped, **untyped)",
+      "before" => "(*untyped)", "after" => "(*untyped)", "prepend_before" => "(*untyped)", "append_before" => "(*untyped)",
+      "prepend_after" => "(*untyped)", "append_after" => "(*untyped)", "background" => "(*untyped)",
+      "let" => "(untyped name)", "let!" => "(untyped name)", "given" => "(untyped name)", "given!" => "(untyped name)",
+      "subject" => "(?untyped name)", "subject!" => "(?untyped name)"
+    }.freeze #: Hash[String, String]
+
+    # The memoized helpers: each defines a method of the group named by
+    # its first argument, a literal symbol. `subject` defines `subject`
+    # too.
+    LETS = %w[let let! given given! subject subject!].freeze #: Array[String]
+
+    # One group: the line its block opens on, which takes the note, and the
+    # name of its class.
+    Group = Data.define(
+      :line, #: Integer
+      :name #: String
+    )
+
+    # Whether the call opens a group RSpec makes a class for: one of the
+    # group calls, on RSpec or on nothing, with a block.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.group?(node)
+      return false unless node.is_a?(Prism::CallNode) && GROUPS.include?(node.name.to_s) && node.block.is_a?(Prism::BlockNode)
+
+      receiver = node.receiver
+      receiver.nil? || (receiver.is_a?(Prism::ConstantReadNode) && receiver.name == :RSpec) ||
+        (receiver.is_a?(Prism::ConstantPathNode) && receiver.parent.nil? && receiver.name == :RSpec)
+    end
+
+    # The name of the class of the group that opens on the line of the
+    # file, a path from the root: the path's words and the line, so two
+    # groups never share one.
+    # @rbs path: String
+    # @rbs line: Integer
+    #: (String, Integer) -> String
+    def self.name(path, line)
+      words = path.split(/[^A-Za-z0-9]+/).reject(&:empty?).map { |word| word.sub(/\A./, &:upcase) }
+      "#{NAMESPACE}::#{words.join}L#{line}"
+    end
+
+    # The line a block opens on, when it opens with `do` on a line that
+    # ends with its parameters, where a comment can say its self.
+    # @rbs block: Prism::Node?
+    #: (Prism::Node?) -> Integer?
+    def self.do_line(block)
+      return unless block.is_a?(Prism::BlockNode) && block.opening == "do"
+
+      opening = block.opening_loc
+      rest = opening.slice_lines.byteslice((opening.start_column + 2)..).to_s
+      rest.match?(/\A[ \t]*(\|[^|#\n]*\|)?[ \t]*\r?\n?\z/) ? opening.start_line : nil
+    end
+
+    # The line of the group's block when it gets a class: the call opens a
+    # group and its block can take a note.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Integer?
+    def self.opening(node)
+      return nil unless node.is_a?(Prism::CallNode) && group?(node)
+
+      do_line(node.block)
+    end
+
+    # The groups of a parsed file that get a class, outermost first, in
+    # the order they open: the ones at the top of the file, and the ones
+    # directly in the block of such a group.
+    # @rbs program: Prism::ProgramNode
+    # @rbs path: String
+    #: (Prism::ProgramNode, String) -> Array[Group]
+    def self.groups(program, path)
+      found = [] #: Array[Group]
+      queue = program.statements.body.dup
+      until queue.empty?
+        node = queue.shift
+        line = opening(node) or next
+        found << Group.new(line: line, name: name(path, line))
+        block = node.is_a?(Prism::CallNode) ? node.block : nil
+        body = block.is_a?(Prism::BlockNode) ? block.body : nil
+        queue.concat(body.body) if body.is_a?(Prism::StatementsNode)
+      end
+      found.sort_by(&:line)
+    end
+  end
+end

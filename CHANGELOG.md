@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A delegate whose target is a model's association or column reader, such as `delegate :name, to: :customer`, now reads the type sigfactory writes for that reader and for the method it calls on the target's model. A `belongs_to` reader can be nil unless the database holds the row, so without `allow_nil` the delegate keeps the called method's type, and with it the type adds nil.
+
 - A query call that is not checked because its receiver is a block's parameter now says so: the method the block is passed to yields it untyped, or that method is called on an untyped receiver. It said only "is a local variable" before.
 
 - When inferring types from bodies, a method that an app's own `delegate` line makes now gets the type decided for the method it calls on its target, where the target (`to:`) is a method or an instance variable of the class whose type is one class, and the app holds the bodies of `Module#delegate` and `ActiveSupport::Delegation.generate` that sigfactory checked. With `allow_nil: true` and a target that can be nil, it adds nil. Any other delegate stays untyped and says why.

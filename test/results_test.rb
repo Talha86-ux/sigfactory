@@ -175,6 +175,17 @@ class ResultsTest < Minitest::Test
                  decide(methods, results, variables:, delegations:, undelegated: why).drop(5).to_h { [_1[0], _1.drop(1)] }["label"]
   end
 
+  def test_a_delegate_reads_the_types_sigfactory_writes_for_readers
+    delegations = [R::Delegation.new(owner: OWNER, name: "account_email", method: "email", to: "account", allow_nil: false),
+                   R::Delegation.new(owner: OWNER, name: "maybe_email", method: "email", to: "account", allow_nil: true),
+                   R::Delegation.new(owner: OWNER, name: "account_note", method: "note", to: "account", allow_nil: false)]
+    written = { [OWNER, "account"] => "::Account?", ["::Account", "email"] => "::String?" }
+    decided = decide(delegations.map { method_of(_1.name) }, [], delegations:, written:)
+    assert_equal [["account_email", "::String?", nil], ["maybe_email", "::String?", nil],
+                  ["account_note", nil, "it calls note on account, and sigfactory decides no type for ::Account#note, so sigfactory leaves its result untyped"]],
+                 decided
+  end
+
   def test_an_override_of_a_library_method_stays_untyped
     assert_equal [["to_s", nil, "it overrides Object#to_s, which a signature declares, so sigfactory leaves its result untyped"]],
                  decide([method_of("to_s", library: "Object")], [result("to_s", "::String")])

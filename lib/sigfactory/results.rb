@@ -178,7 +178,10 @@ module Sigfactory
     # target is a method or an instance variable of its owner whose type is
     # one class, with nil where allow_nil says the delegate returns nil
     # for a nil target. undelegated is why none is followed, as where the
-    # app holds a delegate that nobody checked. nil_answers names the
+    # app holds a delegate that nobody checked. written gives the result
+    # type sigfactory writes for a model's reader, by owner and name, as
+    # an association's or a column's: a target or a called method with no
+    # decision of its own takes it. nil_answers names the
     # methods nil answers: a nil target gets such a call, so its delegate
     # stays untyped.
     # @rbs in_blocks: Array[String]
@@ -189,8 +192,9 @@ module Sigfactory
     # @rbs delegations: Array[Delegation]
     # @rbs undelegated: String?
     # @rbs nil_answers: Set[String]
-    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String]) -> Array[Decision]
-    def self.decide(methods, results, in_blocks: [], readers: {}, variables: [], forwards: {}, unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new)
+    # @rbs written: Hash[[String, String], String]
+    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String]) -> Array[Decision]
+    def self.decide(methods, results, in_blocks: [], readers: {}, variables: [], forwards: {}, unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {})
       read = results.group_by { [_1.owner, _1.name, _1.singleton] }
       held = variables.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
       blocks = in_blocks.to_set
@@ -238,7 +242,7 @@ module Sigfactory
           next decision if delegation.nil? || decision.singleton || read.key?([decision.owner, decision.name, false])
           next decision.with(type: nil, reason: "#{undelegated}, so sigfactory leaves its result untyped") if undelegated
 
-          delegated(decision, delegation, final, held, nil_answers)
+          delegated(decision, delegation, final, held, nil_answers, written)
         end #: Array[Decision]
         passes = made.size + 1 if followed == before
       end
@@ -272,8 +276,9 @@ module Sigfactory
     # @rbs decisions: Hash[[String, String, bool], Decision]
     # @rbs variables: Hash[[String, String], Variable]
     # @rbs nil_answers: Set[String]
-    #: (Decision, Delegation, Hash[[String, String, bool], Decision], Hash[[String, String], Variable], Set[String]) -> Decision
-    def self.delegated(decision, delegation, decisions, variables, nil_answers)
+    # @rbs written: Hash[[String, String], String]
+    #: (Decision, Delegation, Hash[[String, String, bool], Decision], Hash[[String, String], Variable], Set[String], ?Hash[[String, String], String]) -> Decision
+    def self.delegated(decision, delegation, decisions, variables, nil_answers, written = {})
       left = "so sigfactory leaves its result untyped"
       owner = delegation.owner
       to = delegation.to
@@ -284,8 +289,12 @@ module Sigfactory
           found = variables[[owner, to]] or return untyped.("for which sigfactory decides no type")
           found.type or return untyped.("which stays untyped: #{found.reason}")
         elsif to.match?(/\A[a-z_]\w*[?!]?\z/)
-          found = decisions[[owner, to, false]] or return untyped.("and sigfactory decides no type for #{owner}##{to}")
-          found.type or return untyped.("and #{owner}##{to} stays untyped: #{found.reason}")
+          found = decisions.fetch([owner, to, false], nil)
+          if found
+            found.type or return untyped.("and #{owner}##{to} stays untyped: #{found.reason}")
+          else
+            written[[owner, to]] or return untyped.("and sigfactory decides no type for #{owner}##{to}")
+          end
         else
           return untyped.("which is no method or instance variable of #{owner}")
         end
@@ -295,8 +304,13 @@ module Sigfactory
       return untyped.("which can be nil, and the text does not settle what the delegate does then") if nilable && delegation.allow_nil.nil?
       return untyped.("which can be nil, and nil answers #{delegation.method} itself") if nilable && nil_answers.include?(delegation.method)
 
-      called = decisions[[klass, delegation.method, false]] or return untyped.("and sigfactory decides no type for #{klass}##{delegation.method}")
-      type = called.type or return untyped.("and #{klass}##{delegation.method} stays untyped: #{called.reason}")
+      called = decisions.fetch([klass, delegation.method, false], nil)
+      type =
+        if called
+          called.type or return untyped.("and #{klass}##{delegation.method} stays untyped: #{called.reason}")
+        else
+          written[[klass, delegation.method]] or return untyped.("and sigfactory decides no type for #{klass}##{delegation.method}")
+        end
       # Without allow_nil a nil target raises, so only allow_nil adds nil.
       type = "#{type} | nil" if nilable && delegation.allow_nil && !type.split(" | ").include?("nil") && !type.end_with?("?")
       decision.with(type: type, reason: nil)

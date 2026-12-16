@@ -567,6 +567,35 @@ module Sigfactory
       end.to_set
     end
 
+    # The result type sigfactory writes for each reader of a model's
+    # columns and singular associations, by owner and name, as Signatures
+    # writes it: a belongs_to or has_one reads nil unless the database
+    # holds the row to its target. A reader that a signature of the app's
+    # declares, or that stays untyped, is left out.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    #: (Facts, Declarations) -> Hash[[String, String], String]
+    def written_readers(facts, declared)
+      found = {} #: Hash[[String, String], String]
+      facts.models.each do |model|
+        owner = "::#{model.name}"
+        model.attributes.each do |attribute|
+          reads = attribute.reads or next
+          next if reads == "untyped"
+
+          found[[owner, attribute.name]] = attribute.null ? Signatures.optional(reads) : Signatures.group(reads)
+        end
+        model.associations.each do |association|
+          target = association.model
+          next if association.collection || target.nil?
+
+          found[[owner, association.name]] = association.held ? "::#{target}" : "::#{target}?"
+        end
+        found.reject! { |(name, method), _| name == owner && declared.answers?(model.name, :instance, method) }
+      end
+      found
+    end
+
     # Whether the method is an element method the outlines add to the tag
     # builder (tag_builder), not one a file of the app defines: Rails
     # answers it, so it is no method of the app's to decide a result for.
@@ -698,6 +727,7 @@ module Sigfactory
       end
       undelegated = delegations.empty? ? nil : Contracts.unforwarded(@contracts, facts.bodies, DELEGATE)
       nil_methods = nil_answers(facts, declared, delegations.map(&:method).uniq)
+      readers_written = written_readers(facts, declared)
       readers = checked.flat_map { |path| Outline.attribute_readers(File.read(File.join(@root, path), encoding: "UTF-8"), hooks: HOOKS) }
                        .to_h { |owner, name, variable| [[owner, name], variable] } #: Hash[[String, String], String]
       in_blocks = checked.flat_map { |path| Outline.block_defs(File.read(File.join(@root, path), encoding: "UTF-8"), once: RUNS_ONCE).map { "#{path}:#{_1}" } }
@@ -728,7 +758,7 @@ module Sigfactory
         variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known, attributes:, unchecked:)
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, in_blocks: in_blocks, readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
-                                   delegations: delegations, undelegated: undelegated, nil_answers: nil_methods),
+                                   delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written),
           variables: variables,
           parameters: Parameters.decide(takers, reached, names, unchecked: unchecked)
         )

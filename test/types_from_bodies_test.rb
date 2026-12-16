@@ -166,6 +166,8 @@ class TypesFromBodiesTest < Minitest::Test
       Shop.copy(dir, database: true)
       Probe.write(dir, "app/models/shelf_card.rb", CARD)
       Probe.write(dir, "app/models/shelf_box.rb", BOX)
+      order = File.join(dir, "app/models/order.rb")
+      File.write(order, File.read(order).sub(/^  belongs_to :customer\n/, "\\0  delegate :name, to: :customer, prefix: true\n  delegate :email, to: :customer, prefix: :buyer, allow_nil: true\n"))
       Probe.write(dir, "app/helpers/shelf_cards_helper.rb", "module ShelfCardsHelper\n  def shelf_card = tag.section(\"card\")\nend\n")
       File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
 
@@ -181,6 +183,13 @@ class TypesFromBodiesTest < Minitest::Test
       box = File.read(File.join(dir, "sig/sigfactory/shelf_box.rbs"))
       assert_match(/-> ::String\z/, line_of(box, "title"))
       assert_match(/-> \(?::String \| nil\)?\z|-> ::String\?\z/, line_of(box, "spare_title"))
+
+      # A delegate to an association reads the type written for the
+      # association and for the column of its target. The customer can be
+      # nil: without allow_nil the delegate raises then, with it it gives nil.
+      placed = File.read(File.join(dir, "sig/sigfactory/order.rbs"))
+      assert_match(/def customer_name: .*-> ::String\z/, line_of(placed, "customer_name"))
+      assert_match(/def buyer_email: .*-> ::String\?\z/, line_of(placed, "buyer_email"))
 
       # helper_method writes a forward to the mailer's own method into its
       # HelperMethods module.

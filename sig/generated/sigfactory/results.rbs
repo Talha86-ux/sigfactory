@@ -259,7 +259,10 @@ module Sigfactory
     # target is a method or an instance variable of its owner whose type is
     # one class, with nil where allow_nil says the delegate returns nil
     # for a nil target. undelegated is why none is followed, as where the
-    # app holds a delegate that nobody checked. nil_answers names the
+    # app holds a delegate that nobody checked. written gives the result
+    # type sigfactory writes for a model's reader, by owner and name, as
+    # an association's or a column's: a target or a called method with no
+    # decision of its own takes it. nil_answers names the
     # methods nil answers: a nil target gets such a call, so its delegate
     # stays untyped.
     # @rbs in_blocks: Array[String]
@@ -270,8 +273,9 @@ module Sigfactory
     # @rbs delegations: Array[Delegation]
     # @rbs undelegated: String?
     # @rbs nil_answers: Set[String]
-    # : (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String]) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[ String, String ], String], ?variables: Array[Variable], ?forwards: Hash[[ String, String ], [ String, String ]], ?unforwarded: Hash[[ String, String ], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String]) -> Array[Decision]
+    # @rbs written: Hash[[String, String], String]
+    # : (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String]) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[ String, String ], String], ?variables: Array[Variable], ?forwards: Hash[[ String, String ], [ String, String ]], ?unforwarded: Hash[[ String, String ], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[ String, String ], String]) -> Array[Decision]
 
     # One class named from the root, as a type prints it, with whether nil
     # is beside it: `::Parcel`, `::Parcel?`, `::Parcel | nil`.
@@ -284,8 +288,9 @@ module Sigfactory
     # @rbs decisions: Hash[[String, String, bool], Decision]
     # @rbs variables: Hash[[String, String], Variable]
     # @rbs nil_answers: Set[String]
-    # : (Decision, Delegation, Hash[[String, String, bool], Decision], Hash[[String, String], Variable], Set[String]) -> Decision
-    def self.delegated: (Decision, Delegation, Hash[[ String, String, bool ], Decision], Hash[[ String, String ], Variable], Set[String]) -> Decision
+    # @rbs written: Hash[[String, String], String]
+    # : (Decision, Delegation, Hash[[String, String, bool], Decision], Hash[[String, String], Variable], Set[String], ?Hash[[String, String], String]) -> Decision
+    def self.delegated: (Decision, Delegation, Hash[[ String, String, bool ], Decision], Hash[[ String, String ], Variable], Set[String], ?Hash[[ String, String ], String]) -> Decision
 
     # A method that calls another and returns its result gets the type of
     # the one it calls, or untyped for that one's reason.

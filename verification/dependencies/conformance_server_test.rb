@@ -115,6 +115,48 @@ class ConformanceServerTest < Minitest::Test
     assert_equal ["booted on sqlite3::memory:"], JSON.parse(results.first[1].lines.last).fetch("found")
   end
 
+  # A gem's hook on Process._fork (the debug gem has one) runs in a forked
+  # child and never in a process that boots alone, so a child runs none.
+  # A conformance that raises ends as a program does: status 1 and the
+  # error on its stderr.
+  def test_a_child_runs_no_fork_hook_and_ends_as_a_program_does
+    File.write(File.join(@app, "config", "environment.rb"), ENVIRONMENT + <<~RUBY)
+      Process.singleton_class.prepend(Module.new do
+        def _fork
+          super.tap { BOOTED << "fork hook ran" if _1.zero? }
+        end
+      end)
+    RUBY
+    (results, = served("plain", [["first", 0], ["second", "not a number"]]))
+    assert_equal [0, 1], results.map(&:first)
+    assert_equal ["booted on no database"], JSON.parse(results.first[1].lines.last).fetch("found")
+    assert_match(/invalid value for Integer\(\): "not a number" \(ArgumentError\)/, results.last.last)
+  end
+
+  # With no fork hook, a child keeps the connections the boot left open,
+  # and two children would share one: such a boot is not served.
+  def test_a_boot_that_left_a_connection_open_is_not_served
+    File.write(File.join(@app, "config", "environment.rb"), ENVIRONMENT + <<~RUBY)
+      module ActiveRecord
+        module ConnectionAdapters
+          class ConnectionPool
+            def connected? = true
+          end
+        end
+      end
+      POOL = ActiveRecord::ConnectionAdapters::ConnectionPool.new
+    RUBY
+    folder = File.join(@dir, "server")
+    FileUtils.mkdir_p(folder)
+    File.mkfifo(File.join(folder, "requests"))
+    pid = Process.spawn(environment(File.join(@dir, "evidence")), RbConfig.ruby, "-r", EVIDENCE, SERVER, folder, "plain",
+      chdir: @app, out: File.join(folder, "boot.out"), err: File.join(folder, "boot.err"), in: File::NULL)
+    _, status = Process.wait2(pid)
+    assert_equal 1, status.exitstatus
+    refute File.exist?(File.join(folder, "ready"))
+    assert_match(/left a database connection open/, File.read(File.join(folder, "boot.err")))
+  end
+
   def test_a_request_from_another_folder_is_refused
     other = File.join(@dir, "other")
     FileUtils.mkdir_p(other)

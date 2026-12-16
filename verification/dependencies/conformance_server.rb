@@ -46,6 +46,17 @@ ENV["DATABASE_URL"] = "sqlite3::memory:" if kind == "memory"
 require File.expand_path("config/environment")
 RunEvidence.serve if defined?(RunEvidence)
 
+# The children run no fork hook (below), so none of them drops the
+# database connections it inherits, as Active Record's hook would: two
+# children would share one. A boot that left a connection open is not
+# served, and each of its conformances boots alone. ObjectSpace finds the
+# pools of every handler on every version of Active Record.
+if defined?(ActiveRecord::ConnectionAdapters::ConnectionPool) &&
+    ObjectSpace.each_object(ActiveRecord::ConnectionAdapters::ConnectionPool).any?(&:connected?)
+  warn "conformance_server: the boot left a database connection open, so its conformances boot alone"
+  exit!(1)
+end
+
 $stdout.flush
 $stderr.flush
 boot_out = File.binread(File.join(folder, "boot.out"))
@@ -60,6 +71,14 @@ requests = File.open(File.join(folder, "requests"), "r+")
 File.write(File.join(folder, "ready.part"), "")
 File.rename(File.join(folder, "ready.part"), File.join(folder, "ready"))
 
+# Kernel#fork calls Process._fork, and a gem may prepend a hook to it that
+# runs in the child: the debug gem reactivates its session there, and
+# Active Support runs its after-fork callbacks. A conformance that boots
+# alone runs neither, and the evidence would record their methods. So the
+# server calls the _fork that Ruby defines, under every prepended one.
+raw_fork = Process.method(:_fork)
+raw_fork = raw_fork.super_method while raw_fork.owner != Process.singleton_class
+
 waiting = []
 while (line = requests.gets)
   line = line.chomp
@@ -72,7 +91,8 @@ while (line = requests.gets)
     File.write(File.join(place, "reply"), "2\n")
     next
   end
-  pid = fork do
+  pid = raw_fork.call
+  if pid.zero?
     requests.close
     ENV["SIGFACTORY_OBSERVED"] = observed
     File.binwrite(File.join(place, "stdout"), boot_out)
@@ -83,6 +103,9 @@ while (line = requests.gets)
     $PROGRAM_NAME = conformance
     ARGV.replace(arguments)
     load conformance
+    # As a program ends: at_exit runs, and an exception the conformance
+    # raises has already left through the top level, as it would there.
+    exit
   end
   waiting << Thread.new(pid, place) do |child, reply|
     _, ended = Process.wait2(child)

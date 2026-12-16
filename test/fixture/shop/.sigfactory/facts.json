@@ -82601,6 +82601,33 @@
       "detail": "the app cannot load RSpec::Matchers"
     },
     {
+      "gem": "rspec-rails",
+      "version": "8.1.0",
+      "path": "lib/rspec/rails/configuration.rb",
+      "key": "RSpec::Rails#infer_spec_type_from_file_location!@0",
+      "digest": "923fc62bdb1ae16bc542dc7c74310776f9221f0c500d410069d7102f004e7481",
+      "state": "unloaded",
+      "detail": "the app cannot load RSpec::Rails"
+    },
+    {
+      "gem": "rspec-rails",
+      "version": "8.1.0",
+      "path": "lib/rspec/rails/configuration.rb",
+      "key": "RSpec::Rails.add_test_type_configurations@0",
+      "digest": "fce5ab2f427571406f2a795b55ab35886bf396f5c8a48825afab50c49c905178",
+      "state": "unloaded",
+      "detail": "the app cannot load RSpec::Rails"
+    },
+    {
+      "gem": "rspec-rails",
+      "version": "8.1.0",
+      "path": "lib/rspec/rails/configuration.rb",
+      "key": "RSpec::Rails.initialize_configuration@0",
+      "digest": "5746eb0a3169c5d672862312fec8f1a2bfbf86ea4bd6b3c091a281cc018d4e15",
+      "state": "unloaded",
+      "detail": "the app cannot load RSpec::Rails"
+    },
+    {
       "gem": "turbo-rails",
       "version": null,
       "path": "app/helpers/turbo/streams_helper.rb",
@@ -96165,10 +96192,10 @@
       "skipped": "it is a file of a Rails component, whose test parts come from contracts, not from a require",
       "error": null,
       "modules": [],
-      "outside": [],
-      "named": [],
       "group_modules": [],
-      "group_bodies": []
+      "group_bodies": [],
+      "outside": [],
+      "named": []
     }
   ]
 }

@@ -16,7 +16,10 @@ class ConformanceServersTest < Minitest::Test
         if [[ $5 == shop.rb ]]; then echo alone; exit 0; fi
         folder=$6
         echo "$PPID" > "$folder/parent"
-        [[ $7 != broken ]] || exit 1
+        if [[ $7 == broken ]]; then
+          until [[ -f $folder/group ]]; do sleep 0.01; done
+          exit 1
+        fi
         touch "$folder/ready"
         read -r command < "$folder/requests"
         if [[ $7 == split ]]; then
@@ -44,7 +47,7 @@ class ConformanceServersTest < Minitest::Test
           (run_conformance shop.rb) || status=$?
           echo "$status"
         elif [[ $1 == broken ]]; then
-          (run_conformance shop.rb)
+          (touch "$folder/group"; run_conformance shop.rb & wait "$!")
         else
           until [[ -f $folder/ready ]]; do sleep 0.01; done
         fi

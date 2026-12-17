@@ -83,7 +83,7 @@ module Contracts
                     else
                       member(folder, row, sources ||= locked(folder, lock, cache, reviewed), lock, cache)
                     end
-          Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{label}", premises:, typed: [typed], guards: [], assumed: assumed(folder))
+          Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{label}", premises:, typed: [typed], guards: [], assumed: assumed(folder) + row.fetch(:assumes, []))
         end
       end
       contracts += Contracts.all(root).flat_map do |folder|
@@ -819,7 +819,8 @@ module Contracts
 
     # What the contract takes for granted and cannot show, each as the
     # sentence it gives: the values it reads at run time that it assumes,
-    # then what it assumes of the application (`assumes`). `sigfactory
+    # then what it assumes of the application (`assumes`); a type of its
+    # own adds what it alone assumes (`gives ..., assumes:`). `sigfactory
     # assumed` prints them for an app that gets the type, so a user can
     # see each premise the type stands on and take the type back where
     # one does not hold.

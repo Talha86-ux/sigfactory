@@ -57,7 +57,7 @@ Contracts::Conformance.run("strategies", database: :memory, plan: :required) do 
     end
     # The values name each factory by all of its names; one is enough here.
     said = Sigfactory::Reflect::FactoryStrategies.values
-    told_kinds = %w[factory_saved factory_saved_traited factory_unsaved factory_unsaved_traited].to_h do |kind|
+    told_kinds = %w[factory_saved factory_saved_traited factory_called_back factory_called_back_traited factory_unsaved factory_unsaved_traited].to_h do |kind|
       mine = said[kind].select { _1.fetch("model") == "SigfactoryCrate" }
       [kind, mine.map { "#{_1.fetch("strategy")} #{_1.fetch("names")[/\w+/]}" }.sort]
     end

@@ -865,6 +865,8 @@ def self.spec_constants = @spec_constants
       "factory_saved_traited" => %w[model names strategy],
       "factory_unsaved" => %w[model names strategy],
       "factory_unsaved_traited" => %w[model names strategy],
+      "factory_called_back" => %w[model names strategy],
+      "factory_called_back_traited" => %w[model names strategy],
       "migration_statements" => %w[statement],
       "migration_tables" => %w[definition table]
     }.freeze #: Hash[String, Array[String]]
@@ -972,6 +974,8 @@ def self.spec_constants = @spec_constants
       "factory_saved_traited" => -> { FactoryStrategies.read("factory_saved_traited") },
       "factory_unsaved" => -> { FactoryStrategies.read("factory_unsaved") },
       "factory_unsaved_traited" => -> { FactoryStrategies.read("factory_unsaved_traited") },
+      "factory_called_back" => -> { FactoryStrategies.read("factory_called_back") },
+      "factory_called_back_traited" => -> { FactoryStrategies.read("factory_called_back_traited") },
       # A migration answers each public method of its connection through
       # method_missing, and create_table and change_table yield what that
       # connection makes (Migrations).
@@ -1194,8 +1198,15 @@ def self.spec_constants = @spec_constants
       # whether its result is saved by to_create.
       OWN = { "build" => ["Build", false], "create" => ["Create", true], "build_stubbed" => ["Stub", false] }.freeze #: Hash[String, [String, bool]]
       # The callbacks that run after the create strategy saved the
-      # record, and so can leave it unsaved.
+      # record. They get the saved record; a factory with one is told
+      # apart, since only an assumption about what the callback does keeps
+      # the record's columns as the save wrote them.
       LATE = %w[after_create after_all].freeze #: Array[String]
+      # How far each outcome is from a saved record: a call with traits
+      # gives the farthest of its factory's and its traits' outcomes.
+      RANK = { saved: 0, called_back: 1, unsaved: 2 }.freeze #: Hash[Symbol, Integer]
+      # The expansion each outcome of create fills.
+      KIND = { saved: "factory_saved", called_back: "factory_called_back", unsaved: "factory_unsaved" }.freeze #: Hash[Symbol, String]
       # The name a factory is called by, as a Symbol and as a String,
       # which FactoryBot's registry reads alike.
       NAME = /\A[a-z_]\w*\z/ #: Regexp
@@ -1226,8 +1237,8 @@ def self.spec_constants = @spec_constants
           model, names, plain, traited = read
           strategies.each do |name, (_, saves)|
             value = { "strategy" => name, "names" => names, "model" => model }
-            found[(saves && plain == :saved) ? "factory_saved" : "factory_unsaved"] << value if plain
-            found[(saves && traited == :saved) ? "factory_saved_traited" : "factory_unsaved_traited"] << value if traited
+            found[saves ? KIND.fetch(plain) : "factory_unsaved"] << value if plain
+            found["#{saves ? KIND.fetch(traited) : "factory_unsaved"}_traited"] << value if traited
           end
         end
         found
@@ -1273,7 +1284,7 @@ def self.spec_constants = @spec_constants
       end
 
       # The model, the names, and what a call without traits and one with
-      # traits gives: :saved, :unsaved, or nil for untyped.
+      # traits gives: :saved, :called_back, :unsaved, or nil for untyped.
       # @rbs factory: untyped
       # @rbs constructor: Proc
       # @rbs save: Proc
@@ -1296,7 +1307,7 @@ def self.spec_constants = @spec_constants
         plain = outcome(factory, constructor, save) or return nil
         traits = (factory.defined_traits.map(&:name) + globals).uniq
         traited = traits.map { |trait| outcome(factory.with_traits([trait]), constructor, save) }
-        [model, names, plain, traited.include?(nil) ? nil : (traited.all?(:saved) ? plain : :unsaved)]
+        [model, names, plain, traited.include?(nil) ? nil : [plain, *traited].compact.max_by { RANK.fetch(_1) }]
       rescue StandardError, ScriptError
         nil
       end
@@ -1319,8 +1330,9 @@ def self.spec_constants = @spec_constants
         factory.compile
         return nil unless factory.send(:compiled_constructor) == constructor
 
-        late = factory.send(:callbacks).any? { LATE.include?(_1.name.to_s) }
-        factory.send(:compiled_to_create) == save && !late ? :saved : :unsaved
+        return :unsaved unless factory.send(:compiled_to_create) == save
+
+        factory.send(:callbacks).any? { LATE.include?(_1.name.to_s) } ? :called_back : :saved
       rescue StandardError, ScriptError
         nil
       end

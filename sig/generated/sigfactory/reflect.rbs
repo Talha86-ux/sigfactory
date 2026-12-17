@@ -492,8 +492,17 @@ module Sigfactory
       OWN: Hash[String, [ String, bool ]]
 
       # The callbacks that run after the create strategy saved the
-      # record, and so can leave it unsaved.
+      # record. They get the saved record; a factory with one is told
+      # apart, since only an assumption about what the callback does keeps
+      # the record's columns as the save wrote them.
       LATE: Array[String]
+
+      # How far each outcome is from a saved record: a call with traits
+      # gives the farthest of its factory's and its traits' outcomes.
+      RANK: Hash[Symbol, Integer]
+
+      # The expansion each outcome of create fills.
+      KIND: Hash[Symbol, String]
 
       # The name a factory is called by, as a Symbol and as a String,
       # which FactoryBot's registry reads alike.
@@ -529,7 +538,7 @@ module Sigfactory
       def self.strategy: (untyped, untyped, String, String) -> bool
 
       # The model, the names, and what a call without traits and one with
-      # traits gives: :saved, :unsaved, or nil for untyped.
+      # traits gives: :saved, :called_back, :unsaved, or nil for untyped.
       # @rbs factory: untyped
       # @rbs constructor: Proc
       # @rbs save: Proc

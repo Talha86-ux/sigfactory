@@ -732,7 +732,7 @@ end
     statements = expansions.fetch("migration_statements").map { _1.fetch("statement") }
     assert_includes statements, "add_column"
     refute_includes statements, "say"
-    assert_equal({ "configured_application" => [], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_saved" => [], "factory_saved_traited" => [],
+    assert_equal({ "configured_application" => [], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
                    "factory_unsaved" => [], "factory_unsaved_traited" => [], "fixture_sets" => [], "models" => models,
                    "migration_tables" => [{ "definition" => "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition", "table" => "ActiveRecord::ConnectionAdapters::Table" }],
                    "rails_application" => [{ "application" => "Shop::Application" }], "unsettled_fixture_sets" => [] }, expansions.except("migration_statements"))

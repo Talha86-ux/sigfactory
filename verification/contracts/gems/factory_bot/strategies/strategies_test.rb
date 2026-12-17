@@ -21,12 +21,12 @@ class StrategiesTest < Minitest::Test
   CRATE = { "strategy" => "create", "names" => ":crate | \"crate\"", "model" => "Crate" }.freeze
   SEEN = Contracts::Strategies::SEEN.transform_keys(&:to_sym)
 
-  def facts = { "expansions" => { "factory_saved" => [CRATE], "factory_saved_traited" => [], "factory_unsaved" => [CRATE.merge("strategy" => "build")], "factory_unsaved_traited" => [] } }
+  def facts = { "expansions" => { "factory_saved" => [CRATE], "factory_saved_traited" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_unsaved" => [CRATE.merge("strategy" => "build")], "factory_unsaved_traited" => [] } }
 
   def test_the_factories_are_noted_and_the_signatures_stay
     text, report = written("strategies", text: BEFORE, sources: SOURCES, seen: SEEN, app_facts: facts)
     assert_equal BEFORE, text
-    assert_equal({ "factory_saved" => ["create :crate | \"crate\""], "factory_saved_traited" => [], "factory_unsaved" => ["build :crate | \"crate\""], "factory_unsaved_traited" => [] },
+    assert_equal({ "factory_saved" => ["create :crate | \"crate\""], "factory_saved_traited" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_unsaved" => ["build :crate | \"crate\""], "factory_unsaved_traited" => [] },
                  report[:factories])
   end
 

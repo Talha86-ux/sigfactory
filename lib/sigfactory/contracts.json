@@ -11826,6 +11826,547 @@
       "routed_tests": []
     },
     {
+      "name": "factory_bot/strategies: FactoryBot::Syntax::Methods#%{strategy} for factory_called_back",
+      "premises": [
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+          "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method@0",
+          "bodies": [
+            "e4387ed723b3e593c3aa020e3885aeb2d81994e1d9e65b2f1fb1ca33adba50a2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+          "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_syntax_method@0",
+          "bodies": [
+            "a15b3e58ff18ff967a416bd88433bb7278702ccc96821a06d326fd9880ef8de8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory_runner.rb",
+          "key": "FactoryBot::FactoryRunner#initialize@0",
+          "bodies": [
+            "936dd751e24cdc7bd843cbb3115ca08c7964510d6176d9b49db3ca2127972b6e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory_runner.rb",
+          "key": "FactoryBot::FactoryRunner#run@0",
+          "bodies": [
+            "46c866d36b5b085b8d42ae82271d9b60963f95451c54e271495cad78510cdef4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory.rb",
+          "key": "FactoryBot::Factory#run@0",
+          "bodies": [
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory.rb",
+          "key": "FactoryBot::Factory#compiled_constructor@0",
+          "bodies": [
+            "fe72703d79c5766a6e860915b63d1730871c8c00f7cec40025b243db891090b5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy.rb",
+          "key": "FactoryBot::Strategy.lookup_strategy@0",
+          "bodies": [
+            "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/attribute_assigner.rb",
+          "key": "FactoryBot::AttributeAssigner#object@0",
+          "bodies": [
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/attribute_assigner.rb",
+          "key": "FactoryBot::AttributeAssigner#build_class_instance@0",
+          "bodies": [
+            "8abea6cb8c46853b02ecff2e930644ca53fc449d6da4f73c08c461691b079464"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/attribute_assigner.rb",
+          "key": "FactoryBot::AttributeAssigner#decorated_evaluator@0",
+          "bodies": [
+            "5c99848cd1298f256ec191af4ad58bdd5320eddfb8eed5f6318cdad61096bc72"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/decorator.rb",
+          "key": "FactoryBot::Decorator#method_missing@0",
+          "bodies": [
+            "dcdd36f0ff5a42a0d465c2aa30529c1e491570efbbec71cd921941b8224e78bc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/decorator/new_constructor.rb",
+          "key": "FactoryBot::Decorator::NewConstructor#initialize@0",
+          "bodies": [
+            "433ff931318179c8a326501dab3cc7356b394afecaa3106f881f3931fe3c14b9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/configuration.rb",
+          "key": "FactoryBot::Configuration#initialize@0",
+          "bodies": [
+            "e662a48f318235f0b9ff73af70449bf3ef44a9877c887d26a9b6de2040ef8d4c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy/build.rb",
+          "key": "FactoryBot::Strategy::Build#result@0",
+          "bodies": [
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy/create.rb",
+          "key": "FactoryBot::Strategy::Create#result@0",
+          "bodies": [
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy/stub.rb",
+          "key": "FactoryBot::Strategy::Stub#result@0",
+          "bodies": [
+            "06119717cdd93c1e942e7531ac36dddfffb89a28451999010ad64f4ab9fa7cfc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/inheritance.rb",
+          "key": "ActiveRecord::Inheritance::ClassMethods#new@0",
+          "bodies": [
+            "31cf904e3230423fdaf3ee8ec132af2c9b2d3f52e8225ca8f953e38df98b430a",
+            "5a98b523bb17fc95cf4e24f736fee1f4a5d805f003b2e04a354d6b0ff24b0172"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/inheritance.rb",
+          "key": "ActiveRecord::Inheritance::ClassMethods#find_sti_class@0",
+          "bodies": [
+            "47f1bb5d3ce59e9b3ef8bfc2ac219161a91cbbefe1e19c3b384c96903992269c",
+            "58754f06663e89eb93c79c553bdc4435fda9db3135cfcb4d10a415131dcb8429"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory.rb",
+          "key": "FactoryBot::Factory#compiled_to_create@0",
+          "bodies": [
+            "115c82d5087114d279673fca3c13b32bbebde3f43dc8caf40a535e2db6f7146e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/evaluation.rb",
+          "key": "FactoryBot::Evaluation#create@0",
+          "bodies": [
+            "a9f784585e661bfad44f0f226cca2f009e2fad3fdc358dfaa6e6955c86ebd4fb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "FactoryBot::Syntax::Methods",
+          "name": "%{strategy}",
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+          "shape": "(untyped name, *untyped traits_and_overrides)",
+          "type": "(%{names}, **untyped) ?{ (untyped) -> untyped } -> ::%{model}",
+          "defined_by": null,
+          "statement": "define_syntax_method(strategy_name) do |name, *traits_and_overrides, &block|",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method@0",
+          "expands": "factory_called_back",
+          "answered_by": null,
+          "by": [
+            "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method",
+            "FactoryBot::StrategySyntaxMethodRegistrar#define_syntax_method",
+            "FactoryBot::FactoryRunner#initialize",
+            "FactoryBot::FactoryRunner#run",
+            "FactoryBot::Factory#run",
+            "FactoryBot::Factory#compiled_constructor",
+            "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::AttributeAssigner#object",
+            "FactoryBot::AttributeAssigner#build_class_instance",
+            "FactoryBot::AttributeAssigner#decorated_evaluator",
+            "FactoryBot::Decorator#method_missing",
+            "FactoryBot::Decorator::NewConstructor#initialize",
+            "FactoryBot::Configuration#initialize",
+            "FactoryBot::Strategy::Build#result",
+            "FactoryBot::Strategy::Create#result",
+            "FactoryBot::Strategy::Stub#result",
+            "ActiveRecord::Inheritance::ClassMethods#new",
+            "ActiveRecord::Inheritance::ClassMethods#find_sti_class",
+            "FactoryBot::Factory#compiled_to_create",
+            "FactoryBot::Evaluation#create"
+          ],
+          "registry": null,
+          "partial": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no after(:create) or after(:all) callback of a factory sets its record's key or a column the database holds NOT NULL to nil"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "factory_bot/strategies: FactoryBot::Syntax::Methods#%{strategy} for factory_called_back_traited",
+      "premises": [
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+          "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method@0",
+          "bodies": [
+            "e4387ed723b3e593c3aa020e3885aeb2d81994e1d9e65b2f1fb1ca33adba50a2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+          "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_syntax_method@0",
+          "bodies": [
+            "a15b3e58ff18ff967a416bd88433bb7278702ccc96821a06d326fd9880ef8de8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory_runner.rb",
+          "key": "FactoryBot::FactoryRunner#initialize@0",
+          "bodies": [
+            "936dd751e24cdc7bd843cbb3115ca08c7964510d6176d9b49db3ca2127972b6e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory_runner.rb",
+          "key": "FactoryBot::FactoryRunner#run@0",
+          "bodies": [
+            "46c866d36b5b085b8d42ae82271d9b60963f95451c54e271495cad78510cdef4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory.rb",
+          "key": "FactoryBot::Factory#run@0",
+          "bodies": [
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory.rb",
+          "key": "FactoryBot::Factory#compiled_constructor@0",
+          "bodies": [
+            "fe72703d79c5766a6e860915b63d1730871c8c00f7cec40025b243db891090b5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy.rb",
+          "key": "FactoryBot::Strategy.lookup_strategy@0",
+          "bodies": [
+            "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/attribute_assigner.rb",
+          "key": "FactoryBot::AttributeAssigner#object@0",
+          "bodies": [
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/attribute_assigner.rb",
+          "key": "FactoryBot::AttributeAssigner#build_class_instance@0",
+          "bodies": [
+            "8abea6cb8c46853b02ecff2e930644ca53fc449d6da4f73c08c461691b079464"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/attribute_assigner.rb",
+          "key": "FactoryBot::AttributeAssigner#decorated_evaluator@0",
+          "bodies": [
+            "5c99848cd1298f256ec191af4ad58bdd5320eddfb8eed5f6318cdad61096bc72"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/decorator.rb",
+          "key": "FactoryBot::Decorator#method_missing@0",
+          "bodies": [
+            "dcdd36f0ff5a42a0d465c2aa30529c1e491570efbbec71cd921941b8224e78bc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/decorator/new_constructor.rb",
+          "key": "FactoryBot::Decorator::NewConstructor#initialize@0",
+          "bodies": [
+            "433ff931318179c8a326501dab3cc7356b394afecaa3106f881f3931fe3c14b9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/configuration.rb",
+          "key": "FactoryBot::Configuration#initialize@0",
+          "bodies": [
+            "e662a48f318235f0b9ff73af70449bf3ef44a9877c887d26a9b6de2040ef8d4c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy/build.rb",
+          "key": "FactoryBot::Strategy::Build#result@0",
+          "bodies": [
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy/create.rb",
+          "key": "FactoryBot::Strategy::Create#result@0",
+          "bodies": [
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy/stub.rb",
+          "key": "FactoryBot::Strategy::Stub#result@0",
+          "bodies": [
+            "06119717cdd93c1e942e7531ac36dddfffb89a28451999010ad64f4ab9fa7cfc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/inheritance.rb",
+          "key": "ActiveRecord::Inheritance::ClassMethods#new@0",
+          "bodies": [
+            "31cf904e3230423fdaf3ee8ec132af2c9b2d3f52e8225ca8f953e38df98b430a",
+            "5a98b523bb17fc95cf4e24f736fee1f4a5d805f003b2e04a354d6b0ff24b0172"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/inheritance.rb",
+          "key": "ActiveRecord::Inheritance::ClassMethods#find_sti_class@0",
+          "bodies": [
+            "47f1bb5d3ce59e9b3ef8bfc2ac219161a91cbbefe1e19c3b384c96903992269c",
+            "58754f06663e89eb93c79c553bdc4435fda9db3135cfcb4d10a415131dcb8429"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory.rb",
+          "key": "FactoryBot::Factory#compiled_to_create@0",
+          "bodies": [
+            "115c82d5087114d279673fca3c13b32bbebde3f43dc8caf40a535e2db6f7146e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/evaluation.rb",
+          "key": "FactoryBot::Evaluation#create@0",
+          "bodies": [
+            "a9f784585e661bfad44f0f226cca2f009e2fad3fdc358dfaa6e6955c86ebd4fb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory.rb",
+          "key": "FactoryBot::Factory#with_traits@0",
+          "bodies": [
+            "d5c377fff68826051d28593e29f21b65407c186237494ea7186a3b509feb528d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "FactoryBot::Syntax::Methods",
+          "name": "%{strategy}",
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+          "shape": "(untyped name, *untyped traits_and_overrides)",
+          "type": "(%{names}, *untyped, **untyped) ?{ (untyped) -> untyped } -> ::%{model}",
+          "defined_by": null,
+          "statement": "define_syntax_method(strategy_name) do |name, *traits_and_overrides, &block|",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method@0",
+          "expands": "factory_called_back_traited",
+          "answered_by": null,
+          "by": [
+            "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method",
+            "FactoryBot::StrategySyntaxMethodRegistrar#define_syntax_method",
+            "FactoryBot::FactoryRunner#initialize",
+            "FactoryBot::FactoryRunner#run",
+            "FactoryBot::Factory#run",
+            "FactoryBot::Factory#compiled_constructor",
+            "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::AttributeAssigner#object",
+            "FactoryBot::AttributeAssigner#build_class_instance",
+            "FactoryBot::AttributeAssigner#decorated_evaluator",
+            "FactoryBot::Decorator#method_missing",
+            "FactoryBot::Decorator::NewConstructor#initialize",
+            "FactoryBot::Configuration#initialize",
+            "FactoryBot::Strategy::Build#result",
+            "FactoryBot::Strategy::Create#result",
+            "FactoryBot::Strategy::Stub#result",
+            "ActiveRecord::Inheritance::ClassMethods#new",
+            "ActiveRecord::Inheritance::ClassMethods#find_sti_class",
+            "FactoryBot::Factory#compiled_to_create",
+            "FactoryBot::Evaluation#create",
+            "FactoryBot::Factory#with_traits"
+          ],
+          "registry": null,
+          "partial": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no after(:create) or after(:all) callback of a factory sets its record's key or a column the database holds NOT NULL to nil"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "factory_bot/strategies: FactoryBot::Syntax::Methods#%{strategy} for factory_saved",
       "premises": [
         {
@@ -12848,6 +13389,569 @@
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
         "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "factory_bot/strategies: FactoryBot::Syntax::Methods#%{strategy}_list for factory_called_back",
+      "premises": [
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+          "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_list_strategy_method@0",
+          "bodies": [
+            "4c41c08b813d890f2d48216dd4571c57e49b1e0061b5341fd91236b91a5d0464"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+          "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_syntax_method@0",
+          "bodies": [
+            "a15b3e58ff18ff967a416bd88433bb7278702ccc96821a06d326fd9880ef8de8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory_runner.rb",
+          "key": "FactoryBot::FactoryRunner#initialize@0",
+          "bodies": [
+            "936dd751e24cdc7bd843cbb3115ca08c7964510d6176d9b49db3ca2127972b6e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory_runner.rb",
+          "key": "FactoryBot::FactoryRunner#run@0",
+          "bodies": [
+            "46c866d36b5b085b8d42ae82271d9b60963f95451c54e271495cad78510cdef4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory.rb",
+          "key": "FactoryBot::Factory#run@0",
+          "bodies": [
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory.rb",
+          "key": "FactoryBot::Factory#compiled_constructor@0",
+          "bodies": [
+            "fe72703d79c5766a6e860915b63d1730871c8c00f7cec40025b243db891090b5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy.rb",
+          "key": "FactoryBot::Strategy.lookup_strategy@0",
+          "bodies": [
+            "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/attribute_assigner.rb",
+          "key": "FactoryBot::AttributeAssigner#object@0",
+          "bodies": [
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/attribute_assigner.rb",
+          "key": "FactoryBot::AttributeAssigner#build_class_instance@0",
+          "bodies": [
+            "8abea6cb8c46853b02ecff2e930644ca53fc449d6da4f73c08c461691b079464"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/attribute_assigner.rb",
+          "key": "FactoryBot::AttributeAssigner#decorated_evaluator@0",
+          "bodies": [
+            "5c99848cd1298f256ec191af4ad58bdd5320eddfb8eed5f6318cdad61096bc72"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/decorator.rb",
+          "key": "FactoryBot::Decorator#method_missing@0",
+          "bodies": [
+            "dcdd36f0ff5a42a0d465c2aa30529c1e491570efbbec71cd921941b8224e78bc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/decorator/new_constructor.rb",
+          "key": "FactoryBot::Decorator::NewConstructor#initialize@0",
+          "bodies": [
+            "433ff931318179c8a326501dab3cc7356b394afecaa3106f881f3931fe3c14b9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/configuration.rb",
+          "key": "FactoryBot::Configuration#initialize@0",
+          "bodies": [
+            "e662a48f318235f0b9ff73af70449bf3ef44a9877c887d26a9b6de2040ef8d4c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy/build.rb",
+          "key": "FactoryBot::Strategy::Build#result@0",
+          "bodies": [
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy/create.rb",
+          "key": "FactoryBot::Strategy::Create#result@0",
+          "bodies": [
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy/stub.rb",
+          "key": "FactoryBot::Strategy::Stub#result@0",
+          "bodies": [
+            "06119717cdd93c1e942e7531ac36dddfffb89a28451999010ad64f4ab9fa7cfc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/inheritance.rb",
+          "key": "ActiveRecord::Inheritance::ClassMethods#new@0",
+          "bodies": [
+            "31cf904e3230423fdaf3ee8ec132af2c9b2d3f52e8225ca8f953e38df98b430a",
+            "5a98b523bb17fc95cf4e24f736fee1f4a5d805f003b2e04a354d6b0ff24b0172"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/inheritance.rb",
+          "key": "ActiveRecord::Inheritance::ClassMethods#find_sti_class@0",
+          "bodies": [
+            "47f1bb5d3ce59e9b3ef8bfc2ac219161a91cbbefe1e19c3b384c96903992269c",
+            "58754f06663e89eb93c79c553bdc4435fda9db3135cfcb4d10a415131dcb8429"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory.rb",
+          "key": "FactoryBot::Factory#compiled_to_create@0",
+          "bodies": [
+            "115c82d5087114d279673fca3c13b32bbebde3f43dc8caf40a535e2db6f7146e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/evaluation.rb",
+          "key": "FactoryBot::Evaluation#create@0",
+          "bodies": [
+            "a9f784585e661bfad44f0f226cca2f009e2fad3fdc358dfaa6e6955c86ebd4fb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+          "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method@0",
+          "bodies": [
+            "e4387ed723b3e593c3aa020e3885aeb2d81994e1d9e65b2f1fb1ca33adba50a2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "FactoryBot::Syntax::Methods",
+          "name": "%{strategy}_list",
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+          "shape": "(untyped name, untyped amount, *untyped traits_and_overrides)",
+          "type": "(%{names}, untyped amount, **untyped) ?{ (untyped) -> untyped } -> ::Array[::%{model}]",
+          "defined_by": null,
+          "statement": "define_syntax_method(\"#{strategy_name}_list\") do |name, amount, *traits_and_overrides, &block|",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": "FactoryBot::StrategySyntaxMethodRegistrar#define_list_strategy_method@0",
+          "expands": "factory_called_back",
+          "answered_by": null,
+          "by": [
+            "FactoryBot::StrategySyntaxMethodRegistrar#define_list_strategy_method",
+            "FactoryBot::StrategySyntaxMethodRegistrar#define_syntax_method",
+            "FactoryBot::FactoryRunner#initialize",
+            "FactoryBot::FactoryRunner#run",
+            "FactoryBot::Factory#run",
+            "FactoryBot::Factory#compiled_constructor",
+            "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::AttributeAssigner#object",
+            "FactoryBot::AttributeAssigner#build_class_instance",
+            "FactoryBot::AttributeAssigner#decorated_evaluator",
+            "FactoryBot::Decorator#method_missing",
+            "FactoryBot::Decorator::NewConstructor#initialize",
+            "FactoryBot::Configuration#initialize",
+            "FactoryBot::Strategy::Build#result",
+            "FactoryBot::Strategy::Create#result",
+            "FactoryBot::Strategy::Stub#result",
+            "ActiveRecord::Inheritance::ClassMethods#new",
+            "ActiveRecord::Inheritance::ClassMethods#find_sti_class",
+            "FactoryBot::Factory#compiled_to_create",
+            "FactoryBot::Evaluation#create",
+            "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method"
+          ],
+          "registry": null,
+          "partial": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no after(:create) or after(:all) callback of a factory sets its record's key or a column the database holds NOT NULL to nil"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "factory_bot/strategies: FactoryBot::Syntax::Methods#%{strategy}_list for factory_called_back_traited",
+      "premises": [
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+          "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_list_strategy_method@0",
+          "bodies": [
+            "4c41c08b813d890f2d48216dd4571c57e49b1e0061b5341fd91236b91a5d0464"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+          "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_syntax_method@0",
+          "bodies": [
+            "a15b3e58ff18ff967a416bd88433bb7278702ccc96821a06d326fd9880ef8de8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory_runner.rb",
+          "key": "FactoryBot::FactoryRunner#initialize@0",
+          "bodies": [
+            "936dd751e24cdc7bd843cbb3115ca08c7964510d6176d9b49db3ca2127972b6e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory_runner.rb",
+          "key": "FactoryBot::FactoryRunner#run@0",
+          "bodies": [
+            "46c866d36b5b085b8d42ae82271d9b60963f95451c54e271495cad78510cdef4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory.rb",
+          "key": "FactoryBot::Factory#run@0",
+          "bodies": [
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory.rb",
+          "key": "FactoryBot::Factory#compiled_constructor@0",
+          "bodies": [
+            "fe72703d79c5766a6e860915b63d1730871c8c00f7cec40025b243db891090b5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy.rb",
+          "key": "FactoryBot::Strategy.lookup_strategy@0",
+          "bodies": [
+            "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/attribute_assigner.rb",
+          "key": "FactoryBot::AttributeAssigner#object@0",
+          "bodies": [
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/attribute_assigner.rb",
+          "key": "FactoryBot::AttributeAssigner#build_class_instance@0",
+          "bodies": [
+            "8abea6cb8c46853b02ecff2e930644ca53fc449d6da4f73c08c461691b079464"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/attribute_assigner.rb",
+          "key": "FactoryBot::AttributeAssigner#decorated_evaluator@0",
+          "bodies": [
+            "5c99848cd1298f256ec191af4ad58bdd5320eddfb8eed5f6318cdad61096bc72"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/decorator.rb",
+          "key": "FactoryBot::Decorator#method_missing@0",
+          "bodies": [
+            "dcdd36f0ff5a42a0d465c2aa30529c1e491570efbbec71cd921941b8224e78bc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/decorator/new_constructor.rb",
+          "key": "FactoryBot::Decorator::NewConstructor#initialize@0",
+          "bodies": [
+            "433ff931318179c8a326501dab3cc7356b394afecaa3106f881f3931fe3c14b9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/configuration.rb",
+          "key": "FactoryBot::Configuration#initialize@0",
+          "bodies": [
+            "e662a48f318235f0b9ff73af70449bf3ef44a9877c887d26a9b6de2040ef8d4c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy/build.rb",
+          "key": "FactoryBot::Strategy::Build#result@0",
+          "bodies": [
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy/create.rb",
+          "key": "FactoryBot::Strategy::Create#result@0",
+          "bodies": [
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy/stub.rb",
+          "key": "FactoryBot::Strategy::Stub#result@0",
+          "bodies": [
+            "06119717cdd93c1e942e7531ac36dddfffb89a28451999010ad64f4ab9fa7cfc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/inheritance.rb",
+          "key": "ActiveRecord::Inheritance::ClassMethods#new@0",
+          "bodies": [
+            "31cf904e3230423fdaf3ee8ec132af2c9b2d3f52e8225ca8f953e38df98b430a",
+            "5a98b523bb17fc95cf4e24f736fee1f4a5d805f003b2e04a354d6b0ff24b0172"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/inheritance.rb",
+          "key": "ActiveRecord::Inheritance::ClassMethods#find_sti_class@0",
+          "bodies": [
+            "47f1bb5d3ce59e9b3ef8bfc2ac219161a91cbbefe1e19c3b384c96903992269c",
+            "58754f06663e89eb93c79c553bdc4435fda9db3135cfcb4d10a415131dcb8429"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory.rb",
+          "key": "FactoryBot::Factory#compiled_to_create@0",
+          "bodies": [
+            "115c82d5087114d279673fca3c13b32bbebde3f43dc8caf40a535e2db6f7146e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/evaluation.rb",
+          "key": "FactoryBot::Evaluation#create@0",
+          "bodies": [
+            "a9f784585e661bfad44f0f226cca2f009e2fad3fdc358dfaa6e6955c86ebd4fb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory.rb",
+          "key": "FactoryBot::Factory#with_traits@0",
+          "bodies": [
+            "d5c377fff68826051d28593e29f21b65407c186237494ea7186a3b509feb528d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+          "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method@0",
+          "bodies": [
+            "e4387ed723b3e593c3aa020e3885aeb2d81994e1d9e65b2f1fb1ca33adba50a2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "FactoryBot::Syntax::Methods",
+          "name": "%{strategy}_list",
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+          "shape": "(untyped name, untyped amount, *untyped traits_and_overrides)",
+          "type": "(%{names}, untyped amount, *untyped, **untyped) ?{ (untyped) -> untyped } -> ::Array[::%{model}]",
+          "defined_by": null,
+          "statement": "define_syntax_method(\"#{strategy_name}_list\") do |name, amount, *traits_and_overrides, &block|",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": "FactoryBot::StrategySyntaxMethodRegistrar#define_list_strategy_method@0",
+          "expands": "factory_called_back_traited",
+          "answered_by": null,
+          "by": [
+            "FactoryBot::StrategySyntaxMethodRegistrar#define_list_strategy_method",
+            "FactoryBot::StrategySyntaxMethodRegistrar#define_syntax_method",
+            "FactoryBot::FactoryRunner#initialize",
+            "FactoryBot::FactoryRunner#run",
+            "FactoryBot::Factory#run",
+            "FactoryBot::Factory#compiled_constructor",
+            "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::AttributeAssigner#object",
+            "FactoryBot::AttributeAssigner#build_class_instance",
+            "FactoryBot::AttributeAssigner#decorated_evaluator",
+            "FactoryBot::Decorator#method_missing",
+            "FactoryBot::Decorator::NewConstructor#initialize",
+            "FactoryBot::Configuration#initialize",
+            "FactoryBot::Strategy::Build#result",
+            "FactoryBot::Strategy::Create#result",
+            "FactoryBot::Strategy::Stub#result",
+            "ActiveRecord::Inheritance::ClassMethods#new",
+            "ActiveRecord::Inheritance::ClassMethods#find_sti_class",
+            "FactoryBot::Factory#compiled_to_create",
+            "FactoryBot::Evaluation#create",
+            "FactoryBot::Factory#with_traits",
+            "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method"
+          ],
+          "registry": null,
+          "partial": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no after(:create) or after(:all) callback of a factory sets its record's key or a column the database holds NOT NULL to nil"
       ],
       "string_ids": false,
       "forwards": [],
@@ -13926,6 +15030,569 @@
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
         "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "factory_bot/strategies: FactoryBot::Syntax::Methods#%{strategy}_pair for factory_called_back",
+      "premises": [
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+          "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_pair_strategy_method@0",
+          "bodies": [
+            "327c179d86cb89bd914f3a4b400281319de0f0c8c34064829cfe4bc6b5605227"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+          "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_syntax_method@0",
+          "bodies": [
+            "a15b3e58ff18ff967a416bd88433bb7278702ccc96821a06d326fd9880ef8de8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory_runner.rb",
+          "key": "FactoryBot::FactoryRunner#initialize@0",
+          "bodies": [
+            "936dd751e24cdc7bd843cbb3115ca08c7964510d6176d9b49db3ca2127972b6e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory_runner.rb",
+          "key": "FactoryBot::FactoryRunner#run@0",
+          "bodies": [
+            "46c866d36b5b085b8d42ae82271d9b60963f95451c54e271495cad78510cdef4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory.rb",
+          "key": "FactoryBot::Factory#run@0",
+          "bodies": [
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory.rb",
+          "key": "FactoryBot::Factory#compiled_constructor@0",
+          "bodies": [
+            "fe72703d79c5766a6e860915b63d1730871c8c00f7cec40025b243db891090b5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy.rb",
+          "key": "FactoryBot::Strategy.lookup_strategy@0",
+          "bodies": [
+            "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/attribute_assigner.rb",
+          "key": "FactoryBot::AttributeAssigner#object@0",
+          "bodies": [
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/attribute_assigner.rb",
+          "key": "FactoryBot::AttributeAssigner#build_class_instance@0",
+          "bodies": [
+            "8abea6cb8c46853b02ecff2e930644ca53fc449d6da4f73c08c461691b079464"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/attribute_assigner.rb",
+          "key": "FactoryBot::AttributeAssigner#decorated_evaluator@0",
+          "bodies": [
+            "5c99848cd1298f256ec191af4ad58bdd5320eddfb8eed5f6318cdad61096bc72"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/decorator.rb",
+          "key": "FactoryBot::Decorator#method_missing@0",
+          "bodies": [
+            "dcdd36f0ff5a42a0d465c2aa30529c1e491570efbbec71cd921941b8224e78bc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/decorator/new_constructor.rb",
+          "key": "FactoryBot::Decorator::NewConstructor#initialize@0",
+          "bodies": [
+            "433ff931318179c8a326501dab3cc7356b394afecaa3106f881f3931fe3c14b9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/configuration.rb",
+          "key": "FactoryBot::Configuration#initialize@0",
+          "bodies": [
+            "e662a48f318235f0b9ff73af70449bf3ef44a9877c887d26a9b6de2040ef8d4c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy/build.rb",
+          "key": "FactoryBot::Strategy::Build#result@0",
+          "bodies": [
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy/create.rb",
+          "key": "FactoryBot::Strategy::Create#result@0",
+          "bodies": [
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy/stub.rb",
+          "key": "FactoryBot::Strategy::Stub#result@0",
+          "bodies": [
+            "06119717cdd93c1e942e7531ac36dddfffb89a28451999010ad64f4ab9fa7cfc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/inheritance.rb",
+          "key": "ActiveRecord::Inheritance::ClassMethods#new@0",
+          "bodies": [
+            "31cf904e3230423fdaf3ee8ec132af2c9b2d3f52e8225ca8f953e38df98b430a",
+            "5a98b523bb17fc95cf4e24f736fee1f4a5d805f003b2e04a354d6b0ff24b0172"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/inheritance.rb",
+          "key": "ActiveRecord::Inheritance::ClassMethods#find_sti_class@0",
+          "bodies": [
+            "47f1bb5d3ce59e9b3ef8bfc2ac219161a91cbbefe1e19c3b384c96903992269c",
+            "58754f06663e89eb93c79c553bdc4435fda9db3135cfcb4d10a415131dcb8429"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory.rb",
+          "key": "FactoryBot::Factory#compiled_to_create@0",
+          "bodies": [
+            "115c82d5087114d279673fca3c13b32bbebde3f43dc8caf40a535e2db6f7146e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/evaluation.rb",
+          "key": "FactoryBot::Evaluation#create@0",
+          "bodies": [
+            "a9f784585e661bfad44f0f226cca2f009e2fad3fdc358dfaa6e6955c86ebd4fb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+          "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method@0",
+          "bodies": [
+            "e4387ed723b3e593c3aa020e3885aeb2d81994e1d9e65b2f1fb1ca33adba50a2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "FactoryBot::Syntax::Methods",
+          "name": "%{strategy}_pair",
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+          "shape": "(untyped name, *untyped traits_and_overrides)",
+          "type": "(%{names}, **untyped) ?{ (untyped) -> untyped } -> ::Array[::%{model}]",
+          "defined_by": null,
+          "statement": "define_syntax_method(\"#{strategy_name}_pair\") do |name, *traits_and_overrides, &block|",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": "FactoryBot::StrategySyntaxMethodRegistrar#define_pair_strategy_method@0",
+          "expands": "factory_called_back",
+          "answered_by": null,
+          "by": [
+            "FactoryBot::StrategySyntaxMethodRegistrar#define_pair_strategy_method",
+            "FactoryBot::StrategySyntaxMethodRegistrar#define_syntax_method",
+            "FactoryBot::FactoryRunner#initialize",
+            "FactoryBot::FactoryRunner#run",
+            "FactoryBot::Factory#run",
+            "FactoryBot::Factory#compiled_constructor",
+            "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::AttributeAssigner#object",
+            "FactoryBot::AttributeAssigner#build_class_instance",
+            "FactoryBot::AttributeAssigner#decorated_evaluator",
+            "FactoryBot::Decorator#method_missing",
+            "FactoryBot::Decorator::NewConstructor#initialize",
+            "FactoryBot::Configuration#initialize",
+            "FactoryBot::Strategy::Build#result",
+            "FactoryBot::Strategy::Create#result",
+            "FactoryBot::Strategy::Stub#result",
+            "ActiveRecord::Inheritance::ClassMethods#new",
+            "ActiveRecord::Inheritance::ClassMethods#find_sti_class",
+            "FactoryBot::Factory#compiled_to_create",
+            "FactoryBot::Evaluation#create",
+            "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method"
+          ],
+          "registry": null,
+          "partial": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no after(:create) or after(:all) callback of a factory sets its record's key or a column the database holds NOT NULL to nil"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "factory_bot/strategies: FactoryBot::Syntax::Methods#%{strategy}_pair for factory_called_back_traited",
+      "premises": [
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+          "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_pair_strategy_method@0",
+          "bodies": [
+            "327c179d86cb89bd914f3a4b400281319de0f0c8c34064829cfe4bc6b5605227"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+          "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_syntax_method@0",
+          "bodies": [
+            "a15b3e58ff18ff967a416bd88433bb7278702ccc96821a06d326fd9880ef8de8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory_runner.rb",
+          "key": "FactoryBot::FactoryRunner#initialize@0",
+          "bodies": [
+            "936dd751e24cdc7bd843cbb3115ca08c7964510d6176d9b49db3ca2127972b6e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory_runner.rb",
+          "key": "FactoryBot::FactoryRunner#run@0",
+          "bodies": [
+            "46c866d36b5b085b8d42ae82271d9b60963f95451c54e271495cad78510cdef4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory.rb",
+          "key": "FactoryBot::Factory#run@0",
+          "bodies": [
+            "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory.rb",
+          "key": "FactoryBot::Factory#compiled_constructor@0",
+          "bodies": [
+            "fe72703d79c5766a6e860915b63d1730871c8c00f7cec40025b243db891090b5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy.rb",
+          "key": "FactoryBot::Strategy.lookup_strategy@0",
+          "bodies": [
+            "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/attribute_assigner.rb",
+          "key": "FactoryBot::AttributeAssigner#object@0",
+          "bodies": [
+            "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/attribute_assigner.rb",
+          "key": "FactoryBot::AttributeAssigner#build_class_instance@0",
+          "bodies": [
+            "8abea6cb8c46853b02ecff2e930644ca53fc449d6da4f73c08c461691b079464"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/attribute_assigner.rb",
+          "key": "FactoryBot::AttributeAssigner#decorated_evaluator@0",
+          "bodies": [
+            "5c99848cd1298f256ec191af4ad58bdd5320eddfb8eed5f6318cdad61096bc72"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/decorator.rb",
+          "key": "FactoryBot::Decorator#method_missing@0",
+          "bodies": [
+            "dcdd36f0ff5a42a0d465c2aa30529c1e491570efbbec71cd921941b8224e78bc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/decorator/new_constructor.rb",
+          "key": "FactoryBot::Decorator::NewConstructor#initialize@0",
+          "bodies": [
+            "433ff931318179c8a326501dab3cc7356b394afecaa3106f881f3931fe3c14b9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/configuration.rb",
+          "key": "FactoryBot::Configuration#initialize@0",
+          "bodies": [
+            "e662a48f318235f0b9ff73af70449bf3ef44a9877c887d26a9b6de2040ef8d4c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy/build.rb",
+          "key": "FactoryBot::Strategy::Build#result@0",
+          "bodies": [
+            "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy/create.rb",
+          "key": "FactoryBot::Strategy::Create#result@0",
+          "bodies": [
+            "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy/stub.rb",
+          "key": "FactoryBot::Strategy::Stub#result@0",
+          "bodies": [
+            "06119717cdd93c1e942e7531ac36dddfffb89a28451999010ad64f4ab9fa7cfc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/inheritance.rb",
+          "key": "ActiveRecord::Inheritance::ClassMethods#new@0",
+          "bodies": [
+            "31cf904e3230423fdaf3ee8ec132af2c9b2d3f52e8225ca8f953e38df98b430a",
+            "5a98b523bb17fc95cf4e24f736fee1f4a5d805f003b2e04a354d6b0ff24b0172"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/inheritance.rb",
+          "key": "ActiveRecord::Inheritance::ClassMethods#find_sti_class@0",
+          "bodies": [
+            "47f1bb5d3ce59e9b3ef8bfc2ac219161a91cbbefe1e19c3b384c96903992269c",
+            "58754f06663e89eb93c79c553bdc4435fda9db3135cfcb4d10a415131dcb8429"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory.rb",
+          "key": "FactoryBot::Factory#compiled_to_create@0",
+          "bodies": [
+            "115c82d5087114d279673fca3c13b32bbebde3f43dc8caf40a535e2db6f7146e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/evaluation.rb",
+          "key": "FactoryBot::Evaluation#create@0",
+          "bodies": [
+            "a9f784585e661bfad44f0f226cca2f009e2fad3fdc358dfaa6e6955c86ebd4fb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/factory.rb",
+          "key": "FactoryBot::Factory#with_traits@0",
+          "bodies": [
+            "d5c377fff68826051d28593e29f21b65407c186237494ea7186a3b509feb528d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+          "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method@0",
+          "bodies": [
+            "e4387ed723b3e593c3aa020e3885aeb2d81994e1d9e65b2f1fb1ca33adba50a2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "FactoryBot::Syntax::Methods",
+          "name": "%{strategy}_pair",
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+          "shape": "(untyped name, *untyped traits_and_overrides)",
+          "type": "(%{names}, *untyped, **untyped) ?{ (untyped) -> untyped } -> ::Array[::%{model}]",
+          "defined_by": null,
+          "statement": "define_syntax_method(\"#{strategy_name}_pair\") do |name, *traits_and_overrides, &block|",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": "FactoryBot::StrategySyntaxMethodRegistrar#define_pair_strategy_method@0",
+          "expands": "factory_called_back_traited",
+          "answered_by": null,
+          "by": [
+            "FactoryBot::StrategySyntaxMethodRegistrar#define_pair_strategy_method",
+            "FactoryBot::StrategySyntaxMethodRegistrar#define_syntax_method",
+            "FactoryBot::FactoryRunner#initialize",
+            "FactoryBot::FactoryRunner#run",
+            "FactoryBot::Factory#run",
+            "FactoryBot::Factory#compiled_constructor",
+            "FactoryBot::Strategy.lookup_strategy",
+            "FactoryBot::AttributeAssigner#object",
+            "FactoryBot::AttributeAssigner#build_class_instance",
+            "FactoryBot::AttributeAssigner#decorated_evaluator",
+            "FactoryBot::Decorator#method_missing",
+            "FactoryBot::Decorator::NewConstructor#initialize",
+            "FactoryBot::Configuration#initialize",
+            "FactoryBot::Strategy::Build#result",
+            "FactoryBot::Strategy::Create#result",
+            "FactoryBot::Strategy::Stub#result",
+            "ActiveRecord::Inheritance::ClassMethods#new",
+            "ActiveRecord::Inheritance::ClassMethods#find_sti_class",
+            "FactoryBot::Factory#compiled_to_create",
+            "FactoryBot::Evaluation#create",
+            "FactoryBot::Factory#with_traits",
+            "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method"
+          ],
+          "registry": null,
+          "partial": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no after(:create) or after(:all) callback of a factory sets its record's key or a column the database holds NOT NULL to nil"
       ],
       "string_ids": false,
       "forwards": [],

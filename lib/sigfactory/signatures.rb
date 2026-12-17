@@ -77,9 +77,12 @@ module Sigfactory
 
     # The methods Rails defines for an association that holds many records.
     # The reader's proxy also extends the association's extension modules.
+    # The writer replaces the records with any enumerable of them, so it
+    # takes a relation of the target as well: a relation hands each and the
+    # set operations replace runs on to its records.
     COLLECTION_METHODS = [
       ["%s", "() -> %{reader}"],
-      ["%s=", "(%{proxy} | ::Array[%{target}]) -> (%{proxy} | ::Array[%{target}])"]
+      ["%s=", "(%{proxy} | %{target}::ActiveRecord_Relation | ::Array[%{target}]) -> (%{proxy} | %{target}::ActiveRecord_Relation | ::Array[%{target}])"]
     ].freeze #: Array[[String, String]]
 
     DIRECTION = ":asc | :desc | :ASC | :DESC | \"asc\" | \"desc\" | \"ASC\" | \"DESC\"" #: String
@@ -3859,7 +3862,7 @@ module Sigfactory
         keywords[association.name] ||= if target.nil?
           "untyped"
         elsif association.collection
-          "#{target}::ActiveRecord_Associations_CollectionProxy | ::Array[#{target}]"
+          "#{target}::ActiveRecord_Associations_CollectionProxy | #{target}::ActiveRecord_Relation | ::Array[#{target}]"
         else
           "#{target}?"
         end

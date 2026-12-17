@@ -116,20 +116,25 @@ module Contracts
       ["_pair", "define_pair_strategy_method", "define_syntax_method(\"\#{strategy_name}_pair\") do |name, *traits_and_overrides, &block|",
        "(untyped name, *untyped traits_and_overrides)", "", ->(record) { "::Array[#{record}]" }]
     ].freeze
+    # What a create of a factory with a callback after the save takes for
+    # granted: the callback gets the saved record, and only an assignment
+    # of nil that it does not save could make a column nil again.
+    CALLED_BACK = "no after(:create) or after(:all) callback of a factory sets its record's key or a column the database holds NOT NULL to nil"
     # Each expansion: the record it gives, whether it is for a call with
-    # traits, and whether it stands on to_create.
-    KINDS = { "factory_saved" => [SAVED, false, true], "factory_saved_traited" => [SAVED, true, true],
-              "factory_unsaved" => [UNSAVED, false, false], "factory_unsaved_traited" => [UNSAVED, true, false] }.freeze
+    # traits, whether it stands on to_create, and what it alone assumes.
+    KINDS = { "factory_saved" => [SAVED, false, true, []], "factory_saved_traited" => [SAVED, true, true, []],
+              "factory_called_back" => [SAVED, false, true, [CALLED_BACK]], "factory_called_back_traited" => [SAVED, true, true, [CALLED_BACK]],
+              "factory_unsaved" => [UNSAVED, false, false, []], "factory_unsaved_traited" => [UNSAVED, true, false, []] }.freeze
 
     FORMS.each do |suffix, generator, line, shape, between, held|
-      KINDS.each do |expands, (record, traited, saves)|
+      KINDS.each do |expands, (record, traited, saves, assumes)|
         # A call with no traits passes the name and the overrides as
         # keywords; one with traits passes them between.
         lead = traited ? "*untyped, " : ""
         type = "(%{names}#{between}, #{lead}**untyped) #{BLOCK} -> #{held.(record)}"
         by = ["#{REGISTRAR}##{generator}", "#{REGISTRAR}#define_syntax_method", *RUN, *(SAVE if saves), *(TRAITS if traited)]
         by << "#{REGISTRAR}#define_singular_strategy_method" unless suffix.empty?
-        gives "#{METHODS}#%{strategy}#{suffix}", type, by: by.uniq, generator: "#{REGISTRAR}##{generator}", expands:, defined_by: line, shape:, partial: true
+        gives "#{METHODS}#%{strategy}#{suffix}", type, by: by.uniq, generator: "#{REGISTRAR}##{generator}", expands:, defined_by: line, shape:, partial: true, assumes:
       end
     end
 
@@ -146,9 +151,11 @@ module Contracts
       "told" => {
         "factory_saved" => ["create sigfactory_crate"],
         "factory_saved_traited" => [],
+        "factory_called_back" => ["create sigfactory_late_crate"],
+        "factory_called_back_traited" => [],
         "factory_unsaved" => ["build sigfactory_crate", "build sigfactory_late_crate", "build sigfactory_lazy_crate",
                               "build_stubbed sigfactory_crate", "build_stubbed sigfactory_late_crate", "build_stubbed sigfactory_lazy_crate",
-                              "create sigfactory_late_crate", "create sigfactory_lazy_crate"],
+                              "create sigfactory_lazy_crate"],
         "factory_unsaved_traited" => ["build sigfactory_crate", "build sigfactory_late_crate", "build sigfactory_lazy_crate",
                                       "build_stubbed sigfactory_crate", "build_stubbed sigfactory_late_crate", "build_stubbed sigfactory_lazy_crate",
                                       "create sigfactory_crate", "create sigfactory_late_crate", "create sigfactory_lazy_crate"]

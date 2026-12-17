@@ -19894,6 +19894,8 @@
     "delegated_types": [],
     "devise_mappings": [],
     "factory_attributes": [],
+    "factory_called_back": [],
+    "factory_called_back_traited": [],
     "factory_saved": [],
     "factory_saved_traited": [],
     "factory_unsaved": [],

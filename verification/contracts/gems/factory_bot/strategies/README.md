@@ -8,6 +8,7 @@ The contract writes no signature itself. The gem ships its types (`gives`, each 
 
 - A call that names a factory by a literal, as `create(:user)` or `create("user")`, gets the record of the factory's build class.
   `create` gives `::User` where the factory keeps FactoryBot's own constructor and to_create and no callback runs after the save, and `(::User & ::User::_Unsaved)` where only the constructor is FactoryBot's own.
+  Where an `after(:create)` or `after(:all)` callback runs after the save, `create` gives `::User` on a condition, kept apart from the checked types: the callback gets the saved record, and the type assumes it sets no key or NOT NULL column to nil. `Sigfactory.does_not_hold` with that sentence takes back these types alone.
   `build` and `build_stubbed` give `(::User & ::User::_Unsaved)`: a stubbed record was never read from the database, so a column may still be nil.
   `_list` and `_pair` give an `::Array` of the same.
 - A call that also passes traits gets a type of its own, from what every trait the factory can name does to the constructor, the to_create, and the callbacks.
@@ -21,7 +22,7 @@ For each factory the booted app holds, and each of the three strategies whose na
 
 - The compiled constructor must be the block of `initialize_with { new }` that FactoryBot's `Configuration#initialize` holds, written in the gem's own `configuration.rb`. Ruby's `Proc#==` says so; no text is compared.
 - The build class must be an Active Record model with a table, and it and each of its subclasses must answer `new` with Active Record's own, which calls Ruby's.
-- `create` gives a saved record only where the compiled to_create is `==` to the proc of `:save!`, and no `after_create` or `after_all` callback runs.
+- `create` gives a saved record only where the compiled to_create is `==` to the proc of `:save!`; where an `after_create` or `after_all` callback also runs, the factory is told apart (`factory_called_back`).
 - A call with traits: the same, for the factory with each trait it can name (its own, its parent's, and the global ones).
 
 Any error while asking leaves the factory untyped.
@@ -34,6 +35,7 @@ Any error while asking leaves the factory untyped.
 
 ## What it assumes
 
+- For a factory with a callback after the save (its types alone): no after(:create) or after(:all) callback of a factory sets its record's key or a column the database holds NOT NULL to nil.
 - The factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls `FactoryBot.modify`, `FactoryBot.reload`, or `register_strategy`, or defines a factory outside the definition files.
 - No class of the tests defines `build`, `create`, or `build_stubbed` ahead of `FactoryBot::Syntax::Methods`.
 

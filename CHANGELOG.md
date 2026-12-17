@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- With `SIGFACTORY_INDEX_WRITE_VALUE=1`, body inference can recover the string value of a literal indexed assignment used as a result or a single argument.
+
 - The untyped list no longer blames a different controller for a write to an instance variable in a callback.
 
 - With test checks on, a custom matcher can call its own helpers in match and failure message blocks.

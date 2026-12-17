@@ -1115,6 +1115,7 @@ module Sigfactory
     #: (Facts, Array[String]) -> String
     def results_key(facts, checked)
       digest = Digest::SHA256.new
+      digest << "index-write-value\0" if ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
       digest << JSON.generate(facts.to_h) << "\0"
       own = Dir.glob("**/*.rb", base: File.dirname(__FILE__)).sort.map { File.join(File.dirname(__FILE__), _1) }
       files = [*Declarations.app_files(@root), Init::STEEPFILE, "rbs_collection.lock.yaml", *checked].uniq

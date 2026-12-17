@@ -1364,6 +1364,7 @@ module Sigfactory
         entry.definitions.each do |node|
           body_node = node.type == :def ? node.children[2] : node.children[3]
           body = body_node ? body_type(body_node, typing, parents) : "nil"
+          body = "::String" if body == "untyped" && string_index_write?(body_node)
           input = if body == "untyped"
                     unknown_input(body_node, ->(part) {
                       call = %i[send csend].include?(part.type) ? part : part.children.first
@@ -1459,7 +1460,10 @@ module Sigfactory
         when :block_pass then nil
         when :splat then spread ||= "a splat"
         when :forwarded_args, :forwarded_restarg, :forwarded_kwrestarg then spread ||= "forwarded arguments"
-        else arguments << [argument.type.to_s, type_of(argument, typing)]
+        else
+          type = type_of(argument, typing)
+          type = "::String" if type == "untyped" && node.type == :send && node.children.size == 3 && string_index_write?(argument)
+          arguments << [argument.type.to_s, type]
         end
       end
       Parameters::Call.new(
@@ -1909,6 +1913,20 @@ module Sigfactory
     #: (untyped, untyped, Hash[untyped, untyped]) -> String
     def body_type(node, typing, parents)
       %i[or_asgn and_asgn].include?(node.type) && %i[lvasgn ivasgn gvasgn].include?(node.children[0].type) ? value_type(node.children[0], typing, parents) : value_type(node, typing, parents)
+    end
+
+    # Ruby evaluates the literal once and keeps it as the assignment
+    # value on normal completion. An explicit call of []= has no such
+    # operator and can return whatever the writer chooses.
+    # @rbs node: untyped
+    #: (untyped) -> bool
+    def string_index_write?(node)
+      return false unless ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1" && node
+
+      node = node.children.last while node && node.type == :begin
+      return false unless node && node.type == :send && node.children[1] == :[]=
+
+      node.location.dot.nil? && node.location.operator&.source == "=" && node.children.last.type == :str
     end
 
     # The type Steep gives a value, or untyped when a call in it chose one

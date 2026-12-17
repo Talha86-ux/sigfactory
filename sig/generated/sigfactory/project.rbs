@@ -891,6 +891,13 @@ module Sigfactory
     # : (untyped, untyped, Hash[untyped, untyped]) -> String
     def body_type: (untyped, untyped, Hash[untyped, untyped]) -> String
 
+    # Ruby evaluates the literal once and keeps it as the assignment
+    # value on normal completion. An explicit call of []= has no such
+    # operator and can return whatever the writer chooses.
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def string_index_write?: (untyped) -> bool
+
     # The type Steep gives a value, or untyped when a call in it chose one
     # of several overloads by an untyped argument: Steep takes the first
     # overload an untyped argument fits, so the type would hold for that

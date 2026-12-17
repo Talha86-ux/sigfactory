@@ -202,6 +202,13 @@ module Sigfactory
     # : (Hash[String, untyped]) -> [Integer, Integer, Integer, Integer]
     def range_in: (Hash[String, untyped]) -> [ Integer, Integer, Integer, Integer ]
 
+    # Only change the parameter evidence, never the checker's document.
+    # @rbs file: Hash[String, untyped]
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Hash[String, untyped]
+    def with_index_arguments: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Hash[String, untyped]
+
     # The document's call of a send of the tree, by its range and name. A
     # call Steep builds around the tree's nodes has no send of its own.
     # @rbs file: Hash[String, untyped]

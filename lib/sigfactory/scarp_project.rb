@@ -205,7 +205,23 @@ module Sigfactory
 
         root, parents = tree(path)
         texts, inputs, unknown = body_ends_in(file, root, parents)
-        self.class.results_from(file, inputs: inputs, unknown: unknown, body_texts: texts, built: built_ends_in(root, parents))
+        rows = self.class.results_from(file, inputs: inputs, unknown: unknown, body_texts: texts, built: built_ends_in(root, parents))
+        next rows unless root && ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
+
+        writes = Set.new #: Set[[Integer, Integer, String]]
+        [root, *parents.keys].each do |node|
+          next unless %i[def defs].include?(node.type) && string_index_write?(node.children.last)
+
+          writes << [node.location.line, node.location.column, node.children[node.type == :def ? 0 : 1].to_s]
+        end
+        rows.each_with_index.map do |row, i|
+          start = file.fetch("results").fetch(i).fetch("start")
+          if row.body == "untyped" && writes.include?([start["line"], start["column"], row.name])
+            row.with(body: "::String", input: nil)
+          else
+            row
+          end
+        end
       end
     end
 
@@ -232,6 +248,10 @@ module Sigfactory
         next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
         next [] if @templates.key?(path)
 
+        if ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
+          root, parents = tree(path)
+          file = with_index_arguments(file, root, parents) if root
+        end
         self.class.calls_from(file)
       end
     end
@@ -510,6 +530,31 @@ module Sigfactory
     # @rbs entry: Hash[String, untyped]
     #: (Hash[String, untyped]) -> [Integer, Integer, Integer, Integer]
     def range_in(entry) = [entry.dig("start", "line"), entry.dig("start", "column"), entry.dig("end", "line"), entry.dig("end", "column")]
+
+    # Only change the parameter evidence, never the checker's document.
+    # @rbs file: Hash[String, untyped]
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Hash[String, untyped]
+    def with_index_arguments(file, root, parents)
+      sites = Set.new #: Set[[[Integer, Integer, Integer, Integer], String]]
+      [root, *parents.keys].each do |node|
+        next unless node.type == :send && node.children.size == 3 && string_index_write?(node.children.last)
+
+        span = range_of(node)
+        sites << [span, node.children[1].to_s] if span
+      end
+      return file if sites.empty?
+
+      calls = (file["calls"] || []).map do |entry|
+        args = entry["arguments"]
+        next entry unless !entry["built"] && args && args.one? && args.first["type"] == "untyped"
+        next entry unless sites.include?([range_in(entry), entry["method_name"]])
+
+        entry.merge("arguments" => [args.first.merge("type" => "::String")])
+      end
+      file.merge("calls" => calls)
+    end
 
     # The document's call of a send of the tree, by its range and name. A
     # call Steep builds around the tree's nodes has no send of its own.

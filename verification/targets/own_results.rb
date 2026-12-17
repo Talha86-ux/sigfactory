@@ -28,6 +28,7 @@ require "open3"
 require "prism"
 require "rbs"
 require "set"
+require "tmpdir"
 require_relative "renamable"
 require_relative "rescue_exits"
 require_relative "../metrics/untyped_roots"
@@ -46,12 +47,13 @@ module OwnResults
   # The defs, the instance variable writes, and the class or module each
   # name is, of the app's Ruby files.
   class Source
-    attr_reader :rescues, :defs, :writes, :in_initialize, :kinds, :writers
+    attr_reader :tails, :rescues, :defs, :writes, :in_initialize, :kinds, :writers
 
     def initialize(root)
       @string_writes = Set.new
       @defs = {}
       @rescues = {}
+      @tails = {}
       @writes = Hash.new(0)
       @in_initialize = {}
       @kinds = {}
@@ -90,6 +92,10 @@ module OwnResults
         @defs[key] = @defs.key?(key) ? :twice : describe(node, path)
         if ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1" && string_write_tail?(node)
           @string_writes << key
+        end
+        if ENV["SIGFACTORY_RESCUE_CALLERS"] == "1" && node.body.is_a?(Prism::StatementsNode)
+          tail = node.body.body.last
+          @tails[key] = tail if tail.is_a?(Prism::CallNode) && !tail.block && !tail.safe_navigation? && !tail.attribute_write?
         end
         @rescues[key] = node.body if node.body.is_a?(Prism::BeginNode) && node.body.rescue_clause
         node.compact_child_nodes.each { walk(_1, path, nesting, single, node) }
@@ -418,6 +424,23 @@ module OwnResults
     again = RescueExits.new(app, trial)
     stable = proofs.all? { |key, value| again.proof(source.defs.fetch(key).path, source.rescues.fetch(key)) == value }
     if stable && reader.diagnostics == again.diagnostics
+      if ENV["SIGFACTORY_RESCUE_CALLERS"] == "1"
+        require_relative "rescue_callers"
+        results = typed.merge(extra)
+        begin
+          verified = Dir.mktmpdir("callers", work) do |dir|
+            RescueCallers.settle(app, dir, source, results, ivars.dup, proofs, trial, output)
+          end
+        ensure
+          refresh.call(typed.merge(extra)) unless verified
+          warn "Rescue caller changes were discarded." unless verified
+        end
+        if verified
+          warn "rescue_callers accepted=#{results.size - typed.size - extra.size}"
+          extra = results
+          trial = verified
+        end
+      end
       typed.merge!(extra)
       FileUtils.mv(output, "#{work}/calls-after.json")
       trial
@@ -443,6 +466,62 @@ module OwnResults
       passes[name] = { enabled:, status: }
     end
     passes
+  end
+
+  # Settle parameters last. A new run starts from the untouched app, so
+  # no accepted input survives a new caller by way of a previous header.
+  def self.combine_parameters(original, work, before, lines)
+    require_relative "forwarded_results"
+    base = "#{work}/app"
+    report = "#{work}/combined-parameters.json"
+    File.write(report, JSON.generate(status: "missing"))
+    Dir.mktmpdir("parameters", work) do |dir|
+      first = "#{dir}/first"
+      candidate = "#{dir}/app"
+      FileUtils.cp_r(base, candidate)
+      script = File.expand_path("combined_parameters.rb", __dir__)
+      out, ok = sh(candidate, "bundle", "exec", "ruby", script, File.expand_path(original), "#{dir}/decisions.json", first)
+      raise "parameter inference failed: #{out}" unless ok
+
+      result = JSON.parse(File.read("#{dir}/decisions.json"))
+      if result["status"] == "confirmed"
+        # A later round must keep the calls that the first valid round
+        # typed, including repeated calls at a single site.
+        choices = []
+        if result.fetch("rounds").size > 1
+          count = result["rounds"].first
+          choices << [first, result.merge("parameters" => result.fetch("parameters").take(count), "rounds" => [count])]
+        end
+        choices << [candidate, result]
+        best = nil
+        choices.each_with_index do |(app, decision), index|
+          output = "#{dir}/calls-#{index}.json"
+          check = "#{dir}/check-#{index}.jsonl"
+          document = scarp(app, output, calls: true)
+          checked = check_lines(app, check)
+          diagnostics = ->(doc) { doc.fetch("files").map { _1.values_at("path", "status", "unchecked", "diagnostics") } }
+          next unless diagnostics.call(document) == diagnostics.call(before) && lines == checked
+          next unless ForwardedResults.improves?(best ? best.first : before, document)
+
+          best = [document, decision, app, output, check]
+        end
+        if best
+          document, decision, app, output, check = best
+          decision["later_round"] = "not_improved_or_diagnostics_changed" if app == first
+          FileUtils.mv("#{base}/sig", "#{dir}/old")
+          FileUtils.mv("#{app}/sig", "#{base}/sig")
+          # Frozen checks must see the claims of the regenerated headers.
+          FileUtils.mv("#{app}/.sigfactory/facts.json", "#{base}/.sigfactory/facts.json")
+          FileUtils.mv(output, "#{work}/calls-after.json")
+          FileUtils.mv(check, "#{work}/check-after.jsonl")
+          File.write(report, JSON.pretty_generate(decision))
+          return [document, decision]
+        end
+        result = { "status" => "not_improved_or_diagnostics_changed" }
+      end
+      File.write(report, JSON.pretty_generate(result))
+      [before, result]
+    end
   end
 
   def self.run(app, output)
@@ -495,6 +574,9 @@ module OwnResults
         after = forwarded
         FileUtils.mv("#{work}/forwarded.json", "#{work}/calls-after.json")
       end
+    end
+    if converged && ENV["SIGFACTORY_COMBINED_PARAMETERS"] == "1"
+      after, passes[:combined_parameters] = combine_parameters(app, work, after, after_lines)
     end
     after_calls = untyped_calls(after)
     File.write("#{work}/typed.json", JSON.pretty_generate(methods: typed.transform_values(&:last), ivars: ivars.transform_keys { _1.join(" ") }))

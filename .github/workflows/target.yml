@@ -53,6 +53,10 @@ on:
         description: Retry a direct update after return inference
         type: boolean
         default: false
+      rescue_callers:
+        description: Resume caller inference after proven rescue exits
+        type: boolean
+        default: false
       rescue_exits:
         description: Check direct return calls in rescued methods after the normal rounds
         type: boolean
@@ -199,6 +203,7 @@ jobs:
           SIGFACTORY_FORWARD_RESULTS: ${{ inputs.forward_results && '1' || '0' }}
           SIGFACTORY_SELF_RESULTS: ${{ inputs.self_results && '1' || '0' }}
           SIGFACTORY_ISOLATED_RESULTS: ${{ inputs.isolated_results && '1' || '0' }}
+          SIGFACTORY_RESCUE_CALLERS: ${{ inputs.rescue_callers && '1' || '0' }}
           SIGFACTORY_RESCUE_EXITS: ${{ inputs.rescue_exits }}
           PART: ${{ matrix.part }}
           TARGET: ${{ inputs.target }}
@@ -302,6 +307,11 @@ jobs:
                   echo "sigfactory untyped failed ($1); see own.log"
               }
               if [[ $MODE == shipped-off ]]; then
+                echo "SIGFACTORY_RESCUE_EXITS=$SIGFACTORY_RESCUE_EXITS SIGFACTORY_RESCUE_CALLERS=$SIGFACTORY_RESCUE_CALLERS"
+                if [[ $SIGFACTORY_RESCUE_CALLERS == 1 && $SIGFACTORY_RESCUE_EXITS != true ]]; then
+                  echo "Enable rescue exits before resuming callers."
+                  exit 1
+                fi
                 timed own_results ruby verification/targets/own_results.rb "$app" "$RUNNER_TEMP/own" >> "$RUNNER_TEMP/own.log" 2>&1 || gemstatus=$?
                 # own_results.rb works in a copy, so this is what the gem
                 # writes with its switches as the target has them.

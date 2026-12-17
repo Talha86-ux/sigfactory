@@ -5,7 +5,7 @@ require "minitest/autorun"
 require "yaml"
 
 class ResultSwitchesTest < Minitest::Test
-  SWITCHES = %w[forward_results self_results isolated_results rescue_exits].freeze
+  SWITCHES = %w[forward_results self_results isolated_results rescue_exits rescue_callers].freeze
 
   def setup
     dir = File.expand_path("../../.github/workflows", __dir__)
@@ -34,6 +34,16 @@ class ResultSwitchesTest < Minitest::Test
       flag = name == "rescue_exits" ? "" : " && '1' || '0'"
       assert_equal "${{ inputs.#{name}#{flag} }}", env.fetch("SIGFACTORY_#{name.upcase}")
     end
+  end
+
+  def test_callers_require_rescue_exits_before_measurement
+    step = @target.fetch("jobs").fetch("measure").fetch("steps").find { _1["run"]&.include?("timed own_results ") }
+    script = step.fetch("run")
+    guard = script.index("if [[ $SIGFACTORY_RESCUE_CALLERS == 1")
+    measurement = script.index("timed own_results ")
+    assert_operator guard, :<, measurement
+    assert_includes script[guard...measurement], "$SIGFACTORY_RESCUE_EXITS != true"
+    assert_includes script[guard...measurement], "exit 1"
   end
 
   def test_permissions_are_unchanged

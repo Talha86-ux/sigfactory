@@ -55,6 +55,10 @@ on:
         description: Retry a direct update after return inference
         type: boolean
         default: false
+      rescue_callers:
+        description: Resume caller inference after proven rescue exits
+        type: boolean
+        default: false
       rescue_exits:
         description: Check direct return calls in rescued methods after the normal rounds
         type: boolean
@@ -195,6 +199,7 @@ jobs:
       self_results: ${{ inputs.self_results || false }}
       isolated_results: ${{ inputs.isolated_results || false }}
       rescue_exits: ${{ inputs.rescue_exits || false }}
+      rescue_callers: ${{ inputs.rescue_callers || false }}
       compare: ${{ inputs.compare || false }}
 
   # The first scheduled run of the day runs each target again with no kept
@@ -221,6 +226,7 @@ jobs:
       self_results: ${{ inputs.self_results || false }}
       isolated_results: ${{ inputs.isolated_results || false }}
       rescue_exits: ${{ inputs.rescue_exits || false }}
+      rescue_callers: ${{ inputs.rescue_callers || false }}
 
   # What needs every target of the run: the table of the run's page, the
   # branch run against main, and the kept results against the run with

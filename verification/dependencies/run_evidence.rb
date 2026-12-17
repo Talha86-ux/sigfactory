@@ -256,12 +256,10 @@ module RunEvidence
     LoadedGems.known(gems, @lockfile)
   end
 
-  # A child's part waits in PARTS/<conformance>/ for the conformance to end. The
-  # folder is below the evidence folder, which evidence_check.rb reads one
-  # level deep only, and the conformance removes it once it has merged it.
-  PARTS = "parts"
-
-  def self.parts_folder(folder, name) = File.join(folder, PARTS, name)
+  # The parent of a conformance joins its children before collecting their
+  # parts. Other conformances may still be starting children, so give each
+  # parent a sibling directory with no shared temporary ancestor to remove.
+  def self.parts_folder(folder, name) = File.join(folder, "#{name}.parts")
 
   def self.write(folder, name, seen, reached_file = nil, marked = false)
     # A body digest is in a form (tree_digest.rb) that does not move with the
@@ -284,7 +282,8 @@ module RunEvidence
       File.write(File.join(parts, "#{Process.pid}.json"), JSON.generate(written.merge("repository" => RepositoryInputs.record)))
       return
     end
-    children = Dir[File.join(parts, "*.json")].sort.map { JSON.parse(File.read(_1)) }
+    files = Dir.children(parts).grep(/\.json\z/).sort if File.directory?(parts)
+    children = Array(files).map { JSON.parse(File.read(File.join(parts, _1))) }
     other = children.map { _1["form"] }.uniq - [TreeDigest.form_name]
     raise "#{name}: a child digested its methods in the form #{other.join(', ')}, not #{TreeDigest.form_name}" unless other.empty?
     facts, lines = facts(seen, reached:, children:)
@@ -318,8 +317,10 @@ module RunEvidence
       end
       File.write(File.join(folder, "#{name}.phases"), phases.sort.map { |key, phase| "#{key} #{names.fetch(phase)}\n" }.join)
     end
-    FileUtils.rm_rf(parts)
-    FileUtils.rmdir(File.join(folder, PARTS)) if Dir.exist?(File.join(folder, PARTS)) && Dir.empty?(File.join(folder, PARTS))
+    if files
+      files.each { File.delete(File.join(parts, _1)) }
+      Dir.rmdir(parts)
+    end
     facts.dig("definitions", "displaced").each do |key, detail|
       warn "premise stopped: #{key} is not the active definition: #{detail}"
     end

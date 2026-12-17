@@ -8171,6 +8171,10 @@
       "nesting": []
     },
     {
+      "path": "::FactoryBot::Syntax::Methods",
+      "nesting": []
+    },
+    {
       "path": "::FactoryBot::SyntaxRunner",
       "nesting": []
     },
@@ -9602,6 +9606,24 @@
       "gem": "activerecord",
       "version": "8.1.4.1",
       "path": "lib/active_record/inheritance.rb",
+      "key": "ActiveRecord::Inheritance::ClassMethods#find_sti_class@0",
+      "digest": "47f1bb5d3ce59e9b3ef8bfc2ac219161a91cbbefe1e19c3b384c96903992269c",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/inheritance.rb",
+      "key": "ActiveRecord::Inheritance::ClassMethods#new@0",
+      "digest": "5a98b523bb17fc95cf4e24f736fee1f4a5d805f003b2e04a354d6b0ff24b0172",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/inheritance.rb",
       "key": "ActiveRecord::Inheritance::ClassMethods#polymorphic_class_for@0",
       "digest": "637fd29821ddd005ace493d66489e3336f0dbee6560b649982254aa5e68e6e44",
       "state": "active",
@@ -10619,8 +10641,26 @@
       "gem": "factory_bot",
       "version": "6.7.0",
       "path": "lib/factory_bot/attribute_assigner.rb",
+      "key": "FactoryBot::AttributeAssigner#decorated_evaluator@0",
+      "digest": "5c99848cd1298f256ec191af4ad58bdd5320eddfb8eed5f6318cdad61096bc72",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/attribute_assigner.rb",
       "key": "FactoryBot::AttributeAssigner#method_tracking_evaluator@0",
       "digest": "6926e63f33dfb30c99801ec857e59222671346091ecf5c38ef86d3550028791a",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/attribute_assigner.rb",
+      "key": "FactoryBot::AttributeAssigner#object@0",
+      "digest": "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e",
       "state": "active",
       "detail": null
     },
@@ -10639,6 +10679,33 @@
       "path": "lib/factory_bot/callback.rb",
       "key": "FactoryBot::Callback#syntax_runner@0",
       "digest": "be074db8fe94f83d98f801b78af47bdcc27b20c09e9c2064e42698425d73dcda",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/configuration.rb",
+      "key": "FactoryBot::Configuration#initialize@0",
+      "digest": "e662a48f318235f0b9ff73af70449bf3ef44a9877c887d26a9b6de2040ef8d4c",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/decorator.rb",
+      "key": "FactoryBot::Decorator#method_missing@0",
+      "digest": "dcdd36f0ff5a42a0d465c2aa30529c1e491570efbbec71cd921941b8224e78bc",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/decorator/new_constructor.rb",
+      "key": "FactoryBot::Decorator::NewConstructor#initialize@0",
+      "digest": "433ff931318179c8a326501dab3cc7356b394afecaa3106f881f3931fe3c14b9",
       "state": "active",
       "detail": null
     },
@@ -10762,6 +10829,15 @@
     {
       "gem": "factory_bot",
       "version": "6.7.0",
+      "path": "lib/factory_bot/evaluation.rb",
+      "key": "FactoryBot::Evaluation#create@0",
+      "digest": "a9f784585e661bfad44f0f226cca2f009e2fad3fdc358dfaa6e6955c86ebd4fb",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
       "path": "lib/factory_bot/evaluator.rb",
       "key": "FactoryBot::Evaluator.define_attribute@0",
       "digest": "a2b309f5c0192ea35207d6aaf96639a82f22395affab08db39b9f091619ab096",
@@ -10783,6 +10859,132 @@
       "path": "lib/factory_bot/evaluator_class_definer.rb",
       "key": "FactoryBot::EvaluatorClassDefiner#initialize@0",
       "digest": "f3163f7d62ce34be8a38ba9c89da894394f741fa8f13ff99c1f481a422d7bd40",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/factory.rb",
+      "key": "FactoryBot::Factory#compiled_constructor@0",
+      "digest": "fe72703d79c5766a6e860915b63d1730871c8c00f7cec40025b243db891090b5",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/factory.rb",
+      "key": "FactoryBot::Factory#compiled_to_create@0",
+      "digest": "115c82d5087114d279673fca3c13b32bbebde3f43dc8caf40a535e2db6f7146e",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/factory.rb",
+      "key": "FactoryBot::Factory#run@0",
+      "digest": "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/factory.rb",
+      "key": "FactoryBot::Factory#with_traits@0",
+      "digest": "d5c377fff68826051d28593e29f21b65407c186237494ea7186a3b509feb528d",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/factory_runner.rb",
+      "key": "FactoryBot::FactoryRunner#initialize@0",
+      "digest": "936dd751e24cdc7bd843cbb3115ca08c7964510d6176d9b49db3ca2127972b6e",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/factory_runner.rb",
+      "key": "FactoryBot::FactoryRunner#run@0",
+      "digest": "46c866d36b5b085b8d42ae82271d9b60963f95451c54e271495cad78510cdef4",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/strategy.rb",
+      "key": "FactoryBot::Strategy.lookup_strategy@0",
+      "digest": "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/strategy/build.rb",
+      "key": "FactoryBot::Strategy::Build#result@0",
+      "digest": "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/strategy/create.rb",
+      "key": "FactoryBot::Strategy::Create#result@0",
+      "digest": "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/strategy/stub.rb",
+      "key": "FactoryBot::Strategy::Stub#result@0",
+      "digest": "06119717cdd93c1e942e7531ac36dddfffb89a28451999010ad64f4ab9fa7cfc",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+      "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_list_strategy_method@0",
+      "digest": "4c41c08b813d890f2d48216dd4571c57e49b1e0061b5341fd91236b91a5d0464",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+      "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_pair_strategy_method@0",
+      "digest": "327c179d86cb89bd914f3a4b400281319de0f0c8c34064829cfe4bc6b5605227",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+      "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method@0",
+      "digest": "e4387ed723b3e593c3aa020e3885aeb2d81994e1d9e65b2f1fb1ca33adba50a2",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+      "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_syntax_method@0",
+      "digest": "a15b3e58ff18ff967a416bd88433bb7278702ccc96821a06d326fd9880ef8de8",
       "state": "active",
       "detail": null
     },
@@ -19592,6 +19794,10 @@
     "delegated_types": [],
     "devise_mappings": [],
     "factory_attributes": [],
+    "factory_saved": [],
+    "factory_saved_traited": [],
+    "factory_unsaved": [],
+    "factory_unsaved_traited": [],
     "fixture_sets": [],
     "migration_statements": [
       {

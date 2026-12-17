@@ -43,7 +43,8 @@ module Contracts
 
     # The text of the shipped file for the contracts under root. reviewed
     # is the parsed reviewed list; cache is read only when a contract
-    # gives a type. members, by `Owner#name`, stands in for the read of the
+    # gives a type. members, by `Owner#name` (with ` for <expansion>` for
+    # a partial one), stands in for the read of the
     # locked source where no cache is at hand, as in a plain checkout: the
     # rest of the file is still built from the folders and the list.
     # guarded, by contract name, stands in the same way for the contract of
@@ -62,25 +63,27 @@ module Contracts
         sources = nil
         rows.map do |row|
           method = row.fetch(:method)
+          # Partial members of one method are told apart by their values.
+          label = row[:partial] ? "#{method} for #{row.fetch(:expands)}" : method
           # Two types for one method would make the one an app gets depend
           # on the order of the file, and the gem refuses such a file.
-          raise Refused, "#{folder.name} gives #{method}, which #{given[method]} gives already" if given[method]
+          raise Refused, "#{folder.name} gives #{label}, which #{given[label]} gives already" if given[label]
 
-          given[method] = folder.name
+          given[label] = folder.name
           throughs[method] = row[:through] if row[:through]
           type(folder, row)
           premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
           # The type and what it stands on are the contract's own, also where the rest of the
           # member stands in.
-          typed = members&.fetch(method) do
-            raise Refused, "the committed file has no member of #{method}: run `#{COMMAND}`"
+          typed = members&.fetch(label) do
+            raise Refused, "the committed file has no member of #{label}: run `#{COMMAND}`"
           end&.with(type: row.fetch(:type), by: row.fetch(:by))
           typed ||= if row[:generator]
                       generated(folder, row, reviewed, cache)
                     else
                       member(folder, row, sources ||= locked(folder, lock, cache, reviewed), lock, cache)
                     end
-          Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{method}", premises:, typed: [typed], guards: [], assumed: assumed(folder))
+          Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{label}", premises:, typed: [typed], guards: [], assumed: assumed(folder))
         end
       end
       contracts += Contracts.all(root).flat_map do |folder|
@@ -248,7 +251,7 @@ module Contracts
     # A name of each kind for each value an app fills a type with, so that
     # the type parses.
     STAND_INS = { scope: "scope", model: "Model", listed: "Listed", singular: "singular", application: "Application", accessor: "accessor", names: ":name",
-                  statement: "statement", definition: "Definition", table: "Table" }.freeze
+                  statement: "statement", definition: "Definition", table: "Table", strategy: "strategy" }.freeze
 
     # The member of the methods that one def of the library makes for each
     # value the app holds. Its evidence is the generator's reviewed body:
@@ -277,7 +280,8 @@ module Contracts
         raise Refused, "#{folder.name} gives #{method}, which keeps its value in #{keeps}, and #{generator} in #{id} #{premise.path} writes no such variable" if kept && held.none? { kept.match?(_1) }
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem: premise.gem, path: premise.path, shape: row.fetch(:shape), type: row.fetch(:type),
-                                        defined_by: nil, statement: text, reads: nil, reaches: keeps, writers: [], generator: premise.key, expands:, by: row.fetch(:by))
+                                        defined_by: nil, statement: text, reads: nil, reaches: keeps, writers: [], generator: premise.key, expands:, by: row.fetch(:by),
+                                        partial: row.fetch(:partial, false))
     end
 
     # The premise of the generator and, from each archive in the cache at

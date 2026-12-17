@@ -455,6 +455,91 @@ module Sigfactory
     # reach the proxy, and a wider list is still true of the proxy: it
     # answers any name. A name the proxy answers with a def, its own or an
     # ancestor's as the booted app holds it, is left out.
+    # What FactoryBot's strategy methods give for each factory the booted
+    # app defines, by the strategy's name. The build of a factory is
+    # `instance_exec` of its constructor, and FactoryBot's own constructor
+    # (`initialize_with { new }` in Configuration#initialize) calls the
+    # build class's `new`; the create strategy then calls the factory's
+    # to_create, and FactoryBot's own is `to_create(&:save!)`. So a
+    # factory is typed only where Ruby says that its compiled constructor
+    # is that block (Proc#== holds for a proc of the same block, also
+    # where a method passed it on as a block), written in the gem's
+    # configuration.rb, and that its build class answers `new` with
+    # Active Record's own. Its create gives a saved record only where its
+    # compiled to_create is the proc `&:save!` makes, by Proc#== again, and
+    # no callback runs after the record is saved. A trait can change all
+    # of these, so a call that names traits is typed only where no trait
+    # the factory can name changes them. A strategy is typed only where
+    # its name still finds FactoryBot's own class. Anything else, or any
+    # error while asking, leaves the factory untyped. Nothing is
+    # compared as text.
+    module FactoryStrategies
+      self.@read: Hash[String, Array[Hash[String, String]]]?
+
+      # The strategies typed, with the class each name must find, and
+      # whether its result is saved by to_create.
+      OWN: Hash[String, [ String, bool ]]
+
+      # The callbacks that run after the create strategy saved the
+      # record, and so can leave it unsaved.
+      LATE: Array[String]
+
+      # The name a factory is called by, as a Symbol and as a String,
+      # which FactoryBot's registry reads alike.
+      NAME: Regexp
+
+      # The values of each expansion, read once.
+      # @rbs kind: String
+      # : (String) -> Array[Hash[String, String]]
+      def self.read: (String) -> Array[Hash[String, String]]
+
+      # The values by expansion: saved and unsaved, for calls with and
+      # without traits.
+      # : () -> Hash[String, Array[Hash[String, String]]]
+      def self.values: () -> Hash[String, Array[Hash[String, String]]]
+
+      # FactoryBot, where the app has loaded it with its strategies.
+      # : () -> untyped
+      def self.factory_bot: () -> untyped
+
+      # The constructor FactoryBot's configuration holds, where it is the
+      # block written in the gem's own configuration.rb.
+      # @rbs bot: untyped
+      # @rbs internal: untyped
+      # : (untyped, untyped) -> Proc?
+      def self.own_constructor: (untyped, untyped) -> Proc?
+
+      # Whether the strategy's name finds FactoryBot's own class.
+      # @rbs bot: untyped
+      # @rbs internal: untyped
+      # @rbs name: String
+      # @rbs klass: String
+      # : (untyped, untyped, String, String) -> bool
+      def self.strategy: (untyped, untyped, String, String) -> bool
+
+      # The model, the names, and what a call without traits and one with
+      # traits gives: :saved, :unsaved, or nil for untyped.
+      # @rbs factory: untyped
+      # @rbs constructor: Proc
+      # @rbs save: Proc
+      # @rbs globals: Array[untyped]
+      # : (untyped, Proc, Proc, Array[untyped]) -> [String, String, Symbol?, Symbol?]?
+      def self.factory_values: (untyped, Proc, Proc, Array[untyped]) -> [ String, String, Symbol?, Symbol? ]?
+
+      # Whether the class answers `new` with Active Record's, which calls
+      # Ruby's own.
+      # @rbs klass: untyped
+      # : (untyped) -> bool
+      def self.own_new?: (untyped) -> bool
+
+      # What one factory, with the traits it was given, gives.
+      # @rbs factory: untyped
+      # @rbs constructor: Proc
+      # @rbs save: Proc
+      # : (untyped, Proc, Proc) -> Symbol?
+      def self.outcome: (untyped, Proc, Proc) -> Symbol?
+    end
+
     module FactoryAttributes
       # The paths FactoryBot reads definitions from where the app sets none:
       # each as a folder and as one file with .rb added.

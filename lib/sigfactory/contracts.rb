@@ -22,7 +22,7 @@ module Sigfactory
   module Contracts
     # The layout of the shipped file. A change an older sigfactory cannot
     # read raises it.
-    FORMAT = 19 #: Integer
+    FORMAT = 20 #: Integer
 
     FILE = File.expand_path("contracts.json", File.dirname(__FILE__)) #: String
 
@@ -123,6 +123,13 @@ module Sigfactory
 # the contract stands, and type holds the result the bodies give, which
 # the entry must give too. Such a member is answered by an ancestor of a
 # class made for each model.
+#
+# partial says that type answers only the calls that name one value of
+# its expansion, as FactoryBot's `create(:user)` names one factory. Such
+# members of one method join: Signatures writes their overloads, in the
+# order of their text, and last the untyped overload of the method's
+# shape, which every other call takes. Any order of the overloads gives
+# each call a true type, since each takes the calls of its own value.
 Member = Data.define(
       :owner, #: String
       :name, #: String
@@ -139,7 +146,8 @@ Member = Data.define(
   :expands, #: String?
   :answered_by, #: String?
   :by, #: Array[String]
-  :registry #: String?
+  :registry, #: String?
+  :partial #: bool
 )
 
 class Member
@@ -159,8 +167,9 @@ class Member
   # @rbs answered_by: String?
   # @rbs by: Array[String]
   # @rbs registry: String?
-  #: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?) -> void
-  def initialize(owner:, name:, gem:, path:, shape:, type:, defined_by:, statement:, reads:, reaches:, writers:, generator:, expands:, answered_by: nil, by: [], registry: nil) = super
+  # @rbs partial: bool
+  #: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool) -> void
+  def initialize(owner:, name:, gem:, path:, shape:, type:, defined_by:, statement:, reads:, reaches:, writers:, generator:, expands:, answered_by: nil, by: [], registry: nil, partial: false) = super
 
   # How a `by:` list names the method.
   #: () -> String
@@ -676,7 +685,7 @@ end
       form = top["digests"]
       raise Invalid, "contracts.digests: #{form.inspect}, but this sigfactory writes #{TreeDigest.form_name}" unless form == TreeDigest.form_name
 
-      typed = {} #: Hash[[String, String], String]
+      typed = {} #: Hash[[String, String, bool], String]
       list(top["contracts"], "contracts.contracts").each_with_index.map do |row, index|
         at = "contracts.contracts[#{index}]"
         contract = hash(row, at)
@@ -702,7 +711,7 @@ end
                                generator: optional(member, "generator", typed_at), expands: optional(member, "expands", typed_at),
                                answered_by: optional(member, "answered_by", typed_at),
                                by: list(member["by"], "#{typed_at}.by").map { string(_1, "#{typed_at}.by") },
-                               registry: optional(member, "registry", typed_at))
+                               registry: optional(member, "registry", typed_at), partial: member.key?("partial") ? boolean(member["partial"], "#{typed_at}.partial") : false)
             # A template is filled by the app's values, and its values fill
             # only a template.
             unless entry.expands.nil? == [entry.owner, entry.name, entry.type, entry.reaches.to_s].none? { _1.include?("%{") }
@@ -722,12 +731,18 @@ end
               raise Invalid, "#{typed_at}: a member's owner, name, or reaches holds %{...} exactly when a generator makes the method"
             end
 
-            # Two types for one method would make the one an app gets
-            # depend on the order of the file.
-            other = typed[[entry.owner, entry.name]]
-            raise Invalid, "#{typed_at}: #{entry.owner}##{entry.name} has a type at #{other} already" if other
+            raise Invalid, "#{typed_at}: a partial member is a template, made by a generator for each value" if entry.partial && (entry.expands.nil? || entry.generator.nil?)
 
-            typed[[entry.owner, entry.name]] = typed_at
+            # Two types for one method would make the one an app gets
+            # depend on the order of the file. Partial members join, in an
+            # order of their own (Member#partial).
+            key = [entry.owner, entry.name, entry.partial] #: [String, String, bool]
+            other = typed[key]
+            raise Invalid, "#{typed_at}: #{entry.owner}##{entry.name} has a type at #{other} already" if other && !entry.partial
+            unlike = [entry.owner, entry.name, !entry.partial] #: [String, String, bool]
+            raise Invalid, "#{typed_at}: #{entry.owner}##{entry.name} has a type at #{typed[unlike]} already" if typed[unlike]
+
+            typed[key] = typed_at
             entry
           end,
           guards: list(contract["guards"], "#{at}.guards").each_with_index.map { |found, place| guard(found, "#{at}.guards[#{place}]") },

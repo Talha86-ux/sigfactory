@@ -707,8 +707,9 @@ end
     asked = C.asked(C.shipped).flat_map { |each| each.keys.map { [each.gem, each.path, _1] } }
     assert_equal asked.sort, Shop.facts.bodies.map { [_1.gem, _1.path, _1.key] }.sort
     # A member made for each value of an app is asked about once filled.
-    # The shop holds no Devise, no delegated_type, and no fixture file, so
-    # it fills none; its application is the one Rails.application returns,
+    # The shop holds no Devise, no delegated_type, no fixture file, and no
+    # factory, so it fills none; its application is the one
+    # Rails.application returns,
     # and each of its models with a table fills the members Active Record
     # makes for it. Its one database names SQLite, so a migration sends on
     # to that adapter's methods, which do not include the migration's own.
@@ -717,7 +718,8 @@ end
     statements = expansions.fetch("migration_statements").map { _1.fetch("statement") }
     assert_includes statements, "add_column"
     refute_includes statements, "say"
-    assert_equal({ "configured_application" => [], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "fixture_sets" => [], "models" => models,
+    assert_equal({ "configured_application" => [], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_saved" => [], "factory_saved_traited" => [],
+                   "factory_unsaved" => [], "factory_unsaved_traited" => [], "fixture_sets" => [], "models" => models,
                    "migration_tables" => [{ "definition" => "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition", "table" => "ActiveRecord::ConnectionAdapters::Table" }],
                    "rails_application" => [{ "application" => "Shop::Application" }], "unsettled_fixture_sets" => [] }, expansions.except("migration_statements"))
     assert_equal C.typed(C.expand(C.shipped, Shop.facts.expansions)).map { _1.take(2) }, Shop.facts.typed_methods.map { [_1.owner, _1.name] }.sort

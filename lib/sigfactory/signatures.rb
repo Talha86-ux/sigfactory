@@ -1933,6 +1933,9 @@ module Sigfactory
       #: (Array[Contracts::Standing], Array[Facts::TypedMethod]?) -> Hash[[String, String], String]
       def contracted(standing, answers)
         types = {} #: Hash[[String, String], String]
+        # The overloads of partial members, and the shape of their method.
+        parts = {} #: Hash[[String, String], [String, Array[String]]]
+        unheld = {} #: Hash[[String, String], [String, String, String, String?]]
         @answered = []
         @registered = {}
         standing.each do |stood|
@@ -1954,12 +1957,23 @@ module Sigfactory
               method = contracted_method(member.owner, member.name) or next
             end
             reason, fix = withheld(stood, member, method, answer)
-            if reason then leave(owner, "method #{"self." if singleton}#{member.name}", reason, fix)
+            # A partial member that does not hold leaves the method untyped
+            # only where no other value's overload holds.
+            if reason && member.partial then unheld[[member.owner, member.name]] ||= [owner, "method #{"self." if singleton}#{member.name}", reason, fix]
+            elsif reason then leave(owner, "method #{"self." if singleton}#{member.name}", reason, fix)
+            elsif member.partial
+              (parts[[member.owner, member.name]] ||= [member.shape, []]).last << member.type
             else
               types[[member.owner, member.name]] = member.type
             end
           end
         end
+        # A call that names no value of a partial member takes the
+        # untyped overload, last, so it is typed as the skeleton types it.
+        parts.each do |key, (shape, overloads)|
+          types[key] = [*overloads.uniq.sort, "#{shape} #{LIBRARY_BLOCK} -> untyped"].join(" | ")
+        end
+        unheld.each { |key, (owner, label, reason, fix)| leave(owner, label, reason, fix) unless parts.key?(key) }
         # A wrapper can lose its own type to another wrapper, and a member
         # loses it with a member it reads through. Drop a whole round at
         # once so the order of the answers cannot decide the reason. A
@@ -2135,7 +2149,8 @@ module Sigfactory
               method = contracted_method(guard.owner, name)
               answer = answers&.find { _1.owner == guard.owner && _1.name == name }
               member = Contracts::Member.new(owner: guard.owner, name:, gem: guard.gem, path: guard.path, shape:, type: "() -> untyped", defined_by: nil,
-                                             statement: nil, reads: nil, reaches: kept, writers: [], generator: guard.generator, expands: nil, answered_by: nil, by: [], registry: nil)
+                                             statement: nil, reads: nil, reaches: kept, writers: [], generator: guard.generator, expands: nil, answered_by: nil, by: [], registry: nil,
+                                             partial: false)
               reason = method ? withheld(stood, member, method, answer)&.first : "#{guard.owner} does not define #{name} in the app"
               [name, [reason, answer]]
             end

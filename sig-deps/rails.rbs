@@ -19,6 +19,11 @@ module Rails
 end
 
 module ActiveRecord
+  # The module whose new Active Record extends every model with.
+  module Inheritance
+    module ClassMethods
+    end
+  end
   class Base
     def self.descendants: () -> Array[untyped]
     def self.connection_handler: () -> ConnectionAdapters::ConnectionHandler

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- FactoryBot's `build`, `create`, and `build_stubbed` (with `_list` and `_pair`), called with a factory's literal name, return the factory's model. The result is saved only where the booted app shows FactoryBot's own constructor, `save!`, and no callback after create; otherwise it may be unsaved. The contracts format is now 20.
+
 - With `SIGFACTORY_INDEX_WRITE_VALUE=1`, body inference can recover the string value of a literal indexed assignment used as a result or a single argument.
 
 - The untyped list no longer blames a different controller for a write to an instance variable in a callback.

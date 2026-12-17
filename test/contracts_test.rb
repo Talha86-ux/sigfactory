@@ -134,7 +134,7 @@ class ContractsTest < Minitest::Test
     good = JSON.parse(C.dump([FOLDS]))
     assert_match(/\Acontracts: not JSON/, refusal.("{"))
     assert_equal "contracts: expected object, got []", refusal.("[]")
-    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 19", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
+    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 20", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
     assert_equal %(contracts.digests: "tree-0", but this sigfactory writes tree-1), refusal.(JSON.generate(good.merge("digests" => "tree-0")))
     assert_equal "contracts.contracts[0].premises[1].bodies: expected string, got 3",
                  refusal.(JSON.generate(good.merge("contracts" => [good["contracts"][0].merge("premises" => [FOLD.to_h, CREASE.to_h.merge(bodies: [3])])])))
@@ -147,6 +147,14 @@ class ContractsTest < Minitest::Test
     twice = good["contracts"][0].merge("name" => "paper/folds again")
     assert_equal "contracts.contracts[1].typed[0]: Paper::Sheet#fold has a type at contracts.contracts[0].typed[0] already",
                  refusal.(JSON.generate(good.merge("contracts" => [good["contracts"][0], twice])))
+    # Partial members of one method join, made for each value; a whole
+    # type does not join them.
+    partial = CURRENT.with(name: "seat_%{scope}", type: "(%{names}) -> ::%{model}", partial: true)
+    seats = ->(member, name) { good["contracts"][0].merge("name" => name, "typed" => [member.to_h]) }
+    read = C.read(JSON.generate(good.merge("contracts" => [seats.(partial, "paper/seats a"), seats.(partial.with(type: "(%{names}, *untyped) -> ::%{model}"), "paper/seats b")])))
+    assert_equal [true, true], read.flat_map(&:typed).map(&:partial)
+    assert_equal "contracts.contracts[1].typed[0]: Paper::Desk#seat_%{scope} has a type at contracts.contracts[0].typed[0] already",
+                 refusal.(JSON.generate(good.merge("contracts" => [seats.(partial, "paper/seats a"), seats.(partial.with(partial: false), "paper/seats b")])))
   end
 
   # A library that makes a method for each of the app's values, as Devise

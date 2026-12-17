@@ -317,11 +317,13 @@ end
   # what those write; what the contract assumes ships with it.
   def test_a_reader_ships_with_its_variable_and_every_writer_stands_by_it
     reviewed = REVIEWED.merge(PRESS => { "claim" => "press writes the seal it is given.", "reviewed" => { "cc" => "parcel_post-1.2.0" } })
-    dir = root("gems/parcel_post/stamp_sealed" => HEAD + by_reader(["ParcelPost::Stamp#code", "ParcelPost::Stamp#press"]))
+    head = HEAD + by_reader(["ParcelPost::Stamp#code", "ParcelPost::Stamp#press"]) + %(    assumes "no app presses a stamp twice"\n)
+    dir = root("gems/parcel_post/stamp_sealed" => head)
     shipped = mentioning({ STAMP => SEALS }) { locked({ STAMP => SEALS }) { text(dir, reviewed:) } }
     contract = C.read(shipped).first
     assert_equal [STAMP, "()", "@_seal", nil], contract.typed.first.then { [_1.path, _1.shape, _1.reads, _1.defined_by] }
-    assert_equal ["a stamp is pressed before it is read"], contract.assumed
+    # What it reads at run time comes first, then what it assumes of the app.
+    assert_equal ["a stamp is pressed before it is read", "no app presses a stamp twice"], contract.assumed
     # Another class of the file may name a reader of the same name.
     waxed = SEALS.sub("end\nend\n", "end\n  class Wax\n    attr_reader :seal\n  end\nend\n")
     shipped = mentioning({ STAMP => waxed }) { locked({ STAMP => waxed }) { text(dir, reviewed:) } }

@@ -42,7 +42,9 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a mailbox is made by Action Mailbox, by its router or its test helper, with an ActionMailbox::InboundEmail; a mailbox that the app makes with new holds whatever it was given; the app never writes @mail of an inbound email; and it never calls show of the conductor's controller or writes @inbound_email through a name built at run time, which sigfactory cannot see"
+        "a mailbox is made by Action Mailbox, by its router or its test helper, with an ActionMailbox::InboundEmail; a mailbox that the app makes with new holds whatever it was given; the app never writes @mail of an inbound email; and it never calls show of the conductor's controller or writes @inbound_email through a name built at run time, which sigfactory cannot see",
+        "Action Mailbox makes each mailbox with the inbound email it routes",
+        "no file of the application defines mail or inbound_email again on a mailbox or an inbound email"
       ],
       "string_ids": false,
       "forwards": [],
@@ -138,7 +140,9 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a mailbox is made by Action Mailbox, by its router or its test helper, with an ActionMailbox::InboundEmail; a mailbox that the app makes with new holds whatever it was given; the app never writes @mail of an inbound email; and it never calls show of the conductor's controller or writes @inbound_email through a name built at run time, which sigfactory cannot see"
+        "a mailbox is made by Action Mailbox, by its router or its test helper, with an ActionMailbox::InboundEmail; a mailbox that the app makes with new holds whatever it was given; the app never writes @mail of an inbound email; and it never calls show of the conductor's controller or writes @inbound_email through a name built at run time, which sigfactory cannot see",
+        "Action Mailbox makes each mailbox with the inbound email it routes",
+        "no file of the application defines mail or inbound_email again on a mailbox or an inbound email"
       ],
       "string_ids": false,
       "forwards": [],
@@ -230,7 +234,9 @@
       "typed": [],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "The mailer keeps Rails dispatch and its view paths after boot"
+      ],
       "string_ids": false,
       "forwards": [
         "ActionMailer::Base::<<self#method_missing"
@@ -297,7 +303,9 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "the app reads mail and message of a mailer inside its action, while process runs it: process writes an ActionMailer::Base::NullMail to @_message after an action that never called mail, and a mailer made with new and never processed holds the message it made; and the app never calls process or message= through a name built at run time, which sigfactory cannot see"
+        "the app reads mail and message of a mailer inside its action, while process runs it: process writes an ActionMailer::Base::NullMail to @_message after an action that never called mail, and a mailer made with new and never processed holds the message it made; and the app never calls process or message= through a name built at run time, which sigfactory cannot see",
+        "a mailer's mail and message are read inside its action, while process runs it",
+        "no file of the application defines mail or message again on a mailer"
       ],
       "string_ids": false,
       "forwards": [],
@@ -374,7 +382,9 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "the app reads mail and message of a mailer inside its action, while process runs it: process writes an ActionMailer::Base::NullMail to @_message after an action that never called mail, and a mailer made with new and never processed holds the message it made; and the app never calls process or message= through a name built at run time, which sigfactory cannot see"
+        "the app reads mail and message of a mailer inside its action, while process runs it: process writes an ActionMailer::Base::NullMail to @_message after an action that never called mail, and a mailer made with new and never processed holds the message it made; and the app never calls process or message= through a name built at run time, which sigfactory cannot see",
+        "a mailer's mail and message are read inside its action, while process runs it",
+        "no file of the application defines mail or message again on a mailer"
       ],
       "string_ids": false,
       "forwards": [],
@@ -506,7 +516,10 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "the renderers are the ones Rails adds, which give a String for a String or a value that turns into one"
+        "the renderers are the ones Rails adds, which give a String for a String or a value that turns into one",
+        "no render passes stream: true; a streamed render gives a streaming body, not a String",
+        "the values of plain:, html:, and body: are Strings, and json:, js:, and xml: are values Rails turns into a String",
+        "no app or gem adds a renderer with ActionController.add_renderer, and no module defines render ahead of Action Pack's in a controller"
       ],
       "string_ids": false,
       "forwards": [],
@@ -557,7 +570,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "no module of the app or a gem defines redirect_to or head ahead of Action Pack's in a controller; the gem withholds the type where the booted app shows one"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -640,7 +655,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "no module of the app or a gem defines redirect_to or head ahead of Action Pack's in a controller; the gem withholds the type where the booted app shows one"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -734,7 +751,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "no module of the app or a gem defines redirect_to or head ahead of Action Pack's in a controller; the gem withholds the type where the booted app shows one"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -814,7 +833,9 @@
         "the controller runs inside a request that dispatch set, so flash and session reach a request; in a class body, in initialize, or on a controller made with new they raise",
         "the session is an ActionDispatch::Request::Session, which a session store or the disabled default gives, or the ActionController::TestSession of a controller test, which is a Rack::Session::Abstract::SessionHash",
         "a test that includes ActionDispatch::TestProcess holds the request it drives in @request, an ActionDispatch::Request, as ActionController::TestCase and ActionView::TestCase set it",
-        "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
+        "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are",
+        "standard Rails request dispatch: the controller runs inside a request",
+        "no middleware or application code replaces the session object with one of another class"
       ],
       "string_ids": false,
       "forwards": [],
@@ -906,7 +927,9 @@
         "the controller runs inside a request that dispatch set, so flash and session reach a request; in a class body, in initialize, or on a controller made with new they raise",
         "the session is an ActionDispatch::Request::Session, which a session store or the disabled default gives, or the ActionController::TestSession of a controller test, which is a Rack::Session::Abstract::SessionHash",
         "a test that includes ActionDispatch::TestProcess holds the request it drives in @request, an ActionDispatch::Request, as ActionController::TestCase and ActionView::TestCase set it",
-        "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
+        "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are",
+        "standard Rails request dispatch: the controller runs inside a request",
+        "no middleware or application code replaces the session object with one of another class"
       ],
       "string_ids": false,
       "forwards": [],
@@ -972,7 +995,9 @@
         "the controller runs inside a request that dispatch set, so flash and session reach a request; in a class body, in initialize, or on a controller made with new they raise",
         "the session is an ActionDispatch::Request::Session, which a session store or the disabled default gives, or the ActionController::TestSession of a controller test, which is a Rack::Session::Abstract::SessionHash",
         "a test that includes ActionDispatch::TestProcess holds the request it drives in @request, an ActionDispatch::Request, as ActionController::TestCase and ActionView::TestCase set it",
-        "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
+        "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are",
+        "standard Rails request dispatch: the controller runs inside a request",
+        "no middleware or application code replaces the session object with one of another class"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1049,7 +1074,9 @@
         "the controller runs inside a request that dispatch set, so flash and session reach a request; in a class body, in initialize, or on a controller made with new they raise",
         "the session is an ActionDispatch::Request::Session, which a session store or the disabled default gives, or the ActionController::TestSession of a controller test, which is a Rack::Session::Abstract::SessionHash",
         "a test that includes ActionDispatch::TestProcess holds the request it drives in @request, an ActionDispatch::Request, as ActionController::TestCase and ActionView::TestCase set it",
-        "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
+        "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are",
+        "standard Rails request dispatch: the controller runs inside a request",
+        "no middleware or application code replaces the session object with one of another class"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1130,7 +1157,9 @@
         "the controller runs inside a request that dispatch set, so flash and session reach a request; in a class body, in initialize, or on a controller made with new they raise",
         "the session is an ActionDispatch::Request::Session, which a session store or the disabled default gives, or the ActionController::TestSession of a controller test, which is a Rack::Session::Abstract::SessionHash",
         "a test that includes ActionDispatch::TestProcess holds the request it drives in @request, an ActionDispatch::Request, as ActionController::TestCase and ActionView::TestCase set it",
-        "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
+        "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are",
+        "standard Rails request dispatch: the controller runs inside a request",
+        "no middleware or application code replaces the session object with one of another class"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1222,7 +1251,9 @@
         "the controller runs inside a request that dispatch set, so flash and session reach a request; in a class body, in initialize, or on a controller made with new they raise",
         "the session is an ActionDispatch::Request::Session, which a session store or the disabled default gives, or the ActionController::TestSession of a controller test, which is a Rack::Session::Abstract::SessionHash",
         "a test that includes ActionDispatch::TestProcess holds the request it drives in @request, an ActionDispatch::Request, as ActionController::TestCase and ActionView::TestCase set it",
-        "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are"
+        "a view or a helper that reads flash or session renders for an Action Controller controller, whose flash and session they are",
+        "standard Rails request dispatch: the controller runs inside a request",
+        "no middleware or application code replaces the session object with one of another class"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1273,7 +1304,9 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a controller's HelperMethods module is mixed only into the views of that controller and its subclasses, so the view's controller is one of them; an app that mixes it into another class reaches another object"
+        "a controller's HelperMethods module is mixed only into the views of that controller and its subclasses, so the view's controller is one of them; an app that mixes it into another class reaches another object",
+        "a controller's HelperMethods module is mixed only into the views of that controller and its subclasses",
+        "no file of the application defines a method of the same name on the HelperMethods module again"
       ],
       "string_ids": false,
       "forwards": [
@@ -1356,7 +1389,8 @@
         }
       ],
       "assumed": [
-        "the runner uses a session it creates and the route helpers leave its public methods in place"
+        "the runner uses a session it creates and the route helpers leave its public methods in place",
+        "a class that includes the runner does not intercept the forwarded names before it"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1437,7 +1471,8 @@
         }
       ],
       "assumed": [
-        "the runner uses a session it creates and the route helpers leave its public methods in place"
+        "the runner uses a session it creates and the route helpers leave its public methods in place",
+        "a class that includes the runner does not intercept the forwarded names before it"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1518,7 +1553,8 @@
         }
       ],
       "assumed": [
-        "the runner uses a session it creates and the route helpers leave its public methods in place"
+        "the runner uses a session it creates and the route helpers leave its public methods in place",
+        "a class that includes the runner does not intercept the forwarded names before it"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1599,7 +1635,8 @@
         }
       ],
       "assumed": [
-        "the runner uses a session it creates and the route helpers leave its public methods in place"
+        "the runner uses a session it creates and the route helpers leave its public methods in place",
+        "a class that includes the runner does not intercept the forwarded names before it"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1680,7 +1717,8 @@
         }
       ],
       "assumed": [
-        "the runner uses a session it creates and the route helpers leave its public methods in place"
+        "the runner uses a session it creates and the route helpers leave its public methods in place",
+        "a class that includes the runner does not intercept the forwarded names before it"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1758,7 +1796,9 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "the controller runs inside a request that dispatch set, so request and response are there; in a class body, in initialize, or on a controller made with new they are nil; and the app never calls set_request!, request=, set_response!, response=, or dispatch through a name built at run time, which sigfactory cannot see"
+        "the controller runs inside a request that dispatch set, so request and response are there; in a class body, in initialize, or on a controller made with new they are nil; and the app never calls set_request!, request=, set_response!, response=, or dispatch through a name built at run time, which sigfactory cannot see",
+        "standard Rails request dispatch: the controller runs inside a request",
+        "the response's headers are Rack's Headers, as on Rack 3"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1847,7 +1887,9 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "the controller runs inside a request that dispatch set, so request and response are there; in a class body, in initialize, or on a controller made with new they are nil; and the app never calls set_request!, request=, set_response!, response=, or dispatch through a name built at run time, which sigfactory cannot see"
+        "the controller runs inside a request that dispatch set, so request and response are there; in a class body, in initialize, or on a controller made with new they are nil; and the app never calls set_request!, request=, set_response!, response=, or dispatch through a name built at run time, which sigfactory cannot see",
+        "standard Rails request dispatch: the controller runs inside a request",
+        "the response's headers are Rack's Headers, as on Rack 3"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1897,7 +1939,10 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "the app is the Rails application, whose routes are a RouteSet, as the Action Dispatch railtie sets ActionDispatch.test_app"
+        "the app is the Rails application, whose routes are a RouteSet, as the Action Dispatch railtie sets ActionDispatch.test_app",
+        "the test app is the Rails application, as the Action Dispatch railtie sets it",
+        "no file of the application defines the methods below again, or method_missing in a test",
+        "a class that includes the runner defines no method_missing that comes before the runner's"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1949,7 +1994,10 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "the app is the Rails application, whose routes are a RouteSet, as the Action Dispatch railtie sets ActionDispatch.test_app"
+        "the app is the Rails application, whose routes are a RouteSet, as the Action Dispatch railtie sets ActionDispatch.test_app",
+        "the test app is the Rails application, as the Action Dispatch railtie sets it",
+        "no file of the application defines the methods below again, or method_missing in a test",
+        "a class that includes the runner defines no method_missing that comes before the runner's"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1991,7 +2039,10 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "the app is the Rails application, whose routes are a RouteSet, as the Action Dispatch railtie sets ActionDispatch.test_app"
+        "the app is the Rails application, whose routes are a RouteSet, as the Action Dispatch railtie sets ActionDispatch.test_app",
+        "the test app is the Rails application, as the Action Dispatch railtie sets it",
+        "no file of the application defines the methods below again, or method_missing in a test",
+        "a class that includes the runner defines no method_missing that comes before the runner's"
       ],
       "string_ids": false,
       "forwards": [],
@@ -2044,7 +2095,10 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "request values are standard parsed HTTP parameters or permitted scalar objects",
+        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -2142,7 +2196,10 @@
       "typed": [],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "the test does not set helper_class itself, and calls `tests` with a constant written in its body or not at all",
+        "no file of the application defines the methods below again"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -2482,7 +2539,11 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "the name is written as a literal, with no layout: and no block, so the partial is the one the name finds"
+        "the name is written as a literal, with no layout: and no block, so the partial is the one the name finds",
+        "the name of the partial is a literal the code writes, so Reflect reads the partial it renders",
+        "a variable a template renders holds a name its controller wrote as a literal, and nothing else writes it, as by instance_variable_set",
+        "a render given a layout: or a block renders the partial in the same view, which the conformance does not see",
+        "no file of the application defines render, render_to_body, or view_context again"
       ],
       "string_ids": false,
       "forwards": [],
@@ -2833,7 +2894,11 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "the name is written as a literal, with no layout: and no block, so the partial is the one the name finds"
+        "the name is written as a literal, with no layout: and no block, so the partial is the one the name finds",
+        "the name of the partial is a literal the code writes, so Reflect reads the partial it renders",
+        "a variable a template renders holds a name its controller wrote as a literal, and nothing else writes it, as by instance_variable_set",
+        "a render given a layout: or a block renders the partial in the same view, which the conformance does not see",
+        "no file of the application defines render, render_to_body, or view_context again"
       ],
       "string_ids": false,
       "forwards": [],
@@ -2886,7 +2951,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "no code of the app reopens ActiveModel::Errors to define add; the gem withholds the type where the booted app shows another def"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -2959,7 +3026,8 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "only the library writes a record's @errors: errors builds an ActiveModel::Errors there, and initialize_dup and init_internals put nil there, which the next read replaces"
+        "only the library writes a record's @errors: errors builds an ActiveModel::Errors there, and initialize_dup and init_internals put nil there, which the next read replaces",
+        "no gem writes a record's @errors; the gem withholds the type where a checked file of the application writes it on an object that is not plain"
       ],
       "string_ids": false,
       "forwards": [],
@@ -3021,7 +3089,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "the standard constructors of the store builder and field"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -3082,7 +3152,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "the standard constructors of the store builder and field"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -3143,7 +3215,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "the standard constructors of the store builder and field"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -3204,7 +3278,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "the standard constructors of the store builder and field"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -3304,7 +3380,9 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "the key of a belongs_to is the column the facts name for it"
+        "the key of a belongs_to is the column the facts name for it",
+        "no file of the app defines the column writer, _write_attribute, or the belongs_to reader again, and no module the app or a gem puts in front of Active Record's does",
+        "the reader of a has_one, which can read through a belongs_to of the record, is taken as changed by every column writer"
       ],
       "string_ids": false,
       "forwards": [],
@@ -3382,7 +3460,9 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record's <role>_type and <role> are the column reader and the association reader that Active Record makes, and the model keeps store_full_class_name, so the column holds the full name of the class"
+        "a record's <role>_type and <role> are the column reader and the association reader that Active Record makes, and the model keeps store_full_class_name, so the column holds the full name of the class",
+        "no file of the application defines <role> or <role>_type again on a model with delegated_type",
+        "no model with delegated_type sets store_full_class_name to false"
       ],
       "string_ids": false,
       "forwards": [],
@@ -3435,7 +3515,9 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record's <role>_type and <role> are the column reader and the association reader that Active Record makes, and the model keeps store_full_class_name, so the column holds the full name of the class"
+        "a record's <role>_type and <role> are the column reader and the association reader that Active Record makes, and the model keeps store_full_class_name, so the column holds the full name of the class",
+        "no file of the application defines <role> or <role>_type again on a model with delegated_type",
+        "no model with delegated_type sets store_full_class_name to false"
       ],
       "string_ids": false,
       "forwards": [],
@@ -3580,7 +3662,8 @@
       ],
       "assumed": [
         "requiring rails/test_help includes ActiveRecord::TestFixtures in ActiveSupport::TestCase and starts its fixture_paths with test/fixtures, and no code of the app adds a path",
-        "the fixtures a test reads are the ones the fixture files name, loaded from those files"
+        "the fixtures a test reads are the ones the fixture files name, loaded from those files",
+        "no code of the app defines method_missing on a test class ahead of TestFixtures"
       ],
       "string_ids": false,
       "forwards": [],
@@ -3725,7 +3808,8 @@
       ],
       "assumed": [
         "requiring rails/test_help includes ActiveRecord::TestFixtures in ActiveSupport::TestCase and starts its fixture_paths with test/fixtures, and no code of the app adds a path",
-        "the fixtures a test reads are the ones the fixture files name, loaded from those files"
+        "the fixtures a test reads are the ones the fixture files name, loaded from those files",
+        "no code of the app defines method_missing on a test class ahead of TestFixtures"
       ],
       "string_ids": false,
       "forwards": [],
@@ -3950,7 +4034,8 @@
       "answered": [],
       "assumed": [
         "a model whose table has the implicit id column and whose class body does not set the primary key keeps id as its primary key, of the integer type",
-        "the adapter's type of the id column serializes as Active Model's integer type: SQLite's, Postgres', and MySQL's integer types inherit its serialize"
+        "the adapter's type of the id column serializes as Active Model's integer type: SQLite's, Postgres', and MySQL's integer types inherit its serialize",
+        "A model with the implicit id column does not set another primary key or another type for id outside its class body"
       ],
       "string_ids": true,
       "forwards": [],
@@ -4293,7 +4378,8 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "it is the connection of the database being migrated, or a CommandRecorder over it while a change is reverted, whose change_table yields what the connection makes and whose other statements record the block without calling it"
+        "it is the connection of the database being migrated, or a CommandRecorder over it while a change is reverted, whose change_table yields what the connection makes and whose other statements record the block without calling it",
+        "no code of the app defines method_missing, execute_operation, compatible_table_definition, create_table, or change_table on a migration ahead of Active Record's, nor method_missing on its compatibility behavior, and no code of the app replaces the adapter's create_table_definition or update_table_definition"
       ],
       "string_ids": false,
       "forwards": [],
@@ -4636,7 +4722,8 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "it is the connection of the database being migrated, or a CommandRecorder over it while a change is reverted, whose change_table yields what the connection makes and whose other statements record the block without calling it"
+        "it is the connection of the database being migrated, or a CommandRecorder over it while a change is reverted, whose change_table yields what the connection makes and whose other statements record the block without calling it",
+        "no code of the app defines method_missing, execute_operation, compatible_table_definition, create_table, or change_table on a migration ahead of Active Record's, nor method_missing on its compatibility behavior, and no code of the app replaces the adapter's create_table_definition or update_table_definition"
       ],
       "string_ids": false,
       "forwards": [],
@@ -4979,7 +5066,8 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "it is the connection of the database being migrated, or a CommandRecorder over it while a change is reverted, whose change_table yields what the connection makes and whose other statements record the block without calling it"
+        "it is the connection of the database being migrated, or a CommandRecorder over it while a change is reverted, whose change_table yields what the connection makes and whose other statements record the block without calling it",
+        "no code of the app defines method_missing, execute_operation, compatible_table_definition, create_table, or change_table on a migration ahead of Active Record's, nor method_missing on its compatibility behavior, and no code of the app replaces the adapter's create_table_definition or update_table_definition"
       ],
       "string_ids": false,
       "forwards": [],
@@ -5266,7 +5354,8 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "it is the connection of the database being migrated, or a CommandRecorder over it while a change is reverted, whose change_table yields what the connection makes and whose other statements record the block without calling it"
+        "it is the connection of the database being migrated, or a CommandRecorder over it while a change is reverted, whose change_table yields what the connection makes and whose other statements record the block without calling it",
+        "no code of the app defines method_missing, execute_operation, compatible_table_definition, create_table, or change_table on a migration ahead of Active Record's, nor method_missing on its compatibility behavior, and no code of the app replaces the adapter's create_table_definition or update_table_definition"
       ],
       "string_ids": false,
       "forwards": [],
@@ -5609,7 +5698,8 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "it is the connection of the database being migrated, or a CommandRecorder over it while a change is reverted, whose change_table yields what the connection makes and whose other statements record the block without calling it"
+        "it is the connection of the database being migrated, or a CommandRecorder over it while a change is reverted, whose change_table yields what the connection makes and whose other statements record the block without calling it",
+        "no code of the app defines method_missing, execute_operation, compatible_table_definition, create_table, or change_table on a migration ahead of Active Record's, nor method_missing on its compatibility behavior, and no code of the app replaces the adapter's create_table_definition or update_table_definition"
       ],
       "string_ids": false,
       "forwards": [],
@@ -5672,7 +5762,8 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "it is the connection of the database being migrated, or a CommandRecorder over it while a change is reverted, whose change_table yields what the connection makes and whose other statements record the block without calling it"
+        "it is the connection of the database being migrated, or a CommandRecorder over it while a change is reverted, whose change_table yields what the connection makes and whose other statements record the block without calling it",
+        "no code of the app defines method_missing, execute_operation, compatible_table_definition, create_table, or change_table on a migration ahead of Active Record's, nor method_missing on its compatibility behavior, and no code of the app replaces the adapter's create_table_definition or update_table_definition"
       ],
       "string_ids": false,
       "forwards": [],
@@ -5746,7 +5837,8 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "it is the connection of the database being migrated, or a CommandRecorder over it while a change is reverted, whose change_table yields what the connection makes and whose other statements record the block without calling it"
+        "it is the connection of the database being migrated, or a CommandRecorder over it while a change is reverted, whose change_table yields what the connection makes and whose other statements record the block without calling it",
+        "no code of the app defines method_missing, execute_operation, compatible_table_definition, create_table, or change_table on a migration ahead of Active Record's, nor method_missing on its compatibility behavior, and no code of the app replaces the adapter's create_table_definition or update_table_definition"
       ],
       "string_ids": false,
       "forwards": [],
@@ -5873,7 +5965,8 @@
         }
       ],
       "assumed": [
-        "it is the connection of the database being migrated, or a CommandRecorder over it while a change is reverted, whose change_table yields what the connection makes and whose other statements record the block without calling it"
+        "it is the connection of the database being migrated, or a CommandRecorder over it while a change is reverted, whose change_table yields what the connection makes and whose other statements record the block without calling it",
+        "no code of the app defines method_missing, execute_operation, compatible_table_definition, create_table, or change_table on a migration ahead of Active Record's, nor method_missing on its compatibility behavior, and no code of the app replaces the adapter's create_table_definition or update_table_definition"
       ],
       "string_ids": false,
       "forwards": [],
@@ -5980,7 +6073,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -6097,7 +6192,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -6225,7 +6322,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -6364,7 +6463,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -6481,7 +6582,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -6609,7 +6712,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -6692,7 +6797,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -6786,7 +6893,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -6902,7 +7011,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -7029,7 +7140,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -7123,7 +7236,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -7228,7 +7343,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -7300,7 +7417,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -7383,7 +7502,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -7477,7 +7598,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -7582,7 +7705,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -7665,7 +7790,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -7759,7 +7886,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -7809,7 +7938,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -7870,7 +8001,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -7953,7 +8086,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -8003,7 +8138,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -8075,7 +8212,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -8180,7 +8319,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -8285,7 +8426,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -8335,7 +8478,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -8473,7 +8618,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -8612,7 +8759,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -8751,7 +8900,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -8812,7 +8963,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -8862,7 +9015,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -8992,7 +9147,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer find_each, find_in_batches, and in_batches with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -9111,7 +9268,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer find_each, find_in_batches, and in_batches with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -9219,7 +9378,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer find_each, find_in_batches, and in_batches with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -9315,7 +9476,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer find_each, find_in_batches, and in_batches with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -9400,7 +9563,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer find_each, find_in_batches, and in_batches with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -9474,7 +9639,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer find_each, find_in_batches, and in_batches with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -9570,7 +9737,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer find_each, find_in_batches, and in_batches with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -9655,7 +9824,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer find_each, find_in_batches, and in_batches with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -9729,7 +9900,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "a model's relation class, its collection class, and its own object answer find_each, find_in_batches, and in_batches with Active Record's own defs; the gem withholds the type where the app holds another"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -9789,7 +9962,9 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "Active Record scopes the relation's class method call through its own scope registry without overriding _scoping"
+        "Active Record scopes the relation's class method call through its own scope registry without overriding _scoping",
+        "Ordinary Active Record relation scoping and class method forwarding",
+        "Public class methods declared in the model's own class body"
       ],
       "string_ids": false,
       "forwards": [
@@ -9886,7 +10061,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "Ordinary Active Record relation delegation and record loading"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -9991,7 +10168,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "Ordinary Active Record relation delegation and record loading"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -10041,7 +10220,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "no file of the application defines blank? or present? again on NilClass, FalseClass, or TrueClass"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -10091,7 +10272,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "no file of the application defines blank? or present? again on NilClass, FalseClass, or TrueClass"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -10141,7 +10324,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "no file of the application defines blank? or present? again on NilClass, FalseClass, or TrueClass"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -10191,7 +10376,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "no file of the application defines blank? or present? again on NilClass, FalseClass, or TrueClass"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -10241,7 +10428,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "no file of the application defines blank? or present? again on NilClass, FalseClass, or TrueClass"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -10291,7 +10480,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "no file of the application defines blank? or present? again on NilClass, FalseClass, or TrueClass"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -10349,7 +10540,9 @@
       "typed": [],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "no file of the application defines a class method of the same name on the subclass, which Rails would keep"
+      ],
       "string_ids": false,
       "forwards": [
         "ActiveSupport::CurrentAttributes::<<self#method_added"
@@ -10389,7 +10582,9 @@
       "typed": [],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "no file of the application defines a method of the same name on the class again after the delegate line"
+      ],
       "string_ids": false,
       "forwards": [
         "Module#delegate"
@@ -10445,7 +10640,10 @@
         "The mappings made from devise_for keep their scope names and classes. The first scope supplies the default unless one was already set.",
         "The registered helpers define each mapping and the controller and view hooks include them at boot.",
         "The user for a scope belongs to its mapped class or is absent. The test helpers clear that scope before replacing the session.",
-        "The test proxy applies the queued login or logout to the next request."
+        "The test proxy applies the queued login or logout to the next request.",
+        "devise_for is a literal symbol at the top of the draw block",
+        "current_<scope> returns the mapping class or nil",
+        "a test helper include is written in the class body"
       ],
       "string_ids": false,
       "forwards": [],
@@ -10522,7 +10720,10 @@
         "The mappings made from devise_for keep their scope names and classes. The first scope supplies the default unless one was already set.",
         "The registered helpers define each mapping and the controller and view hooks include them at boot.",
         "The user for a scope belongs to its mapped class or is absent. The test helpers clear that scope before replacing the session.",
-        "The test proxy applies the queued login or logout to the next request."
+        "The test proxy applies the queued login or logout to the next request.",
+        "devise_for is a literal symbol at the top of the draw block",
+        "current_<scope> returns the mapping class or nil",
+        "a test helper include is written in the class body"
       ],
       "string_ids": false,
       "forwards": [],
@@ -10722,7 +10923,10 @@
         "The mappings made from devise_for keep their scope names and classes. The first scope supplies the default unless one was already set.",
         "The registered helpers define each mapping and the controller and view hooks include them at boot.",
         "The user for a scope belongs to its mapped class or is absent. The test helpers clear that scope before replacing the session.",
-        "The test proxy applies the queued login or logout to the next request."
+        "The test proxy applies the queued login or logout to the next request.",
+        "devise_for is a literal symbol at the top of the draw block",
+        "current_<scope> returns the mapping class or nil",
+        "a test helper include is written in the class body"
       ],
       "string_ids": false,
       "forwards": [],
@@ -10828,7 +11032,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "no code of the app defines a method on FactoryBot::DefinitionProxy, FactoryBot::Syntax::Default::DSL, or FactoryBot::Evaluator; a name the booted app defines on the proxy is left out, and the gem withholds a type where the app holds another def"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -10933,7 +11139,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "no code of the app defines a method on FactoryBot::DefinitionProxy, FactoryBot::Syntax::Default::DSL, or FactoryBot::Evaluator; a name the booted app defines on the proxy is left out, and the gem withholds a type where the app holds another def"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -11027,7 +11235,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "no code of the app defines a method on FactoryBot::DefinitionProxy, FactoryBot::Syntax::Default::DSL, or FactoryBot::Evaluator; a name the booted app defines on the proxy is left out, and the gem withholds a type where the app holds another def"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -11088,7 +11298,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "no code of the app defines a method on FactoryBot::DefinitionProxy, FactoryBot::Syntax::Default::DSL, or FactoryBot::Evaluator; a name the booted app defines on the proxy is left out, and the gem withholds a type where the app holds another def"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -11171,7 +11383,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "no code of the app defines a method on FactoryBot::DefinitionProxy, FactoryBot::Syntax::Default::DSL, or FactoryBot::Evaluator; a name the booted app defines on the proxy is left out, and the gem withholds a type where the app holds another def"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -11232,7 +11446,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "no code of the app defines a method on FactoryBot::DefinitionProxy, FactoryBot::Syntax::Default::DSL, or FactoryBot::Evaluator; a name the booted app defines on the proxy is left out, and the gem withholds a type where the app holds another def"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -11282,7 +11498,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "no code of the app defines a method on FactoryBot::DefinitionProxy, FactoryBot::Syntax::Default::DSL, or FactoryBot::Evaluator; a name the booted app defines on the proxy is left out, and the gem withholds a type where the app holds another def"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -11343,7 +11561,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "no code of the app defines a method on FactoryBot::DefinitionProxy, FactoryBot::Syntax::Default::DSL, or FactoryBot::Evaluator; a name the booted app defines on the proxy is left out, and the gem withholds a type where the app holds another def"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -11393,7 +11613,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "no code of the app defines a method on FactoryBot::DefinitionProxy, FactoryBot::Syntax::Default::DSL, or FactoryBot::Evaluator; a name the booted app defines on the proxy is left out, and the gem withholds a type where the app holds another def"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -11454,7 +11676,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "no code of the app defines a method on FactoryBot::DefinitionProxy, FactoryBot::Syntax::Default::DSL, or FactoryBot::Evaluator; a name the booted app defines on the proxy is left out, and the gem withholds a type where the app holds another def"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -11588,7 +11812,9 @@
           "overridden_by": []
         }
       ],
-      "assumed": [],
+      "assumed": [
+        "no code of the app defines a method on FactoryBot::DefinitionProxy, FactoryBot::Syntax::Default::DSL, or FactoryBot::Evaluator; a name the booted app defines on the proxy is left out, and the gem withholds a type where the app holds another def"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -11849,7 +12075,10 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -12121,7 +12350,10 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -12360,7 +12592,10 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -12610,7 +12845,10 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -12882,7 +13120,10 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -13165,7 +13406,10 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -13415,7 +13659,10 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -13676,7 +13923,10 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -13948,7 +14198,10 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -14231,7 +14484,10 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -14481,7 +14737,10 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -14742,7 +15001,10 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -14793,7 +15055,8 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "only the class method writes the proxy and the checked files leave the variable alone"
+        "only the class method writes the proxy and the checked files leave the variable alone",
+        "the library still builds its own instance proxy and no other gem overwrites the variable"
       ],
       "string_ids": false,
       "forwards": [],
@@ -14866,7 +15129,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "no file of the application defines rule again on a parser class, or calls the block that rule keeps in another way"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -14923,7 +15188,10 @@
         "The application root and the cached configuration belong to that same application.",
         "Boot and later code leave the literal configuration values used by the contract in place.",
         "The application keeps its configured route set with the helpers seen at boot.",
-        "Each cached module still provides the helpers for the corresponding route set."
+        "Each cached module still provides the helpers for the corresponding route set.",
+        "Configuration and application boot run before app code",
+        "Rails keeps the configured application and routes",
+        "Literal configuration assignments are not replaced later"
       ],
       "string_ids": false,
       "forwards": [],
@@ -15001,7 +15269,10 @@
         "The application root and the cached configuration belong to that same application.",
         "Boot and later code leave the literal configuration values used by the contract in place.",
         "The application keeps its configured route set with the helpers seen at boot.",
-        "Each cached module still provides the helpers for the corresponding route set."
+        "Each cached module still provides the helpers for the corresponding route set.",
+        "Configuration and application boot run before app code",
+        "Rails keeps the configured application and routes",
+        "Literal configuration assignments are not replaced later"
       ],
       "string_ids": false,
       "forwards": [],
@@ -15059,7 +15330,10 @@
         "The application root and the cached configuration belong to that same application.",
         "Boot and later code leave the literal configuration values used by the contract in place.",
         "The application keeps its configured route set with the helpers seen at boot.",
-        "Each cached module still provides the helpers for the corresponding route set."
+        "Each cached module still provides the helpers for the corresponding route set.",
+        "Configuration and application boot run before app code",
+        "Rails keeps the configured application and routes",
+        "Literal configuration assignments are not replaced later"
       ],
       "string_ids": false,
       "forwards": [],
@@ -15110,7 +15384,9 @@
       ],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "The application keeps the same configure and instance_eval methods from configuration through boot."
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -15156,7 +15432,9 @@
           "overridden_by": []
         }
       ],
-      "assumed": [],
+      "assumed": [
+        "the spec loads its matcher declarations before using them and does not replace RSpec::Matchers or the DSL"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -15224,7 +15502,9 @@
           "overridden_by": []
         }
       ],
-      "assumed": [],
+      "assumed": [
+        "the spec loads its matcher declarations before using them and does not replace RSpec::Matchers or the DSL"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -15312,7 +15592,9 @@
       "typed": [],
       "guards": [],
       "answered": [],
-      "assumed": [],
+      "assumed": [
+        "the spec loads its matcher declarations before using them and does not replace RSpec::Matchers or the DSL"
+      ],
       "string_ids": false,
       "forwards": [
         "RSpec::Matchers::DSL::Matcher#initialize"
@@ -15360,7 +15642,9 @@
           "overridden_by": []
         }
       ],
-      "assumed": [],
+      "assumed": [
+        "no code of the app defines method_missing on RSpec::Matchers or on a module a group includes; a name is declared only where no class or module the gem reads holds a def of it, and some class or module holds its predicate"
+      ],
       "string_ids": false,
       "forwards": [],
       "renders": [],
@@ -15419,7 +15703,10 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "the test controller uses the routes of the application"
+        "the test controller uses the routes of the application",
+        "the group does not replace its described class or helper class and runs the controller setup before it calls a route",
+        "the adapter still calls define_assertion_delegators on inclusion and the delegator includes the same assertion module",
+        "the application does not replace RSpec's configuration or change the module filters after the helper loads"
       ],
       "string_ids": false,
       "forwards": [],
@@ -15509,7 +15796,10 @@
         }
       ],
       "assumed": [
-        "the test controller uses the routes of the application"
+        "the test controller uses the routes of the application",
+        "the group does not replace its described class or helper class and runs the controller setup before it calls a route",
+        "the adapter still calls define_assertion_delegators on inclusion and the delegator includes the same assertion module",
+        "the application does not replace RSpec's configuration or change the module filters after the helper loads"
       ],
       "string_ids": false,
       "forwards": [],
@@ -15609,7 +15899,10 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "the test controller uses the routes of the application"
+        "the test controller uses the routes of the application",
+        "the group does not replace its described class or helper class and runs the controller setup before it calls a route",
+        "the adapter still calls define_assertion_delegators on inclusion and the delegator includes the same assertion module",
+        "the application does not replace RSpec's configuration or change the module filters after the helper loads"
       ],
       "string_ids": false,
       "forwards": [],
@@ -15651,7 +15944,10 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "the test controller uses the routes of the application"
+        "the test controller uses the routes of the application",
+        "the group does not replace its described class or helper class and runs the controller setup before it calls a route",
+        "the adapter still calls define_assertion_delegators on inclusion and the delegator includes the same assertion module",
+        "the application does not replace RSpec's configuration or change the module filters after the helper loads"
       ],
       "string_ids": false,
       "forwards": [],
@@ -15844,7 +16140,9 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a target written in the call answers no render_in, as a symbol, a string, and a record do; a target that answers it renders itself in place of the partial"
+        "a target written in the call answers no render_in, as a symbol, a string, and a record do; a target that answers it renders itself in place of the partial",
+        "the target of the action answers no render_in, so the action renders the partial and not the target",
+        "no file of the application defines turbo_stream or the actions again"
       ],
       "string_ids": false,
       "forwards": [],

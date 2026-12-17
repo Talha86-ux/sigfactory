@@ -817,11 +817,15 @@ module Contracts
       own + node.compact_child_nodes.flat_map { written_lines(_1, variable, inner, around, in_method, &keep) }
     end
 
-    # What the contract takes for granted at run time and cannot show,
-    # each as the sentence it gives: `sigfactory assumed` prints them for
-    # an app that gets the type.
+    # What the contract takes for granted and cannot show, each as the
+    # sentence it gives: the values it reads at run time that it assumes,
+    # then what it assumes of the application (`assumes`). `sigfactory
+    # assumed` prints them for an app that gets the type, so a user can
+    # see each premise the type stands on and take the type back where
+    # one does not hold.
     def self.assumed(folder)
-      folder.implementation.run_time_values.values.filter_map { _1.delete_prefix("assumed: ") if _1.start_with?("assumed: ") }
+      run_time = folder.implementation.run_time_values.values.filter_map { _1.delete_prefix("assumed: ") if _1.start_with?("assumed: ") }
+      run_time + folder.implementation.assumptions
     end
 
     # Every statement of every list in the tree.

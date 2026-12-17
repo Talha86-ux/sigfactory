@@ -31,7 +31,7 @@ ruby verification/research/rails_axioms/compare.rb /tmp/axiom/base.json /tmp/axi
 ruby verification/targets/renamable.rb /tmp/axiom /tmp/axiom-renames --tydy <tydy checkout>
 ```
 
-`renamable.rb` runs tydy with tydy's own Gemfile. In one run it rewrote this checkout's `Gemfile.lock`. Restore that file with `git checkout Gemfile.lock` after each run.
+`renamable.rb` runs tydy with tydy's own Gemfile. In one run it rewrote the `Gemfile.lock` of the checkout it ran from. Run it from a separate copy of the checkout (for example `git worktree add`), so the run cannot change a working tree that holds other changes.
 
 ### FactoryBot strategies, with the tests checked
 

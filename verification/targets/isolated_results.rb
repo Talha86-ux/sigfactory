@@ -93,6 +93,8 @@ module OwnResults
     end
 
     def apply(app, work, source, typed, ivars, number)
+      require_relative "generated_diagnostics"
+
       methods, headers = OwnResults.skeleton(app)
       batch = JSON.parse(File.read("#{work}/probe-#{number}.json"))
       normal = OwnResults.scarp(app, "#{work}/normal.json", calls: true)
@@ -125,7 +127,9 @@ module OwnResults
         checked = OwnResults.scarp(trial, "#{work}/trial.json", calls: true)
         next unless calls == expression(checked, path, site)
         next unless diagnostics(normal) == diagnostics(checked)
-        next unless OwnResults.check_lines(app, "#{work}/normal.jsonl") == OwnResults.check_lines(trial, "#{work}/trial.jsonl")
+        before = OwnResults.check_lines(app, "#{work}/normal.jsonl")
+        after = OwnResults.check_lines(trial, "#{work}/trial.jsonl")
+        next unless GeneratedDiagnostics.same?(app, before, trial, after)
 
         typed.replace(result)
         OwnResults.write_own(app, source.kinds, headers, typed, ivars)

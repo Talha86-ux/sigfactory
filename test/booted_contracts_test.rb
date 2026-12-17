@@ -680,6 +680,29 @@ def test_the_shipped_contracts_type_a_mailers_mail
   end
 end
 
+  def test_a_module_cannot_hide_a_params_override_by_answering_equal
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "config/initializers/read_hook.rb", <<~RUBY)
+        module ReadHook
+          def params = :foreign
+          def self.equal?(other) = true
+        end
+        ActiveSupport.on_load(:action_controller_base) do
+          prepend ReadHook
+          raise unless new.params == :foreign
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      assert_includes File.read(File.join(dir, "sig/sigfactory/action_controller/strong_parameters.rbs")), "def params: () ?{ (untyped) -> untyped } -> untyped"
+      status, out, = Shop.sigfactory(dir, "untyped")
+      assert_equal 0, status
+      assert_includes out, "ReadHook answers the name ahead of ActionController::StrongParameters"
+    end
+  end
+
   def test_a_module_ahead_of_strong_parameters_keeps_params_untyped
     Shop.require!(self)
     Dir.mktmpdir do |dir|

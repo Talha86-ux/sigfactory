@@ -683,11 +683,11 @@ A before action runs on the controller. A page cache wrapper can pass its own co
 
 ### controller_results
 
-A controller's redirect_to gives the Integer status it set, and head gives true.
+A controller's redirect_to and redirect_back_or_to give the Integer status they set, and head gives true.
 
 - Folder: [gems/actionpack/controller_results](gems/actionpack/controller_results/)
 - Reads the signatures after: `controller_responses`
-- Stands on actionpack: 10 lines of 4 files
+- Stands on actionpack: 12 lines of 4 files
 - Stands on rack: 2 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no module of the app or a gem defines redirect_to or head ahead of Action Pack's in a controller; the gem withholds the type where the booted app shows one

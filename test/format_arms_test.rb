@@ -17,7 +17,7 @@ class FormatArmsTest < Minitest::Test
     walk = ->(node) do
       next unless node.is_a?(Parser::AST::Node)
 
-      if node.type == :send
+      if %i[send csend].include?(node.type)
         name = node.children[1]
         calls[A.place(node)] = name == :respond_to ? ["untyped", reached] : [types.fetch(name, "untyped"), []]
       end
@@ -62,6 +62,47 @@ class FormatArmsTest < Minitest::Test
       end
     RUBY
     assert_nil type(source, { render: "::String" })
+  end
+
+  def test_an_arm_that_ends_with_an_assignment_or_an_if_takes_their_values
+    source = <<~RUBY
+      def index
+        respond_to do |format|
+          format.html {
+            @title = "Messages"
+            if ok?
+              @message.name = fetch
+            end
+          }
+          format.json { @last = done? ? stamp : "never" }
+        end
+      end
+    RUBY
+    assert_equal "(::Symbol | nil | ::Time | ::String)", type(source, { fetch: "::Symbol", stamp: "::Time", "name=": "::Integer" })
+  end
+
+  def test_a_statement_that_does_not_name_the_format_is_left_out
+    source = <<~RUBY
+      def check
+        respond_to do |format|
+          found = lookup
+          format.html { render :form }
+          format.json { render json: found }
+        end
+      end
+    RUBY
+    assert_equal "::String", type(source, { render: "::String", lookup: "::Integer" })
+  end
+
+  def test_a_safe_navigation_call_adds_nil
+    source = <<~RUBY
+      def show
+        respond_to do |format|
+          format.html { @record&.title }
+        end
+      end
+    RUBY
+    assert_equal "(::String | nil)", type(source, { title: "::String" })
   end
 
   def test_a_variant_block_or_a_condition_is_not_read

@@ -7,11 +7,13 @@ module Sigfactory
   # of the format it chose returns, nil for a format named without a block,
   # and raises when it chooses none, so the value is the union of the arms.
   # It knows the parser's nodes and nothing of the checker or of files.
-  # It reads only the plain form: every statement of the block is
-  # `format.<name>` with no block or with a block that takes no argument,
-  # and each arm ends with a call whose result the checker typed, nil, or
-  # raise. Anything else (a variant block, a condition around an arm, an
-  # arm that ends with a local) gives nil, and the result stays untyped.
+  # It reads only the plain form: every statement of the block that names
+  # the format variable is `format.<name>` with no block or with a block
+  # that takes no argument, and each arm ends with a call whose result the
+  # checker typed, an assignment or an if of such values, a string, nil,
+  # raise, or return. Anything else (a variant block, a condition around
+  # an arm, an arm that ends with a local) gives nil, and the result stays
+  # untyped.
   module FormatArms
     # The call that the respond_to block hands its arms to.
     MIME_RESPONDS: ::String
@@ -33,6 +35,11 @@ module Sigfactory
     # @rbs results: ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?
     # : (untyped, Symbol, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?) -> Array[String]?
     def self.arm: (untyped, Symbol, ^([ Integer, Integer, Integer, Integer ]) -> [ String, Array[String] ]?) -> Array[String]?
+
+    # @rbs node: untyped
+    # @rbs format: Symbol
+    # : (untyped, Symbol) -> bool
+    def self.names?: (untyped, Symbol) -> bool
 
     # @rbs node: untyped
     # @rbs format: Symbol

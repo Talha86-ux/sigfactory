@@ -8,11 +8,13 @@ module Sigfactory
   # of the format it chose returns, nil for a format named without a block,
   # and raises when it chooses none, so the value is the union of the arms.
   # It knows the parser's nodes and nothing of the checker or of files.
-  # It reads only the plain form: every statement of the block is
-  # `format.<name>` with no block or with a block that takes no argument,
-  # and each arm ends with a call whose result the checker typed, nil, or
-  # raise. Anything else (a variant block, a condition around an arm, an
-  # arm that ends with a local) gives nil, and the result stays untyped.
+  # It reads only the plain form: every statement of the block that names
+  # the format variable is `format.<name>` with no block or with a block
+  # that takes no argument, and each arm ends with a call whose result the
+  # checker typed, an assignment or an if of such values, a string, nil,
+  # raise, or return. Anything else (a variant block, a condition around
+  # an arm, an arm that ends with a local) gives nil, and the result stays
+  # untyped.
   module FormatArms
     # The call that the respond_to block hands its arms to.
     MIME_RESPONDS = "::ActionController::MimeResponds#respond_to"
@@ -37,7 +39,12 @@ module Sigfactory
 
       statements = block.type == :begin ? block.children : [block] #: Array[untyped]
 
-      types = statements.map { arm(_1, format, results) }
+      # A statement that never names the format variable registers no arm,
+      # and the block's own value is not what respond_to returns.
+      arms = statements.select { names?(_1, format) }
+      return nil if arms.empty?
+
+      types = arms.map { arm(_1, format, results) }
       return nil if types.any?(&:nil?)
 
       join(types.flatten.uniq)
@@ -74,6 +81,16 @@ module Sigfactory
     # @rbs node: untyped
     # @rbs format: Symbol
     #: (untyped, Symbol) -> bool
+    def self.names?(node, format)
+      return false unless node.is_a?(::Parser::AST::Node)
+      return true if node.type == :lvar && node.children[0] == format
+
+      node.children.any? { names?(_1, format) }
+    end
+
+    # @rbs node: untyped
+    # @rbs format: Symbol
+    #: (untyped, Symbol) -> bool
     def self.format_call?(node, format)
       node.type == :send && node.children[0]&.type == :lvar && node.children[0].children[0] == format
     end
@@ -88,10 +105,23 @@ module Sigfactory
       return [] if node.type == :send && node.children[0].nil? && %i[raise fail].include?(node.children[1])
       # A return leaves the def, so its value is one of the def's returns.
       return [] if node.type == :return
-      return nil unless node.type == :send
+      # An assignment gives the value assigned. So does a call written as
+      # an assignment (`x.name = v`, `x[k] = v`), whatever the writer returns.
+      return value(node.children.last, results) if %i[lvasgn ivasgn].include?(node.type)
+      return value(node.children.last, results) if %i[send csend].include?(node.type) && node.location.respond_to?(:operator) && node.location.operator&.source == "="
+      if node.type == :if
+        branches = node.children.drop(1).map { value(_1, results) }
+        return branches.any?(&:nil?) ? nil : branches.flatten.uniq
+      end
+      return ["::String"] if %i[str dstr].include?(node.type)
+      return nil unless %i[send csend].include?(node.type)
 
       type = results.call(place(node))&.first
-      type.nil? || type.include?("untyped") ? nil : [type]
+      return nil if type.nil? || type.include?("untyped")
+
+      # A safe navigation call gives nil where its receiver is nil, which
+      # the type of the method it reaches does not say.
+      node.type == :csend ? [type, "nil"] : [type]
     end
 
     # @rbs node: untyped

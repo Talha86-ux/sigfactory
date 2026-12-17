@@ -84773,6 +84773,10 @@
       "nesting": []
     },
     {
+      "path": "::ActionController::Redirecting",
+      "nesting": []
+    },
+    {
       "path": "::ActionController::StrongParameters",
       "nesting": []
     },
@@ -85737,6 +85741,15 @@
       "path": "lib/action_controller/metal/redirecting.rb",
       "key": "ActionController::Redirecting#_extract_redirect_to_status@0",
       "digest": "2187f4e47b315f6552e9bd29287403c30cbab22b94479b96c9922fc05122d461",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/redirecting.rb",
+      "key": "ActionController::Redirecting#redirect_back_or_to@0",
+      "digest": "3650724f641a02e867dd39f0b0057df7cb447278614883c1e9b3d6fde915fa66",
       "state": "active",
       "detail": null
     },
@@ -96195,6 +96208,17 @@
           "kind": "module"
         }
       ]
+    },
+    {
+      "owner": "ActionController::Redirecting",
+      "name": "redirect_back_or_to",
+      "state": "defined",
+      "gem": "actionpack",
+      "path": "lib/action_controller/metal/redirecting.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
     },
     {
       "owner": "ActionController::StrongParameters",

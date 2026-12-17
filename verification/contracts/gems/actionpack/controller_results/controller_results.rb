@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
-# The contract of what a controller's redirect_to and head give when they
-# return. Action Pack's redirect_to ends by assigning the status it read
+# The contract of what a controller's redirect_to, redirect_back_or_to,
+# and head give when they return. Action Pack's redirect_to ends by
+# assigning the status it read
 # from the options, and an assignment gives the value assigned: an
 # Integer, since rack_status_code turns a symbol into its code and any
 # other value into an Integer with to_i. The flash's redirect_to and the
-# instrumented one give what the method they call gave. head ends with
+# instrumented one give what the method they call gave, and
+# redirect_back_or_to gives what its redirect_to gave. head ends with
 # true. Both raise where they cannot answer, so a call that returns gives
 # these. README.md beside this file says what it stands on.
 #
@@ -17,7 +19,7 @@ require_relative "../../../contract"
 
 module Contracts
   class ControllerResults < Contract
-    about "A controller's redirect_to gives the Integer status it set, and head gives true."
+    about "A controller's redirect_to and redirect_back_or_to give the Integer status they set, and head gives true."
     after "controller_responses"
 
     stands_on "actionpack",
@@ -27,7 +29,9 @@ module Contracts
         "ActionController::Redirecting#redirect_to: self.status        = proposed_status",
         "ActionController::Redirecting#_extract_redirect_to_status: ActionDispatch::Response.rack_status_code(options.delete(:status))",
         "ActionController::Redirecting#_extract_redirect_to_status: ActionDispatch::Response.rack_status_code(response_options[:status])",
-        "ActionController::Redirecting#_extract_redirect_to_status: 302"
+        "ActionController::Redirecting#_extract_redirect_to_status: 302",
+        "ActionController::Redirecting#redirect_back_or_to: redirect_to request.referer, allow_other_host: allow_other_host, **options",
+        "ActionController::Redirecting#redirect_back_or_to: redirect_to fallback_location, **options"
       ],
       "lib/action_controller/metal/flash.rb" => [
         "ActionController::Flash#redirect_to: super(options, response_options_and_flash)"
@@ -47,13 +51,18 @@ module Contracts
     REDIRECT = ["ActionController::Redirecting#redirect_to", "ActionController::Redirecting#_extract_redirect_to_status"].freeze
     gives "ActionController::Instrumentation#redirect_to", "(*untyped) -> ::Integer",
       by: ["ActionController::Instrumentation#redirect_to", "ActionController::Flash#redirect_to", *REDIRECT]
+    # redirect_back_or_to ends with a redirect_to on self in both branches,
+    # which reaches the instrumented one first.
+    gives "ActionController::Redirecting#redirect_back_or_to", "(untyped fallback_location, ?allow_other_host: untyped, **untyped) -> ::Integer",
+      by: ["ActionController::Redirecting#redirect_back_or_to", "ActionController::Instrumentation#redirect_to", "ActionController::Flash#redirect_to", *REDIRECT]
     gives "ActionController::Head#head", "(untyped status, ?untyped options) -> true", by: ["ActionController::Head#head"]
 
     # What the conformance must see: the result of each call on a
     # controller of its own, and the status the response got.
     SEEN = {
       "redirect" => [302, 302], "redirect_status" => [303, 303], "redirect_code" => [301, 301],
-      "redirect_flash" => [302, 302], "head" => [true, 204], "head_symbol" => [true, 200]
+      "redirect_flash" => [302, 302], "back" => [302, 302], "back_fallback" => [303, 303],
+      "head" => [true, 204], "head_symbol" => [true, 200]
     }.freeze
 
     def self.write(page)

@@ -8,6 +8,27 @@ require_relative "own_results"
 class OwnResultsTest < Minitest::Test
   include Hegel::Syntax::Methods
 
+  def test_observations_distinguish_disabled_from_skipped_passes
+    env = { "OTHER" => "private" }
+    disabled = OwnResults.observations(true, env)
+    assert_equal 4, disabled.size
+    assert disabled.values.all? { _1 == { enabled: false, status: "disabled" } }
+    disabled.each_key { |name| env["SIGFACTORY_#{name.upcase}"] = "true" }
+    passes = OwnResults.observations(true, env)
+    assert_equal [:rescue_exits], passes.select { |_, pass| pass[:enabled] }.keys
+    refute_includes JSON.generate(passes), "private"
+
+    disabled.each_key { |name| env["SIGFACTORY_#{name.upcase}"] = "1" }
+    assert OwnResults.observations(true, env).values.all? { _1 == { enabled: true, status: "ran" } }
+    pending = OwnResults.observations(false, env)
+    %i[isolated_results rescue_exits].each do |name|
+      assert_equal({ enabled: true, status: "not_converged" }, pending.fetch(name))
+    end
+    %i[self_results forward_results].each do |name|
+      assert_equal "ran", pending.fetch(name)[:status]
+    end
+  end
+
   def test_each_untyped_receiver_counts_once_and_only_sends_name_a_method
     Hegel.test(test_cases: 50, seed: 7) do |tc|
       count = tc.draw(integers(min_value: 0, max_value: 50))

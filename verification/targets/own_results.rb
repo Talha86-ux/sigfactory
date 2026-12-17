@@ -29,6 +29,7 @@ require "prism"
 require "rbs"
 require "set"
 require_relative "renamable"
+require_relative "rescue_exits"
 require_relative "../metrics/untyped_roots"
 
 module OwnResults
@@ -45,10 +46,11 @@ module OwnResults
   # The defs, the instance variable writes, and the class or module each
   # name is, of the app's Ruby files.
   class Source
-    attr_reader :defs, :writes, :in_initialize, :kinds, :writers
+    attr_reader :rescues, :defs, :writes, :in_initialize, :kinds, :writers
 
     def initialize(root)
       @defs = {}
+      @rescues = {}
       @writes = Hash.new(0)
       @in_initialize = {}
       @kinds = {}
@@ -73,6 +75,7 @@ module OwnResults
         single = singleton || !node.receiver.nil?
         key = "::#{nesting.join("::")}#{single ? "." : "#"}#{node.name}"
         @defs[key] = @defs.key?(key) ? :twice : describe(node, path)
+        @rescues[key] = node.body if node.body.is_a?(Prism::BeginNode) && node.body.rescue_clause
         node.compact_child_nodes.each { walk(_1, path, nesting, single, node) }
       when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableOperatorWriteNode,
            Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableTargetNode
@@ -183,6 +186,57 @@ module OwnResults
     out.lines.filter_map { JSON.parse(_1) rescue nil }
   end
 
+  # A return in a block can leave the method before its last statement.
+  # Also skip calls that can evaluate source in the method's binding.
+  def self.early_exit?(node)
+    pending = [node]
+    until pending.empty?
+      child = pending.pop
+      return true if child.is_a?(Prism::ReturnNode)
+      if child.is_a?(Prism::CallNode)
+        return true if %i[eval binding instance_eval class_eval module_eval send __send__ public_send].include?(child.name)
+      end
+      pending.concat(child.compact_child_nodes)
+    end
+    false
+  end
+
+  # A probe can report self for an expression inside another scope.
+  # Keep the receiver only for a direct method of the named class.
+  def self.direct_self?(app, key, facts, path, diagnostic)
+    return false unless facts && facts != :twice && facts.path == path &&
+                        facts.last_node == :self_node && facts.returns.zero?
+
+    context = diagnostic.fetch("context")
+    owner = context["class_name"] or return false
+    single = key.include?(".")
+    return false unless context["self_type"] == (single ? "singleton(#{owner})" : owner)
+    return false unless key == "#{owner}#{single ? "." : "#"}#{context["method_name"]}"
+
+    tree = Prism.parse_file(File.join(app, path))
+    return false unless tree.success?
+
+    tree.value.statements.body.grep(Prism::ClassNode).any? do |klass|
+      next false unless klass.constant_path.is_a?(Prism::ConstantReadNode) && "::#{klass.constant_path.name}" == owner
+
+      next false unless klass.body.is_a?(Prism::StatementsNode)
+
+      klass.body.body.grep(Prism::DefNode).any? do |node|
+        next false unless single ? node.receiver.is_a?(Prism::SelfNode) : node.receiver.nil?
+        next false unless node.name.to_s == context["method_name"]
+        next false unless diagnostic["start"].values_at("line", "column") ==
+                          [node.name_loc.start_line, node.name_loc.start_character_column]
+        next false unless node.body.is_a?(Prism::StatementsNode)
+
+        last = node.body.body.last
+        next false unless last.is_a?(Prism::SelfNode) &&
+                          facts.last == [last.location.start_line, last.location.start_character_column]
+
+        !early_exit?(node)
+      end
+    end
+  end
+
   # One round: the probe copy, the checker's answers, and the types
   # written where every answer has one.
   def self.round(app, work, source, typed, ivars, number)
@@ -213,6 +267,7 @@ module OwnResults
     document = scarp(probe, "#{work}/probe-#{number}.json")
     seconds = Time.now - started
     body = {}
+    receivers = Hash.new { |h, k| h[k] = [] }
     returns = Hash.new { |h, k| h[k] = [] }
     assigned = Hash.new { |h, k| h[k] = [] }
     wider = Hash.new { |h, k| h[k] = [] }
@@ -237,7 +292,11 @@ module OwnResults
         end
         case diagnostic["code"]
         when "Ruby::MethodBodyTypeMismatch"
-          (found = diagnostic["header"].to_s.match(/have type `(.*)` because declared as type `#{PROBE}`/)) && body[key] = found[1]
+          (found = diagnostic["header"].to_s.match(/have type `(.*)` because declared as type `#{PROBE}`/)) or next
+          body[key] = found[1]
+          if ENV["SIGFACTORY_SELF_RESULTS"] == "1" && asked.key?(key)
+            receivers[key] << (found[1] == "self" && direct_self?(app, key, source.defs[key], file["path"], diagnostic))
+          end
         when "Ruby::ReturnTypeMismatch"
           (found = diagnostic["header"].to_s.match(/value of type `(.*)` because declared as type `#{PROBE}`/)) && returns[key] << found[1]
         when "Ruby::IncompatibleAssignment"
@@ -251,6 +310,11 @@ module OwnResults
     wrote = 0
     asked.each do |key, line|
       facts = source.defs[key]
+      if receivers[key] == [true] && returns[key].empty?
+        typed[key] = [line.text.sub(/ -> untyped\n\z/, ""), "self"]
+        wrote += 1
+        next
+      end
       types = returns[key] + (facts.ends_in_return ? [] : [body[key]])
       next if types.any?(&:nil?) || returns[key].size != facts.returns || types.empty? || !types.all? { writable?(_1) }
 
@@ -303,7 +367,66 @@ module OwnResults
     File.write("#{app}/sig/own_results/results.rbs", text.join)
   end
 
+  # Try these signatures only after the marker rounds have settled. If
+  # checking the result changes an exit or a diagnostic, keep the old set.
+  def self.rescued(app, work, source, typed, ivars, document)
+    methods, headers = skeleton(app)
+    reader = RescueExits.new(app, document)
+    proofs = {}
+    extra = {}
+    source.rescues.each do |key, body|
+      facts = source.defs.fetch(key)
+      next if facts == :twice || typed.key?(key) || key.end_with?("#initialize", "=")
+
+      line = methods[key]
+      next unless line && !line.overloaded && line.text.end_with?(" -> untyped\n")
+
+      proof = reader.proof(facts.path, body) or next
+      proofs[key] = proof
+      extra[key] = [line.text.delete_suffix(" -> untyped\n"), proof.last]
+    end
+    return document if extra.empty?
+
+    refresh = lambda do |results|
+      write_own(app, source.kinds, headers, results, ivars)
+      out, ok = sh(app, "bundle", "exec", "sigfactory", "rbs")
+      raise "sigfactory rbs failed: #{out}" unless ok
+    end
+    refresh.call(typed.merge(extra))
+    output = "#{work}/calls-rescued.json"
+    trial = scarp(app, output, calls: true)
+    again = RescueExits.new(app, trial)
+    stable = proofs.all? { |key, value| again.proof(source.defs.fetch(key).path, source.rescues.fetch(key)) == value }
+    if stable && reader.diagnostics == again.diagnostics
+      typed.merge!(extra)
+      FileUtils.mv(output, "#{work}/calls-after.json")
+      trial
+    else
+      refresh.call(typed)
+      FileUtils.rm_f(output)
+      document
+    end
+  end
+
+  def self.observations(converged, env = ENV)
+    passes = {}
+    %i[self_results isolated_results rescue_exits forward_results].each do |name|
+      value = env["SIGFACTORY_#{name.upcase}"]
+      enabled = value == "1" || (name == :rescue_exits && value == "true")
+      status = if !enabled
+                 "disabled"
+               elsif !converged && %i[isolated_results rescue_exits].include?(name)
+                 "not_converged"
+               else
+                 "ran"
+               end
+      passes[name] = { enabled:, status: }
+    end
+    passes
+  end
+
   def self.run(app, output)
+
     work = File.expand_path(output)
     FileUtils.mkdir_p(work)
     copy = "#{work}/app"
@@ -322,11 +445,41 @@ module OwnResults
       rounds << { round: number + 1, wrote:, seconds: seconds.round(1), asked:, asked_ivars: }
       break if wrote.zero?
     end
-    after_calls = untyped_calls(scarp(copy, "#{work}/calls-after.json", calls: true))
+    converged = rounds.last[:wrote].zero?
+    passes = observations(converged)
+    if passes[:self_results][:enabled]
+      passes[:self_results][:accepted] = typed.count { |_, entry| entry.last == "self" }
+    end
+    if passes[:isolated_results][:status] == "ran"
+      previous = typed.size
+      require_relative "isolated_results"
+      IsolatedResults.apply(copy, work, source, typed, ivars, rounds.size)
+      passes[:isolated_results][:accepted] = typed.size - previous
+    end
+    after = scarp(copy, "#{work}/calls-after.json", calls: true)
+    if passes[:rescue_exits][:status] == "ran"
+      previous = typed.size
+      after = rescued(copy, work, source, typed, ivars, after)
+      passes[:rescue_exits][:accepted] = typed.size - previous
+    end
     after_lines = check_lines(copy, "#{work}/check-after.jsonl")
+    if passes[:forward_results][:enabled]
+      require_relative "forwarded_results"
+      forwarded = ForwardedResults.apply(copy, work, source, typed, after, after_lines)
+      passes[:forward_results][:accepted] = if forwarded
+                                             File.foreach("#{copy}/sig/own_results/results.rbs").count { _1.start_with?("  %a{forwards_to: ") }
+                                           else
+                                             0
+                                           end
+      if forwarded
+        after = forwarded
+        FileUtils.mv("#{work}/forwarded.json", "#{work}/calls-after.json")
+      end
+    end
+    after_calls = untyped_calls(after)
     File.write("#{work}/typed.json", JSON.pretty_generate(methods: typed.transform_values(&:last), ivars: ivars.transform_keys { _1.join(" ") }))
     checked = JSON.parse(File.read("#{work}/calls-after.json", encoding: "UTF-8")).fetch("files").to_set { _1.fetch("path") }
-    summary = { rounds:, defs: source.defs.size, defs_in_checked_files: source.defs.count { |_, facts| facts != :twice && checked.include?(facts.path) }, methods_typed: typed.size,
+    summary = { converged:, passes:, rounds:, defs: source.defs.size, defs_in_checked_files: source.defs.count { |_, facts| facts != :twice && checked.include?(facts.path) }, methods_typed: typed.size,
                 ivars: source.writes.keys.count { _1[1] == :instance }, ivars_typed: ivars.size,
                 untyped_roots: roots, untyped_calls: [before_calls, after_calls], check_lines: [before_lines.size, after_lines.size] }
     File.write("#{work}/summary.json", JSON.pretty_generate(summary))

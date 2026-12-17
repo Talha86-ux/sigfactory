@@ -43,6 +43,22 @@ on:
         description: Check the saved results against a run with no saved results
         type: boolean
         default: false
+      forward_results:
+        description: Check relation forwarding after return inference
+        type: boolean
+        default: false
+      self_results:
+        description: Check methods that return self
+        type: boolean
+        default: false
+      isolated_results:
+        description: Retry a direct update after return inference
+        type: boolean
+        default: false
+      rescue_exits:
+        description: Check direct return calls in rescued methods after the normal rounds
+        type: boolean
+        default: false
       compare:
         description: Compare renames with contracts, body types and template checking
         type: boolean
@@ -175,6 +191,10 @@ jobs:
       ref: ${{ needs.resolve.outputs.ref }}
       modes: ${{ inputs.compare && '["shipped-off","shipped-on","bare-off","bare-on","templates","templates-on"]' || '["shipped-off"]' }}
       results: kept
+      forward_results: ${{ inputs.forward_results || false }}
+      self_results: ${{ inputs.self_results || false }}
+      isolated_results: ${{ inputs.isolated_results || false }}
+      rescue_exits: ${{ inputs.rescue_exits || false }}
       compare: ${{ inputs.compare || false }}
 
   # The first scheduled run of the day runs each target again with no kept
@@ -197,6 +217,10 @@ jobs:
       sha: ${{ needs.resolve.outputs.sha }}
       run: ${{ needs.resolve.outputs.run }}
       results: none
+      forward_results: ${{ inputs.forward_results || false }}
+      self_results: ${{ inputs.self_results || false }}
+      isolated_results: ${{ inputs.isolated_results || false }}
+      rescue_exits: ${{ inputs.rescue_exits || false }}
 
   # What needs every target of the run: the table of the run's page, the
   # branch run against main, and the kept results against the run with

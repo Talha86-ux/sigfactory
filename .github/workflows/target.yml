@@ -41,6 +41,22 @@ on:
         description: kept runs with the kept conformance results and publishes; none runs the pipeline alone and publishes nothing
         type: string
         default: kept
+      forward_results:
+        description: Check relation forwarding after return inference
+        type: boolean
+        default: false
+      self_results:
+        description: Check methods that return self
+        type: boolean
+        default: false
+      isolated_results:
+        description: Retry a direct update after return inference
+        type: boolean
+        default: false
+      rescue_exits:
+        description: Check direct return calls in rescued methods after the normal rounds
+        type: boolean
+        default: false
       compare:
         description: Whether the run compares settings
         type: boolean
@@ -180,6 +196,10 @@ jobs:
       - name: Run the target
         env:
           MODE: ${{ matrix.mode }}
+          SIGFACTORY_FORWARD_RESULTS: ${{ inputs.forward_results && '1' || '0' }}
+          SIGFACTORY_SELF_RESULTS: ${{ inputs.self_results && '1' || '0' }}
+          SIGFACTORY_ISOLATED_RESULTS: ${{ inputs.isolated_results && '1' || '0' }}
+          SIGFACTORY_RESCUE_EXITS: ${{ inputs.rescue_exits }}
           PART: ${{ matrix.part }}
           TARGET: ${{ inputs.target }}
           RESULTS: ${{ inputs.results }}

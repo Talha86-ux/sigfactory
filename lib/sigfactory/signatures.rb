@@ -1483,7 +1483,13 @@ module Sigfactory
 
             other if above.include?([other, kind]) || ancestors_of(other, singleton).include?([owner, kind])
           end
-          library = above.find { |ancestor, how| !found.key?([ancestor, how == :singleton, name]) && answers?(ancestor, how, name) }&.first
+          library, how = above.find { |ancestor, how| !found.key?([ancestor, how == :singleton, name]) && answers?(ancestor, how, name) }
+          # Research, on with SIGFACTORY_OVERRIDES=1: where no signature
+          # declares the method this one overrides, only the untyped
+          # skeleton sigfactory writes answers it, so any result the body
+          # gives fits it, and the body decides, as for a method of the
+          # app's own.
+          library = nil if library && how && ENV["SIGFACTORY_OVERRIDES"] == "1" && !@declared.answers?(library, how, name)
           Results::Method.new(owner: "::#{owner}", name: name, singleton: singleton, overloaded: false, declared: false,
                               family: family.sort.map { "::#{_1}" }, library: library)
         end

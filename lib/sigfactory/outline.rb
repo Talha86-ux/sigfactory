@@ -250,8 +250,9 @@ module Sigfactory
     # takes it away.
     # @rbs text: String
     # @rbs names: Array[String]
-    #: (String, Array[String]) -> Array[String]
-    def self.calls(text, names)
+    # @rbs bare_outside: bool
+    #: (String, Array[String], ?bare_outside: bool) -> Array[String]
+    def self.calls(text, names, bare_outside: true)
       wanted = names.select { text.include?(_1.delete_suffix("=")) }
       return [] if wanted.empty?
 
@@ -259,16 +260,21 @@ module Sigfactory
       return [] unless result.success?
 
       found = [] #: Array[String]
-      queue = [result.value] #: Array[Prism::Node]
-      while (node = queue.pop)
+      queue = [[result.value, false]] #: Array[[Prism::Node, bool]]
+      while (entry = queue.pop)
+        node, inside = entry
         if node.is_a?(Prism::CallNode)
-          found << node.name.to_s
+          # bare_outside false leaves out a call with no receiver written
+          # outside every class and module body, whose self is not an
+          # object of a library's class where a test runs it.
+          found << node.name.to_s if bare_outside || inside || node.receiver
           first = node.arguments&.arguments&.first
           if %i[send public_send __send__ method].include?(node.name) && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
             found << first.unescaped
           end
         end
-        queue.concat(node.compact_child_nodes)
+        within = inside || node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::SingletonClassNode)
+        node.compact_child_nodes.each { queue << [_1, within] }
       end
       wanted & found
     end

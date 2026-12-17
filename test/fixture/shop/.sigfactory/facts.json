@@ -66044,6 +66044,87 @@
     {
       "library": "activerecord",
       "namespace": {
+        "name": "ActiveRecord::Transaction",
+        "kind": "class",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [
+          "NULL_TRANSACTION"
+        ],
+        "defined_methods": [
+          {
+            "name": "after_commit",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "after_rollback",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "blank?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "closed?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "initialize",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "internal_transaction"
+              ]
+            ]
+          },
+          {
+            "name": "open?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "uuid",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "mailer_prefixes": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
         "name": "ActiveRecord::Transactions",
         "kind": "module",
         "superclass": null,
@@ -84861,6 +84942,18 @@
       "nesting": []
     },
     {
+      "path": "::ActiveRecord::Transaction",
+      "nesting": []
+    },
+    {
+      "path": "::ActiveRecord::Transactions",
+      "nesting": []
+    },
+    {
+      "path": "::ActiveRecord::Transactions::ClassMethods",
+      "nesting": []
+    },
+    {
       "path": "::ActiveRecord::TypedStore::DSL",
       "nesting": []
     },
@@ -86422,6 +86515,15 @@
     {
       "gem": "activerecord",
       "version": "8.1.4.1",
+      "path": "lib/active_record/connection_adapters/abstract/database_statements.rb",
+      "key": "ActiveRecord::ConnectionAdapters::DatabaseStatements#transaction@0",
+      "digest": "c20405a72ce8a0c279cead01925dbe05ce86d0c8dada24a4d99e3b014cfbbe4c",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
       "path": "lib/active_record/connection_adapters/abstract/schema_statements.rb",
       "key": "ActiveRecord::ConnectionAdapters::SchemaStatements#build_create_table_definition@0",
       "digest": "89b75f3d5517b2829f04fa6096dc07ea3bb22ca5768b4a1272c38277c06e8eb4",
@@ -86461,6 +86563,15 @@
       "path": "lib/active_record/connection_adapters/abstract/schema_statements.rb",
       "key": "ActiveRecord::ConnectionAdapters::SchemaStatements#update_table_definition@0",
       "digest": "dc5980932ccdd35b184691de3304de5b5302155bd7a53d88381555fb2271cff3",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/connection_adapters/abstract/transaction.rb",
+      "key": "ActiveRecord::ConnectionAdapters::TransactionManager#within_new_transaction@0",
+      "digest": "46d890fb47f921eeb8935f28beb9ecc9f4b8e444935f9a2a50e49e8d9ad62e00",
       "state": "active",
       "detail": null
     },
@@ -87386,8 +87497,26 @@
       "gem": "activerecord",
       "version": "8.1.4.1",
       "path": "lib/active_record/transactions.rb",
+      "key": "ActiveRecord::Transactions#transaction@0",
+      "digest": "e7166cfd2378cf7fa198a54f539e1c08b6afad9fb7ab9c4f7b31d1445e3bba32",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/transactions.rb",
       "key": "ActiveRecord::Transactions#with_transaction_returning_status@0",
       "digest": "f4482a3e1a42de97aa05d0f5dd1ebfd942da670630382825288fbc8cac75c81f",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/transactions.rb",
+      "key": "ActiveRecord::Transactions::ClassMethods#transaction@0",
+      "digest": "9b0ea500e3ce46e7fabf2c3a35ad0a3b3b900bb6b9ac87fc7d7909646f5913f3",
       "state": "active",
       "detail": null
     },
@@ -96542,6 +96671,28 @@
       "state": "defined",
       "gem": "activerecord",
       "path": "lib/active_record/schema.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActiveRecord::Transactions",
+      "name": "transaction",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/transactions.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActiveRecord::Transactions::ClassMethods",
+      "name": "transaction",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/transactions.rb",
       "defined_as": "def",
       "defined_by": null,
       "reads": null,

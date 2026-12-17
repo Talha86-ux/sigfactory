@@ -165,8 +165,9 @@ module Sigfactory
     # takes it away.
     # @rbs text: String
     # @rbs names: Array[String]
-    # : (String, Array[String]) -> Array[String]
-    def self.calls: (String, Array[String]) -> Array[String]
+    # @rbs bare_outside: bool
+    # : (String, Array[String], ?bare_outside: bool) -> Array[String]
+    def self.calls: (String, Array[String], ?bare_outside: bool) -> Array[String]
 
     # What each module the text opens can call on its self: every name its
     # body calls, writes through a call, defines, or spells as a symbol,

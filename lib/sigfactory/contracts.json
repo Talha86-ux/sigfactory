@@ -10182,6 +10182,163 @@
       "routed_tests": []
     },
     {
+      "name": "activerecord/transaction: ActiveRecord::Transactions#transaction",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions#transaction@0",
+          "bodies": [
+            "e7166cfd2378cf7fa198a54f539e1c08b6afad9fb7ab9c4f7b31d1445e3bba32"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions::ClassMethods#transaction@0",
+          "bodies": [
+            "9b0ea500e3ce46e7fabf2c3a35ad0a3b3b900bb6b9ac87fc7d7909646f5913f3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/database_statements.rb",
+          "key": "ActiveRecord::ConnectionAdapters::DatabaseStatements#transaction@0",
+          "bodies": [
+            "b7ba85360e1d354a807bd22be3af7109c28004e71e47fb48281b021717f1839b",
+            "c20405a72ce8a0c279cead01925dbe05ce86d0c8dada24a4d99e3b014cfbbe4c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/transaction.rb",
+          "key": "ActiveRecord::ConnectionAdapters::TransactionManager#within_new_transaction@0",
+          "bodies": [
+            "46d890fb47f921eeb8935f28beb9ecc9f4b8e444935f9a2a50e49e8d9ad62e00"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::Transactions",
+          "name": "transaction",
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "shape": "(**untyped options)",
+          "type": "[A] (?requires_new: bool?, ?joinable: bool) { (::ActiveRecord::Transaction) -> A } -> A?",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::Transactions#transaction",
+            "ActiveRecord::Transactions::ClassMethods#transaction",
+            "ActiveRecord::ConnectionAdapters::DatabaseStatements#transaction",
+            "ActiveRecord::ConnectionAdapters::TransactionManager#within_new_transaction"
+          ],
+          "registry": null,
+          "partial": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/transaction: ActiveRecord::Transactions::ClassMethods#transaction",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions::ClassMethods#transaction@0",
+          "bodies": [
+            "9b0ea500e3ce46e7fabf2c3a35ad0a3b3b900bb6b9ac87fc7d7909646f5913f3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/database_statements.rb",
+          "key": "ActiveRecord::ConnectionAdapters::DatabaseStatements#transaction@0",
+          "bodies": [
+            "b7ba85360e1d354a807bd22be3af7109c28004e71e47fb48281b021717f1839b",
+            "c20405a72ce8a0c279cead01925dbe05ce86d0c8dada24a4d99e3b014cfbbe4c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/transaction.rb",
+          "key": "ActiveRecord::ConnectionAdapters::TransactionManager#within_new_transaction@0",
+          "bodies": [
+            "46d890fb47f921eeb8935f28beb9ecc9f4b8e444935f9a2a50e49e8d9ad62e00"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::Transactions::ClassMethods",
+          "name": "transaction",
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "shape": "(**untyped options)",
+          "type": "[A] (?requires_new: bool?, ?joinable: bool) { (::ActiveRecord::Transaction) -> A } -> A?",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::Transactions::ClassMethods#transaction",
+            "ActiveRecord::ConnectionAdapters::DatabaseStatements#transaction",
+            "ActiveRecord::ConnectionAdapters::TransactionManager#within_new_transaction"
+          ],
+          "registry": null,
+          "partial": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "activesupport/blank_literals: FalseClass#blank?",
       "premises": [
         {

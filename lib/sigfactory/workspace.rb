@@ -689,7 +689,11 @@ module Sigfactory
           lands = owner.nil? || hierarchy.nil? || readers.fetch(name).any? { Receivers.shared?(hierarchy, _1, owner) }
           found[name] = path if lands
         end
-        Outline.calls(text, writers).each { found[_1] ||= path }
+        # Research (SIGFACTORY_TEST_SELF=1), on the condition TEST_SELF: in a
+        # test file, a call with no receiver outside every class body runs on
+        # the test, so it does not reach a library writer of a record.
+        bare = !(ENV["SIGFACTORY_TEST_SELF"] == "1" && %w[spec test].include?(path.split("/").first))
+        Outline.calls(text, writers, bare_outside: bare).each { found[_1] ||= path }
       end
       found
     end

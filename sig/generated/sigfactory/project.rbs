@@ -936,6 +936,13 @@ module Sigfactory
     # : (untyped, untyped, ?block: bool) -> bool
     def overload_by_untyped?: (untyped, untyped, ?block: bool) -> bool
 
+    # Whether the node writes a local variable outside a nested def, class,
+    # or module, a write in a block included: the block may run before the
+    # next statement.
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def writes_local?: (untyped) -> bool
+
     # What a call passes, as Overloads reads it.
     # @rbs arguments: Array[untyped]
     # @rbs block: bool

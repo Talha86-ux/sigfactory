@@ -2005,6 +2005,14 @@ module Sigfactory
     def overload_by_untyped?(node, typing, block: false)
       return false unless node.is_a?(::Parser::AST::Node)
       return false if LOCAL_SCOPES.include?(node.type) || lambda_block?(node)
+      # A statement before the last gives the value nothing of its own: the
+      # overload it chose reaches a later statement only through a local it
+      # writes, as Steep narrows no other variable. A research switch until
+      # the scarp that sigfactory pins reads the same.
+      if ENV["SIGFACTORY_LAST_STATEMENT"] == "1" && %i[begin kwbegin].include?(node.type)
+        *earlier, last = node.children
+        return overload_by_untyped?(last, typing) || earlier.any? { writes_local?(_1) && overload_by_untyped?(_1, typing) }
+      end
       if %i[block numblock itblock].include?(node.type)
         return overload_by_untyped?(node.children[0], typing, block: true) || node.children.drop(1).any? { overload_by_untyped?(_1, typing) }
       end
@@ -2021,6 +2029,18 @@ module Sigfactory
         return true if decls.any? { |decl| !Overloads.agree?(overloads_of(decl.method_def.member), shape) }
       end
       node.children.any? { overload_by_untyped?(_1, typing) }
+    end
+
+    # Whether the node writes a local variable outside a nested def, class,
+    # or module, a write in a block included: the block may run before the
+    # next statement.
+    # @rbs node: untyped
+    #: (untyped) -> bool
+    def writes_local?(node)
+      return false unless node.is_a?(::Parser::AST::Node)
+      return false if LOCAL_SCOPES.include?(node.type)
+
+      node.type == :lvasgn || node.children.any? { writes_local?(_1) }
     end
 
     # What a call passes, as Overloads reads it.

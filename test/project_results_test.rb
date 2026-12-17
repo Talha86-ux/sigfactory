@@ -182,6 +182,44 @@ class ProjectResultsTest < Minitest::Test
     end
   end
 
+  # With SIGFACTORY_LAST_STATEMENT=1, an overload an earlier statement chose
+  # by an untyped argument reaches the value only through a local it writes.
+  def test_an_earlier_statement_chooses_the_value_only_through_a_local
+    rbs = "class ProbeChoice\n  def after_choice: (untyped item) -> untyped\n  def through_local: (untyped item) -> untyped\nend\n"
+    ruby = <<~RUBY
+      class ProbeChoice
+        def after_choice(item)
+          Integer("1", exception: item)
+          "done"
+        end
+
+        def through_local(item)
+          number = Integer("1", exception: item)
+          number
+        end
+      end
+    RUBY
+    path = "app/models/probe_choice.rb"
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir)
+      File.write(File.join(dir, path), ruby)
+      File.write(File.join(dir, "sig/probe_choice.rbs"), rbs)
+      bodies = lambda do
+        project = Sigfactory::Project.new(dir)
+        project.reading(Shop.facts.libraries&.loaded || [])
+        project.results([path]).map { [_1.name, _1.body] }
+      end
+      assert_equal [["after_choice", "untyped"], ["through_local", "untyped"]], bodies.call
+      original = ENV["SIGFACTORY_LAST_STATEMENT"]
+      begin
+        ENV["SIGFACTORY_LAST_STATEMENT"] = "1"
+        assert_equal [["after_choice", "::String"], ["through_local", "untyped"]], bodies.call
+      ensure
+        ENV["SIGFACTORY_LAST_STATEMENT"] = original
+      end
+    end
+  end
+
   def test_steep_answers_and_reuses_typing_without_rechecking
     with_probe_shop do |dir|
       project = Sigfactory::Project.new(dir)

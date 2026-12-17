@@ -14,6 +14,7 @@ These scripts back the journal entry [Which Rails axiom moves a type, and which 
 | `swap_noted_calls.rb` | Puts the calls of a scarp run over the noted texts into the `compiled/calls.json` that `renamable.rb` reads, so tydy sees the calls of the changed signatures. |
 | `derived.rb` | Counts the result and parameter slots of the app's own methods that a run typed, from its `facts.json` and `results.json`, with the difference from a base run and the methods that changed. Every slot counts in the denominator, also where the run made no decision. |
 | `gem_run.sh` | Runs `sigfactory facts`, `rbs`, and `checked` from a checkout in a booted app copy, then scarp with calls over the noted texts, and keeps what the other scripts read. |
+| `SIGFACTORY_RESPOND_TO=1` | Turns on the research rule `FormatArms` (lib/sigfactory/format_arms.rb) for a `gem_run.sh` run: a def that ends with `respond_to` takes the union of its arms. |
 | `rails_axioms_overlay.rbs` | The return types of `redirect_to`, `render`, `head`, and `errors.add` as one RBS file, which the first experiment laid over an app before they became shipped contracts. Declaring a library class in an app's file makes sigfactory leave that class's skeleton out, so other members of the class go missing: measure shipped contracts, not this file. |
 | `dispatch_edges.rb` | Lists each call that Rails dispatches to a job's `perform` or to a mailer's action, with the argument types the checker gave. |
 

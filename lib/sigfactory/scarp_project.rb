@@ -8,6 +8,7 @@ require "set"
 require "tempfile"
 require "tmpdir"
 require_relative "project"
+require_relative "format_arms"
 
 module Sigfactory
   # A project that scarp type checks: a checker that reports what Steep
@@ -206,6 +207,7 @@ module Sigfactory
         root, parents = tree(path)
         texts, inputs, unknown = body_ends_in(file, root, parents)
         rows = self.class.results_from(file, inputs: inputs, unknown: unknown, body_texts: texts, built: built_ends_in(root, parents))
+        rows = with_format_arms(file, rows, root, parents) if root && ENV["SIGFACTORY_RESPOND_TO"] == "1"
         next rows unless root && ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
 
         writes = Set.new #: Set[[Integer, Integer, String]]
@@ -222,6 +224,35 @@ module Sigfactory
             row
           end
         end
+      end
+    end
+
+    # A research rule, on only with SIGFACTORY_RESPOND_TO=1: a def that
+    # ends with a respond_to block takes the union of its arms
+    # (FormatArms). It stands on no shipped contract yet.
+    # @rbs file: Hash[String, untyped]
+    # @rbs rows: Array[Results::Result]
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped]) -> Array[Results::Result]
+    def with_format_arms(file, rows, root, parents)
+      calls = {} #: Hash[[Integer, Integer, Integer, Integer], [String, Array[String]]]
+      (file["calls"] || []).each do |entry|
+        key = [entry.dig("start", "line"), entry.dig("start", "column"), entry.dig("end", "line"), entry.dig("end", "column")] #: [Integer, Integer, Integer, Integer]
+        calls[key] = [entry["return_type"].to_s, (entry["method_decls"] || []).uniq]
+      end
+      defs = {} #: Hash[[Integer, String], untyped]
+      [root, *parents.keys].each do |node|
+        next unless %i[def defs].include?(node.type)
+
+        defs[[node.location.line, node.children[node.type == :def ? 0 : 1].to_s]] = node
+      end
+      rows.map do |row|
+        node = defs[[row.line, row.name]]
+        next row unless row.body == "untyped" && node
+
+        type = FormatArms.type(node.children.last, ->(key) { calls[key] })
+        type ? row.with(body: type, input: nil) : row
       end
     end
 

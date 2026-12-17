@@ -8768,6 +8768,15 @@
     {
       "gem": "actionpack",
       "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/flash.rb",
+      "key": "ActionController::Flash#redirect_to@0",
+      "digest": "de33c548a18c71c8b4b23a2e80f05d31f22c269d50ac3dfca5c493f2f840a0b5",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
       "path": "lib/action_controller/metal/head.rb",
       "key": "ActionController::Head#head@0",
       "digest": "f1398fe5dee639af829644f53622a97e3215df3823a0ccc36c2b1e7daa6acaaf",
@@ -8778,8 +8787,26 @@
       "gem": "actionpack",
       "version": "8.1.4.1",
       "path": "lib/action_controller/metal/instrumentation.rb",
+      "key": "ActionController::Instrumentation#redirect_to@0",
+      "digest": "4c65aa8c011bb5e7e8361f9b06f27ad2432a86f470a8474e509d9b8c53952ae8",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/instrumentation.rb",
       "key": "ActionController::Instrumentation#render@0",
       "digest": "00fe0e52530b0a02e57d09e93f226aaea830deddf17e86e4bdd510a0d7611604",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/redirecting.rb",
+      "key": "ActionController::Redirecting#_extract_redirect_to_status@0",
+      "digest": "2187f4e47b315f6552e9bd29287403c30cbab22b94479b96c9922fc05122d461",
       "state": "active",
       "detail": null
     },
@@ -9239,6 +9266,15 @@
       "path": "lib/active_model/attribute_set.rb",
       "key": "ActiveModel::AttributeSet#write_from_user@0",
       "digest": "99a27afe5b67ea8ec6918f8abea8368a3c38dab85e5e731e5aabd7147c7be1cd",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activemodel",
+      "version": "8.1.4.1",
+      "path": "lib/active_model/errors.rb",
+      "key": "ActiveModel::Errors#add@0",
+      "digest": "7ab6d1a3cf8a2f75703750e4c432cc3ac8c6db6e68f84116a1abf0efa70692ed",
       "state": "active",
       "detail": null
     },
@@ -19150,6 +19186,39 @@
       ]
     },
     {
+      "owner": "ActionController::Head",
+      "name": "head",
+      "state": "defined",
+      "gem": "actionpack",
+      "path": "lib/action_controller/metal/head.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActionController::Instrumentation",
+      "name": "redirect_to",
+      "state": "defined",
+      "gem": "actionpack",
+      "path": "lib/action_controller/metal/instrumentation.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActionController::Instrumentation",
+      "name": "render",
+      "state": "defined",
+      "gem": "actionpack",
+      "path": "lib/action_controller/metal/instrumentation.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
       "owner": "ActionController::Metal",
       "name": "request",
       "state": "defined",
@@ -19395,6 +19464,17 @@
       "path": "lib/action_view/helpers/controller_helper.rb",
       "defined_as": "statement",
       "defined_by": "193c168fc0d5abff52f498a59dc4c69e631c531b584a4f275118e5ccc1235817",
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActiveModel::Errors",
+      "name": "add",
+      "state": "defined",
+      "gem": "activemodel",
+      "path": "lib/active_model/errors.rb",
+      "defined_as": "def",
+      "defined_by": null,
       "reads": null,
       "ahead": []
     },

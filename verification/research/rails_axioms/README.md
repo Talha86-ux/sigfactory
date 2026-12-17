@@ -1,0 +1,50 @@
+# Rails API axioms: research scripts
+
+These scripts back the journal entry [Which Rails axiom moves a type, and which moves a rename?](../../../docs/research/2026-12/17.md#which-rails-axiom-moves-a-type-and-which-moves-a-rename). They measure; they change no file of `lib/` and no committed fixture.
+
+| File | What it does |
+| --- | --- |
+| `receiver_kinds.rb` | Runs in a booted copy of the shop fixture. Prints the class of the result of each spawn method for five kinds of receiver. |
+| `spawn_overlay.rb` | Writes `sig/r5_spawn.rbs` into a checked copy of an app: the spawn rule for every model, skipping members the generated RBS already declares. |
+| `compare.rb` | Compares two `scarp check --format=json --calls` documents: call kinds, calls with a typed result, and each new or lost diagnostic. |
+| `loss.rb` | For each untyped call, the first call of its receiver chain that has a typed receiver and an untyped result. |
+| `blocker_roots.rb` | The same for each "the receiver is untyped" rename blocker of `verification/targets/renamable.rb`. |
+| `factory_facts.rb` | Runs in a booted app with FactoryBot. Prints each factory's build class, its constructor, its `to_create`, and the traits that change either. |
+| `factory_facts_overlay.rb` | Rewrites the strategy methods of `FactoryBot::Syntax::Methods` in a copy of an app's signatures: one overload for each factory name, from the lines of `factory_facts.rb`. |
+| `swap_noted_calls.rb` | Puts the calls of a scarp run over the noted texts into the `compiled/calls.json` that `renamable.rb` reads, so tydy sees the calls of the changed signatures. |
+| `dispatch_edges.rb` | Lists each call that Rails dispatches to a job's `perform` or to a mailer's action, with the argument types the checker gave. |
+
+## Steps
+
+The inputs are the `gem-<target>` artifacts of a Targets run. Their `own/app` folder is the app with the signatures of the last stage.
+
+```sh
+# Run from the checkout, in its bundle (Ruby 4.0), with scarp on PATH.
+cp -r <artifact>/own/app /tmp/axiom/checked
+(cd <artifact>/own/app && scarp check --format=json --calls --severity-level=hint --output=/tmp/axiom/base.json)
+bundle exec ruby verification/research/rails_axioms/spawn_overlay.rb /tmp/axiom/checked
+(cd /tmp/axiom/checked && scarp check --format=json --calls --severity-level=hint --output=/tmp/axiom/after.json)
+ruby verification/research/rails_axioms/compare.rb /tmp/axiom/base.json /tmp/axiom/after.json
+ruby verification/targets/renamable.rb /tmp/axiom /tmp/axiom-renames --tydy <tydy checkout>
+```
+
+`renamable.rb` runs tydy with tydy's own Gemfile. In one run it rewrote the `Gemfile.lock` of the checkout it ran from. Run it from a separate copy of the checkout (for example `git worktree add`), so the run cannot change a working tree that holds other changes.
+
+### FactoryBot strategies, with the tests checked
+
+This needs a booted copy of the target, as `verification/targets/gem_app.sh` makes, with `types_from_bodies`, `check_templates`, and `check_tests` on in `config/sigfactory.rb`, and `sigfactory facts`, `sigfactory rbs`, and `sigfactory checked <run>/compiled` run there (`RAILS_ENV=test CI=true`).
+
+```sh
+bin/rails runner <checkout>/verification/research/rails_axioms/factory_facts.rb > /tmp/axiom/factories.tsv
+# <run>/checked: a copy of the app with <run>/compiled/Steepfile.
+# /tmp/axiom/noted: the same copy with <run>/compiled/noted laid over its files.
+(cd /tmp/axiom/noted && scarp check --format=json --calls --severity-level=hint --output=/tmp/axiom/base.json)
+ruby verification/research/rails_axioms/factory_facts_overlay.rb /tmp/axiom/noted /tmp/axiom/factories.tsv
+ruby verification/research/rails_axioms/factory_facts_overlay.rb <run>/checked /tmp/axiom/factories.tsv
+(cd /tmp/axiom/noted && scarp check --format=json --calls --severity-level=hint --output=/tmp/axiom/after.json)
+ruby verification/research/rails_axioms/compare.rb /tmp/axiom/base.json /tmp/axiom/after.json
+ruby verification/research/rails_axioms/swap_noted_calls.rb <run>/compiled /tmp/axiom/after.json
+ruby verification/targets/renamable.rb <run> /tmp/axiom-renames --tydy <tydy checkout>
+```
+
+For the base count of renames, make a second run folder without the overlay and swap in `base.json`.

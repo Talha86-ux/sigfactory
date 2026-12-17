@@ -387,6 +387,271 @@
       "routed_tests": []
     },
     {
+      "name": "actionpack/controller_renders: ActionController::Instrumentation#render",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/instrumentation.rb",
+          "key": "ActionController::Instrumentation#render@0",
+          "bodies": [
+            "00fe0e52530b0a02e57d09e93f226aaea830deddf17e86e4bdd510a0d7611604"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/rendering.rb",
+          "key": "ActionController::Rendering#render@0",
+          "bodies": [
+            "667e2ed945e34a9fd46afc528cdc01ee443cb57d67141a921dec52e17e00d1ad"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/rendering.rb",
+          "key": "AbstractController::Rendering#render@0",
+          "bodies": [
+            "0786584f146cc20a0c953e32cc733d0cff39d3c64e41d27c547e66d615c3e3b3",
+            "a08c2dc5480f8d69c785eab3f21777edf1dadedb23117d909c1a74977c90cb2c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/rendering.rb",
+          "key": "ActionController::Rendering#render_to_body@0",
+          "bodies": [
+            "bb7d72d4a088c86dd0914f1f0c64c77c84b7b26f59cccd5a25072e7941ac9699"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/renderers.rb",
+          "key": "ActionController::Renderers#render_to_body@0",
+          "bodies": [
+            "57afd7d35985ddd334d98361f3464ca94ab33a460785eab459b55a0480f62826"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/rendering.rb",
+          "key": "ActionView::Rendering#render_to_body@0",
+          "bodies": [
+            "1ef18d9be75f7bea4470f48cdf58ad7db50ada268e74e80c8d6efcc3159763de",
+            "9b4f23af6d19fa1399faa86a79556cd34fd44aa5f96e41195c56024342dc30e2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/rendering.rb",
+          "key": "ActionView::Rendering#_render_template@0",
+          "bodies": [
+            "55afda497afba5a97c41bdc53c61b3c9cf6d46273db1027d2e5312ded52c2971",
+            "6ece129c60122b686fe7431db76355c074d1e8fe3d4a4dd4bf8ca7bc64242d1e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/streaming.rb",
+          "key": "ActionController::Streaming#_render_template@0",
+          "bodies": [
+            "2fb2a88c86ff47b1b13277335679c57eaf2da048558a9f0f6019bd8eb0a30993"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Instrumentation",
+          "name": "render",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/instrumentation.rb",
+          "shape": "(*untyped)",
+          "type": "(*untyped) -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionController::Instrumentation#render",
+            "ActionController::Rendering#render",
+            "AbstractController::Rendering#render",
+            "ActionController::Rendering#render_to_body",
+            "ActionController::Renderers#render_to_body",
+            "ActionView::Rendering#render_to_body",
+            "ActionView::Rendering#_render_template",
+            "ActionController::Streaming#_render_template"
+          ],
+          "registry": null,
+          "partial": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the renderers are the ones Rails adds, which give a String for a String or a value that turns into one"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/controller_results: ActionController::Head#head",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/head.rb",
+          "key": "ActionController::Head#head@0",
+          "bodies": [
+            "f1398fe5dee639af829644f53622a97e3215df3823a0ccc36c2b1e7daa6acaaf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Head",
+          "name": "head",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/head.rb",
+          "shape": "(untyped status, ?untyped options)",
+          "type": "(untyped status, ?untyped options) -> true",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionController::Head#head"
+          ],
+          "registry": null,
+          "partial": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/controller_results: ActionController::Instrumentation#redirect_to",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/instrumentation.rb",
+          "key": "ActionController::Instrumentation#redirect_to@0",
+          "bodies": [
+            "4c65aa8c011bb5e7e8361f9b06f27ad2432a86f470a8474e509d9b8c53952ae8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/flash.rb",
+          "key": "ActionController::Flash#redirect_to@0",
+          "bodies": [
+            "de33c548a18c71c8b4b23a2e80f05d31f22c269d50ac3dfca5c493f2f840a0b5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/redirecting.rb",
+          "key": "ActionController::Redirecting#redirect_to@0",
+          "bodies": [
+            "3b8a02cdffa11017c2de856c2b20e5f4870247989792ee61e5d5ddd1ec4a11d8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/redirecting.rb",
+          "key": "ActionController::Redirecting#_extract_redirect_to_status@0",
+          "bodies": [
+            "2187f4e47b315f6552e9bd29287403c30cbab22b94479b96c9922fc05122d461"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Instrumentation",
+          "name": "redirect_to",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/instrumentation.rb",
+          "shape": "(*untyped)",
+          "type": "(*untyped) -> ::Integer",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionController::Instrumentation#redirect_to",
+            "ActionController::Flash#redirect_to",
+            "ActionController::Redirecting#redirect_to",
+            "ActionController::Redirecting#_extract_redirect_to_status"
+          ],
+          "registry": null,
+          "partial": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "actionpack/flash_and_session: ActionController::Base#flash",
       "premises": [
         {
@@ -2481,6 +2746,56 @@
       "renders": [
         "ActionView::Helpers::RenderingHelper#render"
       ],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activemodel/error_add: ActiveModel::Errors#add",
+      "premises": [
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/errors.rb",
+          "key": "ActiveModel::Errors#add@0",
+          "bodies": [
+            "7ab6d1a3cf8a2f75703750e4c432cc3ac8c6db6e68f84116a1abf0efa70692ed"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveModel::Errors",
+          "name": "add",
+          "gem": "activemodel",
+          "path": "lib/active_model/errors.rb",
+          "shape": "(untyped attribute, ?untyped type, **untyped options)",
+          "type": "(untyped attribute, ?untyped type, **untyped options) -> ::ActiveModel::Error",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveModel::Errors#add"
+          ],
+          "registry": null,
+          "partial": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
       "writes": [],
       "spec_shared": [],
       "spec_groups": {},

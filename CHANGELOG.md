@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- A controller's `redirect_to` returns `Integer` and `head` returns `true`, so an action that ends in one gets a result type. `ActiveModel::Errors#add` returns the `ActiveModel::Error` it added.
+- A controller's `render` returns `String` for an ordinary render. This type takes for true that no render streams, that the values of `plain:`, `html:`, and `body:` are strings, and that no renderer was added; `sigfactory assumed` lists it.
+
 - FactoryBot's `build`, `create`, and `build_stubbed` (with `_list` and `_pair`), called with a factory's literal name, return the factory's model. The result is saved only where the booted app shows FactoryBot's own constructor, `save!`, and no callback after create; otherwise it may be unsaved. The contracts format is now 20.
 
 - With `SIGFACTORY_INDEX_WRITE_VALUE=1`, body inference can recover the string value of a literal indexed assignment used as a result or a single argument.

@@ -50,12 +50,17 @@ module Sigfactory
     # the send family whose name is no literal ("dynamic", or "public" when
     # the call reaches public methods alone). owner is the class or module
     # it is written in ("::Shop"), nil at the top.
+    #
+    # passes is, for a call of the send family, how many positional
+    # arguments it hands the method it names, nil when that is not plain
+    # (a splat, a keyword, or for any other name).
     Name = Data.define(
       :path, #: String
       :line, #: Integer
       :owner, #: String?
       :name, #: String?
-      :how #: String
+      :how, #: String
+      :passes #: Integer?
     )
 
     # A method whose parameters may be typed here: a private instance
@@ -127,6 +132,90 @@ module Sigfactory
           Decision.new(owner: method.owner, method: method.name, parameter: parameter, type: type, reason: why)
         end
       end
+    end
+
+    # Research, on only with SIGFACTORY_CLOSED_WORLD=1: the parameters of
+    # the app's public methods, from every call of the method's name in the
+    # code sigfactory reads. It stands on an assumption, which a run can
+    # withdraw: no code outside the files the check reads (a library, a
+    # console, another app) calls one of these methods with an argument.
+    # A public method may be called on any receiver, so every call of its
+    # name must be one the checker resolved, on whatever receiver; a name
+    # that a symbol, a string, a call of the send family, or a file the
+    # check does not read holds keeps the parameters untyped, as does each
+    # reason own_publics gives (Rails runs it by name, a view mixes it in,
+    # a library declares the name, it overrides).
+    CLOSED_WORLD = "no code outside the files sigfactory checks calls a public method of the app's own with an argument" #: String
+
+    # @rbs methods: Array[Method]
+    # @rbs calls: Array[Call]
+    # @rbs names: Array[Name]
+    # @rbs unread: Hash[String, String]
+    #: (Array[Method], Array[Call], Array[Name], Hash[String, String]) -> Array[Decision]
+    def self.decide_public(methods, calls, names, unread)
+      by_name = calls.group_by(&:name)
+      methods.flat_map do |method|
+        typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
+        next [] if typed.empty?
+
+        place = unread[method.name]
+        reason = (method.open && "#{method.open}, so sigfactory leaves its parameters untyped") ||
+                 public_opening(method, by_name, calls, names) ||
+                 (place && "#{place} names it, and the check does not read that file, so sigfactory leaves its parameters untyped")
+        if reason
+          next typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) }
+        end
+
+        types(method, reaching(method, by_name)).map do |parameter, (type, why)|
+          Decision.new(owner: method.owner, method: method.name, parameter: parameter, type: type, reason: why)
+        end
+      end
+    end
+
+    # Whether a call that hands the method count positional arguments and
+    # no keyword can run it, as Ruby matches them: a call with too few or
+    # too many raises before the body runs, so it passes the parameters
+    # nothing. nil, a count that is not plain, may run it.
+    # @rbs method: Method
+    # @rbs count: Integer?
+    #: (Method, Integer?) -> bool
+    def self.accepts?(method, count)
+      return true if count.nil?
+
+      kinds = method.parameters.map(&:kind)
+      return false if kinds.include?("keyreq")
+
+      required = kinds.count("req")
+      count >= required && (kinds.include?("rest") || count <= required + kinds.count("opt"))
+    end
+
+    # The first reason a call the checker did not resolve may reach the
+    # public method, nil when every call of its name is resolved and one
+    # reaches it.
+    # @rbs method: Method
+    # @rbs by_name: Hash[String, Array[Call]]
+    # @rbs calls: Array[Call]
+    # @rbs names: Array[Name]
+    #: (Method, Hash[String, Array[Call]], Array[Call], Array[Name]) -> String?
+    def self.public_opening(method, by_name, calls, names)
+      left = "so sigfactory leaves its parameters untyped"
+      named = names.find { %w[symbol string].include?(_1.how) && _1.name == method.name }
+      if named
+        spelled = named.how == "symbol" ? ":#{method.name}" : "\"#{method.name}\""
+        return "#{spelled} at #{named.path}:#{named.line} names it, and something may call it by that name, #{left}"
+      end
+      callers = method.callers.to_set
+      dynamic = names.find { %w[dynamic public].include?(_1.how) && callers.include?(_1.owner.to_s) && accepts?(method, _1.passes) }
+      return "a call at #{dynamic.path}:#{dynamic.line} names the method it calls at run time, #{left}" if dynamic
+
+      sent = calls.find { by_name_on_any?(_1, callers) && accepts?(method, _1.spread || !_1.keywords.empty? ? nil : _1.arguments.size - 1) }
+      return "a call of #{sent.name} at #{sent.path}:#{sent.line} names its method at run time, #{left}" if sent
+
+      open = by_name.fetch(method.name, []).find { _1.kind != "typed" }
+      return "the checker could not resolve the call at #{open.path}:#{open.line} (#{open.kind}), which may reach it, #{left}" if open
+      return "no call the checker read reaches it, #{left}" if reaching(method, by_name).empty?
+
+      nil
     end
 
     # The public methods, by owner and name, that only calls on self the
@@ -392,14 +481,18 @@ module Sigfactory
         walk(node.key, nesting, path, found, false) unless node.key.is_a?(Prism::SymbolNode)
         return
       when Prism::SymbolNode
-        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.unescaped, how: "symbol") unless quiet
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.unescaped, how: "symbol", passes: nil) unless quiet
       when Prism::StringNode
-        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.unescaped, how: "string") unless quiet
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.unescaped, how: "string", passes: nil) unless quiet
       when Prism::CallNode
         dynamic = BY_NAME.include?(node.name.to_s) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) &&
                   !%w[SymbolNode StringNode].include?(node.arguments&.arguments&.first&.class&.name&.split("::")&.last)
         how = PUBLIC_BY_NAME.include?(node.name.to_s) ? "public" : "dynamic"
-        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: how) if dynamic && node.arguments
+        if dynamic && (given = node.arguments)
+          rest = given.arguments.drop(1)
+          plain = rest.none? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
+          found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: how, passes: plain ? rest.size : nil)
+        end
         hushed = VISIBILITY.include?(node.name.to_s) && node.receiver.nil?
         node.compact_child_nodes.each { walk(_1, nesting, path, found, hushed && _1.equal?(node.arguments)) }
         return

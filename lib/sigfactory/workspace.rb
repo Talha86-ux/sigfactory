@@ -60,6 +60,8 @@ module Sigfactory
     attr_reader :contracts #: Array[Contracts::Contract]
 
     # @rbs @unheld: String?
+    # @rbs @closed_world: bool
+    # @rbs @closed_world_unread: Hash[String, String]?
 
     # The contracts given, less those that assume a premise the app says
     # does not hold (`Sigfactory.does_not_hold` in config/sigfactory.rb):
@@ -71,11 +73,14 @@ module Sigfactory
       @root = File.expand_path(root)
       @contracts = contracts
       @unheld = nil
+      # Research: the closed-world rule for public parameters (Parameters.decide_public).
+      @closed_world = ENV["SIGFACTORY_CLOSED_WORLD"] == "1" #: bool
       config = File.join(@root, Init::CONFIG)
       return unless File.file?(config)
 
       withdrawn = Plain.withdrawn(File.read(config, encoding: "UTF-8"))
-      @contracts, unknown = Contracts.withdraw(contracts, withdrawn.map(&:last))
+      @closed_world &&= !withdrawn.any? { _1.last == Parameters::CLOSED_WORLD }
+      @contracts, unknown = Contracts.withdraw(contracts, withdrawn.map(&:last) - [Parameters::CLOSED_WORLD])
       line = withdrawn.find { unknown.include?(_1.last) }&.first
       @unheld = "config/sigfactory.rb:#{line}: no type sigfactory ships assumes #{unknown.first.inspect}; copy the sentence from sigfactory assumed" if line
     rescue Plain::Unreadable => e
@@ -978,6 +983,29 @@ module Sigfactory
       :bounded #: bool
     )
 
+    # Research, for the closed-world rule: each word of the app's files
+    # whose calls the rounds do not weigh (templates, and code files the
+    # check does not read), with the first path that holds it.
+    # @rbs checked: Array[String]
+    #: (Array[String]) -> Hash[String, String]
+    def closed_world_unread(checked)
+      @closed_world_unread ||= begin
+        read = checked.to_set
+        found = {} #: Hash[String, String]
+        Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.each do |path|
+          next if read.include?(path) || %w[.git .sigfactory node_modules tmp log vendor public coverage sig].include?(path.split("/").first)
+
+          full = File.join(@root, path)
+          next unless File.file?(full)
+          next unless %w[.rb .erb .rake .haml .slim .jbuilder .builder .ru .rabl].include?(File.extname(path)) || File.basename(path) == "Rakefile" ||
+                      (File.extname(path).empty? && %w[bin script exe].include?(path.split("/").first))
+
+          File.read(full, encoding: "UTF-8").scrub.scan(/[a-z_][a-zA-Z0-9_]*[?!]?/) { |word| found[word.to_s] ||= path }
+        end
+        found
+      end
+    end
+
     # Writes the signatures and asks the checker what types it gives the
     # bodies of the app's own methods and the values written to their
     # instance variables, and the types every call passes to a private
@@ -1062,7 +1090,8 @@ module Sigfactory
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
                                    delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written),
           variables: variables,
-          parameters: Parameters.decide(takers, reached, names, unchecked: unchecked)
+          parameters: Parameters.decide(takers, reached, names, unchecked: unchecked) +
+                      (@closed_world ? Parameters.decide_public(writer.own_publics, reached, names, closed_world_unread(checked).merge(unchecked)) : [])
         )
         if Results.settled?(decisions, found)
           decisions = decisions.with(variables: Results.explain_concerns(decisions.variables, assignments, concerns))

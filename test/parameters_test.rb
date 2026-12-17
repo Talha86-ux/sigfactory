@@ -93,7 +93,7 @@ class ParametersTest < Minitest::Test
   end
 
   def test_a_symbol_or_a_string_of_the_name_opens_it
-    symbol = P::Name.new(path: PATH, line: 2, owner: "::Other", name: "pack", how: "symbol")
+    symbol = P::Name.new(path: PATH, line: 2, owner: "::Other", name: "pack", how: "symbol", passes: nil)
     assert_equal({ "item" => ":pack at app/models/crate.rb:2 names it, and something may call it by that name, so sigfactory leaves its parameters untyped" },
                  decide(method, [call], [symbol]))
     string = symbol.with(how: "string")
@@ -102,7 +102,7 @@ class ParametersTest < Minitest::Test
   end
 
   def test_a_send_by_a_name_that_is_no_literal_opens_the_private_methods_of_its_class_and_no_other
-    dynamic = P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "dynamic")
+    dynamic = P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "dynamic", passes: nil)
     assert_equal({ "item" => "a call at app/models/crate.rb:8 names the method it calls at run time, so sigfactory leaves its parameters untyped" },
                  decide(method, [call], [dynamic]))
     assert_equal({ "item" => "::Integer" }, decide(method, [call], [dynamic.with(owner: "::Shelf")]))
@@ -126,7 +126,7 @@ class ParametersTest < Minitest::Test
       assert_equal({ "item" => "::Integer" }, decide(method, [call, sent]), name)
       assert_equal({ "item" => "::Integer" }, decide(method("initialize"), [call("new", reached: ["::Crate.new"], receiver: "const"), sent]), name)
       assert_empty P.seen([method], [call, sent], [], {}), "#{name} may reach a public method"
-      dynamic = P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "public")
+      dynamic = P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "public", passes: nil)
       assert_equal({ "item" => "::Integer" }, decide(method, [call], [dynamic]), name)
       assert_empty P.seen([method], [call], [dynamic], {}), "#{name} on self may reach a public method"
     end
@@ -209,7 +209,7 @@ class ParametersTest < Minitest::Test
     elsewhere = call("pack", line: 9, receiver: "lvar", receiver_type: "::Box", reached: ["::Box#pack"])
     assert_equal seen, P.seen([found], [call, elsewhere], [], {}), "a call that reaches another method is not one of its"
     assert_empty P.seen([found], [call], [], { "pack" => "app/views/crates/show.html.erb" })
-    assert_empty P.seen([found], [call], [P::Name.new(path: PATH, line: 2, owner: "::Crate", name: "pack", how: "symbol")], {})
+    assert_empty P.seen([found], [call], [P::Name.new(path: PATH, line: 2, owner: "::Crate", name: "pack", how: "symbol", passes: nil)], {})
     assert_empty P.seen([method("pack", open: "Rails runs it")], [call], [], {})
     assert_empty P.seen([found], [], [], {}), "no call reaches it"
   end
@@ -227,5 +227,34 @@ class ParametersTest < Minitest::Test
     sent = call("send", [["lvar", "::Symbol"]], line: 6, reached: ["::BasicObject#__send__"], receiver: "lvar", receiver_type: "::Crate | nil")
     reason = "a call of send at app/models/crate.rb:6 on a receiver that may be any object names its method at run time, so sigfactory leaves its parameters untyped"
     assert_equal({ "item" => reason }, P.decide([method], [call, sent], [], unchecked: words).to_h { [_1.parameter, _1.reason] })
+  end
+
+  def public_decide(method, calls, names = [], unread = {}) = P.decide_public([method], calls, names, unread).to_h { [_1.parameter, _1.type || _1.reason] }
+
+  def test_names_in_counts_the_plain_arguments_a_send_passes
+    text = "class Crate\n  def a(n) = send(n)\n  def b(n) = send(n, 1, 2)\n  def c(n, *r) = send(n, *r)\n  def d(n) = send(n, k: 1)\nend\n"
+    assert_equal [0, 2, nil, nil], P.names_in(PATH, text).select { _1.how == "dynamic" }.map(&:passes)
+  end
+
+  def test_a_public_method_takes_every_call_of_its_name_on_any_receiver_in_the_closed_world
+    found = method("pack")
+    on_other = call("pack", [["str", "::String"]], line: 4, receiver: "lvar", receiver_type: "::Crate")
+    assert_equal({ "item" => "::Integer | ::String" }, public_decide(found, [call, on_other]))
+    untyped = call("pack", [["int", "::Integer"]], line: 5, kind: "untyped", reached: [], receiver: "lvar")
+    assert_equal "the checker could not resolve the call at app/models/crate.rb:5 (untyped), which may reach it, so sigfactory leaves its parameters untyped",
+                 public_decide(found, [call, untyped]).fetch("item")
+    assert_equal "app/views/crates/show.html.erb names it, and the check does not read that file, so sigfactory leaves its parameters untyped",
+                 public_decide(found, [call], [], { "pack" => "app/views/crates/show.html.erb" }).fetch("item")
+    assert_equal "a view mixes in Crate, so sigfactory leaves its parameters untyped", public_decide(method(open: "a view mixes in Crate"), [call]).fetch("item")
+  end
+
+  def test_a_send_by_a_computed_name_opens_only_the_methods_its_arguments_fit
+    sent = call("public_send", [["lvar", "::String"]], line: 6, reached: ["::Kernel#public_send"], receiver: "lvar", receiver_type: "untyped")
+    assert_equal({ "item" => "::Integer" }, public_decide(method, [call, sent]), "a call with no argument cannot run a method that requires one")
+    optional = method("pack", [parameter("opt", "item")])
+    assert_match(/public_send at app\/models\/crate.rb:6/, public_decide(optional, [call, sent]).fetch("item"))
+    dynamic = P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "dynamic", passes: 1)
+    assert_match(/a call at app\/models\/crate.rb:8/, public_decide(method, [call], [dynamic]).fetch("item"))
+    assert_equal "::Integer", public_decide(method, [call], [dynamic.with(passes: 0)]).fetch("item")
   end
 end

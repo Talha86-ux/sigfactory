@@ -36,6 +36,10 @@ module Sigfactory
     # stand on, and the signatures are written by its answers.
     attr_reader contracts: Array[Contracts::Contract]
 
+    @closed_world_unread: Hash[String, String]?
+
+    @closed_world: bool
+
     @unheld: String?
 
     # The contracts given, less those that assume a premise the app says
@@ -426,6 +430,13 @@ module Sigfactory
 
       def members: () -> [ :decisions, :rounds, :touched, :bounded ]
     end
+
+    # Research, for the closed-world rule: each word of the app's files
+    # whose calls the rounds do not weigh (templates, and code files the
+    # check does not read), with the first path that holds it.
+    # @rbs checked: Array[String]
+    # : (Array[String]) -> Hash[String, String]
+    def closed_world_unread: (Array[String]) -> Hash[String, String]
 
     # Writes the signatures and asks the checker what types it gives the
     # bodies of the app's own methods and the values written to their

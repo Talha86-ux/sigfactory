@@ -129,4 +129,42 @@ class OwnResultsTest < Minitest::Test
       refute source.in_initialize[["::ParcelsController", :instance, "@parcel"]]
     end
   end
+
+  def test_only_the_value_of_a_literal_index_assignment_survives_regeneration
+    original = ENV.delete("SIGFACTORY_INDEX_WRITE_VALUE")
+    Dir.mktmpdir do |work|
+      app = "#{work}/shop"
+      FileUtils.mkdir_p(["#{app}/app", "#{app}/sig/sigfactory", "#{app}/sig/own_results"])
+      File.write("#{app}/app/cart.rb", <<~RUBY)
+        class Cart
+          def write(box) = box[0] = "book"
+          def explicit(box) = box.[]=(0, "book")
+          def dynamic(box) = box[0] = box[1]
+          def earlier(box)
+            return box[1] if box[2]
+            box[0] = "book"
+          end
+        end
+      RUBY
+      path = "#{app}/sig/sigfactory/cart.rbs"
+      methods = %w[write explicit dynamic earlier].map { "  def #{_1}: (untyped box) -> untyped" }
+      File.write(path, ["class ::Cart", *methods, "end"].join("\n") + "\n")
+      runner = OwnResults.dup
+      runner.define_singleton_method(:sh) { |*| ["", true] }
+      file = { "path" => "app/cart.rb", "status" => "typed", "diagnostics" => [] }
+      runner.define_singleton_method(:scarp) { |*, **| { "files" => [file] } }
+      run = lambda do
+        typed = {}
+        runner.round(app, work, OwnResults::Source.new(app), typed, {}, 1)
+        typed.transform_values(&:last)
+      end
+      assert_empty run.call
+      ENV["SIGFACTORY_INDEX_WRITE_VALUE"] = "1"
+      assert_equal({ "::Cart#write" => "::String" }, run.call)
+      file["status"] = "unread"
+      assert_empty run.call
+    end
+  ensure
+    ENV["SIGFACTORY_INDEX_WRITE_VALUE"] = original
+  end
 end

@@ -49,6 +49,7 @@ module OwnResults
     attr_reader :rescues, :defs, :writes, :in_initialize, :kinds, :writers
 
     def initialize(root)
+      @string_writes = Set.new
       @defs = {}
       @rescues = {}
       @writes = Hash.new(0)
@@ -60,7 +61,19 @@ module OwnResults
       end
     end
 
+    def string_write?(key) = @string_writes.include?(key)
+
     private
+
+    # On normal completion an indexed assignment returns its right hand
+    # side. An explicit call of the writer returns the method's result.
+    def string_write_tail?(node)
+      return false unless node.body.is_a?(Prism::StatementsNode)
+
+      tail = node.body.body.last
+      tail.is_a?(Prism::CallNode) && tail.name == :[]= && tail.attribute_write? &&
+        !tail.call_operator_loc && tail.arguments&.arguments&.last.is_a?(Prism::StringNode)
+    end
 
     def walk(node, path, nesting, singleton, definition)
       case node
@@ -75,6 +88,9 @@ module OwnResults
         single = singleton || !node.receiver.nil?
         key = "::#{nesting.join("::")}#{single ? "." : "#"}#{node.name}"
         @defs[key] = @defs.key?(key) ? :twice : describe(node, path)
+        if ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1" && string_write_tail?(node)
+          @string_writes << key
+        end
         @rescues[key] = node.body if node.body.is_a?(Prism::BeginNode) && node.body.rescue_clause
         node.compact_child_nodes.each { walk(_1, path, nesting, single, node) }
       when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableOperatorWriteNode,
@@ -314,6 +330,10 @@ module OwnResults
         typed[key] = [line.text.sub(/ -> untyped\n\z/, ""), "self"]
         wrote += 1
         next
+      end
+      if !body.key?(key) && source.string_write?(key)
+        files = document.fetch("files").select { _1["path"] == facts.path }
+        body[key] = "::String" if files.one? && files.first["status"] == "typed"
       end
       types = returns[key] + (facts.ends_in_return ? [] : [body[key]])
       next if types.any?(&:nil?) || returns[key].size != facts.returns || types.empty? || !types.all? { writable?(_1) }

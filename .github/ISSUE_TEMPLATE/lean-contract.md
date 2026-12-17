@@ -17,6 +17,7 @@ labels: lean-contract
 
 ## How it is checked
 
-- [ ] A Lean model in `verification/lean/` with no `sorry` and no `axiom`
+- [ ] A Lean model with no `sorry` and no `axiom` in the contract folder (see `verification/contracts/README.md`)
+- [ ] A certificate that checks the generated signature against the model
 - [ ] A Ruby conformance that compares the model with CRuby and Rails
 - [ ] Checked on a target application (CodeTriage, Writebook, Lobsters), and its name added to `checked_on`

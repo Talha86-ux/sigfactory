@@ -14,7 +14,7 @@ No number is committed to `main`, so a change to `main` never has to update one.
 | `at`, `sigfactory` | When the run measured, and the sigfactory commit it measured |
 | `target` | The target application and its pinned commit |
 | `versions` | Ruby, Lean, scarp, and `collection`: the gem_rbs_collection revision the run used, or `none` from the run of 2026-12-14 on, when `sigfactory init` stopped writing a collection. A number that moves with only these changed comes from a tool, not from sigfactory |
-| `lean.models`, `lean.theorems`, `lean.sorry`, `lean.axioms` | Files in `lean/`, the theorems and lemmas in them, and the `sorry` and `axiom` declarations among them |
+| `lean.models`, `lean.theorems`, `lean.sorry`, `lean.axioms` | Lean files in `lean/` and under `contracts/`, the theorems and lemmas in them, and the `sorry` and `axiom` declarations among them |
 | `lean.stages` | Each model by the furthest step it reached: `modeled` (only proved), `conformed` (a Ruby script compares its output with CRuby), `certified` (a Ruby script writes a Lean file from an observed run that imports the model). The step is read from the scripts, not written down. For the model of a folder contract it is read from the folder and the head: `certified` when the contract has a `certify`, `conformed` when its conformance runs the cases the model prints |
 | `lean.build` | Whether `check.sh` built the models and ran their conformances on this run |
 | `features` | The Rails features in [`features/`](features) that the target calls under `app/` and `lib/`, by stage: `open` (no Lean model), `shop` (a model, checked on the shop fixture only), `target` (checked on this target). `calls` sums the call sites of each stage |
@@ -36,8 +36,8 @@ checked_on: [writebook]
 ```
 
 `calls` names the methods to count by name; `call_suffixes` counts every method that ends with a suffix, such as `_path`.
-`lean` names the models in `lean/` that the contract rests on. `checked_on` names the targets whose own calls the contract was checked on.
-When a contract is checked on a target, add its name (`codetriage`, `writebook`) to `checked_on` in the same commit.
+`lean` lists each model by filename without the `.lean` extension. New models belong in the [contract folder](../contracts/README.md).
+When you check a contract against a target's own calls, add the target name (for example, `codetriage`, `writebook`, or `lobsters`) to `checked_on` in the same commit.
 A name is not a receiver: `find` on an Array counts as a finder call, and ERB is not read.
 
 ## Run it by hand

@@ -28,7 +28,8 @@ To fill one cell:
 
 1. Take an issue with the `lean-contract` label, or open one with the "Lean contract for a Rails feature" form.
 2. Give your agent [the repository skill](.agents/skills/sigfactory-lean-verification/SKILL.md) and the feature file. The skill says how to set up Ruby, Lean, and the targets, and how to write a model, a conformance, and a certificate.
-3. Open a pull request that changes the feature file, the model in `verification/lean/`, and the conformance in the same commit.
+3. Follow the [contract layout](verification/contracts/README.md). For a new Rails contract, put the Lean model, Ruby contract, conformance, and tests together in `verification/contracts/gems/<gem>/<contract>/`. For a general Ruby rule, use `verification/contracts/shapes/<rule>/`.
+4. Register the model in the feature file and regenerate the index with `ruby verification/contracts/list.rb --index > verification/contracts/INDEX.md`. Include the contract, feature file, and index in the same commit and open a pull request.
 
 You do not need to know Lean before you start. The checks decide:
 

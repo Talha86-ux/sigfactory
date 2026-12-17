@@ -158,10 +158,13 @@ module Sigfactory
         typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
         next [] if typed.empty?
 
-        place = unread[method.name]
-        reason = (method.open && "#{method.open}, so sigfactory leaves its parameters untyped") ||
-                 public_opening(method, by_name, calls, names) ||
-                 (place && "#{place} names it, and the check does not read that file, so sigfactory leaves its parameters untyped")
+        place = unread.fetch(method.name, nil)
+        reason = if method.open
+                   "#{method.open}, so sigfactory leaves its parameters untyped"
+                 else
+                   public_opening(method, by_name, calls, names) ||
+                     (place ? "#{place} names it, and the check does not read that file, so sigfactory leaves its parameters untyped" : nil)
+                 end
         if reason
           next typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) }
         end

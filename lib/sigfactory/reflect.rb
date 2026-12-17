@@ -52,6 +52,19 @@ module Sigfactory
   #: () -> bool
   def self.types_from_bodies = @types_from_bodies
 
+  # Says that premises of the types sigfactory ships do not hold in the
+  # app, each as the sentence `sigfactory assumed` prints. sigfactory reads
+  # these sentences from the text of config/sigfactory.rb, not from this
+  # call, so the call only checks that each is a String:
+  #
+  #   Sigfactory.does_not_hold "no render passes stream: true; a streamed render gives a streaming body, not a String"
+  #
+  # @rbs sentences: Array[untyped]
+  #: (*untyped) -> void
+  def self.does_not_hold(*sentences)
+    raise ArgumentError, "config/sigfactory.rb: does_not_hold takes the sentences of sigfactory assumed, not #{sentences.inspect}" if sentences.empty? || !sentences.all?(String)
+  end
+
   # @rbs!
   #   self.@check_templates: bool
 

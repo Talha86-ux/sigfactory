@@ -514,6 +514,20 @@ end
         typed(expand(contracts, expansions)).any? { !held.include?([_1, _2]) }
     end
 
+    # The contracts left once the app says that premises do not hold: a
+    # contract that assumes one of those sentences is left out, so each
+    # type it gives stays untyped, and the sentences no contract assumes,
+    # which may be a typo or a sentence of another version of sigfactory.
+    # @rbs contracts: Array[Contract]
+    # @rbs sentences: Array[String]
+    #: (Array[Contract], Array[String]) -> [Array[Contract], Array[String]]
+    def self.withdraw(contracts, sentences)
+      return [contracts, []] if sentences.empty?
+
+      kept = contracts.reject { _1.assumed.intersect?(sentences) }
+      [kept, sentences.uniq - contracts.flat_map(&:assumed)]
+    end
+
     # Each contract with the premises that do not hold in the app that
     # gave these answers.
     # @rbs contracts: Array[Contract]

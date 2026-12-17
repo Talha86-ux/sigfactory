@@ -46,6 +46,32 @@ module Sigfactory
       found
     end
 
+    # The premises config/sigfactory.rb says do not hold in the app, each
+    # with its line: the sentences of `Sigfactory.does_not_hold`, which a
+    # person copies from `sigfactory assumed`. A sentence must be written
+    # as a string literal, because sigfactory reads the config without
+    # running it, in a Rails app as in a plain project.
+    # @rbs text: String?
+    #: (String?) -> Array[[Integer, String]]
+    def self.withdrawn(text)
+      return [] unless text&.include?("does_not_hold")
+
+      result = Prism.parse(text)
+      raise Unreadable, "config/sigfactory.rb does not parse: #{result.errors.first&.message}" unless result.success?
+
+      result.value.statements.body.flat_map do |node|
+        next [] unless node.is_a?(Prism::CallNode) && node.name == :does_not_hold && Outline.written(node.receiver) == "Sigfactory"
+
+        given = node.arguments&.arguments || []
+        strings = given.filter_map { _1.unescaped if _1.is_a?(Prism::StringNode) }
+        if given.empty? || strings.size != given.size
+          raise Unreadable, "config/sigfactory.rb:#{node.location.start_line}: does_not_hold takes the sentences of sigfactory assumed as written, because sigfactory does not run the config to read them"
+        end
+
+        strings.map { [node.location.start_line, _1] } #: Array[[Integer, String]]
+      end
+    end
+
     # Of the standard libraries asked about, the ones the project can call:
     # one that a checked file requires by a literal name, and one that is a
     # gem of the lock. A feature's name is every folder above its file and

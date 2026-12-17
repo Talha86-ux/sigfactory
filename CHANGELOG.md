@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 - A controller's `redirect_to` and `redirect_back_or_to` return `Integer` and `head` returns `true`, so an action that ends in one gets a result type. `ActiveModel::Errors#add` returns the `ActiveModel::Error` it added.
-- `sigfactory assumed` now lists everything a shipped type takes for granted of the app, not only what it reads at run time: each sentence a contract assumes ships with its type. On the invented shop the count goes from 52 to 450.
+- `sigfactory assumed` now lists everything a shipped type takes for granted of the app, not only what it reads at run time: each sentence a contract assumes ships with its type. On the invented shop the count goes from 52 to 450. Where one does not hold, `Sigfactory.does_not_hold "<the sentence>"` in `config/sigfactory.rb` leaves every type that stands on it untyped. sigfactory reads the sentences from the file as written, and stops with the line when a sentence matches no shipped type.
 - A controller's `render` returns `String` for an ordinary render. This type takes for true that no render streams, that the values of `plain:`, `html:`, and `body:` are strings, and that no renderer was added. `sigfactory assumed` lists all three.
 
 - FactoryBot's `build`, `create`, and `build_stubbed` (with `_list` and `_pair`), called with a factory's literal name, return the factory's model. The result is saved only where the booted app shows FactoryBot's own constructor, `save!`, and no callback after create; otherwise it may be unsaved. The contracts format is now 20.

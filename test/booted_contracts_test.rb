@@ -444,6 +444,20 @@ class BootedContractsTest < Minitest::Test
       _, out, = Shop.sigfactory(dir, "assumed")
       assert_includes out, "Rails.application: The application installed at boot stays the instance of the class found in the application file."
 
+      # The app can say that a premise does not hold, in the words of
+      # sigfactory assumed; then the type that stands on it is untyped.
+      config = File.join(dir, "config/sigfactory.rb")
+      kept = File.read(config)
+      File.write(config, kept + "Sigfactory.does_not_hold \"The application installed at boot stays the instance of the class found in the application file.\"\n")
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      assert_match(/^  def self.application: \(\) .*-> untyped$/, File.read(rails))
+      File.write(config, kept + "Sigfactory.does_not_hold \"the application is kept\"\n")
+      status, _, err = Shop.sigfactory(dir, "rbs")
+      assert_equal [1, "sigfactory: config/sigfactory.rb:#{kept.lines.size + 1}: no type sigfactory ships assumes \"the application is kept\"; copy the sentence from sigfactory assumed\n"], [status, err]
+      File.write(config, kept)
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      assert_includes File.read(rails), "  def self.application: () -> ::Shop::Application\n"
+
       Probe.write(dir, "app/models/app_swap.rb", <<~RUBY)
         class AppSwap
           def self.swap(app) = Rails.application = app

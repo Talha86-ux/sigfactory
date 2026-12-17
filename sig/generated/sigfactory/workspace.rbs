@@ -36,6 +36,12 @@ module Sigfactory
     # stand on, and the signatures are written by its answers.
     attr_reader contracts: Array[Contracts::Contract]
 
+    @unheld: String?
+
+    # The contracts given, less those that assume a premise the app says
+    # does not hold (`Sigfactory.does_not_hold` in config/sigfactory.rb):
+    # their types stay untyped. A config that cannot be read that way, or
+    # a sentence no contract assumes, stops the next read of the facts.
     # @rbs root: String
     # @rbs contracts: Array[Contracts::Contract]
     def initialize: (String root, ?contracts: Array[Contracts::Contract]) -> void

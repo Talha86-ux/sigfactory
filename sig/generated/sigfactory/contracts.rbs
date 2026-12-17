@@ -508,6 +508,15 @@ module Sigfactory
     # : (Array[Contract], Array[Facts::Body]?, Array[Facts::TypedMethod]?, ?Hash[String, Array[Hash[String, String]]]?) -> bool
     def self.unanswered?: (Array[Contract], Array[Facts::Body]?, Array[Facts::TypedMethod]?, ?Hash[String, Array[Hash[String, String]]]?) -> bool
 
+    # The contracts left once the app says that premises do not hold: a
+    # contract that assumes one of those sentences is left out, so each
+    # type it gives stays untyped, and the sentences no contract assumes,
+    # which may be a typo or a sentence of another version of sigfactory.
+    # @rbs contracts: Array[Contract]
+    # @rbs sentences: Array[String]
+    # : (Array[Contract], Array[String]) -> [Array[Contract], Array[String]]
+    def self.withdraw: (Array[Contract], Array[String]) -> [ Array[Contract], Array[String] ]
+
     # Each contract with the premises that do not hold in the app that
     # gave these answers.
     # @rbs contracts: Array[Contract]

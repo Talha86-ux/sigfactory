@@ -185,6 +185,17 @@ class PlainProjectTest < Minitest::Test
     assert_equal "config/sigfactory.rb:2: types_from_bodies takes true or false as written, because sigfactory does not run a project's code", error.message
   end
 
+  # The premises the app says do not hold are read as written too, in a
+  # Rails app as in a plain project, so the sentence a person copied from
+  # sigfactory assumed is the one compared.
+  def test_the_premises_that_do_not_hold_are_read_not_run
+    assert_equal [], Sigfactory::Plain.withdrawn(nil)
+    text = "Sigfactory.types_from_bodies = true\nSigfactory.does_not_hold \"a\", \"b\"\nSigfactory.does_not_hold \"c\"\n"
+    assert_equal [[2, "a"], [2, "b"], [3, "c"]], Sigfactory::Plain.withdrawn(text)
+    error = assert_raises(Sigfactory::Plain::Unreadable) { Sigfactory::Plain.withdrawn("said = \"a\"\nSigfactory.does_not_hold said\n") }
+    assert_equal "config/sigfactory.rb:2: does_not_hold takes the sentences of sigfactory assumed as written, because sigfactory does not run the config to read them", error.message
+  end
+
   def test_the_libraries_are_the_ones_the_text_requires_or_the_lock_holds
     texts = ["require \"net/http\"\nrequire name\n", "require_relative \"json\"\n"]
     lock = "GEM\n  specs:\n    bigdecimal (3.1.9)\n    rake (13.3.0)\n"

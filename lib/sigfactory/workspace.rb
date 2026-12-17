@@ -59,11 +59,27 @@ module Sigfactory
     # stand on, and the signatures are written by its answers.
     attr_reader :contracts #: Array[Contracts::Contract]
 
+    # @rbs @unheld: String?
+
+    # The contracts given, less those that assume a premise the app says
+    # does not hold (`Sigfactory.does_not_hold` in config/sigfactory.rb):
+    # their types stay untyped. A config that cannot be read that way, or
+    # a sentence no contract assumes, stops the next read of the facts.
     # @rbs root: String
     # @rbs contracts: Array[Contracts::Contract]
     def initialize(root, contracts: Contracts.shipped) #: void
       @root = File.expand_path(root)
       @contracts = contracts
+      @unheld = nil
+      config = File.join(@root, Init::CONFIG)
+      return unless File.file?(config)
+
+      withdrawn = Plain.withdrawn(File.read(config, encoding: "UTF-8"))
+      @contracts, unknown = Contracts.withdraw(contracts, withdrawn.map(&:last))
+      line = withdrawn.find { unknown.include?(_1.last) }&.first
+      @unheld = "config/sigfactory.rb:#{line}: no type sigfactory ships assumes #{unknown.first.inspect}; copy the sentence from sigfactory assumed" if line
+    rescue Plain::Unreadable => e
+      @unheld = e.message
     end
 
     # The facts as written, or nil when there are none this sigfactory can read.
@@ -295,6 +311,9 @@ module Sigfactory
     # @rbs reading: Array[String]
     #: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String]) -> Facts
     def fresh_facts(declared, libraries:, checked: [], reading: [])
+      unheld = @unheld
+      raise BootFailed.new(unheld, "") if unheld
+
       claims = declared.claims
       names = (declared.names if libraries)
       # The text of a plain project is read again on every run: it costs a

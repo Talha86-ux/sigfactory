@@ -64,6 +64,12 @@ class IsolatedResultsTest < Minitest::Test
     refute check[match]
     refute check[match, old, old]
     refute check[match, match, old]
+    other = old.merge("header" => "another message")
+    pair = ->(a, b) { { "files" => doc[*a]["files"] + doc[*b]["files"] } }
+    normal = pair[[other], [old]]
+    refute Retry.confirmed?(normal, pair[[old], [match, old]], PATH, context, name)
+    assert Retry.confirmed?(normal, pair[[old, match], [other]], PATH, context, name)
+    refute Retry.confirmed?(normal, pair[[other, match], [match, old]], PATH, context, name)
     refute check[match.merge("header" => match["header"].sub("true", "false")), old]
   end
 end

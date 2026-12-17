@@ -5,9 +5,23 @@ require "minitest/autorun"
 require "hegel"
 require "tmpdir"
 require_relative "own_results"
+require_relative "rescue_exits"
 
 class RescueExitsTest < Minitest::Test
   include Hegel::Syntax::Methods
+  def test_diagnostics_preserve_all_records_of_a_path
+    a = { "code" => "Ruby::NoMethod", "start" => { "line" => 3, "column" => 7 }, "header" => "a" }
+    b = a.merge("header" => "b")
+    counts = lambda do |*groups|
+      files = groups.map { |rows| { "path" => "a.rb", "diagnostics" => rows } }
+      OwnResults::RescueExits.new(".", { "files" => files }).diagnostics
+    end
+    refute_equal counts[[a], [b]], counts[[b], [b]]
+    assert_equal counts[[a], [b]], counts[[b], [a]]
+    assert_equal counts[[a, b]], counts[[b, a]]
+    refute_equal counts[[a, a, b]], counts[[a, b, b]]
+  end
+
 
   def proof(body, other: "::String", kind: "typed", shift: 0)
     root = Prism.parse("def price\n#{body}\nend")

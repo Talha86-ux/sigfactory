@@ -5,11 +5,13 @@
 # No answer from that pass is used here.
 require "prism"
 require "rbs"
+require_relative "diagnostic_counts"
 
 module OwnResults
   class RescueExits
     def initialize(app, document)
       @app = app
+      @document = document
       @files = document.fetch("files").to_h { [_1.fetch("path"), _1] }
       @members = {}
     end
@@ -38,7 +40,7 @@ module OwnResults
     end
 
     def diagnostics
-      @files.transform_values { _1.fetch("diagnostics") }
+      DiagnosticCounts.of(@document)
     end
 
     private

@@ -4,6 +4,7 @@
 # together. Retry one direct update in a copy after the rounds settle.
 # No result of this pass feeds the next probe.
 require "tmpdir"
+require_relative "diagnostic_counts"
 
 module OwnResults
   module IsolatedResults
@@ -76,20 +77,20 @@ module OwnResults
     end
 
     def diagnostics(document)
-      document.fetch("files").to_h { [_1["path"], _1.fetch("diagnostics")] }
+      DiagnosticCounts.of(document)
     end
 
     def confirmed?(normal, single, path, context, name)
       rows = diagnostics(single)
       marker = "sig/own_results/_probe.rbs"
-      rows.delete(marker) if rows[marker] == []
+      rows.delete(marker) if rows[marker] == {}
       expected = "Cannot allow method body have type `true` because declared as type `#{PROBE}`"
-      removed = rows.fetch(path).select do |row|
+      removed = rows.fetch(path).keys.select do |row|
         row["context"] == context && row["code"] == "Ruby::MethodBodyTypeMismatch" &&
           row["header"] == expected && row["start"].values_at("line", "column") == [name.start_line, name.start_character_column]
       end
-      rows[path] = rows[path] - removed
-      removed.one? && rows == diagnostics(normal)
+      return false unless removed.one? && rows[path].delete(removed.first) == 1
+      rows == diagnostics(normal)
     end
 
     def apply(app, work, source, typed, ivars, number)

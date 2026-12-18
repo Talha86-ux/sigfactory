@@ -31,6 +31,21 @@ class ScopeBodiesTest < Minitest::Test
     end
   end
 
+  # `where` with no argument gives a WhereChain, and a splat of an empty
+  # array or a keyword splat of an empty hash passes none, so `where` gives
+  # the relation only where an argument is written out.
+  def test_a_where_that_may_pass_no_argument_is_refused
+    chain = "may pass `where` no argument, and `where` with none gives a WhereChain, not a relation"
+    ["-> { where(*[]) }", "-> { where(**{}) }", "->(c) { where(*c) }", "->(c) { order(:id).where(*c) }"].each do |body|
+      assert reading(body).reason&.end_with?(chain), "#{body}: #{reading(body).reason}"
+    end
+    # A call on the WhereChain is refused too.
+    refute_nil reading("->(h) { where(**h).order(:id) }").reason
+    ["->(c) { where(*c, a: 1) }", "->(h) { where(**h, a: 1) }", "->(c) { where(c) }", "->(c) { order(:id).where(c, *c) }"].each do |body|
+      assert_nil reading(body).reason, body
+    end
+  end
+
   # merge groups only where its argument does, so it is read as one of
   # the model itself or one written from another model's constant.
   def test_a_merge_leans_on_what_it_merges
@@ -103,7 +118,7 @@ class ScopeBodiesTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       coupon = File.read(File.join(dir, "app/models/coupon.rb"))
-      Probe.write(dir, "app/models/coupon.rb", coupon.sub("  attribute :code", "  scope :seven, -> { 7 }\n  scope :after_seven, -> { seven.where(code: \"A\") }\n  scope :coded, -> { where.not(code: nil) }\n  scope :paid, -> { joins(:orders).merge(Order.where(status: \"paid\")) }\n  scope :by_status, -> { joins(:orders).merge(Order.group(:status)) }\n\n  attribute :code"))
+      Probe.write(dir, "app/models/coupon.rb", coupon.sub("  attribute :code", "  scope :seven, -> { 7 }\n  scope :after_seven, -> { seven.where(code: \"A\") }\n  scope :coded, -> { where.not(code: nil) }\n  scope :paid, -> { joins(:orders).merge(Order.where(status: \"paid\")) }\n  scope :by_status, -> { joins(:orders).merge(Order.group(:status)) }\n  scope :probe, -> { where(*[]) }\n\n  attribute :code"))
       status, _, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, err
       signature = File.read(File.join(dir, "sig/sigfactory/coupon.rbs"))
@@ -112,6 +127,8 @@ class ScopeBodiesTest < Minitest::Test
       assert_includes signature, "def self.coded: (*untyped, **untyped) -> ::Coupon::ActiveRecord_Relation"
       assert_includes signature, "def self.paid: (*untyped, **untyped) -> ::Coupon::ActiveRecord_Relation"
       assert_includes signature, "def self.by_status: (*untyped, **untyped) -> untyped"
+      # Rails answers this one with a WhereChain.
+      assert_includes signature, "def self.probe: (*untyped, **untyped) -> untyped"
 
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal 0, status, err

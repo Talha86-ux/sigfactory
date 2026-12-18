@@ -101,8 +101,9 @@ module Sigfactory
     def queries: (?Array[String], ?roots: bool) -> Array[Query]
 
     # @rbs paths: Array[String]
-    # : (?Array[String]) -> Array[Results::Result]
-    def results: (?Array[String]) -> Array[Results::Result]
+    # @rbs literal_exits: Set[String]?
+    # : (?Array[String], ?literal_exits: Set[String]?) -> Array[Results::Result]
+    def results: (?Array[String], ?literal_exits: Set[String]?) -> Array[Results::Result]
 
     # An independent terminal literal survives an earlier overload choice.
     # @rbs file: Hash[String, untyped]

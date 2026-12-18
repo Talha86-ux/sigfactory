@@ -488,8 +488,9 @@ module Sigfactory
     # @rbs project: Project | ScarpProject
     # @rbs reassigned: Hash[String, Reassigned::Found]
     # @rbs typed: Array[String]
-    # : (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String]) -> [Array[String], Set[[String, Integer]]]
-    def unfollowed_locals: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String]) -> [ Array[String], Set[[ String, Integer ]] ]
+    # @rbs literal_exits: Set[String]
+    # : (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String]) -> [Array[String], Set[[String, Integer]]]
+    def unfollowed_locals: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String]) -> [ Array[String], Set[[ String, Integer ]] ]
 
     # The variables of the view classes: what the controllers that render
     # a template wrote before each render. A controller hands its

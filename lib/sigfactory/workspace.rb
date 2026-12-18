@@ -1141,10 +1141,8 @@ module Sigfactory
       # The checker keeps a local at the type of its first write past a
       # write it does not follow (Reassigned): the defs that read one stay
       # untyped, and so does a value written or passed on a line that reads
-      # one.
+      # one, unless each round's types of the local's writes settle it.
       reassigned = checked.to_h { |path| [path, Reassigned.scan(File.read(File.join(@root, path), encoding: "UTF-8"))] }
-      unfollowed = reassigned.flat_map { |path, found| found.defs.map { "#{path}:#{_1}" } }
-      unfollowed_lines = reassigned.flat_map { |path, found| found.lines.map { [path, _1] } }.to_set
       reads = checked.flat_map { |path| Outline.variable_reads(File.read(File.join(@root, path), encoding: "UTF-8")).map { |line, written, read| [path, line, written, read] } } #: Array[[String, Integer, String, String]]
       texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
       hierarchy = receivers(texts.values, facts)
@@ -1164,6 +1162,7 @@ module Sigfactory
         touched |= changed
         project.reread_signatures(changed)
         results = project.results(typed)
+        unfollowed, unfollowed_lines = unfollowed_locals(project, reassigned, typed)
         assignments = Replaced.applied(project.assignments(typed), replaced).map { unfollowed_lines.include?([_1.path, _1.line]) ? _1.with(type: "untyped") : _1 }
         reached = project.calls(typed).map do |call|
           # An if keeps the block one value; `next call` made the checkers
@@ -1212,6 +1211,34 @@ module Sigfactory
       Settled.new(decisions: decisions, rounds: rounds, touched: touched.sort, bounded: bounded)
     ensure
       project.returning_nil(false)
+    end
+
+    # The defs that read a local the checker does not follow, as
+    # "path:line", and the lines around its reads, by path: each local of
+    # Reassigned's, but those whose writes the checker typed at the type of
+    # the first one, in a def it reports nothing in. The diagnostics are
+    # asked for only in the files that hold such a local.
+    # @rbs project: Project | ScarpProject
+    # @rbs reassigned: Hash[String, Reassigned::Found]
+    # @rbs typed: Array[String]
+    #: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String]) -> [Array[String], Set[[String, Integer]]]
+    def unfollowed_locals(project, reassigned, typed)
+      found = reassigned.select { |path, each| typed.include?(path) && !each.checks.empty? }
+      none = {} #: Hash[[Integer, Integer], Reassigned::LocalWrite]
+      by_path = {} #: Hash[String, Hash[[Integer, Integer], Reassigned::LocalWrite]]
+      project.local_writes(found.keys).each { (by_path[_1.path] ||= {})[[_1.line, _1.column]] = _1 } unless found.empty?
+      candidates = found.to_h { |path, each| [path, Reassigned.followed(each.checks, by_path.fetch(path, none), Set.new)] }.reject { _2.empty? }
+      reported = {} #: Hash[String, Set[Integer]]
+      project.diagnostics(candidates.keys).each { |diagnostic, _| (reported[diagnostic.path] ||= Set.new) << diagnostic.line } unless candidates.empty?
+      kept = candidates.to_h { |path, checks| [path, Reassigned.followed(checks, by_path.fetch(path, none), reported.fetch(path, Set.new)).to_set] }
+      defs = [] #: Array[String]
+      lines = Set.new #: Set[[String, Integer]]
+      reassigned.each do |path, each|
+        open = each.checks.reject { kept.fetch(path, Set.new).include?(_1) }
+        defs.concat(open.map { "#{path}:#{_1.line}" }.uniq)
+        open.each { |check| check.lines.each { lines << [path, _1] } }
+      end
+      [defs, lines]
     end
 
     # The variables of the view classes: what the controllers that render

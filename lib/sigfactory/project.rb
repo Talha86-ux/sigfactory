@@ -14,6 +14,7 @@ require_relative "signatures"
 require_relative "steepfile"
 require_relative "templates"
 require_relative "rake_files"
+require_relative "reassigned"
 require_relative "unchecked"
 
 module Sigfactory
@@ -652,6 +653,17 @@ module Sigfactory
     #: (?Array[String]) -> Array[Results::Assignment]
     def assignments(paths = [])
       checked_sources(paths).flat_map { source_assignments(_1) }
+    end
+
+    # Every write to a local variable Steep type checked in the given files,
+    # or in every file the Steepfile checks, with the type of the written
+    # value, untyped where an untyped part made it. Reassigned reads them to
+    # say when the checker's type of a local holds past a write in a block
+    # or a loop. Reuses the typing from an earlier check.
+    # @rbs paths: Array[String]
+    #: (?Array[String]) -> Array[Reassigned::LocalWrite]
+    def local_writes(paths = [])
+      checked_sources(paths).flat_map { source_local_writes(_1) }
     end
 
     # Every call Steep type checked in the given files, or in every file the
@@ -1652,6 +1664,43 @@ module Sigfactory
       found << Results::Assignment.new(path: path, line: node.location.line, owner: owner, name: name, type: type, within: within, singleton: within.nil? || singleton, built: built, input: input)
     rescue Steep::Typing::UnknownNodeError
       nil
+    end
+
+    # @rbs path: Pathname
+    #: (Pathname) -> Array[Reassigned::LocalWrite]
+    def source_local_writes(path)
+      file = service.source_files.fetch(path)
+      typing = file.typing
+      root = file.node
+      return [] unless typing && root
+
+      parents = parents_of(root)
+      found = [] #: Array[Reassigned::LocalWrite]
+      queue = [root] #: Array[untyped]
+      while (node = queue.pop)
+        next unless node.is_a?(::Parser::AST::Node)
+
+        queue.concat(node.children.grep(::Parser::AST::Node))
+        # Steep attaches the written type of `x += v` to the op_asgn node,
+        # as with an instance variable. `x ||= v` and a target of a multiple
+        # assignment give no entry, and the local stays as Reassigned left it.
+        name, value = case node.type
+                      when :lvasgn then [node.children[0], node.children[1]]
+                      when :op_asgn
+                        target = node.children[0]
+                        [target.children[0], node.children[2]] if target.is_a?(::Parser::AST::Node) && target.type == :lvasgn
+                      end
+        next unless name && value
+
+        begin
+          type = overload_by_untyped?(node, typing) || untyped_part?(value, typing, parents) ? "untyped" : typing.type_of(node: node).to_s
+        rescue Steep::Typing::UnknownNodeError
+          next
+        end
+        place = node.location.expression
+        found << Reassigned::LocalWrite.new(path: path.to_s, line: place.line, column: place.column, name: name.to_s, type: type)
+      end
+      found
     end
 
     # @rbs path: Pathname

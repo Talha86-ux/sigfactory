@@ -104,4 +104,89 @@ class ReassignedTest < Minitest::Test
       end
     RUBY
   end
+  # The writes of a local the checker typed settle it when each later one
+  # is at the first one's type or a member of it, in a def with nothing
+  # reported.
+  def test_typed_writes_at_the_first_type_settle_a_local
+    text = <<~RUBY
+      def joined(items)
+        text = ""
+        items.each { |item| text += item }
+        text
+      end
+    RUBY
+    check = Sigfactory::Reassigned.scan(text).checks.fetch(0)
+    assert_equal ["text", 2, 2], [check.name, check.first.line, check.first.column]
+    assert_equal [[3, 22]], check.again.map { [_1.line, _1.column] }
+    write = ->(line, column, type) { [[line, column], Sigfactory::Reassigned::LocalWrite.new(path: "a.rb", line:, column:, name: "text", type:)] }
+    followed = ->(later, reported = Set.new) { Sigfactory::Reassigned.followed([check], [write.(2, 2, "(::String | nil)"), write.(3, 22, later)].to_h, reported) }
+    assert_equal [check], followed.("::String")
+    assert_empty followed.("::Integer")
+    assert_empty followed.("untyped")
+    assert_empty followed.("::String", Set[3])
+  end
+
+  # A local written twice where the checker follows both writes, or a
+  # target among the writes, has no first write to settle it.
+  def test_other_shapes_have_no_first_write
+    firsts = Sigfactory::Reassigned.scan(<<~RUBY).checks.map { [_1.name, _1.first.nil?] }
+      def twice(items)
+        a = nil
+        a = 1 if items.empty?
+        items.each { |item| a = item }
+        a
+      end
+      def target(items)
+        b = nil
+        items.each { |item| b, _ = item }
+        b
+      end
+    RUBY
+    assert_equal [["a", true], ["b", true]], firsts
+  end
+
+  # The checker keeps a tested local at its narrowed type past a write in
+  # a block, so a write at a member of the first type can leave the type
+  # it reads: pick returns Integer where it holds "t".
+  def test_a_local_a_condition_reads_has_no_first_write
+    firsts = Sigfactory::Reassigned.scan(<<~RUBY).checks.map { [_1.name, _1.first.nil?] }
+      def pick(xs, flag)
+        x = flag ? 1 : "s"
+        if x.is_a?(Integer)
+          xs.each { |v| x = "t" }
+          return x
+        end
+        0
+      end
+      def present(xs, y)
+        w = y
+        return "" unless w
+        xs.each { |v| w = nil }
+        w
+      end
+      def safe(xs, y)
+        z = y
+        xs.each { |v| z = nil }
+        z&.size
+      end
+      def opened(xs)
+        o = ""
+        xs.each { |v| o = "a" }
+        binding.local_variable_set(:o, 1)
+        o
+      end
+      def plain(xs, flag)
+        u = "" if flag
+        xs.each { |v| u = "a" }
+        u
+      end
+    RUBY
+    assert_equal [["x", true], ["w", true], ["z", true], ["o", true], ["u", false]], firsts
+  end
+
+  def test_members_split_a_union_at_its_top
+    assert_equal ["::String", "::Array[::Integer | nil]", "nil"], Sigfactory::Reassigned.members("::String | ::Array[::Integer | nil] | nil")
+    assert_equal ["::String", "nil"], Sigfactory::Reassigned.members("(::String | nil)")
+    assert_equal ["(::String | nil)", "(::Integer | nil)"], Sigfactory::Reassigned.members("(::String | nil) | (::Integer | nil)")
+  end
 end

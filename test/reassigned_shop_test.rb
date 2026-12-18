@@ -30,6 +30,18 @@ class ReassignedShopTest < Minitest::Test
         NAMES.size
       end
 
+      def picked
+        found = nil
+        %w[a b].each { |name| found = name }
+        found
+      end
+
+      def joined
+        text = ""
+        %w[a b].each { |name| text += name }
+        text
+      end
+
       private
 
       def store(value)
@@ -53,6 +65,14 @@ class ReassignedShopTest < Minitest::Test
       refute_includes written, "@kept: nil"
       assert_includes written, "def last: () ?{ (?) -> untyped } -> untyped"
       assert_includes written, "private def store: (untyped value)"
+      # A String written over a nil keeps the def untyped: the checker
+      # took no write of it as nil.
+      assert_includes written, "def picked: () ?{ (?) -> untyped } -> untyped"
+      # Every write of `text` is a String, the type of its first write, so
+      # the checker's type stands. scarp 0.3.0 reports no write of a local,
+      # so with it the def stays untyped.
+      joined = Sigfactory::ScarpProject.available? ? "untyped" : "::String"
+      assert_includes written, "def joined: () ?{ (?) -> untyped } -> #{joined}"
     end
   end
 end

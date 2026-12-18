@@ -420,6 +420,12 @@ def test_a_local_written_again_in_a_block_is_typed_as_its_first_write
     assert_nil decision.type
     assert_equal "a local it reads is written again in a block, a lambda, a loop, a rescue, or an ensure (the def at #{PATH}:2), " \
                  "a write the checker does not follow, so sigfactory leaves its result untyped", decision.reason
+    # The checker typed the write in the block, as a String, which its
+    # type of the local, nil, leaves out: the def stays as it is.
+    writes = project.local_writes([PATH]).sort_by { [_1.line, _1.column] }
+    assert_equal [[3, 4, "found", "nil"], [4, 24, "found", "::String"]], writes.map { [_1.line, _1.column, _1.name, _1.type] }
+    checks = Sigfactory::Reassigned.scan(File.read(File.join(dir, PATH))).checks
+    assert_empty Sigfactory::Reassigned.followed(checks, writes.to_h { [[_1.line, _1.column], _1] }, Set.new)
   end
 end
 

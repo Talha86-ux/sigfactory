@@ -288,6 +288,25 @@ module Sigfactory
       end
     end
 
+    # The writes of locals, from the document's `locals`, which a scarp
+    # that does not report them leaves out: Reassigned then keeps every
+    # such local's def untyped.
+    # @rbs paths: Array[String]
+    #: (?Array[String]) -> Array[Reassigned::LocalWrite]
+    def local_writes(paths = [])
+      files = files_with_results
+      files.keys.sort.flat_map do |path|
+        file = files.fetch(path)
+        next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
+        next [] if @templates.key?(path)
+
+        (file["locals"] || []).map do |entry|
+          Reassigned::LocalWrite.new(path: path, line: entry.dig("start", "line"), column: entry.dig("start", "column"),
+                                     name: entry.fetch("name"), type: self.class.exact(entry, entry.fetch("type")))
+        end
+      end
+    end
+
     # @rbs paths: Array[String]
     #: (?Array[String]) -> Array[Parameters::Call]
     def calls(paths = [])

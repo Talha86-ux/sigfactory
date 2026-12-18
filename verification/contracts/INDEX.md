@@ -690,7 +690,7 @@ A controller's redirect_to and redirect_back_or_to give the Integer status they 
 - Stands on actionpack: 12 lines of 4 files
 - Stands on rack: 2 lines of 1 file
 - Conformance: runs on the gems that the conformances share
-- Takes for true: no module of the app or a gem defines redirect_to or head ahead of Action Pack's in a controller; the gem withholds the type where the booted app shows one
+- Takes for true: no module of the app or a gem defines redirect_to, head, or _extract_redirect_to_status ahead of Action Pack's in a controller; the gem withholds the type where the booted app shows one
 - Lean model: none
 
 ### controller_renders

@@ -1325,8 +1325,18 @@ module Sigfactory
       # @rbs member: Contracts::Member
       # @rbs method: Facts::Method
       # @rbs answer: Facts::TypedMethod?
-      # : (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?) -> [String, String]?
-      def withheld: (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?) -> [ String, String ]?
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # : (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> [String, String]?
+      def withheld: (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> [ String, String ]?
+
+      # Where something answers a method the member's bodies call on self
+      # ahead of its owner: the signatures declare the method on the owner,
+      # so the type would read through a def nobody checked. A module of
+      # by: is the chain the contract read, so it does not count.
+      # @rbs member: Contracts::Member
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # : (Contracts::Member, Array[Facts::TypedMethod]?) -> String?
+      def displaced_call: (Contracts::Member, Array[Facts::TypedMethod]?) -> String?
 
       # @rbs name: String
       # @rbs here: String

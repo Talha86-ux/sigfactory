@@ -36,6 +36,8 @@ module Sigfactory
     # stand on, and the signatures are written by its answers.
     attr_reader contracts: Array[Contracts::Contract]
 
+    @foreign: [ Hash[String, String], String? ]?
+
     @closed_world_unread: Hash[String, String]?
 
     @closed_world: bool
@@ -430,6 +432,18 @@ module Sigfactory
 
       def members: () -> [ :decisions, :rounds, :touched, :bounded ]
     end
+
+    # Research, for the derivation of a gem: the instance variables that
+    # code outside Ruby writes, from the JSON file SIGFACTORY_FOREIGN_IVARS
+    # names ({"names" => {"@x" => place}, "all" => reason or null}). A C
+    # extension writes them with rb_ivar_set, which the checker never
+    # sees, so a type made of the Ruby writes alone would be too narrow.
+    # The extension does not say on which class it writes, so a name
+    # counts on every owner, and "all" (a write whose name the search
+    # could not read) leaves every variable untyped.
+    # @rbs variables: Array[Results::Variable]
+    # : (Array[Results::Variable]) -> Array[Results::Variable]
+    def foreign_writes: (Array[Results::Variable]) -> Array[Results::Variable]
 
     # Research, for the closed-world rule: each word of the app's files
     # whose calls the rounds do not weigh (templates, and code files the

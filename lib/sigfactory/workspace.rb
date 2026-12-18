@@ -62,6 +62,7 @@ module Sigfactory
     # @rbs @unheld: String?
     # @rbs @closed_world: bool
     # @rbs @closed_world_unread: Hash[String, String]?
+    # @rbs @foreign: [Hash[String, String], String?]?
 
     # The contracts given, less those that assume a premise the app says
     # does not hold (`Sigfactory.does_not_hold` in config/sigfactory.rb):
@@ -990,6 +991,39 @@ module Sigfactory
       :bounded #: bool
     )
 
+    # Research, for the derivation of a gem: the instance variables that
+    # code outside Ruby writes, from the JSON file SIGFACTORY_FOREIGN_IVARS
+    # names ({"names" => {"@x" => place}, "all" => reason or null}). A C
+    # extension writes them with rb_ivar_set, which the checker never
+    # sees, so a type made of the Ruby writes alone would be too narrow.
+    # The extension does not say on which class it writes, so a name
+    # counts on every owner, and "all" (a write whose name the search
+    # could not read) leaves every variable untyped.
+    # @rbs variables: Array[Results::Variable]
+    #: (Array[Results::Variable]) -> Array[Results::Variable]
+    def foreign_writes(variables)
+      path = ENV["SIGFACTORY_FOREIGN_IVARS"]
+      return variables if path.nil? || path.empty?
+
+      foreign = @foreign ||= begin
+        data = JSON.parse(File.read(path, encoding: "UTF-8")) #: Hash[String, untyped]
+        written = data["names"] || {} #: Hash[String, untyped]
+        pair = [written.to_h { [_1.to_s, _2.to_s] }, data["all"]&.to_s] #: [Hash[String, String], String?]
+        pair
+      end
+      names = foreign[0]
+      all = foreign[1]
+      variables.map do |variable|
+        place = names[variable.name]
+        reason = if all
+                   "#{all}, so sigfactory leaves it untyped"
+                 elsif place
+                   "the gem's extension writes #{variable.name} at #{place}, which the checker does not read, so sigfactory leaves it untyped"
+                 end
+        reason && variable.type ? variable.with(type: nil, reason: reason) : variable
+      end
+    end
+
     # Research, for the closed-world rule: each word of the app's files
     # whose calls the rounds do not weigh (templates, and code files the
     # check does not read), with the first path that holds it.
@@ -1108,6 +1142,7 @@ module Sigfactory
                                       ancestors: ancestors, hosted: (hierarchy if ENV["SIGFACTORY_MODULE_VARIABLES"] == "1"))
         variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known, attributes:, unchecked:, ancestors:, reads:, before: decisions.variables)
         variables += view_variables(texts, facts, variables, assignments)
+        variables = foreign_writes(variables)
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, in_blocks: in_blocks, readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,

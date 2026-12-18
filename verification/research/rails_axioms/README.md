@@ -19,6 +19,8 @@ These scripts back the journal entry [Which Rails axiom moves a type, and which 
 | `SIGFACTORY_RESPOND_TO=1` | Turns on the research rule `FormatArms` (lib/sigfactory/format_arms.rb) for a `gem_run.sh` run: a def that ends with `respond_to` takes the union of its arms. |
 | `rails_axioms_overlay.rbs` | The return types of `redirect_to`, `render`, `head`, and `errors.add` as one RBS file, which the first experiment laid over an app before they became shipped contracts. Declaring a library class in an app's file makes sigfactory leave that class's skeleton out, so other members of the class go missing: measure shipped contracts, not this file. |
 | `dispatch_edges.rb` | Lists each call that Rails dispatches to a job's `perform` or to a mailer's action, with the argument types the checker gave. |
+| `roots.rb` | Follows each untyped result of an app's own method, from a run's `facts.json` and `results.json`, through the app's other untyped methods to its root, and counts the roots. `--list` prints each method with its root. |
+| `SIGFACTORY_RELATION_READS=1` | Adds the methods that read a relation's records (`to_a`, `count`, `size`, `any?`, ...) to the registry, on the condition that no scope groups the relation (`Registry::RELATION_READS`). |
 
 ## Steps
 

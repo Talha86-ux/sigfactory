@@ -4553,6 +4553,8 @@ module Sigfactory
         when :unsaved then "(#{unsaved})"
         when :record_or_nil then "#{@name}?"
         when :bool then "bool"
+        when :integer then "::Integer"
+        when :records then "::Array[#{@name}]"
         when :true then "true"
         when :void then "void"
         else "untyped"

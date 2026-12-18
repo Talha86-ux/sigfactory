@@ -1273,11 +1273,21 @@ module Sigfactory
     def self.grouping: (untyped, Array[untyped], String, Set[String]) -> Array[Hash[Symbol, untyped]]
 
     # Whether the association's records are the model's. A class Ruby
-    # cannot load is compared by the name the association gives.
+    # cannot load is compared by the name the association gives, and where
+    # Active Record cannot give that either, the answer is unknown.
     # @rbs reflection: untyped
     # @rbs klass: untyped
-    # : (untyped, untyped) -> bool
-    def self.target?: (untyped, untyped) -> bool
+    # @rbs unknown: bool
+    # : (untyped, untyped, ?unknown: bool) -> bool
+    def self.target?: (untyped, untyped, ?unknown: bool) -> bool
+
+    # Whether the association goes through one the model does not have.
+    # Active Record raises HasManyThroughAssociationNotFoundError on every
+    # read of it (check_validity!), so it gives no records, and its klass
+    # and class_name raise NoMethodError.
+    # @rbs reflection: untyped
+    # : (untyped) -> bool
+    def self.unreachable?: (untyped) -> bool
 
     # Why the model's default scope is not shown to give an ungrouped
     # relation, nil when it is or when there is none.

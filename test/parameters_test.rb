@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "sigfactory/parameters"
+require "hegel"
 
 # Parameters decides each parameter of a private method or an initialize
 # from the calls the checker reached and the names in the checked text,
@@ -9,6 +10,7 @@ require "sigfactory/parameters"
 # method without the checker saying so leaves every parameter untyped,
 # with the place as the reason.
 class ParametersTest < Minitest::Test
+  include Hegel::Syntax::Methods
   P = Sigfactory::Parameters
   F = Sigfactory::Facts
   PATH = "app/models/crate.rb"
@@ -257,6 +259,55 @@ class ParametersTest < Minitest::Test
     assert_match(/a call at app\/models\/crate.rb:8/, public_decide(method, [call], [dynamic]).fetch("item"))
     assert_equal "::Integer", public_decide(method, [call], [dynamic.with(passes: 0)]).fetch("item")
   end
+
+  class Courier
+    def take(first, *rest) = [first, *rest]
+    def relay(*xs) = send(*xs)
+    def forward(...) = send(...)
+    def through(name, *args) = method(name).call(*args)
+  end
+
+  def test_an_expanded_selector_can_supply_any_positive_number_of_values
+    Hegel.test(test_cases: 20, seed: 32) do |tc|
+      count = tc.draw(integers(min_value: 1, max_value: 20))
+      values = (1..count).to_a
+      box = Courier.new
+      assert_equal values, box.relay(:take, *values)
+      assert_equal values, box.forward(:take, *values)
+      assert_equal values, box.through(:take, *values)
+    end
+  end
+
+  def test_selector_expansion_and_method_objects_do_not_bound_the_arity
+    ["send(*xs)", "send(...)", "send(**xs)", "public_send(*xs)", "method(n).call(1)",
+     "public_method(n).call(1)", "instance_method(n)", "alias_method(n, m)"].each do |expr|
+      names = P.names_in(PATH, "class Crate; def go(n, ...); #{expr}; end; end")
+      assert_nil names.fetch(0).passes, expr
+      assert_match(/names the method/, public_decide(method, [call], names).fetch("item"), expr)
+    end
+    %w[method public_method instance_method].each do |name|
+      reader = call(name, [["lvar", "::Symbol"]], receiver: "lvar", receiver_type: "::Crate")
+      assert_match(/names its method/, public_decide(method, [call, reader]).fetch("item"))
+    end
+    %w[send public_send __send__].each do |name|
+      names = P.names_in(PATH, "class Crate; def go(n); #{name}(n); end; end")
+      assert_equal 0, names.fetch(0).passes
+      assert_equal "::Integer", public_decide(method, [call], names).fetch("item")
+    end
+  end
+
+  def test_the_class_can_return_an_unbound_instance_method
+    %w[instance_method public_instance_method].each do |name|
+      reader = call(name, [["lvar", "::Symbol"]], receiver: "const", receiver_type: "singleton(::Crate)")
+      %w[singleton(::Crate) ::Module ::Class].each do |type|
+        assert_match(/names its method/, public_decide(method, [call, reader.with(receiver_type: type)]).fetch("item"))
+      end
+      assert_equal "::Integer", public_decide(method, [call, reader.with(receiver_type: "singleton(::Shelf)")]).fetch("item")
+    end
+    box = Courier.new
+    assert_equal ["extra"], Courier.instance_method(:take).bind_call(box, "extra")
+  end
+
   def test_a_class_method_takes_the_calls_on_its_class_and_on_the_relations_that_forward_to_it
     found = P::Method.new(owner: "::Crate", name: "self.pack", parameters: [parameter("req", "item")],
                           callers: ["::Crate", "singleton(::Crate)", "::Crate::ActiveRecord_Relation"], open: nil,

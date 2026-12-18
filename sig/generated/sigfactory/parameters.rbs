@@ -157,6 +157,10 @@ module Sigfactory
     # its receiver.
     BY_NAME: Array[String]
 
+    # A Method object can receive its arguments later. Only immediate
+    # dispatch consumes one selector and forwards the remaining arguments.
+    IMMEDIATE: Array[String]
+
     # The ones among them that call public methods alone: Ruby's public_send
     # and public_method refuse a private method, and Active Support's try
     # calls public_send. Such a call cannot reach a private method or an

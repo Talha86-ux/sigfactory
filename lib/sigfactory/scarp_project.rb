@@ -334,7 +334,9 @@ module Sigfactory
     def defined_names
       @defined_names ||= files_with_results.select { |_, file| file["kind"] == "ruby" }.keys.flat_map do |path|
         text = @templates[path]&.text || File.read(File.join(@root, path), encoding: "UTF-8")
-        Assigned::Code.defined_names(Prism.parse(text).value)
+        names = Assigned::Code.defined_names(Prism.parse(text).value)
+        # A name the text does not spell may be raise or fail.
+        names.include?(Assigned::Code::UNKNOWN) ? names + %i[raise fail] : names
       end.to_set
     end
 

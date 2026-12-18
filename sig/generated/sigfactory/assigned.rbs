@@ -156,14 +156,34 @@ module Sigfactory
       # : (Symbol, bool) -> bool
       def ends?: (Symbol, bool) -> bool
 
-      # Whether a text of the app defines a method of the name anywhere.
+      # Whether a text of the app defines a method of the name anywhere, or
+      # defines one under a name the text does not spell.
       # : (Symbol) -> bool
       def defines?: (Symbol) -> bool
 
+      # What defined_names gives for a method defined under a name the text
+      # does not spell, which may be any name.
+      UNKNOWN: Symbol
+
+      # The calls that define a method under the name of their first
+      # argument, and the attribute macros, each of whose arguments names
+      # a reader, or a writer (`name=`).
+      DEFINERS: Array[Symbol]
+
+      READERS: Array[Symbol]
+
+      WRITERS: Array[Symbol]
+
       # The names a text defines a method under: a def, wherever it is
-      # written, an alias, and define_method or alias_method with a literal.
+      # written, an alias, define_method or alias_method with a symbol or a
+      # string, and the readers and writers attr and its kin make. A name
+      # any of them takes that is not a literal gives UNKNOWN.
       # : (Prism::Node) -> Array[Symbol]
       def self.defined_names: (Prism::Node) -> Array[Symbol]
+
+      # The name a symbol or a string spells, nil for any other node.
+      # : (Prism::Node?) -> Symbol?
+      def self.literal_name: (Prism::Node?) -> Symbol?
 
       # Whether some text can fetch the variable's value without a read
       # that the flow sees: `instance_variable_get` with its name, with a

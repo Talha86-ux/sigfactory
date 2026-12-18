@@ -4267,7 +4267,10 @@ module Sigfactory
 
         key_reads = key&.reads || "untyped"
         key_writes = Signatures.group(key&.writes || "untyped")
-        methods + [define(ids, ["() -> ::Array[#{key_reads}]"]), define("#{ids}=", ["(::Array[#{key_writes}]) -> ::Array[#{key_writes}]"])]
+        # The ids writer gives what replace gives the records it found, not
+        # the keys. The checker types `record.ids = keys` as the keys, as
+        # Ruby gives them, so the result is read only by a call such as send.
+        methods + [define(ids, ["() -> ::Array[#{key_reads}]"]), define("#{ids}=", ["(::Array[#{key_writes}]) -> ::Array[#{target}]"])]
       end
 
       # @rbs pattern: String
@@ -4328,7 +4331,10 @@ module Sigfactory
         owner = owner_of(:proxy)
         [
           define("reload", ["() -> self"], owner: owner),
-          define("replace", ["(::Array[#{@name}] | #{@proxy}) -> self"], owner: owner),
+          # Active Record's replace gives the association's target, an Array,
+          # or, when the records are the ones it holds already, what it was
+          # given, which may be a proxy. It never gives the proxy it is called on.
+          define("replace", ["(::Array[#{@name}]) -> ::Array[#{@name}]", "(#{@proxy}) -> (::Array[#{@name}] | #{@proxy})"], owner: owner),
           define("delete", ["(*(#{record})) -> ::Array[#{@name}]"], owner: owner),
           define("destroy", ["(*(#{record})) -> ::Array[#{@name}]"], owner: owner),
           define("<<", ["(*(#{@name} | ::Array[#{@name}])) -> self"], owner: owner),

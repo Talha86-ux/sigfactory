@@ -169,7 +169,7 @@ class ::Customer < ::ApplicationRecord
   def orders: () -> (::Order::ActiveRecord_Associations_CollectionProxy & ::OrderListing)
   def orders=: (::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order]) -> (::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order])
   def order_ids: () -> ::Array[::Order::Id]
-  def order_ids=: (::Array[(::Order::Id | ::Integer | ::String)]) -> ::Array[(::Order::Id | ::Integer | ::String)]
+  def order_ids=: (::Array[(::Order::Id | ::Integer | ::String)]) -> ::Array[::Order]
   %a{pure} def last_order: () -> ::Order?
   def last_order=: (::Order?) -> ::Order?
   def build_last_order: (?untyped attributes) ?{ (::Order) -> void } -> ::Order
@@ -180,11 +180,11 @@ class ::Customer < ::ApplicationRecord
   def line_items: () -> ::LineItem::ActiveRecord_Associations_CollectionProxy
   def line_items=: (::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem]) -> (::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem])
   def line_item_ids: () -> ::Array[::Integer]
-  def line_item_ids=: (::Array[::Integer]) -> ::Array[::Integer]
+  def line_item_ids=: (::Array[::Integer]) -> ::Array[::LineItem]
   def comments: () -> ::Comment::ActiveRecord_Associations_CollectionProxy
   def comments=: (::Comment::ActiveRecord_Associations_CollectionProxy | ::Array[::Comment]) -> (::Comment::ActiveRecord_Associations_CollectionProxy | ::Array[::Comment])
   def comment_ids: () -> ::Array[::Integer]
-  def comment_ids=: (::Array[::Integer]) -> ::Array[::Integer]
+  def comment_ids=: (::Array[::Integer]) -> ::Array[::Comment]
   def assign_attributes: (?id: (::Customer::Id | ::Integer | ::String), ?name: ::String, ?email: ::String?, ?preferences: untyped, ?settings: untyped, ?invite_token: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order], ?last_order: ::Order?, ?line_items: ::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem], ?comments: ::Comment::ActiveRecord_Associations_CollectionProxy | ::Array[::Comment], ?theme: untyped) -> void
                        | ({ ?id: (::Customer::Id | ::Integer | ::String), ?name: ::String, ?email: ::String?, ?preferences: untyped, ?settings: untyped, ?invite_token: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order], ?last_order: ::Order?, ?line_items: ::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem], ?comments: ::Comment::ActiveRecord_Associations_CollectionProxy | ::Array[::Comment], ?theme: untyped } attributes) -> void
                        | (::Hash[::String, untyped] attributes) -> void
@@ -578,7 +578,8 @@ class ::Customer::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::As
   def to_a: () ?{ (untyped) -> untyped } -> untyped
   def without: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def reload: () -> self
-  def replace: (::Array[::Customer] | ::Customer::ActiveRecord_Associations_CollectionProxy) -> self
+  def replace: (::Array[::Customer]) -> ::Array[::Customer]
+             | (::Customer::ActiveRecord_Associations_CollectionProxy) -> (::Array[::Customer] | ::Customer::ActiveRecord_Associations_CollectionProxy)
   def delete: (*(::Customer | (::Customer::Id | ::Integer | ::String))) -> ::Array[::Customer]
   def destroy: (*(::Customer | (::Customer::Id | ::Integer | ::String))) -> ::Array[::Customer]
   def `<<`: (*(::Customer | ::Array[::Customer])) -> self

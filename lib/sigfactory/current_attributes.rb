@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require "prism"
+require "set"
 require_relative "parameters"
 require_relative "results"
 
@@ -39,15 +41,104 @@ module Sigfactory
 
     LEFT = "so sigfactory leaves it untyped" #: String
 
+    # The methods of a Hash that read it and give another value, never
+    # the hash itself: a value used only so cannot be the store a key
+    # writes into.
+    READS = %w[[] fetch dig key? has_key? include? member? value? has_value? keys values size length count empty? any?
+               none? all? each each_pair each_key each_value map flat_map filter_map select reject find detect min_by
+               max_by sort_by sum to_a == !=].freeze #: Array[String]
+
+    # Research (H11b): the lines of the text where every call of a reader
+    # named `attributes` with a receiver and no argument gives a value that
+    # is only read: the receiver of a method of READS, an operand of `||`
+    # or `&&` whose value is so, or a local variable that is written with
+    # it and whose every read in its def is so. Such a call cannot hand
+    # out the attributes of a CurrentAttributes for a key to write, so an
+    # untyped one leaves the readers closed.
+    # @rbs path: String
+    # @rbs text: String
+    #: (String, String) -> Array[[String, Integer]]
+    def self.read_only_lines(path, text)
+      tree = Tree.new(parents: {}, scopes: {}, calls: [])
+      root = Prism.parse(text).value
+      index(tree, root, nil, root)
+      lines = tree.calls.group_by { _1.location.start_line }
+      lines.select { |_line, found| found.all? { read?(tree, _1, 0) } }.keys.map { [path, _1] }
+    end
+
+    # Each node's parent and the def it is written in, by object id, and
+    # the calls of a reader named `attributes` with a receiver.
+    Tree = Data.define(
+      :parents, #: Hash[Integer, Prism::Node]
+      :scopes, #: Hash[Integer, Prism::Node]
+      :calls #: Array[Prism::CallNode]
+    )
+
+    # @rbs tree: Tree
+    # @rbs node: Prism::Node
+    # @rbs parent: Prism::Node?
+    # @rbs scope: Prism::Node
+    #: (Tree, Prism::Node, Prism::Node?, Prism::Node) -> void
+    def self.index(tree, node, parent, scope)
+      tree.parents[node.object_id] = parent if parent
+      tree.scopes[node.object_id] = scope
+      tree.calls << node if node.is_a?(Prism::CallNode) && node.name == :attributes && node.receiver && node.arguments.nil? && node.block.nil?
+      inner = node.is_a?(Prism::DefNode) ? node : scope
+      node.compact_child_nodes.each { index(tree, _1, node, inner) }
+    end
+
+    # Whether the value of the node is only read. depth bounds the walk
+    # through operands and locals.
+    # @rbs tree: Tree
+    # @rbs node: Prism::Node
+    # @rbs depth: Integer
+    #: (Tree, Prism::Node, Integer) -> bool
+    def self.read?(tree, node, depth)
+      return false if depth > 8
+
+      parent = tree.parents[node.object_id]
+      case parent
+      when Prism::CallNode
+        parent.receiver.equal?(node) && READS.include?(parent.name.to_s)
+      when Prism::StatementsNode
+        # A statement list gives its last value; one in the middle is dropped.
+        !parent.body.last.equal?(node) || read?(tree, parent, depth + 1)
+      when Prism::OrNode, Prism::AndNode, Prism::ParenthesesNode
+        read?(tree, parent, depth + 1)
+      when Prism::LocalVariableWriteNode
+        uses = [] #: Array[Prism::Node]
+        local_uses(tree.scopes.fetch(node.object_id), parent.name, uses)
+        uses.all? { _1.is_a?(Prism::LocalVariableReadNode) && read?(tree, _1, depth + 1) }
+      else
+        false
+      end
+    end
+
+    # Every node in the scope that reads or writes the local variable,
+    # other than its plain writes.
+    # @rbs at: Prism::Node
+    # @rbs name: Symbol
+    # @rbs uses: Array[Prism::Node]
+    #: (Prism::Node, Symbol, Array[Prism::Node]) -> void
+    def self.local_uses(at, name, uses)
+      case at
+      when Prism::LocalVariableReadNode, Prism::LocalVariableTargetNode, Prism::LocalVariableOperatorWriteNode,
+           Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode
+        uses << at if at.name == name
+      end
+      at.compact_child_nodes.each { local_uses(_1, name, uses) }
+    end
+
     # @rbs attributes: Array[Attribute]
     # @rbs calls: Array[Parameters::Call]
     # @rbs names: Array[Parameters::Name]
     # @rbs unchecked: Hash[String, String]
-    #: (Array[Attribute], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String]) -> Array[Results::Decision]
-    def self.decide(attributes, calls, names, unchecked)
+    # @rbs read_only: Array[[String, Integer]]
+    #: (Array[Attribute], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String], ?read_only: Array[[String, Integer]]) -> Array[Results::Decision]
+    def self.decide(attributes, calls, names, unchecked, read_only: [])
       by_name = calls.group_by(&:name)
       attributes.flat_map do |attribute|
-        type, reason = reader(attribute, by_name, calls, names, unchecked)
+        type, reason = reader(attribute, by_name, calls, names, unchecked, read_only.to_set)
         [false, true].map do |singleton|
           Results::Decision.new(owner: attribute.owner, name: attribute.name, singleton:, type:, reason:, pure: false)
         end
@@ -59,9 +150,10 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call]
     # @rbs names: Array[Parameters::Name]
     # @rbs unchecked: Hash[String, String]
-    #: (Attribute, Hash[String, Array[Parameters::Call]], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String]) -> [String?, String?]
-    def self.reader(attribute, by_name, calls, names, unchecked)
-      reason = opening(attribute, by_name, calls, names, unchecked)
+    # @rbs read_only: Set[[String, Integer]]
+    #: (Attribute, Hash[String, Array[Parameters::Call]], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String], Set[[String, Integer]]) -> [String?, String?]
+    def self.reader(attribute, by_name, calls, names, unchecked, read_only)
+      reason = opening(attribute, by_name, calls, names, unchecked, read_only)
       return [nil, reason] if reason
 
       writer = "#{attribute.name}="
@@ -87,8 +179,9 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call]
     # @rbs names: Array[Parameters::Name]
     # @rbs unchecked: Hash[String, String]
-    #: (Attribute, Hash[String, Array[Parameters::Call]], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String]) -> String?
-    def self.opening(attribute, by_name, calls, names, unchecked)
+    # @rbs read_only: Set[[String, Integer]]
+    #: (Attribute, Hash[String, Array[Parameters::Call]], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String], Set[[String, Integer]]) -> String?
+    def self.opening(attribute, by_name, calls, names, unchecked, read_only)
       return "#{attribute.open}, #{LEFT}" if attribute.open
 
       writer = "#{attribute.name}="
@@ -111,7 +204,12 @@ module Sigfactory
       return "the checker could not resolve the call at #{open.path}:#{open.line} (#{open.kind}), which may write it, #{LEFT}" if open
 
       BY_KEY.each do |name|
-        keyed = by_name.fetch(name, []).find { _1.kind != "typed" || _1.reached.any? { |target| target.start_with?("#{attribute.owner}#", "#{attribute.owner}.") } }
+        keyed = by_name.fetch(name, []).find do |call|
+          reaches = call.reached.any? { |target| target.start_with?("#{attribute.owner}#", "#{attribute.owner}.") }
+          # An untyped reader whose value is only read writes no key (H11b).
+          kept = name == "attributes" && call.arguments.empty? && read_only.include?([call.path, call.line])
+          reaches || (call.kind != "typed" && !kept)
+        end
         return "the call of #{name} at #{keyed.path}:#{keyed.line} may write attributes by key, #{LEFT}" if keyed
       end
       path = unchecked.fetch(writer, nil)

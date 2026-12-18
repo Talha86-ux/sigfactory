@@ -44,20 +44,79 @@ module Sigfactory
 
     LEFT: String
 
+    # The methods of a Hash that read it and give another value, never
+    # the hash itself: a value used only so cannot be the store a key
+    # writes into.
+    READS: Array[String]
+
+    # Research (H11b): the lines of the text where every call of a reader
+    # named `attributes` with a receiver and no argument gives a value that
+    # is only read: the receiver of a method of READS, an operand of `||`
+    # or `&&` whose value is so, or a local variable that is written with
+    # it and whose every read in its def is so. Such a call cannot hand
+    # out the attributes of a CurrentAttributes for a key to write, so an
+    # untyped one leaves the readers closed.
+    # @rbs path: String
+    # @rbs text: String
+    # : (String, String) -> Array[[String, Integer]]
+    def self.read_only_lines: (String, String) -> Array[[ String, Integer ]]
+
+    # Each node's parent and the def it is written in, by object id, and
+    # the calls of a reader named `attributes` with a receiver.
+    class Tree < Data
+      attr_reader parents(): Hash[Integer, Prism::Node]
+
+      attr_reader scopes(): Hash[Integer, Prism::Node]
+
+      attr_reader calls(): Array[Prism::CallNode]
+
+      def self.new: (Hash[Integer, Prism::Node] parents, Hash[Integer, Prism::Node] scopes, Array[Prism::CallNode] calls) -> instance
+                  | (parents: Hash[Integer, Prism::Node], scopes: Hash[Integer, Prism::Node], calls: Array[Prism::CallNode]) -> instance
+
+      def self.members: () -> [ :parents, :scopes, :calls ]
+
+      def members: () -> [ :parents, :scopes, :calls ]
+    end
+
+    # @rbs tree: Tree
+    # @rbs node: Prism::Node
+    # @rbs parent: Prism::Node?
+    # @rbs scope: Prism::Node
+    # : (Tree, Prism::Node, Prism::Node?, Prism::Node) -> void
+    def self.index: (Tree, Prism::Node, Prism::Node?, Prism::Node) -> void
+
+    # Whether the value of the node is only read. depth bounds the walk
+    # through operands and locals.
+    # @rbs tree: Tree
+    # @rbs node: Prism::Node
+    # @rbs depth: Integer
+    # : (Tree, Prism::Node, Integer) -> bool
+    def self.read?: (Tree, Prism::Node, Integer) -> bool
+
+    # Every node in the scope that reads or writes the local variable,
+    # other than its plain writes.
+    # @rbs at: Prism::Node
+    # @rbs name: Symbol
+    # @rbs uses: Array[Prism::Node]
+    # : (Prism::Node, Symbol, Array[Prism::Node]) -> void
+    def self.local_uses: (Prism::Node, Symbol, Array[Prism::Node]) -> void
+
     # @rbs attributes: Array[Attribute]
     # @rbs calls: Array[Parameters::Call]
     # @rbs names: Array[Parameters::Name]
     # @rbs unchecked: Hash[String, String]
-    # : (Array[Attribute], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String]) -> Array[Results::Decision]
-    def self.decide: (Array[Attribute], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String]) -> Array[Results::Decision]
+    # @rbs read_only: Array[[String, Integer]]
+    # : (Array[Attribute], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String], ?read_only: Array[[String, Integer]]) -> Array[Results::Decision]
+    def self.decide: (Array[Attribute], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String], ?read_only: Array[[ String, Integer ]]) -> Array[Results::Decision]
 
     # @rbs attribute: Attribute
     # @rbs by_name: Hash[String, Array[Parameters::Call]]
     # @rbs calls: Array[Parameters::Call]
     # @rbs names: Array[Parameters::Name]
     # @rbs unchecked: Hash[String, String]
-    # : (Attribute, Hash[String, Array[Parameters::Call]], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String]) -> [String?, String?]
-    def self.reader: (Attribute, Hash[String, Array[Parameters::Call]], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String]) -> [ String?, String? ]
+    # @rbs read_only: Set[[String, Integer]]
+    # : (Attribute, Hash[String, Array[Parameters::Call]], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String], Set[[String, Integer]]) -> [String?, String?]
+    def self.reader: (Attribute, Hash[String, Array[Parameters::Call]], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String], Set[[ String, Integer ]]) -> [ String?, String? ]
 
     # The first way a write may come in that the checker does not show.
     # @rbs attribute: Attribute
@@ -65,7 +124,8 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call]
     # @rbs names: Array[Parameters::Name]
     # @rbs unchecked: Hash[String, String]
-    # : (Attribute, Hash[String, Array[Parameters::Call]], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String]) -> String?
-    def self.opening: (Attribute, Hash[String, Array[Parameters::Call]], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String]) -> String?
+    # @rbs read_only: Set[[String, Integer]]
+    # : (Attribute, Hash[String, Array[Parameters::Call]], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String], Set[[String, Integer]]) -> String?
+    def self.opening: (Attribute, Hash[String, Array[Parameters::Call]], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String], Set[[ String, Integer ]]) -> String?
   end
 end

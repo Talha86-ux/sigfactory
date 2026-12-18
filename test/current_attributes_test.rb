@@ -24,6 +24,32 @@ class CurrentAttributesTest < Minitest::Test
     assert_equal [[false, "::Admin | ::Customer | nil", nil], [true, "::Admin | ::Customer | nil", nil]], decide(calls)
   end
 
+  # H11b: an untyped `attributes` whose value is only read cannot hand out
+  # the store; one whose value is written into, or escapes, can.
+  def test_an_attributes_value_that_is_only_read_closes_the_way_in
+    text = <<~RUBY
+      class Shelf
+        def allowed?(node, name)
+          permitted = node&.attributes || []
+          permitted.include?(name)
+        end
+
+        def fill(node)
+          node.attributes[:shopper] = 1
+        end
+
+        def hand(node) = keep(node.attributes)
+      end
+    RUBY
+    assert_equal [["app/models/shelf.rb", 3]], C.read_only_lines("app/models/shelf.rb", text)
+    typed = call("shopper=", "::Customer", reached: ["::Current.shopper="])
+    untyped = P::Call.new(path: "app/models/shelf.rb", line: 3, name: "attributes", kind: "untyped", receiver: "lvar", receiver_type: nil, reached: [], arguments: [], keywords: {}, spread: nil)
+    assert_includes decide([typed, untyped]).first.last, "may write attributes by key"
+    assert_equal [[false, "::Customer | nil", nil], [true, "::Customer | nil", nil]],
+                 C.decide([attribute], [typed, untyped], [], {}, read_only: [["app/models/shelf.rb", 3]]).map { [_1.singleton, _1.type, _1.reason] }
+    assert_includes C.decide([attribute], [typed, untyped.with(line: 8)], [], {}, read_only: [["app/models/shelf.rb", 3]]).first.reason, "by key"
+  end
+
   def test_a_way_in_the_checker_does_not_show_keeps_it_untyped
     typed = call("shopper=", "::Customer", reached: ["::Current.shopper="])
     assert_includes decide([typed, call("shopper=", "untyped", reached: [], kind: "untyped", line: 9)]).first.last, "could not resolve the call"

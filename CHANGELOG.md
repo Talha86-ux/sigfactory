@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Body inference no longer keeps a type that an untyped argument picked from an overload a signature adds with `| ...`, as bigdecimal adds `(BigDecimal) -> BigDecimal` to `Float#+`. The overloads the addition keeps are read too, so `1.0 + value` with an untyped value stays untyped.
+
 - With `SIGFACTORY_INDEX_WRITE_VALUE=1`, body inference can recover the string value of a literal indexed assignment used as a result or a single argument.
 
 - The untyped list no longer blames a different controller for a write to an instance variable in a callback.

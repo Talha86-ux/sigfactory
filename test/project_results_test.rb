@@ -385,6 +385,56 @@ end
     end
   end
 
+  # A signature that adds an overload to a method of another library with
+  # `| ...`, as bigdecimal does to Float#+, keeps that library's overloads.
+  # An untyped argument reaches every one of them, so the checker's pick of
+  # the added one says nothing of the value: a Float plus an untyped value
+  # stays untyped, not the type the addition returns.
+  SPAN_PATH = "app/models/probe_timer.rb"
+
+  SPAN_RBS = <<~RBS
+    class ProbeSpan
+    end
+
+    class Float
+      def +: (ProbeSpan) -> ProbeSpan
+           | ...
+    end
+
+    class ProbeTimer
+      LIMIT: untyped
+
+      def now: () -> ::Float
+      def deadline: () -> untyped
+    end
+  RBS
+
+  SPAN_RUBY = <<~RUBY
+    class ProbeTimer
+      LIMIT = Object.new
+
+      def now = 1.0
+
+      def deadline
+        @deadline = now + LIMIT
+      end
+    end
+  RUBY
+
+  def test_an_untyped_argument_reaches_the_overloads_an_addition_keeps
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir)
+      File.write(File.join(dir, SPAN_PATH), SPAN_RUBY)
+      File.write(File.join(dir, "sig/probe_timer.rbs"), SPAN_RBS)
+      project = Shop.project(dir)
+      deadline = project.results([SPAN_PATH]).find { _1.name == "deadline" }
+      assert_equal "untyped", deadline&.body
+      assert_equal ["untyped"], project.assignments([SPAN_PATH]).select { _1.name == "@deadline" }.map(&:type)
+    rescue Sigfactory::ScarpProject::Unsupported => e
+      skip e.message
+    end
+  end
+
   private
 
   def with_probe_shop

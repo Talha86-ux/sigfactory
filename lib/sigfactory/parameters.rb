@@ -110,14 +110,18 @@ module Sigfactory
     # The calls that hand a method its name as a value: one of these with
     # a name that is no literal may call any private method of self, or of
     # its receiver.
-    BY_NAME = %w[send public_send __send__ method public_method instance_method define_method alias_method
+    BY_NAME = %w[send public_send __send__ method public_method instance_method public_instance_method define_method alias_method
                  try try!].freeze #: Array[String]
+
+    # A Method object can receive its arguments later. Only immediate
+    # dispatch consumes one selector and forwards the remaining arguments.
+    IMMEDIATE = %w[send __send__ public_send try try!].freeze #: Array[String]
 
     # The ones among them that call public methods alone: Ruby's public_send
     # and public_method refuse a private method, and Active Support's try
     # calls public_send. Such a call cannot reach a private method or an
     # initialize, so it opens only a public method.
-    PUBLIC_BY_NAME = %w[public_send public_method try try!].freeze #: Array[String]
+    PUBLIC_BY_NAME = %w[public_send public_method public_instance_method try try!].freeze #: Array[String]
 
     # Calls whose symbols name a method only to change how it is called:
     # `private :price` does not call price.
@@ -234,7 +238,12 @@ module Sigfactory
       dynamic = names.find { %w[dynamic public].include?(_1.how) && callers.include?(_1.owner.to_s) && accepts?(method, _1.passes) }
       return "a call at #{dynamic.path}:#{dynamic.line} names the method it calls at run time, #{left}" if dynamic
 
-      sent = calls.find { by_name_on_any?(_1, callers) && accepts?(method, _1.spread || !_1.keywords.empty? ? nil : _1.arguments.size - 1) }
+      sent = calls.find do |call|
+        next false unless by_name_on_any?(call, callers)
+
+        plain = IMMEDIATE.include?(call.name) && !call.spread && call.keywords.empty? && !call.arguments.empty?
+        accepts?(method, plain ? call.arguments.size - 1 : nil)
+      end
       return "a call of #{sent.name} at #{sent.path}:#{sent.line} names its method at run time, #{left}" if sent
 
       open = by_name.fetch(bare, []).find { _1.kind != "typed" }
@@ -389,7 +398,15 @@ module Sigfactory
       return false if first && %w[sym str].include?(first[0])
 
       arms = call.kind == "typed" ? Results.arms(call.receiver_type.to_s) : ["untyped"]
-      arms.any? { ANY.include?(_1) || callers.include?(_1) }
+      # Box.instance_method(n) reads a method of a Box, even though
+      # the receiver of this call is the class object.
+      unbound = %w[instance_method public_instance_method].include?(call.name)
+      arms.any? do |arm|
+        next true if ANY.include?(arm) || callers.include?(arm)
+        next false unless unbound
+
+        %w[::Module ::Class].include?(arm) || callers.any? { arm == "singleton(#{_1})" }
+      end
     end
 
     # Whether the call may make an instance of one of the callers other
@@ -531,9 +548,12 @@ module Sigfactory
                   !%w[SymbolNode StringNode].include?(node.arguments&.arguments&.first&.class&.name&.split("::")&.last)
         how = PUBLIC_BY_NAME.include?(node.name.to_s) ? "public" : "dynamic"
         if dynamic && (given = node.arguments)
-          rest = given.arguments.drop(1)
-          plain = rest.none? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
-          found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: how, passes: plain ? rest.size : nil)
+          # The selector itself may be a splat or forwarding expression
+          # containing both the name and values, as in send(*xs).
+          plain = IMMEDIATE.include?(node.name.to_s) && !given.arguments.empty? && given.arguments.none? do |argument|
+            argument.is_a?(Prism::SplatNode) || argument.is_a?(Prism::KeywordHashNode) || argument.is_a?(Prism::ForwardingArgumentsNode)
+          end
+          found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: how, passes: plain ? given.arguments.size - 1 : nil)
         end
         hushed = VISIBILITY.include?(node.name.to_s) && node.receiver.nil?
         node.compact_child_nodes.each { walk(_1, nesting, path, found, hushed && _1.equal?(node.arguments)) }

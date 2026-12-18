@@ -69,10 +69,9 @@ class ReassignedShopTest < Minitest::Test
       # took no write of it as nil.
       assert_includes written, "def picked: () ?{ (?) -> untyped } -> untyped"
       # Every write of `text` is a String, the type of its first write, so
-      # the checker's type stands. scarp 0.3.0 reports no write of a local,
-      # so with it the def stays untyped.
-      joined = Sigfactory::ScarpProject.available? ? "untyped" : "::String"
-      assert_includes written, "def joined: () ?{ (?) -> untyped } -> #{joined}"
+      # the checker's type stands, with Steep and with scarp, which reports
+      # the writes of locals since 0.3.1.
+      assert_includes written, "def joined: () ?{ (?) -> untyped } -> ::String"
     end
   end
 end

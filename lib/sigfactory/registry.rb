@@ -120,8 +120,11 @@ module Sigfactory
       entry("build", :attributes, :unsaved, receivers: %i[relation proxy], block: true, common: true),
       entry("create", :attributes, :record, block: true, common: true),
       entry("create!", :attributes, :record, block: true, common: true),
-      entry("update", :attributes, :bool, receivers: %i[record], common: true),
-      entry("update!", :attributes, :true, receivers: %i[record], common: true),
+      # update, update!, and toggle! save in a transaction that gives nil
+      # when a callback raises ActiveRecord::Rollback, which the transaction
+      # absorbs (the record_persistence contract).
+      entry("update", :attributes, :bool_or_nil, receivers: %i[record], common: true),
+      entry("update!", :attributes, :true_or_nil, receivers: %i[record], common: true),
       entry("assign_attributes", :attributes, :void, receivers: %i[record], common: true),
 
       # A write past the writers names columns, as keywords or as a literal
@@ -137,7 +140,7 @@ module Sigfactory
       entry("increment", :attribute, :record, receivers: %i[record], also: ["(%{names} | ::String attribute, ?untyped by) -> %{model}"], common: true),
       entry("decrement", :attribute, :record, receivers: %i[record], also: ["(%{names} | ::String attribute, ?untyped by) -> %{model}"], common: true),
       entry("toggle", :attribute, :record, receivers: %i[record], also: ["(%{names} | ::String attribute) -> %{model}"], common: true),
-      entry("toggle!", :attribute, :bool, receivers: %i[record], also: ["(%{names} | ::String attribute) -> bool"]),
+      entry("toggle!", :attribute, :bool_or_nil, receivers: %i[record], also: ["(%{names} | ::String attribute) -> %{returns}"]),
 
       # Columns are literal symbols of the column names.
       entry("order", :columns, :relation, many: true, directions: true),

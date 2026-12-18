@@ -4566,7 +4566,10 @@ module Sigfactory
           names = enum.values.map { Signatures.enum_method(enum, _1) }.uniq
           methods = [define(enum.plural, ["() -> #{@skeleton.applied(MAPPING, ["::String", "untyped"])}"], singleton: true)]
           if enum.instance_methods
-            methods += names.flat_map { [define("#{_1}?", ["() -> bool"]), define("#{_1}!", ["() -> true"])] }
+            # The bang method is update! of the column, which gives nil
+            # when a callback raises ActiveRecord::Rollback: the
+            # transaction takes the raise, and the record is not saved.
+            methods += names.flat_map { [define("#{_1}?", ["() -> bool"]), define("#{_1}!", ["() -> true?"])] }
           end
           methods
         end
@@ -4822,9 +4825,11 @@ module Sigfactory
         when :unsaved then "(#{unsaved})"
         when :record_or_nil then "#{@name}?"
         when :bool then "bool"
+        when :bool_or_nil then "bool?"
         when :integer then "::Integer"
         when :records then "::Array[#{@name}]"
         when :true then "true"
+        when :true_or_nil then "true?"
         when :void then "void"
         else "untyped"
         end

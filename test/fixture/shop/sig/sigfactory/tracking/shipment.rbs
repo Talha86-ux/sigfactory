@@ -72,16 +72,16 @@ class ::Tracking::Shipment < ::Tracking::Record
   def decrement!: (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: untyped) -> ::Tracking::Shipment
   def increment: (:id | :number | :carrier | ::String attribute, ?untyped by) -> ::Tracking::Shipment
   def increment!: (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: untyped) -> ::Tracking::Shipment
-  def save: (**untyped) ?{ (untyped) -> untyped } -> bool
-  def save!: (**untyped) ?{ (untyped) -> untyped } -> true
+  def save: (**untyped) ?{ (untyped) -> untyped } -> bool?
+  def save!: (**untyped) ?{ (untyped) -> untyped } -> true?
   def toggle: (:id | :number | :carrier | ::String attribute) -> ::Tracking::Shipment
-  def toggle!: (:id | :number | :carrier | ::String attribute) -> bool
-  def update: (?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Tracking::Scan::ActiveRecord_Relation | ::Array[::Tracking::Scan]) -> bool
-            | ({ ?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Tracking::Scan::ActiveRecord_Relation | ::Array[::Tracking::Scan] } attributes) -> bool
-            | (::Hash[::String, untyped] attributes) -> bool
-  def update!: (?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Tracking::Scan::ActiveRecord_Relation | ::Array[::Tracking::Scan]) -> true
-             | ({ ?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Tracking::Scan::ActiveRecord_Relation | ::Array[::Tracking::Scan] } attributes) -> true
-             | (::Hash[::String, untyped] attributes) -> true
+  def toggle!: (:id | :number | :carrier | ::String attribute) -> bool?
+  def update: (?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Tracking::Scan::ActiveRecord_Relation | ::Array[::Tracking::Scan]) -> bool?
+            | ({ ?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Tracking::Scan::ActiveRecord_Relation | ::Array[::Tracking::Scan] } attributes) -> bool?
+            | (::Hash[::String, untyped] attributes) -> bool?
+  def update!: (?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Tracking::Scan::ActiveRecord_Relation | ::Array[::Tracking::Scan]) -> true?
+             | ({ ?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Tracking::Scan::ActiveRecord_Relation | ::Array[::Tracking::Scan] } attributes) -> true?
+             | (::Hash[::String, untyped] attributes) -> true?
   def update_column: (:id | :number | :carrier | ::String name, untyped value, ?touch: untyped) -> bool
   def update_columns: (?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?touch: untyped) -> bool
                     | ({ ?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?touch: untyped } attributes) -> bool

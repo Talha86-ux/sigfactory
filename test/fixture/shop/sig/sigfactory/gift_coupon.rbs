@@ -112,16 +112,16 @@ class ::GiftCoupon < ::Coupon
   def decrement!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> ::GiftCoupon
   def increment: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> ::GiftCoupon
   def increment!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> ::GiftCoupon
-  def save: (**untyped) ?{ (untyped) -> untyped } -> bool
-  def save!: (**untyped) ?{ (untyped) -> untyped } -> true
+  def save: (**untyped) ?{ (untyped) -> untyped } -> bool?
+  def save!: (**untyped) ?{ (untyped) -> untyped } -> true?
   def toggle: (:id | :code | :percent | :expires_on | :type | ::String attribute) -> ::GiftCoupon
-  def toggle!: (:id | :code | :percent | :expires_on | :type | ::String attribute) -> bool
-  def update: (?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Array[::Order]) -> bool
-            | ({ ?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Array[::Order] } attributes) -> bool
-            | (::Hash[::String, untyped] attributes) -> bool
-  def update!: (?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Array[::Order]) -> true
-             | ({ ?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Array[::Order] } attributes) -> true
-             | (::Hash[::String, untyped] attributes) -> true
+  def toggle!: (:id | :code | :percent | :expires_on | :type | ::String attribute) -> bool?
+  def update: (?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Array[::Order]) -> bool?
+            | ({ ?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Array[::Order] } attributes) -> bool?
+            | (::Hash[::String, untyped] attributes) -> bool?
+  def update!: (?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Array[::Order]) -> true?
+             | ({ ?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Array[::Order] } attributes) -> true?
+             | (::Hash[::String, untyped] attributes) -> true?
   def update_column: (:id | :code | :percent | :expires_on | :type | ::String name, untyped value, ?touch: untyped) -> bool
   def update_columns: (?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?touch: untyped) -> bool
                     | ({ ?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?touch: untyped } attributes) -> bool

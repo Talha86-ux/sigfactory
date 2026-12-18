@@ -8347,6 +8347,17 @@
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions#with_transaction_returning_status@0",
+          "bodies": [
+            "09c8b93cb09c11f8d5f0af60e2db47ce19dbbb0b9fad0e3beecdef98c7ad0919",
+            "f4482a3e1a42de97aa05d0f5dd1ebfd942da670630382825288fbc8cac75c81f"
+          ],
+          "where_loaded": false,
+          "where_written": false
         }
       ],
       "typed": [
@@ -8356,7 +8367,7 @@
           "gem": "activerecord",
           "path": "lib/active_record/suppressor.rb",
           "shape": "(**untyped)",
-          "type": "(**untyped) ?{ (untyped) -> untyped } -> bool",
+          "type": "(**untyped) ?{ (untyped) -> untyped } -> bool?",
           "defined_by": null,
           "statement": null,
           "reads": null,
@@ -8371,7 +8382,8 @@
             "ActiveRecord::Validations#save",
             "ActiveRecord::Persistence#save",
             "ActiveRecord::Callbacks#create_or_update",
-            "ActiveRecord::Persistence#create_or_update"
+            "ActiveRecord::Persistence#create_or_update",
+            "ActiveRecord::Transactions#with_transaction_returning_status"
           ],
           "registry": null,
           "partial": false,
@@ -8455,6 +8467,17 @@
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions#with_transaction_returning_status@0",
+          "bodies": [
+            "09c8b93cb09c11f8d5f0af60e2db47ce19dbbb0b9fad0e3beecdef98c7ad0919",
+            "f4482a3e1a42de97aa05d0f5dd1ebfd942da670630382825288fbc8cac75c81f"
+          ],
+          "where_loaded": false,
+          "where_written": false
         }
       ],
       "typed": [
@@ -8464,7 +8487,7 @@
           "gem": "activerecord",
           "path": "lib/active_record/suppressor.rb",
           "shape": "(**untyped)",
-          "type": "(**untyped) ?{ (untyped) -> untyped } -> true",
+          "type": "(**untyped) ?{ (untyped) -> untyped } -> true?",
           "defined_by": null,
           "statement": null,
           "reads": null,
@@ -8479,7 +8502,8 @@
             "ActiveRecord::Validations#save!",
             "ActiveRecord::Persistence#save!",
             "ActiveRecord::Callbacks#create_or_update",
-            "ActiveRecord::Persistence#create_or_update"
+            "ActiveRecord::Persistence#create_or_update",
+            "ActiveRecord::Transactions#with_transaction_returning_status"
           ],
           "registry": null,
           "partial": false,
@@ -8655,7 +8679,7 @@
           "gem": "activerecord",
           "path": "lib/active_record/persistence.rb",
           "shape": "(untyped attribute)",
-          "type": "(?) -> bool",
+          "type": "(?) -> bool?",
           "defined_by": null,
           "statement": null,
           "reads": null,
@@ -8797,7 +8821,7 @@
           "gem": "activerecord",
           "path": "lib/active_record/persistence.rb",
           "shape": "(untyped attributes)",
-          "type": "(?) -> bool",
+          "type": "(?) -> bool?",
           "defined_by": null,
           "statement": null,
           "reads": null,
@@ -8939,7 +8963,7 @@
           "gem": "activerecord",
           "path": "lib/active_record/persistence.rb",
           "shape": "(untyped attributes)",
-          "type": "(?) -> true",
+          "type": "(?) -> true?",
           "defined_by": null,
           "statement": null,
           "reads": null,

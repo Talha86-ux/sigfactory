@@ -227,6 +227,7 @@ module Sigfactory
         root, parents = tree(path)
         texts, inputs, unknown = body_ends_in(file, root, parents)
         rows = self.class.results_from(file, inputs: inputs, unknown: unknown, body_texts: texts, built: built_ends_in(root, parents))
+        rows = with_literal_exits(file, rows, root, parents, unknown) if root && ENV["SIGFACTORY_LITERAL_EXIT"] == "1"
         rows = with_format_arms(file, rows, root, parents) if root && ENV["SIGFACTORY_RESPOND_TO"] == "1"
         next rows unless root && ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
 
@@ -244,6 +245,40 @@ module Sigfactory
             row
           end
         end
+      end
+    end
+
+    # An independent terminal literal survives an earlier overload choice.
+    # @rbs file: Hash[String, untyped]
+    # @rbs rows: Array[Results::Result]
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # @rbs unknown: Set[[Integer, String, bool]]
+    #: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[Integer, String, bool]]) -> Array[Results::Result]
+    def with_literal_exits(file, rows, root, parents, unknown)
+      nodes = [root, *parents.keys].select { _1.type == :def }.group_by { [_1.location.line, _1.children.first.to_s] }
+      rows.each_with_index.map do |row, i|
+        next row unless row.body == "untyped" && !row.built && !row.singleton && row.owner && row.returns.empty?
+        next row if unknown.include?([row.line, row.name, false])
+        entry = file.fetch("results").fetch(i)
+        next row unless entry["chosen_by_untyped"] && !entry["untyped_branch"]
+        definitions = nodes[[row.line, row.name]]
+        next row unless definitions && definitions.one?
+
+        body = definitions.first.children.last
+        next row unless body && body.type == :begin
+
+        pending = [body] #: Array[untyped]
+        pending.each { |node| pending.concat(node.children.grep(::Parser::AST::Node)) }
+        next row if pending.any? { |node| %i[block numblock itblock rescue ensure retry redo break next return yield super zsuper def defs class module sclass].include?(node.type) }
+
+        last = body.children.last
+        next row unless last
+
+        type = { str: "::String", dstr: "::String", int: "::Integer", sym: "::Symbol", float: "::Float" }[last.type]
+        next row unless type && entry["body_type"] == type
+
+        row.with(body: type)
       end
     end
 

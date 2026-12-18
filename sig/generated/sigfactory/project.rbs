@@ -730,6 +730,14 @@ module Sigfactory
     # : (Pathname) -> Array[Parameters::Call]
     def source_calls: (Pathname) -> Array[Parameters::Call]
 
+    # A loop can lose the value of break before a private call sees it.
+    # On a shared line, pool risks for the same selector and slot.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (Array[Parameters::Call], untyped, Hash[untyped, untyped]) -> Array[Parameters::Call]
+    def hold_loop_arguments: (Array[Parameters::Call], untyped, Hash[untyped, untyped]) -> Array[Parameters::Call]
+
     # The call as Parameters reads it. Steep records a call with a block on
     # the block, and a call it could not read as unknown.
     # @rbs path: String

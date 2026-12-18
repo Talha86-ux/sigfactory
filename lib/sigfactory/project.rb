@@ -1462,9 +1462,38 @@ module Sigfactory
       return [] unless typing && root
 
       parents = parents_of(root)
-      [root, *parents.keys].select { %i[send csend].include?(_1.type) }
+      calls = [root, *parents.keys].select { %i[send csend].include?(_1.type) }
                            .sort_by { [_1.location.expression.begin_pos, _1.location.expression.end_pos] }
                            .map { call_site(path.to_s, _1, typing, parents) }
+      hold_loop_arguments(calls, root, parents)
+    end
+
+    # A loop can lose the value of break before a private call sees it.
+    # On a shared line, pool risks for the same selector and slot.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (Array[Parameters::Call], untyped, Hash[untyped, untyped]) -> Array[Parameters::Call]
+    def hold_loop_arguments(calls, root, parents)
+      nodes = [root, *parents.keys]
+      return calls unless nodes.any? { %i[while until while_post until_post for].include?(_1.type) }
+
+      held = Set.new #: Set[[Integer, String, Integer]]
+      nodes.each do |node|
+        next unless %i[send csend].include?(node.type)
+        node.children.drop(2).each_with_index do |arg, index|
+          next unless arg && loop_source?(arg, parents)
+
+          held << [node.location.line, node.children[1].to_s, arg.type == :kwargs ? -1 : index]
+        end
+      end
+      calls.map do |call|
+        args = call.arguments.each_with_index.map do |pair, index|
+          held.include?([call.line, call.name, index]) ? [pair.first, "untyped"] : pair
+        end #: Array[[String, String]]
+        keys = held.include?([call.line, call.name, -1]) ? call.keywords.transform_values { "untyped" } : call.keywords
+        call.with(arguments: args, keywords: keys)
+      end
     end
 
     # The call as Parameters reads it. Steep records a call with a block on
@@ -2089,7 +2118,7 @@ module Sigfactory
         when :ensure then pending << parts.first
         when :resbody then pending << parts[2]
         when :ivasgn, :lvasgn, :gvasgn then pending << parts[1]
-        when :send, :csend, :return, :hash, :pair, :kwsplat, :block_pass, :super
+        when :send, :csend, :return, :hash, :kwargs, :pair, :kwsplat, :block_pass, :super
           pending.concat(parts)
         when :block, :numblock, :itblock
           pending << parts.first << parts.last

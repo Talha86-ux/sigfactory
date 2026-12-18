@@ -128,6 +128,7 @@ class ProjectResultsTest < Minitest::Test
           end
           def forwarded_loop
             x = while true; break "s"; end
+            consume(x, 2, key: x)
             @forwarded = x.itself
           end
           def sent_loop
@@ -160,6 +161,7 @@ class ProjectResultsTest < Minitest::Test
           def self.superclass_metadata: () -> untyped
           def refused: (bool) -> untyped
           def choose: (Integer) -> Integer
+          def consume: (untyped, Integer, key: untyped) -> void
           def copied: (untyped, bool) -> untyped
           def early: (untyped, bool) -> untyped
           @prior: (String | Integer)?
@@ -196,6 +198,9 @@ class ProjectResultsTest < Minitest::Test
         writes = project.assignments([PATH]).to_h { |w| [w.name, w.type] }
         assert_equal ["untyped"] * 4, writes.values_at("@other", "@group", "@branch", "@copy"), checker.name
         assert_equal "untyped", writes["@forwarded"], checker.name
+        consume = project.calls([PATH]).find { _1.name == "consume" }
+        assert_equal ["untyped", "::Integer"], consume.arguments.map(&:last), checker.name
+        assert_equal "untyped", consume.keywords.fetch("key"), checker.name
         assert_equal "::Integer", writes["@independent"], checker.name
         assert_equal ["untyped"] * 13 + ["(::String | ::Integer)", "untyped", "untyped", "untyped", "::Integer", "untyped", "untyped", "nil", "::Integer", "::Hash[::Symbol, ::Integer]"], rows.map(&:body), checker.name
       end

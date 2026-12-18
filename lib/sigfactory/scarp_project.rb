@@ -382,11 +382,12 @@ module Sigfactory
         next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
         next [] if @templates.key?(path)
 
+        root, parents = tree(path)
         if ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
-          root, parents = tree(path)
           file = with_index_arguments(file, root, parents) if root
         end
-        self.class.calls_from(file)
+        calls = self.class.calls_from(file)
+        root ? hold_loop_arguments(calls, root, parents) : calls
       end
     end
 

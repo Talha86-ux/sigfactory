@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- A method the app defines with `define_method` or `alias_method` and a string, or with `attr`, `attr_reader`, or `attr_accessor`, now counts as the app's own `raise`, `fail`, `render`, `redirect_to`, or `head` too, and so does one defined under a name the text does not spell: a call of the name no longer ends the path, guards a request, or stops a render there.
 - `redirect_to` and `redirect_back_or_to` also stay untyped where the app defines `_extract_redirect_to_status` in a module of Action Pack it reopens ahead of Redirecting, as `ActionController::Instrumentation`, or where the helper Redirecting answers with is defined outside Action Pack. A module ahead counts as read only for the methods the contract read in it.
 - In a plain project, a module of the source that Object or Kernel mixes in, as a mocking library mixes its methods into every object, is written with `BasicObject` for its self, as a booted app's facts already say. With no self type RBS gave it Object, the two were each other's ancestors, and the checker read none of the project's files.
 - The signature directories a Steepfile names outside `sig/`, such as one that holds a dependency's signatures, are read as library signatures. A constant the project sets in a module declared there, as `Parser::MESSAGES`, is no longer declared again in the skeleton, which RBS refused, so the checker read none of the files.

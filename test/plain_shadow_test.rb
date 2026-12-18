@@ -40,6 +40,32 @@ class PlainShadowTest < Minitest::Test
             "retained"
           end
         end
+        class Hidden
+          def result(x)
+            self == x
+          end
+        end
+        Hidden.class_eval do
+          define_method(:==) { |x| "changed" }
+        end
+        class Aliased
+          def alias_result(x)
+            self != x
+          end
+        end
+        AliasHost = Aliased
+        AliasHost.class_eval do
+          define_method(:!=) { |x| "changed" }
+        end
+        class Indirect
+          def name_text
+            to_s
+          end
+        end
+        target = Indirect
+        target.module_eval do
+          define_method(:to_s) { 42 }
+        end
         class Outside
           def compare(value)
             Child.new == value
@@ -55,13 +81,14 @@ class PlainShadowTest < Minitest::Test
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
       methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
+      assert_equal 3, methods.count { %w[result name_text alias_result].include?(_1["name"]) }
       assert_equal 3, methods.count { %w[ends_with compare].include?(_1["name"]) }
       methods.each do |row|
         case row["name"]
         when "ends_with", "compare"
           assert_nil row["type"], row.inspect
           assert_includes row["reason"], "alias_method"
-        when "product"
+        when "product", "result", "name_text", "alias_result"
           assert_nil row["type"]
           assert_includes row["reason"], "define_method"
         when "size_text" then assert_equal "::String", row["type"]

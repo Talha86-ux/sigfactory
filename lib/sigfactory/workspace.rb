@@ -1204,11 +1204,11 @@ module Sigfactory
         unless reasons.empty?
           withheld = {} #: Hash[[String, String, bool], String]
           results.each do |row|
-            why = reasons[[row.path, row.line]]
+            why = reasons.fetch([row.path, row.line], nil)
             withheld[[row.owner.to_s, row.name, row.singleton]] = why if why
           end
           found = found.with(methods: found.methods.map do |row|
-            why = withheld[[row.owner, row.name, row.singleton]]
+            why = withheld.fetch([row.owner, row.name, row.singleton], nil)
             why ? row.with(type: nil, reason: why, pure: false) : row
           end)
         end

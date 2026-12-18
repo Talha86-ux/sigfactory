@@ -8,10 +8,33 @@ module Sigfactory
   # A text-only skeleton cannot rule out a dynamic implementation between
   # a receiver and the ancestor whose signature the checker selected.
   class PlainShadows
+    # @rbs @known: Set[String]
+    # @rbs @assigned: Set[String]
+    # @rbs @names: Hash[[String, String?], String]
+    # @rbs @ends: Hash[[String, Integer], Integer]
+
     # @rbs texts: Hash[String, String]
     # @rbs hierarchy: Receivers::Hierarchy
     #: (Hash[String, String], Receivers::Hierarchy) -> void
     def initialize(texts, hierarchy)
+      @known = hierarchy.parents.keys.to_set | hierarchy.modules
+      @assigned = Set.new #: Set[String]
+      if texts.values.any? { _1.include?("define_method") || _1.include?("alias_method") }
+        texts.each_value do |source|
+          next unless source.include?("=")
+
+          nodes = [Prism.parse(source).value] #: Array[Prism::Node]
+          nodes.each do |node|
+            nodes.concat(node.compact_child_nodes)
+            case node
+            when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantTargetNode
+              @assigned << node.name.to_s
+            when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode
+              @assigned << node.target.name.to_s
+            end
+          end
+        end
+      end
       @names = {} #: Hash[[String, String?], String]
       @ends = {} #: Hash[[String, Integer], Integer]
       texts.each do |path, text|
@@ -28,15 +51,20 @@ module Sigfactory
             name = Outline.written(node.constant_path)
             owner = name && !name.start_with?("::") && !outer.empty? ? "#{outer}::#{name}" : name.to_s.delete_prefix("::")
           when Prism::CallNode
-            if %i[define_method alias_method].include?(node.name) && !owner.empty? &&
-               (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+            if %i[class_eval module_eval class_exec module_exec].include?(node.name) && node.block
+              scope = target(node.receiver, outer)
+              node.compact_child_nodes.each { queue << [_1, _1.equal?(node.block) ? scope : outer] }
+              next
+            end
+            if %i[define_method alias_method].include?(node.name)
+              host_name = target(node.receiver, outer)
               arg = node.arguments&.arguments&.first
               # A computed name (including a destructured alias in an
               # operator table) cannot exclude any instance selector.
               key = arg.is_a?(Prism::SymbolNode) || arg.is_a?(Prism::StringNode) ? arg.unescaped : nil
               keys = bounded[node.location.start_offset] || [key]
-              receivers = Set[owner] #: Set[String]
-              pending = [owner]
+              receivers = Set[host_name] #: Set[String]
+              pending = [host_name]
               pending.each do |host|
                 (hierarchy.hosts.fetch(host, []) + Receivers.descendants(hierarchy, host)).each do |child|
                   pending << child if receivers.add?(child)
@@ -46,11 +74,12 @@ module Sigfactory
                 label = "#{node.name} at #{path}:#{node.location.start_line}"
                 keys.each do |selector|
                   index = [host, selector] #: [String, String?]
-                  @names[index] = [@names[index], label].compact.join(", ")
+                  @names[index] = [@names.fetch(index, nil), label].compact.join(", ")
                 end
               end
             end
           end
+          owner = "*" if !owner.empty? && assigned?(owner)
           node.compact_child_nodes.each { queue << [_1, owner] }
         end
       end
@@ -66,6 +95,27 @@ module Sigfactory
           @ends[key] = [@ends.fetch(key, 0), node.location.end_line].max
         end
       end
+    end
+
+    # A relative constant in a nested scope may resolve outside that
+    # namespace. Keep its selector for every host until lookup is known.
+    # @rbs receiver: Prism::Node?
+    # @rbs outer: String
+    #: (Prism::Node?, String) -> String
+    def target(receiver, outer)
+      return outer.empty? ? "*" : outer if receiver.nil? || receiver.is_a?(Prism::SelfNode)
+
+      name = Outline.written(receiver)
+      return "*" unless name && (outer.empty? || name.start_with?("::"))
+
+      host = name.delete_prefix("::")
+      @known.include?(host) && !assigned?(host) ? host : "*"
+    end
+
+    # @rbs name: String
+    #: (String) -> bool
+    def assigned?(name)
+      name.split("::").any? { @assigned.include?(_1) }
     end
 
     # Adjacent table and loop, with ordinary Array#each and freeze.
@@ -167,7 +217,7 @@ module Sigfactory
       by_file = calls.group_by(&:path)
       rows.each do |row|
         key = [row.path, row.line] #: [String, Integer]
-        last = @ends[key] or next
+        last = @ends.fetch(key, nil) or next
         by_file.fetch(row.path, []).each do |call|
           next unless call.line.between?(row.line, last) && call.kind == "typed"
 
@@ -178,7 +228,8 @@ module Sigfactory
                     end
           targets.each do |target|
             host = target.delete_suffix("?").delete_prefix("::").split("[").first.to_s
-            why = @names[[host, call.name]] || @names[[host, nil]]
+            why = @names.fetch([host, call.name], nil) || @names.fetch([host, nil], nil)
+            why ||= @names.fetch(["*", call.name], nil) || @names.fetch(["*", nil], nil)
             next unless why
 
             reasons[key] = "#{why} may replace #{host}##{call.name} at #{row.path}:#{call.line}, so its ancestor's result is not evidence"

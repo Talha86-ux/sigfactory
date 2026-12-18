@@ -22,6 +22,7 @@ module Contracts
 
     stands_on "actionpack",
       "lib/action_controller/metal/rate_limiting.rb" => [
+        "ActionController::RateLimiting::ClassMethods#rate_limit: def rate_limit(to:, within:, by: -> { request.remote_ip }, with: -> { raise TooManyRequests }, store: cache_store, name: nil, scope: nil, **options)",
         "ActionController::RateLimiting::ClassMethods#rate_limit: before_action -> { rate_limiting(to: to, within: within, by: by, with: with, store: store, name: name, scope: scope || controller_path) }, **options",
         "ActionController::RateLimiting#rate_limiting: by = by.is_a?(Symbol) ? send(by) : instance_exec(&by)",
         'ActionController::RateLimiting#rate_limiting: cache_key = ["rate-limit", scope, name, by].compact.join(":")',

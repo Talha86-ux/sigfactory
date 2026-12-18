@@ -1,0 +1,79 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "tmpdir"
+require "hegel"
+require "sigfactory/scope_bodies"
+
+# Rails returns what a named scope's body gives, and the relation only where
+# that is nil or false, so `scope :seven, -> { 7 }` makes `Item.seven` give
+# 7. A scope is written as the model's relation only where its body is
+# shown to give one.
+class ScopeBodiesTest < Minitest::Test
+  include Hegel::Syntax::Methods
+
+  def reading(body, name = "x") = Sigfactory::ScopeBodies.read("class Item\n  scope :#{name}, #{body}\nend\n", 2, name)
+
+  def test_a_body_of_query_methods_nil_or_false_gives_the_relation
+    ["-> { where(a: 1).order(:id) }", "-> { where.not(a: nil) }", "->(x) { limit(x) if x }", "-> { false }", "-> {}",
+     "lambda { |x| x ? all : none }", "-> { self.where(a: 1) }"].each do |body|
+      assert_equal Sigfactory::ScopeBodies::Reading.new(scopes: [], reason: nil), reading(body), body
+    end
+  end
+
+  def test_a_body_that_ends_in_anything_else_is_refused
+    { "-> { 7 }" => "its body ends with `7`", "-> { where(a: 1).first }" => "its body ends with `where(a: 1).first`",
+      "-> { select { _1 } }" => "its body ends with `select { _1 }`", "-> { where }" => "its body ends with `where`",
+      "-> { Other.where(a: 1) }" => "its body ends with `Other.where(a: 1)`", "-> { return 7 if a; all }" => "its body leaves with `return 7`",
+      "-> { where(a: 1)&.order(:id) }" => "its body ends with `where(a: 1)&.order(:id)`",
+      "-> { group(:state) }" => "its body ends with `group(:state)`", "-> { merge(Other.all) }" => "its body ends with `merge(Other.all)`" }.each do |body, reason|
+      assert reading(body).reason&.start_with?(reason), "#{body}: #{reading(body).reason}"
+    end
+  end
+
+  def test_a_call_on_self_outside_the_query_methods_leans_on_a_scope
+    assert_equal ["fresh"], reading("-> { fresh.where(a: 1) }").scopes
+    assert_equal ["newest"], reading("-> { newest }").scopes
+  end
+
+  def test_the_block_must_be_the_scopes_body_and_alone_on_its_line
+    text = "class Item\n  body = -> { all }\n  scope :x, body\n  scope :y, -> { all }; scope :z, -> { 7 }\nend\n"
+    assert_match(/not written as the body of `scope :x`/, Sigfactory::ScopeBodies.read(text, 2, "x").reason)
+    assert_match(/2 blocks start on line 4/, Sigfactory::ScopeBodies.read(text, 4, "z").reason)
+  end
+
+  # Whatever branches the body ends in, it is shown exactly when every one
+  # of them gives nil, false, or a query method's relation.
+  def test_a_branching_body_is_shown_when_every_branch_is
+    leaves = ["where(a: 1)", "order(:id)", "nil", "false", "all", "7", "where(a: 1).first", "\"s\""]
+    shown = ["where(a: 1)", "order(:id)", "nil", "false", "all"]
+    Hegel.test(test_cases: 60, seed: 23) do |tc|
+      picked = tc.draw(arrays(sampled_from(leaves), min_size: 1, max_size: 4))
+      body = picked.drop(1).each_with_index.reduce(picked.first) { |text, (leaf, i)| "(c#{i} ? #{leaf} : #{text})" }
+      result = reading("->(c0, c1, c2) { #{body} }")
+      assert_equal picked.all? { shown.include?(_1) }, result.reason.nil?, body
+    end
+  end
+
+  # The booted shop: a scope whose body gives a number is untyped, and one
+  # that leans on it is too, while the shop's other scopes keep the relation.
+  def test_the_booted_app_types_only_the_scopes_it_shows
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      coupon = File.read(File.join(dir, "app/models/coupon.rb"))
+      Probe.write(dir, "app/models/coupon.rb", coupon.sub("  attribute :code", "  scope :seven, -> { 7 }\n  scope :after_seven, -> { seven.where(code: \"A\") }\n  scope :coded, -> { where.not(code: nil) }\n\n  attribute :code"))
+      status, _, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, err
+      signature = File.read(File.join(dir, "sig/sigfactory/coupon.rbs"))
+      assert_includes signature, "def self.seven: (*untyped, **untyped) -> untyped"
+      assert_includes signature, "def self.after_seven: (*untyped, **untyped) -> untyped"
+      assert_includes signature, "def self.coded: (*untyped, **untyped) -> ::Coupon::ActiveRecord_Relation"
+
+      status, out, err = Shop.sigfactory(dir, "untyped")
+      assert_equal 0, status, err
+      assert_includes out, "its body ends with `7`, which sigfactory does not know to give a relation, so sigfactory leaves it untyped"
+      assert_includes out, "its body calls seven, which is not shown to be a scope that gives the relation, so sigfactory leaves it untyped"
+    end
+  end
+end

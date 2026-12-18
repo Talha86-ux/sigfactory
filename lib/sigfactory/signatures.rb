@@ -4655,7 +4655,12 @@ module Sigfactory
         owner = owner_of(receiver)
         methods = [] #: Array[String?]
         unless %i[record where_chain].include?(receiver)
+          unshown = @model.untyped.filter_map { _1.subject.delete_prefix("scope ") if _1.subject.start_with?("scope ") }
           methods += scope_names.map do |scope|
+            # Rails returns what the body gives, which is the relation only
+            # where Reflect saw the body give a relation, nil, or false.
+            next define(scope, ["(*untyped, **untyped) -> untyped"], singleton: singleton, owner: owner) if unshown.include?(scope)
+
             interface = @scope_interfaces.fetch(scope, nil)
             define(scope, ["(*untyped, **untyped) -> #{interface ? "(#{@relation} & #{interface})" : @relation}"], singleton: singleton, owner: owner)
           end

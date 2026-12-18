@@ -220,6 +220,11 @@ module Sigfactory
     # defines for the scope.
     SCOPE_EXTENSIONS: Hash[untyped, Hash[String, Module?]]
 
+    # The file and line of each scope's body, by class and scope name, nil
+    # for a body that is not a block. Rails keeps the body only inside the
+    # method it defines, and the method's own place is Rails's file.
+    SCOPE_BODIES: Hash[untyped, Hash[String, [ String, Integer ]?]]
+
     # Records the extension of every scope defined after it is installed,
     # built from the block as Rails builds it. A scope with no block is
     # recorded too, as it replaces a superclass's scope of the same name.
@@ -1184,6 +1189,17 @@ module Sigfactory
     # @rbs &skip: (String, untyped) -> boolish
     # : (untyped, Array[String]) { (String, untyped) -> boolish } -> Array[Hash[Symbol, untyped]]
     def self.generated: (untyped, Array[String]) { (String, untyped) -> boolish } -> Array[Hash[Symbol, untyped]]
+
+    # Why each scope of the model is not shown to give its relation, by
+    # name. Rails returns what a scope's body gives, and the relation only
+    # where that is nil or false, so a scope is the relation only where the
+    # text of its body shows it (ScopeBodies), and the scopes it calls on
+    # self are too. ScopeBodies needs Prism, which is loaded here only.
+    # @rbs klass: untyped
+    # @rbs names: Array[String]
+    # @rbs root: String
+    # : (untyped, Array[String], String) -> Hash[String, String]
+    def self.unshown_scopes: (untyped, Array[String], String) -> Hash[String, String]
 
     # The public methods of each scope's block, for the scopes the model
     # answers: its own and those of its superclasses.

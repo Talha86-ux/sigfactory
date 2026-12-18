@@ -309,6 +309,11 @@ def self.spec_constants = @spec_constants
     # defines for the scope.
     SCOPE_EXTENSIONS = {} #: Hash[untyped, Hash[String, Module?]]
 
+    # The file and line of each scope's body, by class and scope name, nil
+    # for a body that is not a block. Rails keeps the body only inside the
+    # method it defines, and the method's own place is Rails's file.
+    SCOPE_BODIES = {} #: Hash[untyped, Hash[String, [String, Integer]?]]
+
     # Records the extension of every scope defined after it is installed,
     # built from the block as Rails builds it. A scope with no block is
     # recorded too, as it replaces a superclass's scope of the same name.
@@ -318,6 +323,8 @@ def self.spec_constants = @spec_constants
       #: (untyped, untyped) ?{ (?) [self: Module] -> untyped } -> untyped
       def scope(name, body, &block)
         (SCOPE_EXTENSIONS[self] ||= {})[name.to_s] = block && Module.new(&block)
+        file, line = body.is_a?(Proc) ? body.source_location : nil
+        (SCOPE_BODIES[self] ||= {})[name.to_s] = file && line ? [file, line] : nil
         super
       end
     end
@@ -426,7 +433,7 @@ def self.spec_constants = @spec_constants
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 69,
+        sigfactory: 70,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -1926,6 +1933,7 @@ def self.spec_constants = @spec_constants
       raise ArgumentError, "#{klass.name} has no source file" unless file
 
       enums = enums(klass, untyped)
+      unshown_scopes(klass, scopes(klass, enums), root).each { untyped << { subject: "scope #{_1}", reason: _2, fix: nil } }
       relation_methods = delegated(klass, dirs, ActiveRecord::Relation)
       proxy_methods = delegated(klass, dirs, ActiveRecord::Associations::CollectionProxy)
       {
@@ -2846,6 +2854,47 @@ def self.spec_constants = @spec_constants
 
           method_fact(name, false, visibility, method)
         end
+      end
+    end
+
+    # Why each scope of the model is not shown to give its relation, by
+    # name. Rails returns what a scope's body gives, and the relation only
+    # where that is nil or false, so a scope is the relation only where the
+    # text of its body shows it (ScopeBodies), and the scopes it calls on
+    # self are too. ScopeBodies needs Prism, which is loaded here only.
+    # @rbs klass: untyped
+    # @rbs names: Array[String]
+    # @rbs root: String
+    #: (untyped, Array[String], String) -> Hash[String, String]
+    def self.unshown_scopes(klass, names, root)
+      return {} if names.empty?
+
+      require_relative "scope_bodies"
+      texts = {} #: Hash[String, String?]
+      readings = names.to_h do |name|
+        owner = klass.ancestors.find { SCOPE_BODIES[_1]&.key?(name) }
+        place = owner && SCOPE_BODIES.fetch(owner).fetch(name)
+        next [name, ScopeBodies.refused("sigfactory did not see the scope defined, so it cannot read its body")] unless owner
+        next [name, ScopeBodies.refused("its body is not a block, so its value is whatever the object's call gives")] unless place
+
+        file, line = place
+        text = texts.fetch(file) { texts[file] = File.file?(file) && File.realpath(file).start_with?("#{root}/") ? File.read(file, encoding: "UTF-8") : nil }
+        next [name, ScopeBodies.refused("its body is outside the app's files, which sigfactory does not read")] unless text
+
+        [name, ScopeBodies.read(text, line, name)]
+      end
+      # A scope that calls others on self is a relation once they all are,
+      # so the shown ones grow until nothing changes; a cycle stays unshown.
+      shown = Set.new #: Set[String]
+      loop do
+        grown = readings.select { |name, reading| !shown.include?(name) && reading.reason.nil? && reading.scopes.all? { shown.include?(_1) } }.keys
+        break if grown.empty?
+
+        shown.merge(grown)
+      end
+      readings.reject { |name, _| shown.include?(name) }.to_h do |name, reading|
+        reason = reading.reason || "its body calls #{reading.scopes.reject { shown.include?(_1) }.join(", ")}, which is not shown to be a scope that gives the relation"
+        [name, "#{reason}, so sigfactory leaves it untyped"]
       end
     end
 

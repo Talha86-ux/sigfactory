@@ -1,0 +1,193 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "prism"
+
+module Sigfactory
+  # Whether the body of a named scope is shown to give a relation. Rails
+  # runs the body on the model's relation and returns what it gives, or
+  # the relation where it gives nil or false, so `scope :seven, -> { 7 }`
+  # makes `Item.seven` return 7. A scope is the model's relation only
+  # where the text shows that every value its body can end with is nil,
+  # false, or a relation: a query method of Active Record on self, or
+  # another scope of the model, which the caller settles.
+  #
+  # Knows Prism and nothing of Rails, files, or Steep: a text and the
+  # line the body's block starts on in, a reason or the scopes it leans
+  # on out.
+  module ScopeBodies
+    # The methods of a relation that give a new relation whatever they are
+    # given, as Active Record's QueryMethods and SpawnMethods spawn one. A
+    # method that also takes a block gives something else with it, as
+    # select does, so a call with a block is not read. group and regroup
+    # are left out: the signature of the model's relation takes it as one
+    # that nothing groups, as its minimum and maximum give one value where
+    # a grouped relation gives a Hash. merge and extending are left out
+    # too, since what they are given may group the relation or replace
+    # its methods.
+    RELATION = %w[
+      all annotate create_with distinct eager_load except excluding from having in_order_of includes joins
+      left_joins left_outer_joins limit lock none offset only optimizer_hints or order preload readonly references
+      reorder reverse_order rewhere select strict_loading unscope unscoped where without
+    ].freeze #: Array[String]
+
+    # The query methods left out of RELATION, which a scope of the model
+    # cannot be named either.
+    UNREAD = %w[group regroup merge extending].freeze #: Array[String]
+
+    # The methods of `where` with no argument (its chain) that give a relation.
+    CHAIN = %w[not missing associated].freeze #: Array[String]
+
+    # What the body says: the scopes of the model it leans on, or why it
+    # is not shown to give a relation.
+    Reading = Data.define(
+      :scopes, #: Array[String]
+      :reason #: String?
+    )
+
+    # Reads the body of the scope named, whose block starts on line: the
+    # second argument of a `scope :name` call, written as a lambda or a
+    # block of `lambda` or `proc`. Only one block may start on that line,
+    # since Ruby gives a block's line and not its column.
+    # @rbs text: String
+    # @rbs line: Integer
+    # @rbs name: String
+    #: (String, Integer, String) -> Reading
+    def self.read(text, line, name)
+      root = Prism.parse(text).value
+      blocks = [] #: Array[Prism::Node]
+      calls = [] #: Array[[Prism::Node, Prism::Node?]]
+      gather(root, blocks, calls)
+      starting = blocks.select { _1.location.start_line == line }
+      return refused("#{starting.size} blocks start on line #{line}, and Ruby says only the line of the scope's") unless starting.size == 1
+
+      body = starting.fetch(0)
+      call = calls.find { |_, argument| argument.equal?(body) || (argument.is_a?(Prism::CallNode) && argument.block.equal?(body)) }
+      return refused("the block on line #{line} is not written as the body of `scope :#{name}`") unless call && scope_call?(call[0], name)
+
+      statements = body.is_a?(Prism::LambdaNode) ? body.body : body.then { _1.is_a?(Prism::BlockNode) ? _1.body : nil }
+      leaving = leaves(statements)
+      return refused("its body leaves with `#{leaving.slice}`, whose value sigfactory does not follow") if leaving
+
+      scopes = [] #: Array[String]
+      reason = value(statements, scopes)
+      Reading.new(scopes: scopes.uniq, reason: reason)
+    end
+
+    # @rbs reason: String
+    #: (String) -> Reading
+    def self.refused(reason) = Reading.new(scopes: [], reason: reason)
+
+    # Every lambda and every block of a `lambda` or `proc` call, and each
+    # call with the node of its second argument.
+    # @rbs node: Prism::Node
+    # @rbs blocks: Array[Prism::Node]
+    # @rbs calls: Array[[Prism::Node, Prism::Node?]]
+    #: (Prism::Node, Array[Prism::Node], Array[[Prism::Node, Prism::Node?]]) -> void
+    def self.gather(node, blocks, calls)
+      blocks << node if node.is_a?(Prism::LambdaNode)
+      if node.is_a?(Prism::CallNode)
+        blocks << node.block if node.receiver.nil? && %i[lambda proc].include?(node.name) && node.block.is_a?(Prism::BlockNode)
+        calls << [node, node.arguments&.arguments&.[](1)]
+      end
+      node.compact_child_nodes.each { gather(_1, blocks, calls) }
+    end
+
+    # Whether the call is `scope :name, ...` on self.
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    #: (Prism::Node, String) -> bool
+    def self.scope_call?(node, name)
+      return false unless node.is_a?(Prism::CallNode) && node.name == :scope && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+
+      first = node.arguments&.arguments&.first
+      (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && first.unescaped == name
+    end
+
+    # The first return, next, break, redo, retry, or throw in the body: a
+    # lambda's return gives its value from anywhere in it, and the others
+    # leave in ways this reading does not follow.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> Prism::Node?
+    def self.leaves(node)
+      return nil if node.nil?
+      return node if [Prism::ReturnNode, Prism::NextNode, Prism::BreakNode, Prism::RedoNode, Prism::RetryNode].any? { node.is_a?(_1) }
+      return node if node.is_a?(Prism::CallNode) && node.receiver.nil? && %i[throw catch].include?(node.name)
+
+      node.compact_child_nodes.each { |child| (found = leaves(child)) and return found }
+      nil
+    end
+
+    # Why the value of a node is not shown to be nil, false, or a relation,
+    # nil when it is. The scopes it calls on self go into scopes.
+    # @rbs node: Prism::Node?
+    # @rbs scopes: Array[String]
+    #: (Prism::Node?, Array[String]) -> String?
+    def self.value(node, scopes)
+      case node
+      when nil, Prism::NilNode, Prism::FalseNode then nil
+      when Prism::StatementsNode then value(node.body.last, scopes)
+      when Prism::ParenthesesNode then value(node.body, scopes)
+      when Prism::BeginNode
+        return "its body ends with a begin that rescues or ensures (`#{node.slice}`)" if node.rescue_clause || node.ensure_clause || node.else_clause
+
+        value(node.statements, scopes)
+      when Prism::IfNode
+        value(node.statements, scopes) || value(branch(node.subsequent), scopes)
+      when Prism::UnlessNode
+        value(node.statements, scopes) || value(node.else_clause&.statements, scopes)
+      when Prism::CallNode then relation(node, scopes)
+      else "its body ends with `#{node.slice}`, which sigfactory does not know to give a relation"
+      end
+    end
+
+    # The statements of an elsif or an else.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> Prism::Node?
+    def self.branch(node)
+      node.is_a?(Prism::ElseNode) ? node.statements : node
+    end
+
+    # Why the call is not shown to give a relation, nil when it is.
+    # @rbs node: Prism::CallNode
+    # @rbs scopes: Array[String]
+    #: (Prism::CallNode, Array[String]) -> String?
+    def self.relation(node, scopes)
+      unknown = "its body ends with `#{node.slice}`, which sigfactory does not know to give a relation"
+      return unknown if node.block || node.safe_navigation?
+
+      name = node.name.to_s
+      receiver = node.receiver
+      if receiver.nil? || receiver.is_a?(Prism::SelfNode)
+        return nil if RELATION.include?(name) && !(name == "where" && node.arguments.nil?)
+        # A name the query methods do not hold is another scope of the
+        # model, or a method of its class that the relation hands on.
+        return unknown if RELATION.include?(name) || CHAIN.include?(name) || UNREAD.include?(name) || name.end_with?("=", "!", "?")
+
+        scopes << name
+        return nil
+      end
+
+      if CHAIN.include?(name)
+        return unknown unless receiver.is_a?(Prism::CallNode) && receiver.name == :where && receiver.arguments.nil? && receiver.block.nil?
+
+        return relation_or_self(receiver.receiver, scopes, unknown)
+      end
+      return unknown unless RELATION.include?(name) && !(name == "where" && node.arguments.nil?)
+
+      relation_or_self(receiver, scopes, unknown)
+    end
+
+    # Why a receiver is not self or a relation, nil when it is one.
+    # @rbs node: Prism::Node?
+    # @rbs scopes: Array[String]
+    # @rbs unknown: String
+    #: (Prism::Node?, Array[String], String) -> String?
+    def self.relation_or_self(node, scopes, unknown)
+      return nil if node.nil? || node.is_a?(Prism::SelfNode)
+      return unknown unless node.is_a?(Prism::CallNode)
+
+      relation(node, scopes) && unknown
+    end
+  end
+end

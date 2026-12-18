@@ -63,6 +63,7 @@ module Sigfactory
     # @rbs @unheld: String?
     # @rbs @closed_world: bool
     # @rbs @closed_world_unread: Hash[String, String]?
+    # @rbs @foreign: [Hash[String, String], String?]?
 
     # The contracts given, less those that assume a premise the app says
     # does not hold (`Sigfactory.does_not_hold` in config/sigfactory.rb):
@@ -525,6 +526,7 @@ module Sigfactory
       others = [] #: Array[Symbol]
       empty = [] #: Array[String]
       extra = facts.route_extensions.empty? ? empty : facts.inputs.files.keys.select { _1.end_with?(".rb") && facts.inputs.autoloaded?(_1) } - facts.unloaded
+      mixed = [] #: Array[[String, String, Outline::Reference]]
       found = (checked | extra).sort.flat_map do |path|
         text = File.read(File.join(@root, path), encoding: "UTF-8")
         tags.concat(Outline.tags(text)) if checking.include?(path)
@@ -546,6 +548,7 @@ module Sigfactory
               end
             end
           end
+          mixed.concat(Outline.mixed_at_top(text))
           Outline.of(text, matchers: matchers && path.start_with?("spec/"), hooks: RakeFiles.file?(path) ? HOOKS + RakeFiles::IN_PLACE : HOOKS, path: path)
         elsif (checking.include?(path) && text.include?("private_constant")) || (!facts.route_extensions.empty? && text.include?(Outline::ROUTES))
           Outline.of(text, hooks: HOOKS).filter_map do |found|
@@ -568,6 +571,7 @@ module Sigfactory
         included = rails + included
       end
       included = included.reject(&:type) if derived
+      found = mixed_at_top(found, mixed) unless mixed.empty?
       # A test library's module joins every group where no file chose
       # another framework for it.
       tested = facts.test_modules.reject { others.include?(Specs::FRAMEWORKS.fetch(_1, :none)) }.map { Specs::Included.new(path: _1, type: nil) }
@@ -577,6 +581,28 @@ module Sigfactory
       # tag builder, and reopening it would make the whole environment fail;
       # there a call on `tag` is the project's own method.
       tags.empty? || facts.read_from == "text" ? found : [*found, tag_builder(tags.uniq.sort)]
+    end
+
+    # The modules a file mixes in at its top into a class another file
+    # defines (Outline.mixed_at_top), added to that class's outline. A
+    # class no outline defines is left as the facts hold it: the booted
+    # app answers its ancestors itself, and a plain project would need a
+    # declaration the text does not give.
+    # @rbs found: Array[Outline::Namespace]
+    # @rbs mixed: Array[[String, String, Outline::Reference]]
+    #: (Array[Outline::Namespace], Array[[String, String, Outline::Reference]]) -> Array[Outline::Namespace]
+    def mixed_at_top(found, mixed)
+      by_target = mixed.group_by(&:first)
+      seen = Set.new #: Set[String]
+      found.map do |namespace|
+        next namespace if seen.include?(namespace.name)
+
+        rows = by_target.fetch(namespace.name, nil) or next namespace
+        seen << namespace.name
+        includes = rows.select { _2 == "include" }.map(&:last)
+        extends = rows.select { _2 == "extend" }.map(&:last)
+        namespace.with(includes: namespace.includes | includes, extends: namespace.extends | extends)
+      end
     end
 
     # Nested groups inherit their parent's modules. Only an outer group
@@ -991,6 +1017,39 @@ module Sigfactory
       :bounded #: bool
     )
 
+    # Research, for the derivation of a gem: the instance variables that
+    # code outside Ruby writes, from the JSON file SIGFACTORY_FOREIGN_IVARS
+    # names ({"names" => {"@x" => place}, "all" => reason or null}). A C
+    # extension writes them with rb_ivar_set, which the checker never
+    # sees, so a type made of the Ruby writes alone would be too narrow.
+    # The extension does not say on which class it writes, so a name
+    # counts on every owner, and "all" (a write whose name the search
+    # could not read) leaves every variable untyped.
+    # @rbs variables: Array[Results::Variable]
+    #: (Array[Results::Variable]) -> Array[Results::Variable]
+    def foreign_writes(variables)
+      path = ENV["SIGFACTORY_FOREIGN_IVARS"]
+      return variables if path.nil? || path.empty?
+
+      foreign = @foreign ||= begin
+        data = JSON.parse(File.read(path, encoding: "UTF-8")) #: Hash[String, untyped]
+        written = data["names"] || {} #: Hash[String, untyped]
+        pair = [written.to_h { [_1.to_s, _2.to_s] }, data["all"]&.to_s] #: [Hash[String, String], String?]
+        pair
+      end
+      names = foreign[0]
+      all = foreign[1]
+      variables.map do |variable|
+        place = names[variable.name]
+        reason = if all
+                   "#{all}, so sigfactory leaves it untyped"
+                 elsif place
+                   "the gem's extension writes #{variable.name} at #{place}, which the checker does not read, so sigfactory leaves it untyped"
+                 end
+        reason && variable.type ? variable.with(type: nil, reason: reason) : variable
+      end
+    end
+
     # Research, for the closed-world rule: each word of the app's files
     # whose calls the rounds do not weigh (templates, and code files the
     # check does not read), with the first path that holds it.
@@ -1124,6 +1183,7 @@ module Sigfactory
                                       ancestors: ancestors, hosted: (hierarchy if ENV["SIGFACTORY_MODULE_VARIABLES"] == "1"))
         variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known, attributes:, unchecked:, ancestors:, reads:, before: decisions.variables)
         variables += view_variables(texts, facts, variables, assignments)
+        variables = foreign_writes(variables)
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, in_blocks: in_blocks, unfollowed: unfollowed, readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,

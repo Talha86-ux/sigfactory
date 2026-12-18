@@ -7,6 +7,141 @@ require "sigfactory/reassigned"
 # gave each checked def body, each return value, and each write to an
 # instance variable, from Steep and from scarp alike.
 class ProjectResultsTest < Minitest::Test
+  def test_one_rejected_call_keeps_the_hold_in_either_order
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "a.rb"), "def total; count; end\n")
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  check 'a.rb'\nend\n")
+      project = Sigfactory::ScarpProject.new(dir)
+      project.reading([])
+      root = Steep::Source.new_parser.parse(Parser::Source::Buffer.new("a.rb", 1, source: File.read(File.join(dir, "a.rb"))))
+      parents = project.send(:parents_of, root)
+      typed = { "method_name" => "count", "kind" => "typed", "return_type" => "::Integer",
+                "start" => { "line" => 1, "column" => 11 }, "end" => { "line" => 1, "column" => 16 } }
+      refused = typed.merge("kind" => "error")
+      held = ->(*calls) {
+        project.send(:body_ends_in, { "calls" => calls }, root, parents).last.include?([1, "total", false])
+      }
+      refute held.call(typed)
+      assert held.call(typed, refused)
+      assert held.call(refused, typed)
+      assert held.call
+      refute held.call(typed, refused.merge("method_name" => "other"))
+    end
+  end
+
+  def test_partial_results
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "app/models"))
+      FileUtils.mkdir_p(File.join(dir, "sig"))
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+      File.write(File.join(dir, PATH), <<~CODE)
+        class ProbeLoose
+          def eigen(x)
+            class << x; self; end
+          end
+          def looping(b)
+            b ? 1 : loop { break "other" }
+          end
+          def self.superclass_metadata
+            @superclass_metadata ||= superclass.respond_to?(:metadata) ? superclass.metadata : nil
+          end
+          def refused(b)
+            b ? nil : choose("bad")
+          end
+          def copied(x, b)
+            h = b ? choose("bad") : 1
+            other = h
+            return other if b
+            nil
+          end
+          def early(x, b)
+            return choose("bad") if b
+            1
+          end
+          def prior
+            @prior ||= 1
+          end
+          def falsey
+            @flag &&= 1
+          end
+          def local(x)
+            x ||= 1
+            x
+          end
+          def each(&block)
+            return enum_for(:each) unless block
+            loop do
+              yield @items.next
+            end
+            self
+          end
+          def fold(items)
+            app = items.reverse.inject(1) { |a, e| e[a].tap { |x| x.freeze } }
+            app
+          end
+          def copied_join(x,b)
+            value = b ? x : 1
+            other = value
+            other
+          end
+          def restored(x,b)
+            value = b ? x : 1
+            copy = value
+            value = 1
+            value = copy
+            value
+          end
+          def known_join(b)
+            value = b ? "s" : 1
+            other = value
+            other
+          end
+          def state(x)
+            @state ||= (x.value if x)
+          end
+          def known
+            discarded = choose("bad")
+            isolated = -> { return choose("bad") }
+            { a: 1, b: 2 }
+          end
+        end
+      CODE
+      File.write(File.join(dir, "sig/probe_result.rbs"), <<~SIG)
+        class ProbeLoose
+          def eigen: (untyped) -> untyped
+          def looping: (bool) -> untyped
+          def self.superclass_metadata: () -> untyped
+          def refused: (bool) -> untyped
+          def choose: (Integer) -> Integer
+          def copied: (untyped, bool) -> untyped
+          def early: (untyped, bool) -> untyped
+          @prior: (String | Integer)?
+          @flag: (false | Integer)
+          def prior: () -> untyped
+          def falsey: () -> untyped
+          def local: (untyped) -> untyped
+          def each: () ?{ (untyped) -> untyped } -> untyped
+          def fold: (Array[untyped]) -> untyped
+          def copied_join: (untyped, bool) -> untyped
+          def restored: (untyped, bool) -> untyped
+          def known_join: (bool) -> untyped
+          def state: (untyped) -> untyped
+          def known: () -> untyped
+        end
+      SIG
+      checkers = [Sigfactory::Project]
+      checkers << Sigfactory::ScarpProject if Sigfactory::ScarpProject.results_supported?
+      checkers.each do |checker|
+        project = checker.new(dir)
+        project.reading([])
+        rows = project.results([PATH])
+        state = project.assignments([PATH]).find { _1.name == "@state" }
+        assert_equal "untyped", state.type, checker.name
+        assert_equal ["untyped"] * 13 + ["(::String | ::Integer)", "untyped", "::Hash[::Symbol, ::Integer]"], rows.map(&:body), checker.name
+      end
+    end
+  end
+
   PATH = "app/models/probe_result.rb"
 
   RBS = <<~RBS
@@ -136,8 +271,8 @@ class ProjectResultsTest < Minitest::Test
     Sigfactory::Results::Result.new(path: PATH, line: 26, owner: "::ProbeResult", name: "writes", singleton: false, body: "[::Integer, ::Symbol]", body_text: "@first, @second = 10, :sym", returns: []),
     Sigfactory::Results::Result.new(path: PATH, line: 33, owner: "::ProbeResult", name: "with_block", singleton: false, body: "::Integer", body_text: "1", returns: ["::String"]),
     Sigfactory::Results::Result.new(path: PATH, line: 41, owner: "::ProbeHelper", name: "mod_m", singleton: false, body: "::String", body_text: "\"bar\"", returns: []),
-    # The value of `@memo ||= "s"` is the write's.
-    Sigfactory::Results::Result.new(path: PATH, line: 45, owner: "::ProbeLoose", name: "memo", singleton: false, body: "::String", body_text: "@memo ||= \"s\"", returns: []),
+    # The write is a String, but the prior value is unknown.
+    Sigfactory::Results::Result.new(path: PATH, line: 45, owner: "::ProbeLoose", name: "memo", singleton: false, body: "untyped", body_text: "@memo ||= \"s\"", returns: []),
     # Array(untyped) takes the first overload, the [] of Array(nil).
     Sigfactory::Results::Result.new(path: PATH, line: 49, owner: "::ProbeLoose", name: "listed", singleton: false, body: "untyped", body_text: "@listed = Array(item)", returns: ["untyped"]),
     # The checker joins the untyped branch into nil.
@@ -154,7 +289,7 @@ class ProjectResultsTest < Minitest::Test
     # is built: Results leaves its Hash[Symbol, X] untyped.
     Sigfactory::Results::Result.new(path: PATH, line: 71, owner: "::ProbeLoose", name: "attributes", singleton: false, body: "::Hash[::Symbol, (::String | ::Integer)]",
                                     body_text: "{ size: 1 }.merge(name: \"x\")", returns: [], built: true),
-    Sigfactory::Results::Result.new(path: PATH, line: 73, owner: "::ProbeLoose", name: "remembered", singleton: false, body: "::Hash[::Symbol, ::Integer]",
+    Sigfactory::Results::Result.new(path: PATH, line: 73, owner: "::ProbeLoose", name: "remembered", singleton: false, body: "untyped",
                                     body_text: "@remembered ||= { size: 1 }", returns: [], built: true),
     Sigfactory::Results::Result.new(path: PATH, line: 77, owner: "::ProbeLoose", name: "saved_sale", singleton: false, body: "untyped", body_text: "@sale = value", returns: [])
   ].freeze

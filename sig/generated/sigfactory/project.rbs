@@ -908,6 +908,28 @@ module Sigfactory
     # : (untyped, untyped) -> String
     def type_of: (untyped, untyped) -> String
 
+    # Start at each exit and follow only local reads supplying its value.
+    # Pool writes across branches and shadowing. Rebinding can cost precision,
+    # but a later write must not clear a risk on another path.
+    # @rbs body: untyped
+    # @rbs check: ^(untyped, bool) -> bool
+    # : (untyped, ^(untyped, bool) -> bool) -> bool
+    def partial_result?: (untyped, ^(untyped, bool) -> bool) -> bool
+
+    # A reported result can omit a refused call, a bottom call which
+    # returns by break, or a member of a literal. Walk value positions,
+    # not predicates or discarded statements.
+    # @rbs node: untyped
+    # @rbs check: ^(untyped) -> bool
+    # @rbs member: bool
+    # : (untyped, ^(untyped) -> bool, ?bool) -> bool
+    def partial_exit?: (untyped, ^(untyped) -> bool, ?bool) -> bool
+
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # : (untyped, untyped) -> bool
+    def partial_call?: (untyped, untyped) -> bool
+
     # The type Steep gives the value of a body. Steep types `@x ||= value`
     # on the write it makes, and leaves the whole expression without a type.
     # @rbs node: untyped

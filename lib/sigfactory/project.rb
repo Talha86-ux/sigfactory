@@ -1401,6 +1401,7 @@ module Sigfactory
           body_node = node.type == :def ? node.children[2] : node.children[3]
           body = body_node ? body_type(body_node, typing, parents) : "nil"
           body = "::String" if body == "untyped" && string_index_write?(body_node)
+          body = "untyped" if partial_result?(body_node, ->(n, bottom) { bottom ? type_of(n, typing) == "bot" : partial_call?(n, typing) })
           input = if body == "untyped"
                     unknown_input(body_node, ->(part) {
                       call = %i[send csend].include?(part.type) ? part : part.children.first
@@ -1677,8 +1678,11 @@ module Sigfactory
     # @rbs built: bool
     #: (String, untyped, String, untyped, Hash[untyped, untyped], String?, String?, bool, Array[Results::Assignment], ?built: bool) -> void
     def record_assignment(path, node, name, typing, parents, owner, within, singleton, found, built: built_hash?(node.children[1]))
-      value = node.children[1]
+      value = node.type == :ivasgn ? written_value(node, parents[node]) : node.children[1]
       type = overload_by_untyped?(node, typing) || untyped_part?(value, typing, parents) ? "untyped" : typing.type_of(node: node).to_s
+      if node.type == :ivasgn && !node.children[1] && value
+        type = "untyped" if overload_by_untyped?(value, typing) || partial_exit?(value, ->(n) { partial_call?(n, typing) })
+      end
       # Outside a def, self is the class or module itself.
       input = nil #: String?
       if type == "untyped"
@@ -1977,6 +1981,126 @@ module Sigfactory
       typing.type_of(node: node).to_s
     rescue Steep::Typing::UnknownNodeError
       "untyped"
+    end
+
+    # Start at each exit and follow only local reads supplying its value.
+    # Pool writes across branches and shadowing. Rebinding can cost precision,
+    # but a later write must not clear a risk on another path.
+    # @rbs body: untyped
+    # @rbs check: ^(untyped, bool) -> bool
+    #: (untyped, ^(untyped, bool) -> bool) -> bool
+    def partial_result?(body, check)
+      return false unless body
+
+      writes = {} #: Hash[Symbol, Array[untyped]]
+      pending = [body] #: Array[untyped]
+      stack = [[body, true]] #: Array[[untyped, bool]]
+      until stack.empty?
+        node, outer = stack.pop
+        next unless node.is_a?(::Parser::AST::Node)
+        next if LOCAL_SCOPES.include?(node.type)
+
+        # A call typed bot can hide the rest of a sequence (for example
+        # loop can finish on StopIteration). A later expression may run.
+        if outer && %i[send csend block numblock itblock].include?(node.type) && check.call(node, true)
+          return true
+        end
+        pending << node if outer && node.type == :return
+        if %i[or_asgn and_asgn].include?(node.type) && %i[lvasgn ivasgn gvasgn].include?(node.children.first.type)
+          (writes[node.children.first.children.first] ||= []) << node
+        elsif node.type == :lvasgn && node.children[1]
+          (writes[node.children.first] ||= []) << node
+        end
+        # Captured writes can escape a lambda. Its returns cannot.
+        outer = false if lambda_block?(node)
+        node.children.each { |child| stack << [child, !!outer] }
+      end
+      # At a final direct read, a preceding unconditional assignment
+      # replaces older values. Keep every nested or later write. Restrict
+      # this to literal replacements so the RHS cannot need the old value.
+      if body.type == :begin && body.children.last.type == :lvar
+        name = body.children.last.children.first
+        replacement = body.children.reverse.find do |stmt|
+          stmt.type == :lvasgn && stmt.children.first == name &&
+            %i[int str sym nil true false].include?(stmt.children[1]&.type)
+        end
+        if replacement && pending.one?
+          earlier = body.children.take_while { !_1.equal?(replacement) }
+          known = writes[name] || []
+          if known.all? { |w| w.equal?(replacement) || earlier.any? { _1.equal?(w) } }
+            writes[name] = [replacement]
+          end
+        end
+      end
+      follow = ->(part) {
+        pending.concat(writes.delete(part.children.first) || []) if %i[lvar ivar gvar].include?(part.type)
+        check.call(part, false)
+      }
+      until pending.empty?
+        return true if partial_exit?(pending.pop, follow)
+      end
+      false
+    end
+
+    # A reported result can omit a refused call, a bottom call which
+    # returns by break, or a member of a literal. Walk value positions,
+    # not predicates or discarded statements.
+    # @rbs node: untyped
+    # @rbs check: ^(untyped) -> bool
+    # @rbs member: bool
+    #: (untyped, ^(untyped) -> bool, ?bool) -> bool
+    def partial_exit?(node, check, member = false)
+      return false unless node.is_a?(::Parser::AST::Node)
+
+      parts = node.children
+      case node.type
+      when :lvar, :ivar, :gvar then return check.call(node) && member
+      when :sclass then return true
+      when :if, :case, :case_match then parts = parts.drop(1)
+      when :when, :in_pattern, :begin, :kwbegin then parts = [parts.last]
+      when :ensure then parts = [parts.first]
+      when :resbody then parts = [parts[2]]
+      when :or_asgn, :and_asgn
+        # The checker reports the write alone. Short circuiting can
+        # return the value before the write instead.
+        return true
+      when :lvasgn
+        return true if check.call(node)
+        parts = [parts[1]]
+      when :ivasgn, :gvasgn then parts = [parts[1]]
+      when :array, :splat then member = true
+      when :or, :and, :rescue, :return then nil
+      when :block, :numblock, :itblock
+        return true if check.call(node)
+        # A fold can return the initial accumulator or a later block value.
+        # A generic instantiation from the initial argument alone misses
+        # a block result which the checker has left unknown.
+        call = parts.first
+        return false unless %i[send csend].include?(call.type) && %i[inject reduce].include?(call.children[1])
+
+        parts = [parts.last]
+        member = true
+      when :send, :csend then return check.call(node)
+      else return member && node.type == :cvar && check.call(node)
+      end
+      parts.any? { partial_exit?(_1, check, member) }
+    end
+
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped) -> bool
+    def partial_call?(node, typing)
+      if node.type == :lvasgn
+        rhs = node.children[1]
+        return !!rhs && !untyped_value?(rhs, typing) && untyped_part?(rhs, typing)
+      end
+      return true if %w[bot untyped].include?(type_of(node, typing))
+      return false unless %i[send csend block numblock itblock].include?(node.type)
+
+      call = typing.call_of(node: node)
+      %w[error no_method untyped].include?(CALL_KINDS.fetch(call.class.name, "unknown"))
+    rescue Steep::Typing::UnknownNodeError
+      true
     end
 
     # The type Steep gives the value of a body. Steep types `@x ||= value`

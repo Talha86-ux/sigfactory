@@ -370,8 +370,31 @@ module Sigfactory
     # @rbs before: Array[Variable]
     # @rbs unchecked: Hash[String, String]
     # @rbs ancestors: Hash[String, Array[String]]?
-    # : (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?) -> Array[Variable]
-    def self.variables: (Array[Assignment], ?declared: Array[[ String, String ]], ?modules: Array[String], ?settled: Array[[ String, String ]], ?related: Hash[String, Array[String]], ?attributes: Array[[ String, String ]], ?reads: Array[[ String, Integer, String, String ]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?) -> Array[Variable]
+    # hosted, where the caller gives it, is what is known of the classes
+    # and modules (a research switch, `SIGFACTORY_MODULE_VARIABLES=1`). A
+    # module's variable lives on the objects of the classes that mix the
+    # module in, so its writes are every write that can land on such an
+    # object (Receivers.shared?), the module's own and its hosts' alike,
+    # with nil, since a host may read it before any write. A class's
+    # variable takes the writes of the modules that can land on it too.
+    # Without it, a module's variable stays untyped.
+    # @rbs hosted: Receivers::Hierarchy?
+    # : (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?hosted: Receivers::Hierarchy?) -> Array[Variable]
+    def self.variables: (Array[Assignment], ?declared: Array[[ String, String ]], ?modules: Array[String], ?settled: Array[[ String, String ]], ?related: Hash[String, Array[String]], ?attributes: Array[[ String, String ]], ?reads: Array[[ String, Integer, String, String ]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?hosted: Receivers::Hierarchy?) -> Array[Variable]
+
+    # Whether one class mixes the module in, along one path: one host, a
+    # class or a module that is so itself.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs name: String
+    # @rbs seen: Set[String]
+    # : (Receivers::Hierarchy, String, ?Set[String]) -> bool
+    def self.one_path?: (Receivers::Hierarchy, String, ?Set[String]) -> bool
+
+    # The modules the classes mix in, and the modules those mix in.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs classes: Array[String]
+    # : (Receivers::Hierarchy, Array[String]) -> Set[String]
+    def self.mixed_modules: (Receivers::Hierarchy, Array[String]) -> Set[String]
 
     # A callback writes on the controller that runs it. Count all writes
     # that can reach that receiver, even those in another module or a

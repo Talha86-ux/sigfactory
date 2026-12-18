@@ -185,6 +185,17 @@ class PlainProjectTest < Minitest::Test
     assert_equal "config/sigfactory.rb:2: types_from_bodies takes true or false as written, because sigfactory does not run a project's code", error.message
   end
 
+  # The premises the app says do not hold are read as written too, in a
+  # Rails app as in a plain project, so the sentence a person copied from
+  # sigfactory assumed is the one compared.
+  def test_the_premises_that_do_not_hold_are_read_not_run
+    assert_equal [], Sigfactory::Plain.withdrawn(nil)
+    text = "Sigfactory.types_from_bodies = true\nSigfactory.does_not_hold \"a\", \"b\"\nSigfactory.does_not_hold \"c\"\n"
+    assert_equal [[2, "a"], [2, "b"], [3, "c"]], Sigfactory::Plain.withdrawn(text)
+    error = assert_raises(Sigfactory::Plain::Unreadable) { Sigfactory::Plain.withdrawn("said = \"a\"\nSigfactory.does_not_hold said\n") }
+    assert_equal "config/sigfactory.rb:2: does_not_hold takes the sentences of sigfactory assumed as written, because sigfactory does not run the config to read them", error.message
+  end
+
   def test_the_libraries_are_the_ones_the_text_requires_or_the_lock_holds
     texts = ["require \"net/http\"\nrequire name\n", "require_relative \"json\"\n"]
     lock = "GEM\n  specs:\n    bigdecimal (3.1.9)\n    rake (13.3.0)\n"
@@ -231,6 +242,52 @@ class PlainProjectTest < Minitest::Test
       variables = results.fetch("variables").to_h { [_1.fetch("name"), _1["type"]] }
       assert_equal "::String | nil", variables.fetch("@label")
       assert_equal steepfile, File.read(File.join(root, "Steepfile"))
+    end
+  end
+
+  # A plain project boots no Rails, so `tag.x` is the project's own
+  # method and no tag builder of Action View: reopening that class there
+  # names what no signature declares, and the checker reads nothing.
+  def test_a_call_on_tag_is_the_projects_own_method
+    Dir.mktmpdir do |dir|
+      root = gem_in(dir)
+      File.write(File.join(root, "lib/crate/label.rb"), "module Crate\n  class Label\n    attr_reader :tag\n\n    def initialize(tag) = @tag = tag.to_s\n\n    def size = tag.size\n  end\nend\n")
+      status, _out, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      status, _out, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      refute File.exist?(File.join(root, "sig/sigfactory/action_view/helpers/tag_helper/tag_builder.rbs"))
+    end
+  end
+
+  # `class Lib::Adapter` reopens a class of a library the project does not
+  # read: whether Lib is a class or a module, the text does not say, so no
+  # skeleton is written for it, and the rest is still checked.
+  def test_a_class_inside_a_name_nothing_declares_is_left_out
+    Dir.mktmpdir do |dir|
+      root = gem_in(dir)
+      File.write(File.join(root, "lib/crate/patch.rb"), "class Lib::Adapter\n  def exec(sql) = sql\nend\n\nclass Crate::Shelf::Tray\nend\n")
+      status, _out, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      status, _out, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      refute File.exist?(File.join(root, "sig/sigfactory/lib/adapter.rbs"))
+      assert File.exist?(File.join(root, "sig/sigfactory/crate/shelf/tray.rbs")), "an outer name the text defines keeps it"
+      _, out, = Shop.sigfactory(root, "untyped")
+      assert_includes out, "the text writes Lib::Adapter inside a name that no signature declares"
+    end
+  end
+
+  # `Parser = build` and a later `class Parser` reopen one constant. RBS
+  # refuses a constant beside a class of the name, and the class says more.
+  def test_a_constant_that_a_class_reopens_is_written_as_the_class
+    Dir.mktmpdir do |dir|
+      root = gem_in(dir)
+      File.write(File.join(root, "lib/crate/parser.rb"), "module Crate\n  Parser = Class.new\n\n  class Parser\n    def parse(text) = text.to_s\n  end\nend\n")
+      status, _out, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      refute_includes File.read(File.join(root, "sig/sigfactory/crate.rbs")), "Parser: untyped"
+      assert_includes File.read(File.join(root, "sig/sigfactory/crate/parser.rbs")), "class ::Crate::Parser"
     end
   end
 

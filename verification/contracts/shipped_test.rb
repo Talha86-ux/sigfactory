@@ -79,7 +79,7 @@ class ShippedTest < Minitest::Test
 def test_the_contract_folders_give_the_committed_file
   committed = File.read(Contracts::Shipped::FILE, encoding: "UTF-8")
   cache = ENV["SIGFACTORY_SHOP_CACHE"]
-  members = C.read(committed).flat_map(&:typed).to_h { ["#{_1.owner}##{_1.name}", _1] } unless cache
+  members = C.read(committed).flat_map(&:typed).to_h { ["#{_1.owner}##{_1.name}#{" for #{_1.expands}" if _1.partial}", _1] } unless cache
   guarded = C.read(committed).select { _1.guards.any? }.to_h { [_1.name, _1] } unless cache
   assert_equal committed, Contracts::Shipped.text(cache:, members:, guarded:)
 end
@@ -176,8 +176,9 @@ end
     assert_match(/by: names the methods the type stands on, and is not empty/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: []) }.message)
     assert_match(/by: names each method as Owner#name, .*not "code"/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: ["code"]) }.message)
     assert_match(/registry: names the registry entry that builds the arguments for a class made for each model, so it goes with answered_by:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "(?) -> bool", by: ["ParcelPost::Stamp#code"], registry: "update") }.message)
+    assert_match(/assumes: is a list of sentences/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: ["ParcelPost::Stamp#code"], assumes: [""]) }.message)
     contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: "ParcelPost::Stamp#code")
-    assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil, answered_by: nil, registry: nil }], contract.gives
+    assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil, answered_by: nil, registry: nil, partial: false, assumes: [] }], contract.gives
     # A method of def self.name is named with a dot, as the reviewed list keys it.
     contract.gives("ParcelPost::Stamp#ink", "() -> ::String", by: ["ParcelPost.ink", "ParcelPost::<<self#press"])
     assert_equal ["ParcelPost.ink", "ParcelPost::<<self#press"], contract.gives.last.fetch(:by)
@@ -198,7 +199,7 @@ end
     # holds %{...}, with expands: and no generator.
     contract.gives("ParcelPost::<<self#stamp", "() -> ::%{application}", by: "ParcelPost::<<self#stamp", keeps: "@stamp", writers: ["stamp="], expands: "rails_application")
     assert_equal({ method: "ParcelPost::<<self#stamp", type: "() -> ::%{application}", by: ["ParcelPost::<<self#stamp"], defined_by: nil, shape: nil, reads: nil, writers: ["stamp="],
-                   through: nil, keeps: "@stamp", generator: nil, expands: "rails_application", answered_by: nil, registry: nil }, contract.gives.last)
+                   through: nil, keeps: "@stamp", generator: nil, expands: "rails_application", answered_by: nil, registry: nil, partial: false, assumes: [] }, contract.gives.last)
     assert_match(/the type holds %\{...\} exactly when expands:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::<<self#stamp", "() -> ::%{application}", by: "ParcelPost::<<self#stamp") }.message)
     assert_match(/the type holds %\{...\} exactly when expands:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::<<self#stamp", "() -> ::String", by: "ParcelPost::<<self#stamp", expands: "rails_application") }.message)
     assert_match(/not "ink="/, assert_raises(ArgumentError) { contract.gives("ParcelPost::<<self#stamp", "() -> ::String", by: "ParcelPost::<<self#stamp", keeps: "@stamp", writers: ["ink="]) }.message)
@@ -317,11 +318,17 @@ end
   # what those write; what the contract assumes ships with it.
   def test_a_reader_ships_with_its_variable_and_every_writer_stands_by_it
     reviewed = REVIEWED.merge(PRESS => { "claim" => "press writes the seal it is given.", "reviewed" => { "cc" => "parcel_post-1.2.0" } })
-    dir = root("gems/parcel_post/stamp_sealed" => HEAD + by_reader(["ParcelPost::Stamp#code", "ParcelPost::Stamp#press"]))
+    head = HEAD + by_reader(["ParcelPost::Stamp#code", "ParcelPost::Stamp#press"]) + %(    assumes "no app presses a stamp twice"\n)
+    dir = root("gems/parcel_post/stamp_sealed" => head)
     shipped = mentioning({ STAMP => SEALS }) { locked({ STAMP => SEALS }) { text(dir, reviewed:) } }
     contract = C.read(shipped).first
     assert_equal [STAMP, "()", "@_seal", nil], contract.typed.first.then { [_1.path, _1.shape, _1.reads, _1.defined_by] }
-    assert_equal ["a stamp is pressed before it is read"], contract.assumed
+    # What it reads at run time comes first, then what it assumes of the app.
+    assert_equal ["a stamp is pressed before it is read", "no app presses a stamp twice"], contract.assumed
+    # A type derived on a condition of its own ships it with that type alone.
+    own = root("gems/parcel_post/stamp_waxed" => head.sub(%(writers: ["press"]\n), %(writers: ["press"], assumes: "no app waxes a stamp"\n)))
+    waxed_contract = C.read(mentioning({ STAMP => SEALS }) { locked({ STAMP => SEALS }) { text(own, reviewed:) } }).first
+    assert_equal ["a stamp is pressed before it is read", "no app presses a stamp twice", "no app waxes a stamp"], waxed_contract.assumed
     # Another class of the file may name a reader of the same name.
     waxed = SEALS.sub("end\nend\n", "end\n  class Wax\n    attr_reader :seal\n  end\nend\n")
     shipped = mentioning({ STAMP => waxed }) { locked({ STAMP => waxed }) { text(dir, reviewed:) } }

@@ -102,6 +102,16 @@ class ContractsTest < Minitest::Test
     assert_equal [["Paper::Sheet", "fold", nil]], C.typed([FOLDS, INKS])
   end
 
+  # A contract that assumes a premise the app says does not hold is left
+  # out, so its types stay untyped; a sentence no contract assumes is named.
+  def test_a_premise_the_app_says_does_not_hold_takes_its_contract_out
+    flat = FOLDS.with(assumed: ["no sheet is folded twice", "ink dries"])
+    wet = INKS.with(assumed: ["ink dries"])
+    assert_equal [[flat, wet], []], C.withdraw([flat, wet], [])
+    assert_equal [[wet], []], C.withdraw([flat, wet], ["no sheet is folded twice"])
+    assert_equal [[], ["paper is white"]], C.withdraw([flat, wet], ["ink dries", "paper is white"])
+  end
+
   def test_a_contract_stands_while_each_method_runs_a_body_that_was_checked
     standing = C.standing([FOLDS], [body(FOLD, digest: "bb"), body(CREASE)])
     assert_equal [true, []], [standing.first.stands?, standing.first.broken]
@@ -134,7 +144,7 @@ class ContractsTest < Minitest::Test
     good = JSON.parse(C.dump([FOLDS]))
     assert_match(/\Acontracts: not JSON/, refusal.("{"))
     assert_equal "contracts: expected object, got []", refusal.("[]")
-    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 19", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
+    assert_equal "contracts.sigfactory_contracts: format 0, but this sigfactory reads format 20", refusal.(JSON.generate(good.merge("sigfactory_contracts" => 0)))
     assert_equal %(contracts.digests: "tree-0", but this sigfactory writes tree-1), refusal.(JSON.generate(good.merge("digests" => "tree-0")))
     assert_equal "contracts.contracts[0].premises[1].bodies: expected string, got 3",
                  refusal.(JSON.generate(good.merge("contracts" => [good["contracts"][0].merge("premises" => [FOLD.to_h, CREASE.to_h.merge(bodies: [3])])])))
@@ -147,6 +157,14 @@ class ContractsTest < Minitest::Test
     twice = good["contracts"][0].merge("name" => "paper/folds again")
     assert_equal "contracts.contracts[1].typed[0]: Paper::Sheet#fold has a type at contracts.contracts[0].typed[0] already",
                  refusal.(JSON.generate(good.merge("contracts" => [good["contracts"][0], twice])))
+    # Partial members of one method join, made for each value; a whole
+    # type does not join them.
+    partial = CURRENT.with(name: "seat_%{scope}", type: "(%{names}) -> ::%{model}", partial: true)
+    seats = ->(member, name) { good["contracts"][0].merge("name" => name, "typed" => [member.to_h]) }
+    read = C.read(JSON.generate(good.merge("contracts" => [seats.(partial, "paper/seats a"), seats.(partial.with(type: "(%{names}, *untyped) -> ::%{model}"), "paper/seats b")])))
+    assert_equal [true, true], read.flat_map(&:typed).map(&:partial)
+    assert_equal "contracts.contracts[1].typed[0]: Paper::Desk#seat_%{scope} has a type at contracts.contracts[0].typed[0] already",
+                 refusal.(JSON.generate(good.merge("contracts" => [seats.(partial, "paper/seats a"), seats.(partial.with(partial: false), "paper/seats b")])))
   end
 
   # A library that makes a method for each of the app's values, as Devise

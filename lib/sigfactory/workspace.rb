@@ -59,11 +59,32 @@ module Sigfactory
     # stand on, and the signatures are written by its answers.
     attr_reader :contracts #: Array[Contracts::Contract]
 
+    # @rbs @unheld: String?
+    # @rbs @closed_world: bool
+    # @rbs @closed_world_unread: Hash[String, String]?
+
+    # The contracts given, less those that assume a premise the app says
+    # does not hold (`Sigfactory.does_not_hold` in config/sigfactory.rb):
+    # their types stay untyped. A config that cannot be read that way, or
+    # a sentence no contract assumes, stops the next read of the facts.
     # @rbs root: String
     # @rbs contracts: Array[Contracts::Contract]
     def initialize(root, contracts: Contracts.shipped) #: void
       @root = File.expand_path(root)
       @contracts = contracts
+      @unheld = nil
+      # Research: the closed-world rule for public parameters (Parameters.decide_public).
+      @closed_world = ENV["SIGFACTORY_CLOSED_WORLD"] == "1" #: bool
+      config = File.join(@root, Init::CONFIG)
+      return unless File.file?(config)
+
+      withdrawn = Plain.withdrawn(File.read(config, encoding: "UTF-8"))
+      @closed_world &&= !withdrawn.any? { _1.last == Parameters::CLOSED_WORLD }
+      @contracts, unknown = Contracts.withdraw(contracts, withdrawn.map(&:last) - [Parameters::CLOSED_WORLD])
+      line = withdrawn.find { unknown.include?(_1.last) }&.first
+      @unheld = "config/sigfactory.rb:#{line}: no type sigfactory ships assumes #{unknown.first.inspect}; copy the sentence from sigfactory assumed" if line
+    rescue Plain::Unreadable => e
+      @unheld = e.message
     end
 
     # The facts as written, or nil when there are none this sigfactory can read.
@@ -295,6 +316,9 @@ module Sigfactory
     # @rbs reading: Array[String]
     #: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String]) -> Facts
     def fresh_facts(declared, libraries:, checked: [], reading: [])
+      unheld = @unheld
+      raise BootFailed.new(unheld, "") if unheld
+
       claims = declared.claims
       names = (declared.names if libraries)
       # The text of a plain project is read again on every run: it costs a
@@ -548,7 +572,10 @@ module Sigfactory
       tested = facts.test_modules.reject { others.include?(Specs::FRAMEWORKS.fetch(_1, :none)) }.map { Specs::Included.new(path: _1, type: nil) }
       included = [*tested, *included]
       found = in_every_group(found, included.uniq, types) unless included.empty?
-      tags.empty? ? found : [*found, tag_builder(tags.uniq.sort)]
+      # A plain project boots no Rails, so no signature it reads declares the
+      # tag builder, and reopening it would make the whole environment fail;
+      # there a call on `tag` is the project's own method.
+      tags.empty? || facts.read_from == "text" ? found : [*found, tag_builder(tags.uniq.sort)]
     end
 
     # Nested groups inherit their parent's modules. Only an outer group
@@ -665,7 +692,11 @@ module Sigfactory
           lands = owner.nil? || hierarchy.nil? || readers.fetch(name).any? { Receivers.shared?(hierarchy, _1, owner) }
           found[name] = path if lands
         end
-        Outline.calls(text, writers).each { found[_1] ||= path }
+        # Research (SIGFACTORY_TEST_SELF=1), on the condition TEST_SELF: in a
+        # test file, a call with no receiver outside every class body runs on
+        # the test, so it does not reach a library writer of a record.
+        bare = !(ENV["SIGFACTORY_TEST_SELF"] == "1" && %w[spec test].include?(path.split("/").first))
+        Outline.calls(text, writers, bare_outside: bare).each { found[_1] ||= path }
       end
       found
     end
@@ -959,6 +990,29 @@ module Sigfactory
       :bounded #: bool
     )
 
+    # Research, for the closed-world rule: each word of the app's files
+    # whose calls the rounds do not weigh (templates, and code files the
+    # check does not read), with the first path that holds it.
+    # @rbs checked: Array[String]
+    #: (Array[String]) -> Hash[String, String]
+    def closed_world_unread(checked)
+      @closed_world_unread ||= begin
+        read = checked.to_set
+        found = {} #: Hash[String, String]
+        Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.each do |path|
+          next if read.include?(path) || %w[.git .sigfactory node_modules tmp log vendor public coverage sig].include?(path.split("/").first)
+
+          full = File.join(@root, path)
+          next unless File.file?(full)
+          next unless %w[.rb .erb .rake .haml .slim .jbuilder .builder .ru .rabl].include?(File.extname(path)) || File.basename(path) == "Rakefile" ||
+                      (File.extname(path).empty? && %w[bin script exe].include?(path.split("/").first))
+
+          File.read(full, encoding: "UTF-8").scrub.scan(/[a-z_][a-zA-Z0-9_]*[?!]?/) { |word| found[word.to_s] ||= path }
+        end
+        found
+      end
+    end
+
     # Writes the signatures and asks the checker what types it gives the
     # bodies of the app's own methods and the values written to their
     # instance variables, and the types every call passes to a private
@@ -984,6 +1038,11 @@ module Sigfactory
         return Settled.new(decisions: kept, rounds: 0, touched: write_signatures(facts, declared, outlines, kept, written: writes, calls:), bounded: false)
       end
 
+      # Research (SIGFACTORY_UNSAVED_BODIES=1): the rounds read the code
+      # that runs before a row is written as `sigfactory check` reads it,
+      # with self a record that may not be saved, so a body that reads a
+      # column there gives what the column holds before the save.
+      project.unsaved_at(unsaved_notes(checked, facts)) if ENV["SIGFACTORY_UNSAVED_BODIES"] == "1"
       writer = Signatures::Writer.new(facts, declared, outlines, @contracts, written: writes, calls:)
       methods = writer.own_methods.reject { tag_element?(facts, outlines, _1) }
       takers = writer.own_parameters(templates: project.reads_templates?)
@@ -991,6 +1050,17 @@ module Sigfactory
       modules = writer.own_modules
       related = writer.related_classes
       ancestors = writer.ancestor_classes
+      # Research: the readers of the app's CurrentAttributes (CurrentAttributes).
+      current = ENV["SIGFACTORY_CURRENT_ATTRIBUTES"] == "1" ? writer.current_attributes : [] #: Array[CurrentAttributes::Attribute]
+      # A default is a value the reader gives with no write, and the rule
+      # reads none: a class whose file names one keeps its readers open.
+      defaults = checked.select { File.read(File.join(@root, _1), encoding: "UTF-8").match?(/^\s*attribute\b[^\n]*\bdefault:/) }
+      hash_reads = (current.empty? ? checked.take(0) : checked).flat_map { CurrentAttributes.read_only_lines(_1, File.read(File.join(@root, _1), encoding: "UTF-8")) }
+      current = current.map do |attribute|
+        short = attribute.owner.delete_prefix("::")
+        place = defaults.find { |path| Outline.of(File.read(File.join(@root, path), encoding: "UTF-8"), hooks: HOOKS).any? { _1.name == short } }
+        place && !attribute.open ? attribute.with(open: "#{place} gives an attribute of #{short} a default") : attribute
+      end
       attributes = checked.flat_map do |path|
         text = File.read(File.join(@root, path), encoding: "UTF-8")
         Outline.attribute_writers(text, hooks: HOOKS)
@@ -1035,15 +1105,17 @@ module Sigfactory
         concerns.each { |row| written << [row.owner, row.name] }
         known = written.select { |owner, name| !owner.empty? && writer.declares_variable?(owner.delete_prefix("::"), name) }
         variables = Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related, attributes: attributes, reads: reads, before: decisions.variables, unchecked: unchecked,
-                                      ancestors: ancestors)
+                                      ancestors: ancestors, hosted: (hierarchy if ENV["SIGFACTORY_MODULE_VARIABLES"] == "1"))
         variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known, attributes:, unchecked:, ancestors:, reads:, before: decisions.variables)
         variables += view_variables(texts, facts, variables, assignments)
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, in_blocks: in_blocks, readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
-                                   delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written),
+                                   delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written) +
+                   CurrentAttributes.decide(current, reached, names, unchecked, read_only: hash_reads),
           variables: variables,
-          parameters: Parameters.decide(takers, reached, names, unchecked: unchecked)
+          parameters: Parameters.decide(takers, reached, names, unchecked: unchecked) +
+                      (@closed_world ? Parameters.decide_public(writer.own_publics, reached, names, closed_world_unread(checked).merge(unchecked)) : [])
         )
         if Results.settled?(decisions, found)
           decisions = decisions.with(variables: Results.explain_concerns(decisions.variables, assignments, concerns))
@@ -1106,6 +1178,17 @@ module Sigfactory
       nil
     end
 
+    # The lines where the checker reads self as a record that may not be
+    # saved, by path, as Project#unsaved_at takes them.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    #: (Array[String], Facts) -> Hash[String, Hash[Integer, String]]
+    def unsaved_notes(checked, facts)
+      files = checked.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
+      notes, = Unsaved.notes(files, Unsaved.reached(files, facts.models))
+      notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, Signatures.unsaved(_1.owner.delete_prefix("::"))] } }
+    end
+
     # The key of the decisions: what the signatures are written from, the
     # app's own signature files, the Steepfile and the collection's lock,
     # which say what the library signatures declare, every checked file,
@@ -1116,6 +1199,12 @@ module Sigfactory
     def results_key(facts, checked)
       digest = Digest::SHA256.new
       digest << "index-write-value\0" if ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
+      digest << "relation-reads\0" if ENV["SIGFACTORY_RELATION_READS"] == "1"
+      digest << "unsaved-bodies\0" if ENV["SIGFACTORY_UNSAVED_BODIES"] == "1"
+      digest << "permitted-params\0" if ENV["SIGFACTORY_PERMITTED_PARAMS"] == "1"
+      digest << "unsaved-to-param\0" if ENV["SIGFACTORY_UNSAVED_TO_PARAM"] == "1"
+      digest << "module-variables\0" if ENV["SIGFACTORY_MODULE_VARIABLES"] == "1"
+      digest << "current-attributes\0" if ENV["SIGFACTORY_CURRENT_ATTRIBUTES"] == "1"
       digest << JSON.generate(facts.to_h) << "\0"
       own = Dir.glob("**/*.rb", base: File.dirname(__FILE__)).sort.map { File.join(File.dirname(__FILE__), _1) }
       files = [*Declarations.app_files(@root), Init::STEEPFILE, "rbs_collection.lock.yaml", *checked].uniq

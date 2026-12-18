@@ -21,6 +21,13 @@ module Sigfactory
   # and the lines where a note can say what self is out. It knows Prism
   # and the facts, and nothing of Steep or files.
   module Unsaved
+    # Research (SIGFACTORY_UNSAVED_BODIES=1): the methods of Active Model's
+    # conversion that Action Pack and Action View call on any record they
+    # are handed, saved or not, as url_for calls to_param and render calls
+    # to_partial_path. A model's own def of one of them runs on a record
+    # from `new` with no call of the app's in between, so it is a root.
+    FRAMEWORK_READS: Array[String]
+
     # Where a walk starts. kind says what Rails runs: the method a callback
     # names (`callback`), a callback's block (`block`), a writer of the
     # model's own (`writer`), or initialize (`initialize`). name is the

@@ -70,6 +70,15 @@ module Sigfactory
     # : (String) -> Array[String]
     def self.finder_types: (String) -> Array[String]
 
+    # Research (SIGFACTORY_RELATION_READS=1, a condition): the methods that
+    # read the records of a relation. count gives a Hash on a grouped
+    # relation. The registry already writes group as untyped and minimum and
+    # maximum as one value, so a relation it types is taken as one that no
+    # scope groups; these take the same premise. any?, many?, none?, and
+    # one? load the records or ask the database, and give true or false
+    # either way.
+    RELATION_READS: Array[Entry]
+
     METHODS: Array[Entry]
 
     BY_NAME: Hash[String, Array[Entry]]

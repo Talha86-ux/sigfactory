@@ -52,6 +52,19 @@ module Sigfactory
   #: () -> bool
   def self.types_from_bodies = @types_from_bodies
 
+  # Says that premises of the types sigfactory ships do not hold in the
+  # app, each as the sentence `sigfactory assumed` prints. sigfactory reads
+  # these sentences from the text of config/sigfactory.rb, not from this
+  # call, so the call only checks that each is a String:
+  #
+  #   Sigfactory.does_not_hold "no render passes stream: true; a streamed render gives a streaming body, not a String"
+  #
+  # @rbs sentences: Array[untyped]
+  #: (*untyped) -> void
+  def self.does_not_hold(*sentences)
+    raise ArgumentError, "config/sigfactory.rb: does_not_hold takes the sentences of sigfactory assumed, not #{sentences.inspect}" if sentences.empty? || !sentences.all?(String)
+  end
+
   # @rbs!
   #   self.@check_templates: bool
 
@@ -833,7 +846,7 @@ def self.spec_constants = @spec_constants
       "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/,
       "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,
       "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/,
-      "statement" => /\A[a-z_]\w*[?!]?\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
+      "statement" => /\A[a-z_]\w*[?!]?\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
     }.freeze #: Hash[String, Regexp]
 
     # The keys each value of an expansion fills, which a template of it
@@ -848,6 +861,12 @@ def self.spec_constants = @spec_constants
       "fixture_sets" => %w[accessor model names],
       "unsettled_fixture_sets" => %w[accessor],
       "factory_attributes" => %w[accessor],
+      "factory_saved" => %w[model names strategy],
+      "factory_saved_traited" => %w[model names strategy],
+      "factory_unsaved" => %w[model names strategy],
+      "factory_unsaved_traited" => %w[model names strategy],
+      "factory_called_back" => %w[model names strategy],
+      "factory_called_back_traited" => %w[model names strategy],
       "migration_statements" => %w[statement],
       "migration_tables" => %w[definition table]
     }.freeze #: Hash[String, Array[String]]
@@ -949,6 +968,14 @@ def self.spec_constants = @spec_constants
       # FactoryBot's definition proxy answers any name it does not define
       # (FactoryAttributes).
       "factory_attributes" => -> { FactoryAttributes.read(File.realpath(Rails.root.to_s)) },
+      # What FactoryBot's strategy methods give for each factory
+      # (FactoryStrategies).
+      "factory_saved" => -> { FactoryStrategies.read("factory_saved") },
+      "factory_saved_traited" => -> { FactoryStrategies.read("factory_saved_traited") },
+      "factory_unsaved" => -> { FactoryStrategies.read("factory_unsaved") },
+      "factory_unsaved_traited" => -> { FactoryStrategies.read("factory_unsaved_traited") },
+      "factory_called_back" => -> { FactoryStrategies.read("factory_called_back") },
+      "factory_called_back_traited" => -> { FactoryStrategies.read("factory_called_back_traited") },
       # A migration answers each public method of its connection through
       # method_missing, and create_table and change_table yield what that
       # connection makes (Migrations).
@@ -1146,6 +1173,171 @@ def self.spec_constants = @spec_constants
     # reach the proxy, and a wider list is still true of the proxy: it
     # answers any name. A name the proxy answers with a def, its own or an
     # ancestor's as the booted app holds it, is left out.
+    # What FactoryBot's strategy methods give for each factory the booted
+    # app defines, by the strategy's name. The build of a factory is
+    # `instance_exec` of its constructor, and FactoryBot's own constructor
+    # (`initialize_with { new }` in Configuration#initialize) calls the
+    # build class's `new`; the create strategy then calls the factory's
+    # to_create, and FactoryBot's own is `to_create(&:save!)`. So a
+    # factory is typed only where Ruby says that its compiled constructor
+    # is that block (Proc#== holds for a proc of the same block, also
+    # where a method passed it on as a block), written in the gem's
+    # configuration.rb, and that its build class answers `new` with
+    # Active Record's own. Its create gives a saved record only where its
+    # compiled to_create is the proc `&:save!` makes, by Proc#== again, and
+    # no callback runs after the record is saved. A trait can change all
+    # of these, so a call that names traits is typed only where no trait
+    # the factory can name changes them. A strategy is typed only where
+    # its name still finds FactoryBot's own class. Anything else, or any
+    # error while asking, leaves the factory untyped. Nothing is
+    # compared as text.
+    module FactoryStrategies
+      # @rbs self.@read: Hash[String, Array[Hash[String, String]]]?
+
+      # The strategies typed, with the class each name must find, and
+      # whether its result is saved by to_create.
+      OWN = { "build" => ["Build", false], "create" => ["Create", true], "build_stubbed" => ["Stub", false] }.freeze #: Hash[String, [String, bool]]
+      # The callbacks that run after the create strategy saved the
+      # record. They get the saved record; a factory with one is told
+      # apart, since only an assumption about what the callback does keeps
+      # the record's columns as the save wrote them.
+      LATE = %w[after_create after_all].freeze #: Array[String]
+      # How far each outcome is from a saved record: a call with traits
+      # gives the farthest of its factory's and its traits' outcomes.
+      RANK = { saved: 0, called_back: 1, unsaved: 2 }.freeze #: Hash[Symbol, Integer]
+      # The expansion each outcome of create fills.
+      KIND = { saved: "factory_saved", called_back: "factory_called_back", unsaved: "factory_unsaved" }.freeze #: Hash[Symbol, String]
+      # The name a factory is called by, as a Symbol and as a String,
+      # which FactoryBot's registry reads alike.
+      NAME = /\A[a-z_]\w*\z/ #: Regexp
+
+      # The values of each expansion, read once.
+      # @rbs kind: String
+      #: (String) -> Array[Hash[String, String]]
+      def self.read(kind)
+        (@read ||= values).fetch(kind, [])
+      end
+
+      # The values by expansion: saved and unsaved, for calls with and
+      # without traits.
+      #: () -> Hash[String, Array[Hash[String, String]]]
+      def self.values
+        found = Hash.new { |hash, key| hash[key] = [] } #: Hash[String, Array[Hash[String, String]]]
+        bot = factory_bot or return found
+
+        internal = bot.const_get(:Internal, false) #: untyped
+        constructor = own_constructor(bot, internal) or return found
+        save = :save!.to_proc
+        strategies = OWN.select { |name, (klass, _)| strategy(bot, internal, name, klass) }
+        return found if strategies.empty?
+
+        globals = internal.traits.map(&:name) #: Array[untyped]
+        internal.factories.each do |factory|
+          read = factory_values(factory, constructor, save, globals) or next
+          model, names, plain, traited = read
+          strategies.each do |name, (_, saves)|
+            value = { "strategy" => name, "names" => names, "model" => model }
+            found[saves ? KIND.fetch(plain) : "factory_unsaved"] << value if plain
+            found["#{saves ? KIND.fetch(traited) : "factory_unsaved"}_traited"] << value if traited
+          end
+        end
+        found
+      rescue StandardError, ScriptError
+        Hash.new { |hash, key| hash[key] = [] }
+      end
+
+      # FactoryBot, where the app has loaded it with its strategies.
+      #: () -> untyped
+      def self.factory_bot
+        return nil unless Object.const_defined?(:FactoryBot, false)
+
+        bot = Object.const_get(:FactoryBot, false) #: untyped
+        bot.is_a?(Module) && bot.const_defined?(:Internal, false) && bot.const_defined?(:Strategy, false) ? bot : nil
+      end
+
+      # The constructor FactoryBot's configuration holds, where it is the
+      # block written in the gem's own configuration.rb.
+      # @rbs bot: untyped
+      # @rbs internal: untyped
+      #: (untyped, untyped) -> Proc?
+      def self.own_constructor(bot, internal)
+        spec = Gem.loaded_specs["factory_bot"] or return nil
+        block = internal.configuration.constructor
+        file, = block.is_a?(Proc) ? block.source_location : nil
+        return nil unless file && File.file?(file)
+
+        own = File.join(File.realpath(spec.full_gem_path), "lib", "factory_bot", "configuration.rb")
+        File.realpath(file) == own && bot.const_defined?(:Configuration, false) ? block : nil
+      end
+
+      # Whether the strategy's name finds FactoryBot's own class.
+      # @rbs bot: untyped
+      # @rbs internal: untyped
+      # @rbs name: String
+      # @rbs klass: String
+      #: (untyped, untyped, String, String) -> bool
+      def self.strategy(bot, internal, name, klass)
+        own = bot.const_get(:Strategy, false).const_get(klass, false)
+        internal.strategy_by_name(name.to_sym).equal?(own)
+      rescue StandardError
+        false
+      end
+
+      # The model, the names, and what a call without traits and one with
+      # traits gives: :saved, :called_back, :unsaved, or nil for untyped.
+      # @rbs factory: untyped
+      # @rbs constructor: Proc
+      # @rbs save: Proc
+      # @rbs globals: Array[untyped]
+      #: (untyped, Proc, Proc, Array[untyped]) -> [String, String, Symbol?, Symbol?]?
+      def self.factory_values(factory, constructor, save, globals)
+        factory.compile
+        klass = factory.build_class
+        return nil unless klass.is_a?(Class) && defined?(ActiveRecord::Base) && klass < ActiveRecord::Base && Reflect.tabled?(klass)
+
+        model = Module.instance_method(:name).bind_call(klass) #: String?
+        # Active Record's new can give a subclass, whose own new then runs,
+        # and calls on to Ruby's.
+        return nil unless model && [klass, *klass.descendants].all? { own_new?(_1) }
+
+        called = factory.names.map(&:to_s).grep(NAME)
+        return nil if called.empty?
+
+        names = called.flat_map { [":#{_1}", "\"#{_1}\""] }.join(" | ")
+        plain = outcome(factory, constructor, save) or return nil
+        traits = (factory.defined_traits.map(&:name) + globals).uniq
+        traited = traits.map { |trait| outcome(factory.with_traits([trait]), constructor, save) }
+        [model, names, plain, traited.include?(nil) ? nil : [plain, *traited].compact.max_by { RANK.fetch(_1) }]
+      rescue StandardError, ScriptError
+        nil
+      end
+
+      # Whether the class answers `new` with Active Record's, which calls
+      # Ruby's own.
+      # @rbs klass: untyped
+      #: (untyped) -> bool
+      def self.own_new?(klass)
+        found = klass.method(:new)
+        found.owner.equal?(ActiveRecord::Inheritance::ClassMethods) && found.super_method&.owner.equal?(Class)
+      end
+
+      # What one factory, with the traits it was given, gives.
+      # @rbs factory: untyped
+      # @rbs constructor: Proc
+      # @rbs save: Proc
+      #: (untyped, Proc, Proc) -> Symbol?
+      def self.outcome(factory, constructor, save)
+        factory.compile
+        return nil unless factory.send(:compiled_constructor) == constructor
+
+        return :unsaved unless factory.send(:compiled_to_create) == save
+
+        factory.send(:callbacks).any? { LATE.include?(_1.name.to_s) } ? :called_back : :saved
+      rescue StandardError, ScriptError
+        nil
+      end
+    end
+
     module FactoryAttributes
       # The paths FactoryBot reads definitions from where the app sets none:
       # each as a folder and as one file with .rb added.

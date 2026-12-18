@@ -23,6 +23,15 @@ module Sigfactory
     # : (String?) -> Hash[String, bool]
     def self.switches: (String?) -> Hash[String, bool]
 
+    # The premises config/sigfactory.rb says do not hold in the app, each
+    # with its line: the sentences of `Sigfactory.does_not_hold`, which a
+    # person copies from `sigfactory assumed`. A sentence must be written
+    # as a string literal, because sigfactory reads the config without
+    # running it, in a Rails app as in a plain project.
+    # @rbs text: String?
+    # : (String?) -> Array[[Integer, String]]
+    def self.withdrawn: (String?) -> Array[[ Integer, String ]]
+
     # Of the standard libraries asked about, the ones the project can call:
     # one that a checked file requires by a literal name, and one that is a
     # gem of the lock. A feature's name is every folder above its file and

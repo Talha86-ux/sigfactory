@@ -242,6 +242,27 @@ class ContractTypesTest < Minitest::Test
                  untyped.map { [_2.reason, _2.fix] }
   end
 
+  # A partial member types only the calls that name its value: the
+  # overloads of every value join, in the order of their text, and the
+  # untyped overload of the method's shape comes last. A value whose type
+  # does not hold drops its own overload alone.
+  def test_partial_members_join_their_overloads_before_the_untyped_one
+    template = MEMBER.with(name: "controller_%{scope}", type: "(%{names}) -> ::%{model}", generator: "#{OWNER}.make@0", expands: "paths", partial: true)
+    made = C::Contract.new(name: "paths", premises: [PREMISE], typed: [template], guards: [], assumed: [])
+    held = facts(held: { defined_as: "generated", defined_by: "#{OWNER}.make@0" })
+    value = ->(names, model) { { "scope" => "path", "names" => names, "model" => model } }
+    both = held.with(expansions: { "paths" => [value.(":spool", "String"), value.(":count", "Integer")] })
+    joined = "  def controller_path: (:count) -> ::Integer | (:spool) -> ::String | () ?{ (untyped) -> untyped } -> untyped\n"
+    assert_equal plain.sub(UNTYPED, joined), written(both, [made]).fetch(FILE)
+    assert_empty reasons(both, [made])
+    one = held.with(expansions: { "paths" => [value.(":spool", "String"), value.(":count", "Nowhere")] })
+    assert_equal plain.sub(UNTYPED, "  def controller_path: (:spool) -> ::String | () ?{ (untyped) -> untyped } -> untyped\n"), written(one, [made]).fetch(FILE)
+    assert_empty reasons(one, [made])
+    none = held.with(expansions: { "paths" => [value.(":count", "Nowhere")] })
+    assert_equal plain, written(none, [made]).fetch(FILE)
+    assert_equal ["sigfactory has a type for it, and here its type names Nowhere, which no signature the app reads declares, so it stays untyped"], reasons(none, [made])
+  end
+
   # A member whose type reads through a method another member types holds
   # only while that one holds: when the other stays untyped, so does it,
   # and it says which one it read through. The pair is invented.

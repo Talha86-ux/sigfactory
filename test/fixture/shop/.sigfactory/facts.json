@@ -35828,6 +35828,301 @@
     {
       "library": "activemodel",
       "namespace": {
+        "name": "ActiveModel::Error",
+        "kind": "class",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [
+          "CALLBACKS_OPTIONS",
+          "MESSAGE_OPTIONS"
+        ],
+        "defined_methods": [
+          {
+            "name": "==",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "other"
+              ]
+            ]
+          },
+          {
+            "name": "attribute",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "attributes_for_hash",
+            "singleton": false,
+            "visibility": "protected",
+            "parameters": []
+          },
+          {
+            "name": "base",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "detail",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "details",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "eql?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "other"
+              ]
+            ]
+          },
+          {
+            "name": "full_message",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "hash",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "i18n_customize_full_message",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "i18n_customize_full_message=",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req"
+              ]
+            ]
+          },
+          {
+            "name": "i18n_customize_full_message?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "initialize",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "base"
+              ],
+              [
+                "req",
+                "attribute"
+              ],
+              [
+                "opt",
+                "type"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "initialize_dup",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "other"
+              ]
+            ]
+          },
+          {
+            "name": "inspect",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "match?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "attribute"
+              ],
+              [
+                "opt",
+                "type"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "message",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "options",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "raw_type",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "strict_match?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "attribute"
+              ],
+              [
+                "req",
+                "type"
+              ],
+              [
+                "keyrest",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "type",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "__class_attr_i18n_customize_full_message",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "__class_attr_i18n_customize_full_message=",
+            "singleton": true,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "new_value"
+              ]
+            ]
+          },
+          {
+            "name": "full_message",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "attribute"
+              ],
+              [
+                "req",
+                "message"
+              ],
+              [
+                "req",
+                "base"
+              ]
+            ]
+          },
+          {
+            "name": "generate_message",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "attribute"
+              ],
+              [
+                "req",
+                "type"
+              ],
+              [
+                "req",
+                "base"
+              ],
+              [
+                "req",
+                "options"
+              ]
+            ]
+          },
+          {
+            "name": "i18n_customize_full_message",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "i18n_customize_full_message=",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "value"
+              ]
+            ]
+          },
+          {
+            "name": "i18n_customize_full_message?",
+            "singleton": true,
+            "visibility": "public",
+            "parameters": []
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "mailer_prefixes": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activemodel",
+      "namespace": {
         "name": "ActiveModel::Errors",
         "kind": "class",
         "superclass": null,
@@ -65762,6 +66057,87 @@
     {
       "library": "activerecord",
       "namespace": {
+        "name": "ActiveRecord::Transaction",
+        "kind": "class",
+        "superclass": null,
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [
+          "NULL_TRANSACTION"
+        ],
+        "defined_methods": [
+          {
+            "name": "after_commit",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "after_rollback",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "blank?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "closed?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "initialize",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "internal_transaction"
+              ]
+            ]
+          },
+          {
+            "name": "open?",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "uuid",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "mailer_prefixes": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
         "name": "ActiveRecord::Transactions",
         "kind": "module",
         "superclass": null,
@@ -84475,11 +84851,23 @@
       "nesting": []
     },
     {
+      "path": "::ActionController::Head",
+      "nesting": []
+    },
+    {
+      "path": "::ActionController::Instrumentation",
+      "nesting": []
+    },
+    {
       "path": "::ActionController::Metal",
       "nesting": []
     },
     {
       "path": "::ActionController::Parameters",
+      "nesting": []
+    },
+    {
+      "path": "::ActionController::Redirecting",
       "nesting": []
     },
     {
@@ -84523,6 +84911,10 @@
       "nesting": []
     },
     {
+      "path": "::ActiveModel::Error",
+      "nesting": []
+    },
+    {
       "path": "::ActiveModel::Errors",
       "nesting": []
     },
@@ -84560,6 +84952,18 @@
     },
     {
       "path": "::ActiveRecord::Schema::Definition::ClassMethods",
+      "nesting": []
+    },
+    {
+      "path": "::ActiveRecord::Transaction",
+      "nesting": []
+    },
+    {
+      "path": "::ActiveRecord::Transactions",
+      "nesting": []
+    },
+    {
+      "path": "::ActiveRecord::Transactions::ClassMethods",
       "nesting": []
     },
     {
@@ -84664,6 +85068,10 @@
     },
     {
       "path": "::FactoryBot::Syntax::Default::DSL",
+      "nesting": []
+    },
+    {
+      "path": "::FactoryBot::Syntax::Methods",
       "nesting": []
     },
     {
@@ -85400,6 +85808,15 @@
     {
       "gem": "actionpack",
       "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/flash.rb",
+      "key": "ActionController::Flash#redirect_to@0",
+      "digest": "de33c548a18c71c8b4b23a2e80f05d31f22c269d50ac3dfca5c493f2f840a0b5",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
       "path": "lib/action_controller/metal/head.rb",
       "key": "ActionController::Head#head@0",
       "digest": "f1398fe5dee639af829644f53622a97e3215df3823a0ccc36c2b1e7daa6acaaf",
@@ -85410,8 +85827,35 @@
       "gem": "actionpack",
       "version": "8.1.4.1",
       "path": "lib/action_controller/metal/instrumentation.rb",
+      "key": "ActionController::Instrumentation#redirect_to@0",
+      "digest": "4c65aa8c011bb5e7e8361f9b06f27ad2432a86f470a8474e509d9b8c53952ae8",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/instrumentation.rb",
       "key": "ActionController::Instrumentation#render@0",
       "digest": "00fe0e52530b0a02e57d09e93f226aaea830deddf17e86e4bdd510a0d7611604",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/redirecting.rb",
+      "key": "ActionController::Redirecting#_extract_redirect_to_status@0",
+      "digest": "2187f4e47b315f6552e9bd29287403c30cbab22b94479b96c9922fc05122d461",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/redirecting.rb",
+      "key": "ActionController::Redirecting#redirect_back_or_to@0",
+      "digest": "3650724f641a02e867dd39f0b0057df7cb447278614883c1e9b3d6fde915fa66",
       "state": "active",
       "detail": null
     },
@@ -85877,6 +86321,15 @@
     {
       "gem": "activemodel",
       "version": "8.1.4.1",
+      "path": "lib/active_model/errors.rb",
+      "key": "ActiveModel::Errors#add@0",
+      "digest": "7ab6d1a3cf8a2f75703750e4c432cc3ac8c6db6e68f84116a1abf0efa70692ed",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activemodel",
+      "version": "8.1.4.1",
       "path": "lib/active_model/type/integer.rb",
       "key": "ActiveModel::Type::Integer#serialize@0",
       "digest": "fe8cd3fb89c07f6face485a8602aa38b0f4b0bc878823aa9ebad6bfb7a1d2729",
@@ -86075,6 +86528,15 @@
     {
       "gem": "activerecord",
       "version": "8.1.4.1",
+      "path": "lib/active_record/connection_adapters/abstract/database_statements.rb",
+      "key": "ActiveRecord::ConnectionAdapters::DatabaseStatements#transaction@0",
+      "digest": "c20405a72ce8a0c279cead01925dbe05ce86d0c8dada24a4d99e3b014cfbbe4c",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
       "path": "lib/active_record/connection_adapters/abstract/schema_statements.rb",
       "key": "ActiveRecord::ConnectionAdapters::SchemaStatements#build_create_table_definition@0",
       "digest": "89b75f3d5517b2829f04fa6096dc07ea3bb22ca5768b4a1272c38277c06e8eb4",
@@ -86114,6 +86576,15 @@
       "path": "lib/active_record/connection_adapters/abstract/schema_statements.rb",
       "key": "ActiveRecord::ConnectionAdapters::SchemaStatements#update_table_definition@0",
       "digest": "dc5980932ccdd35b184691de3304de5b5302155bd7a53d88381555fb2271cff3",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/connection_adapters/abstract/transaction.rb",
+      "key": "ActiveRecord::ConnectionAdapters::TransactionManager#within_new_transaction@0",
+      "digest": "46d890fb47f921eeb8935f28beb9ecc9f4b8e444935f9a2a50e49e8d9ad62e00",
       "state": "active",
       "detail": null
     },
@@ -86231,6 +86702,24 @@
       "path": "lib/active_record/fixtures.rb",
       "key": "ActiveRecord::FixtureSet::<<self#default_fixture_model_name@0",
       "digest": "a579f4823f00beef3ee9eb658f548dcabf9d211b51249154351fb1a4f58b61de",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/inheritance.rb",
+      "key": "ActiveRecord::Inheritance::ClassMethods#find_sti_class@0",
+      "digest": "47f1bb5d3ce59e9b3ef8bfc2ac219161a91cbbefe1e19c3b384c96903992269c",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/inheritance.rb",
+      "key": "ActiveRecord::Inheritance::ClassMethods#new@0",
+      "digest": "5a98b523bb17fc95cf4e24f736fee1f4a5d805f003b2e04a354d6b0ff24b0172",
       "state": "active",
       "detail": null
     },
@@ -87021,8 +87510,26 @@
       "gem": "activerecord",
       "version": "8.1.4.1",
       "path": "lib/active_record/transactions.rb",
+      "key": "ActiveRecord::Transactions#transaction@0",
+      "digest": "e7166cfd2378cf7fa198a54f539e1c08b6afad9fb7ab9c4f7b31d1445e3bba32",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/transactions.rb",
       "key": "ActiveRecord::Transactions#with_transaction_returning_status@0",
       "digest": "f4482a3e1a42de97aa05d0f5dd1ebfd942da670630382825288fbc8cac75c81f",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/transactions.rb",
+      "key": "ActiveRecord::Transactions::ClassMethods#transaction@0",
+      "digest": "9b0ea500e3ce46e7fabf2c3a35ad0a3b3b900bb6b9ac87fc7d7909646f5913f3",
       "state": "active",
       "detail": null
     },
@@ -87255,8 +87762,26 @@
       "gem": "factory_bot",
       "version": "6.7.0",
       "path": "lib/factory_bot/attribute_assigner.rb",
+      "key": "FactoryBot::AttributeAssigner#decorated_evaluator@0",
+      "digest": "5c99848cd1298f256ec191af4ad58bdd5320eddfb8eed5f6318cdad61096bc72",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/attribute_assigner.rb",
       "key": "FactoryBot::AttributeAssigner#method_tracking_evaluator@0",
       "digest": "6926e63f33dfb30c99801ec857e59222671346091ecf5c38ef86d3550028791a",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/attribute_assigner.rb",
+      "key": "FactoryBot::AttributeAssigner#object@0",
+      "digest": "6800dc11003903c924e2d1f27e616fa76532d0405c719f9549540075db0c063e",
       "state": "active",
       "detail": null
     },
@@ -87275,6 +87800,33 @@
       "path": "lib/factory_bot/callback.rb",
       "key": "FactoryBot::Callback#syntax_runner@0",
       "digest": "be074db8fe94f83d98f801b78af47bdcc27b20c09e9c2064e42698425d73dcda",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/configuration.rb",
+      "key": "FactoryBot::Configuration#initialize@0",
+      "digest": "e662a48f318235f0b9ff73af70449bf3ef44a9877c887d26a9b6de2040ef8d4c",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/decorator.rb",
+      "key": "FactoryBot::Decorator#method_missing@0",
+      "digest": "dcdd36f0ff5a42a0d465c2aa30529c1e491570efbbec71cd921941b8224e78bc",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/decorator/new_constructor.rb",
+      "key": "FactoryBot::Decorator::NewConstructor#initialize@0",
+      "digest": "433ff931318179c8a326501dab3cc7356b394afecaa3106f881f3931fe3c14b9",
       "state": "active",
       "detail": null
     },
@@ -87398,6 +87950,15 @@
     {
       "gem": "factory_bot",
       "version": "6.7.0",
+      "path": "lib/factory_bot/evaluation.rb",
+      "key": "FactoryBot::Evaluation#create@0",
+      "digest": "a9f784585e661bfad44f0f226cca2f009e2fad3fdc358dfaa6e6955c86ebd4fb",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
       "path": "lib/factory_bot/evaluator.rb",
       "key": "FactoryBot::Evaluator.define_attribute@0",
       "digest": "a2b309f5c0192ea35207d6aaf96639a82f22395affab08db39b9f091619ab096",
@@ -87419,6 +87980,132 @@
       "path": "lib/factory_bot/evaluator_class_definer.rb",
       "key": "FactoryBot::EvaluatorClassDefiner#initialize@0",
       "digest": "f3163f7d62ce34be8a38ba9c89da894394f741fa8f13ff99c1f481a422d7bd40",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/factory.rb",
+      "key": "FactoryBot::Factory#compiled_constructor@0",
+      "digest": "fe72703d79c5766a6e860915b63d1730871c8c00f7cec40025b243db891090b5",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/factory.rb",
+      "key": "FactoryBot::Factory#compiled_to_create@0",
+      "digest": "115c82d5087114d279673fca3c13b32bbebde3f43dc8caf40a535e2db6f7146e",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/factory.rb",
+      "key": "FactoryBot::Factory#run@0",
+      "digest": "b0a2f7a969623e099828eb65a58ac7e0724071da64972ba49bc98243a4a35343",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/factory.rb",
+      "key": "FactoryBot::Factory#with_traits@0",
+      "digest": "d5c377fff68826051d28593e29f21b65407c186237494ea7186a3b509feb528d",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/factory_runner.rb",
+      "key": "FactoryBot::FactoryRunner#initialize@0",
+      "digest": "936dd751e24cdc7bd843cbb3115ca08c7964510d6176d9b49db3ca2127972b6e",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/factory_runner.rb",
+      "key": "FactoryBot::FactoryRunner#run@0",
+      "digest": "46c866d36b5b085b8d42ae82271d9b60963f95451c54e271495cad78510cdef4",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/strategy.rb",
+      "key": "FactoryBot::Strategy.lookup_strategy@0",
+      "digest": "b01472729ceaab2aacecc53a103607265029a607d89dac5b1c3fda4ed86a0cf1",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/strategy/build.rb",
+      "key": "FactoryBot::Strategy::Build#result@0",
+      "digest": "5fe0361e38037a8850b2c0d532790e7daea7470450052289469c4274c47f4068",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/strategy/create.rb",
+      "key": "FactoryBot::Strategy::Create#result@0",
+      "digest": "7d7f8da9e06dc47af4bdbec3efca04bd39e7134d278841c561d222c0521f9c72",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/strategy/stub.rb",
+      "key": "FactoryBot::Strategy::Stub#result@0",
+      "digest": "06119717cdd93c1e942e7531ac36dddfffb89a28451999010ad64f4ab9fa7cfc",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+      "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_list_strategy_method@0",
+      "digest": "4c41c08b813d890f2d48216dd4571c57e49b1e0061b5341fd91236b91a5d0464",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+      "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_pair_strategy_method@0",
+      "digest": "327c179d86cb89bd914f3a4b400281319de0f0c8c34064829cfe4bc6b5605227",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+      "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method@0",
+      "digest": "e4387ed723b3e593c3aa020e3885aeb2d81994e1d9e65b2f1fb1ca33adba50a2",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "factory_bot",
+      "version": "6.7.0",
+      "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
+      "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_syntax_method@0",
+      "digest": "a15b3e58ff18ff967a416bd88433bb7278702ccc96821a06d326fd9880ef8de8",
       "state": "active",
       "detail": null
     },
@@ -95584,6 +96271,39 @@
       ]
     },
     {
+      "owner": "ActionController::Head",
+      "name": "head",
+      "state": "defined",
+      "gem": "actionpack",
+      "path": "lib/action_controller/metal/head.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActionController::Instrumentation",
+      "name": "redirect_to",
+      "state": "defined",
+      "gem": "actionpack",
+      "path": "lib/action_controller/metal/instrumentation.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActionController::Instrumentation",
+      "name": "render",
+      "state": "defined",
+      "gem": "actionpack",
+      "path": "lib/action_controller/metal/instrumentation.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
       "owner": "ActionController::Metal",
       "name": "request",
       "state": "defined",
@@ -95630,6 +96350,17 @@
           "kind": "module"
         }
       ]
+    },
+    {
+      "owner": "ActionController::Redirecting",
+      "name": "redirect_back_or_to",
+      "state": "defined",
+      "gem": "actionpack",
+      "path": "lib/action_controller/metal/redirecting.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
     },
     {
       "owner": "ActionController::StrongParameters",
@@ -95833,6 +96564,17 @@
       "ahead": []
     },
     {
+      "owner": "ActiveModel::Errors",
+      "name": "add",
+      "state": "defined",
+      "gem": "activemodel",
+      "path": "lib/active_model/errors.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
       "owner": "ActiveModel::Validations",
       "name": "errors",
       "state": "defined",
@@ -95942,6 +96684,28 @@
       "state": "defined",
       "gem": "activerecord",
       "path": "lib/active_record/schema.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActiveRecord::Transactions",
+      "name": "transaction",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/transactions.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActiveRecord::Transactions::ClassMethods",
+      "name": "transaction",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/transactions.rb",
       "defined_as": "def",
       "defined_by": null,
       "reads": null,
@@ -96228,6 +96992,12 @@
     "delegated_types": [],
     "devise_mappings": [],
     "factory_attributes": [],
+    "factory_called_back": [],
+    "factory_called_back_traited": [],
+    "factory_saved": [],
+    "factory_saved_traited": [],
+    "factory_unsaved": [],
+    "factory_unsaved_traited": [],
     "fixture_sets": [],
     "migration_statements": [
       {

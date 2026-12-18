@@ -1,0 +1,17 @@
+# Research overlay (R&D 5): return types of Rails public API in a normal app.
+# redirect_to: Redirecting#redirect_to ends `self.status = proposed_status` (Integer).
+# render: conditional (no stream:, plain/html/body/json given strings, built-in renderers).
+# head: Head#head ends `true`.
+# errors.add: Errors#add returns the ActiveModel::Error it appends.
+module ::ActionController::Instrumentation
+  def redirect_to: (*untyped) ?{ (untyped) -> untyped } -> ::Integer
+  def render: (*untyped) ?{ (untyped) -> untyped } -> ::String
+end
+module ::ActionController::Head
+  def head: (untyped status, ?untyped options) ?{ (untyped) -> untyped } -> true
+end
+class ::ActiveModel::Errors
+  def add: (untyped attribute, ?untyped type, **untyped options) ?{ (untyped) -> untyped } -> ::ActiveModel::Error
+end
+class ::ActiveModel::Error
+end

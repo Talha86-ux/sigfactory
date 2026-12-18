@@ -19,6 +19,6 @@ module ::ActiveRecord::Transactions::ClassMethods
   def pool_transaction_isolation_level: () ?{ (untyped) -> untyped } -> untyped
   def set_callback: (untyped name, *untyped filter_list) ?{ (untyped) -> untyped } -> untyped
   private def set_options_for_callbacks!: (untyped position, untyped args, ?untyped enforced_options) ?{ (untyped) -> untyped } -> untyped
-  def transaction: (**untyped options) ?{ (untyped) -> untyped } -> untyped
+  def transaction: [A] (?requires_new: bool?, ?joinable: bool) { (::ActiveRecord::Transaction) -> A } -> A?
   def with_pool_transaction_isolation_level: (untyped isolation_level) ?{ (untyped) -> untyped } -> untyped
 end

@@ -7,8 +7,8 @@ module ::ActionController::Instrumentation
   private def halted_callback_hook: (untyped filter, untyped _) ?{ (untyped) -> untyped } -> untyped
   def initialize: (*untyped, **untyped) ?{ (untyped) -> untyped } -> void
   private def process_action: (*untyped) ?{ (untyped) -> untyped } -> untyped
-  def redirect_to: (*untyped) ?{ (untyped) -> untyped } -> untyped
-  def render: (*untyped) ?{ (untyped) -> untyped } -> untyped
+  def redirect_to: (*untyped) -> ::Integer
+  def render: (*untyped) -> ::String
   def send_data: (untyped data, ?untyped options) ?{ (untyped) -> untyped } -> untyped
   def send_file: (untyped path, ?untyped options) ?{ (untyped) -> untyped } -> untyped
   def view_runtime: () ?{ (untyped) -> untyped } -> untyped

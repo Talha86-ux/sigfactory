@@ -23,7 +23,7 @@ module ::ActiveRecord::Transactions
   def save: (**untyped) ?{ (untyped) -> untyped } -> untyped
   def save!: (**untyped) ?{ (untyped) -> untyped } -> untyped
   def touch: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def transaction: (**untyped options) ?{ (untyped) -> untyped } -> untyped
+  def transaction: [A] (?requires_new: bool?, ?joinable: bool) { (::ActiveRecord::Transaction) -> A } -> A?
   private def transaction_include_any_action?: (untyped actions) ?{ (untyped) -> untyped } -> untyped
   def trigger_transactional_callbacks?: () ?{ (untyped) -> untyped } -> untyped
   def with_transaction_returning_status: () ?{ (untyped) -> untyped } -> untyped

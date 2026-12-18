@@ -77,6 +77,22 @@ module Sigfactory
       end
     end
 
+# Whether the installed scarp binary reads a method that a signature
+# extends with `| ...` as all of its overloads when it marks a result
+# chosen_by_untyped (`--whole-overloads`). Steep reads only the added
+# overload, and scarp follows Steep unless asked; without the flag an
+# untyped argument keeps the added overload's type, as bigdecimal's
+# Float#+ gives BigDecimal. Its usage line names the flag, and scarp
+# prints that line for an argument it does not know.
+#: () -> bool
+def self.whole_overloads_supported?
+  return @whole_overloads_supported if defined?(@whole_overloads_supported)
+  return @whole_overloads_supported = false unless executable?
+
+  _, err, = Open3.capture3(Scarp.command_env, Scarp.executable, "check", "--sigfactory-probe")
+  @whole_overloads_supported = err.include?("--whole-overloads")
+end
+
     # The type a value of scarp's results stands for: untyped where scarp
     # says that the type holds for part of the value's values alone. Steep's
     # Project leaves the same values untyped (Project#value_type).
@@ -425,6 +441,7 @@ module Sigfactory
       @trees = {} #: Hash[String, [untyped, Hash[untyped, untyped]]]
       args = ["check", "--format=json", "--calls"]
       args << "--results" if results
+      args << "--whole-overloads" if results && self.class.whole_overloads_supported?
       document = Tempfile.create(["sigfactory", ".json"]) do |output|
         output.close
         _, err, status = in_checked_root { |dir| Open3.capture3(Scarp.command_env, Scarp.executable, *args, "--output=#{output.path}", chdir: dir) }

@@ -427,6 +427,9 @@ end
       File.write(File.join(dir, SPAN_PATH), SPAN_RUBY)
       File.write(File.join(dir, "sig/probe_timer.rbs"), SPAN_RBS)
       project = Shop.project(dir)
+      if project.is_a?(Sigfactory::ScarpProject) && !Sigfactory::ScarpProject.whole_overloads_supported?
+        skip "the installed scarp reads a `| ...` member by the added overload alone (no --whole-overloads)"
+      end
       deadline = project.results([SPAN_PATH]).find { _1.name == "deadline" }
       assert_equal "untyped", deadline&.body
       assert_equal ["untyped"], project.assignments([SPAN_PATH]).select { _1.name == "@deadline" }.map(&:type)

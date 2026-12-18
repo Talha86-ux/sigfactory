@@ -47,6 +47,16 @@ module Sigfactory
     # : () -> bool
     def self.results_supported?: () -> bool
 
+    # Whether the installed scarp binary reads a method that a signature
+    # extends with `| ...` as all of its overloads when it marks a result
+    # chosen_by_untyped (`--whole-overloads`). Steep reads only the added
+    # overload, and scarp follows Steep unless asked; without the flag an
+    # untyped argument keeps the added overload's type, as bigdecimal's
+    # Float#+ gives BigDecimal. Its usage line names the flag, and scarp
+    # prints that line for an argument it does not know.
+    # : () -> bool
+    def self.whole_overloads_supported?: () -> bool
+
     # The type a value of scarp's results stands for: untyped where scarp
     # says that the type holds for part of the value's values alone. Steep's
     # Project leaves the same values untyped (Project#value_type).

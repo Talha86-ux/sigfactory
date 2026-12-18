@@ -99,14 +99,16 @@ module Sigfactory
 
       attr_reader again(): Array[Place]
 
+      attr_reader same(): Array[Place]
+
       attr_reader lines(): Set[Integer]
 
-      def self.new: (Integer line, Integer last, String name, Place? first, Array[Place] again, Set[Integer] lines) -> instance
-                  | (line: Integer, last: Integer, name: String, first: Place?, again: Array[Place], lines: Set[Integer]) -> instance
+      def self.new: (Integer line, Integer last, String name, Place? first, Array[Place] again, Array[Place] same, Set[Integer] lines) -> instance
+                  | (line: Integer, last: Integer, name: String, first: Place?, again: Array[Place], same: Array[Place], lines: Set[Integer]) -> instance
 
-      def self.members: () -> [ :line, :last, :name, :first, :again, :lines ]
+      def self.members: () -> [ :line, :last, :name, :first, :again, :same, :lines ]
 
-      def members: () -> [ :line, :last, :name, :first, :again, :lines ]
+      def members: () -> [ :line, :last, :name, :first, :again, :same, :lines ]
     end
 
     # The type the checker gave the value of one write of a local.
@@ -157,8 +159,13 @@ module Sigfactory
     def self.scan: (String) -> Found
 
     # The local named of the def, with its first write where the shape lets
-    # the checker's types of its writes settle what it holds: one write the
-    # checker follows, first in the text, and no target among the others.
+    # the checker's types of its writes settle what it holds: the first
+    # write in the text one the checker follows, and no target among them.
+    # A later write the checker follows lands in same, and must hold the
+    # first write's type exactly: the checker carries the type of the last
+    # followed write into the code it does not follow, so a member there,
+    # as `x = nil` after `x = name_or_nil`, would be the narrower type a
+    # write in a block escapes.
     # @rbs node: Prism::DefNode
     # @rbs name: Symbol
     # @rbs writes: Array[Write]

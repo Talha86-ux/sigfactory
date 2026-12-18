@@ -86,6 +86,7 @@ module Sigfactory
       :name, #: String
       :first, #: Place?
       :again, #: Array[Place]
+      :same, #: Array[Place]
       :lines #: Set[Integer]
     )
 
@@ -147,8 +148,13 @@ module Sigfactory
     end
 
     # The local named of the def, with its first write where the shape lets
-    # the checker's types of its writes settle what it holds: one write the
-    # checker follows, first in the text, and no target among the others.
+    # the checker's types of its writes settle what it holds: the first
+    # write in the text one the checker follows, and no target among them.
+    # A later write the checker follows lands in same, and must hold the
+    # first write's type exactly: the checker carries the type of the last
+    # followed write into the code it does not follow, so a member there,
+    # as `x = nil` after `x = name_or_nil`, would be the narrower type a
+    # write in a block escapes.
     # @rbs node: Prism::DefNode
     # @rbs name: Symbol
     # @rbs writes: Array[Write]
@@ -157,11 +163,10 @@ module Sigfactory
     #: (Prism::DefNode, Symbol, Array[Write], Set[Integer], Set[Symbol]) -> Check
     def self.check(node, name, writes, lines, tested)
       head, *rest = writes
-      followed = writes.reject(&:again)
-      first = head if head && followed == [head] && !head.target && rest.none?(&:target) && !tested.include?(name) && !tested.include?(ANY)
+      first = head if head && !head.again && !head.target && rest.none?(&:target) && !tested.include?(name) && !tested.include?(ANY)
+      place = ->(write) { Place.new(line: write.line, column: write.column) } #: ^(Write) -> Place
       Check.new(line: node.location.start_line, last: node.location.end_line, name: name.to_s,
-                first: first && Place.new(line: first.line, column: first.column),
-                again: rest.map { Place.new(line: _1.line, column: _1.column) }, lines: lines)
+                first: first && place.(first), again: rest.select(&:again).map(&place), same: rest.reject(&:again).map(&place), lines: lines)
     end
 
     # A call that can write any local of the def where the walk sees no
@@ -229,10 +234,9 @@ module Sigfactory
         next false if reported.any? { _1.between?(check.line, check.last) }
 
         members = members(first.type)
-        check.again.all? do |place|
-          write = writes[[place.line, place.column]]
-          write && write.name == check.name && write.type != "untyped" && (write.type == first.type || members.include?(write.type))
-        end
+        typed = ->(place) { (write = writes[[place.line, place.column]]) && write.name == check.name && write.type != "untyped" ? write : nil } #: ^(Place) -> LocalWrite?
+        check.same.all? { (write = typed.(_1)) && write.type == first.type } &&
+          check.again.all? { (write = typed.(_1)) && (write.type == first.type || members.include?(write.type)) }
       end
     end
 

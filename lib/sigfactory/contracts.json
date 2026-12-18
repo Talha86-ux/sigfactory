@@ -9121,6 +9121,110 @@
       "routed_tests": []
     },
     {
+      "name": "activerecord/record_presence: ActiveRecord::Core#blank?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#blank?@0",
+          "bodies": [
+            "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::Core",
+          "name": "blank?",
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "shape": "()",
+          "type": "() -> false",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::Core#blank?"
+          ],
+          "registry": null,
+          "partial": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "dispatch reaches the reviewed ActiveRecord::Core body with no intervening override"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/record_presence: ActiveRecord::Core#present?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#present?@0",
+          "bodies": [
+            "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::Core",
+          "name": "present?",
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "shape": "()",
+          "type": "() -> true",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::Core#present?"
+          ],
+          "registry": null,
+          "partial": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "dispatch reaches the reviewed ActiveRecord::Core body with no intervening override"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "activerecord/relation_batches: %{model}::<<self#find_each",
       "premises": [
         {

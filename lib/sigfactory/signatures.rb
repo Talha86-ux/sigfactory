@@ -138,6 +138,10 @@ module Sigfactory
     # parameters or more handed over with `&` gets that warning.
     LIBRARY_BLOCK = "?{ (untyped) -> untyped }" #: String
 
+    # The reads of a relation that give a Hash by the group's values where
+    # the relation is grouped.
+    GROUPED_READS = %w[minimum maximum count size].freeze #: Array[String]
+
     # The self of a helper module, which Rails mixes into every view.
     VIEW = "ActionView::Base" #: String
 
@@ -4655,9 +4659,14 @@ module Sigfactory
         owner = owner_of(receiver)
         methods = [] #: Array[String?]
         unless %i[record where_chain].include?(receiver)
+          unshown = @model.untyped.filter_map { _1.subject.delete_prefix("scope ") if _1.subject.start_with?("scope ") }
           methods += scope_names.map do |scope|
+            # Rails returns what the body gives, which is the relation only
+            # where Reflect saw the body give a relation, nil, or false.
             interface = @scope_interfaces.fetch(scope, nil)
-            define(scope, ["(*untyped, **untyped) -> #{interface ? "(#{@relation} & #{interface})" : @relation}"], singleton: singleton, owner: owner)
+            result = interface ? "(#{@relation} & #{interface})" : @relation
+            result = "untyped" if unshown.include?(scope)
+            define(scope, ["(*untyped, **untyped) -> #{result}"], singleton: singleton, owner: owner)
           end
         end
         # A contract's type of a method the class answers with an ancestor's
@@ -4670,10 +4679,28 @@ module Sigfactory
         withheld = @skeleton.unanswered(key)
         methods += withheld.map { define(_1, ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"], singleton: singleton, owner: owner) }
         entries = Registry::METHODS.select { _1.receivers.include?(receiver) }
-        methods += entries.map { define(_1.name, overloads(_1, receiver), singleton: singleton, owner: owner) }
+        grouped = grouped?(receiver)
+        methods += entries.map do |entry|
+          # A grouped relation answers these with a Hash by the group's
+          # values, and Reflect could not show that none is grouped.
+          types = grouped && GROUPED_READS.include?(entry.name) ? ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"] : overloads(entry, receiver)
+          define(entry.name, types, singleton: singleton, owner: owner)
+        end
 
         methods + delegated(receiver, scope_names + entries.map(&:name) + answered.map(&:first) + withheld + ["in_batches"]) + before_enumerable(receiver)
 
+      end
+
+      # Whether Reflect left the receiver's reads that a group changes
+      # untyped: the model's default scope reaches its class, its relation,
+      # and its proxy, and an association's scope the proxy alone.
+      # @rbs receiver: Symbol
+      #: (Symbol) -> bool
+      def grouped?(receiver)
+        subjects = @model.untyped.map(&:subject)
+        return true if subjects.include?("grouped relation") && %i[class relation proxy].include?(receiver)
+
+        subjects.include?("grouped proxy") && receiver == :proxy
       end
 
       # The overloads of the registry entry a contract's member names for

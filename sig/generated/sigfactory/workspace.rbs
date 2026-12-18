@@ -474,6 +474,13 @@ module Sigfactory
     # : (String) -> Results::Decisions?
     def decisions: (String) -> Results::Decisions?
 
+    # The lines where the checker reads self as a record that may not be
+    # saved, by path, as Project#unsaved_at takes them.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # : (Array[String], Facts) -> Hash[String, Hash[Integer, String]]
+    def unsaved_notes: (Array[String], Facts) -> Hash[String, Hash[Integer, String]]
+
     # The key of the decisions: what the signatures are written from, the
     # app's own signature files, the Steepfile and the collection's lock,
     # which say what the library signatures declare, every checked file,

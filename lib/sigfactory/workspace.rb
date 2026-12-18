@@ -1035,6 +1035,11 @@ module Sigfactory
         return Settled.new(decisions: kept, rounds: 0, touched: write_signatures(facts, declared, outlines, kept, written: writes, calls:), bounded: false)
       end
 
+      # Research (SIGFACTORY_UNSAVED_BODIES=1): the rounds read the code
+      # that runs before a row is written as `sigfactory check` reads it,
+      # with self a record that may not be saved, so a body that reads a
+      # column there gives what the column holds before the save.
+      project.unsaved_at(unsaved_notes(checked, facts)) if ENV["SIGFACTORY_UNSAVED_BODIES"] == "1"
       writer = Signatures::Writer.new(facts, declared, outlines, @contracts, written: writes, calls:)
       methods = writer.own_methods.reject { tag_element?(facts, outlines, _1) }
       takers = writer.own_parameters(templates: project.reads_templates?)
@@ -1158,6 +1163,17 @@ module Sigfactory
       nil
     end
 
+    # The lines where the checker reads self as a record that may not be
+    # saved, by path, as Project#unsaved_at takes them.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    #: (Array[String], Facts) -> Hash[String, Hash[Integer, String]]
+    def unsaved_notes(checked, facts)
+      files = checked.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
+      notes, = Unsaved.notes(files, Unsaved.reached(files, facts.models))
+      notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, Signatures.unsaved(_1.owner.delete_prefix("::"))] } }
+    end
+
     # The key of the decisions: what the signatures are written from, the
     # app's own signature files, the Steepfile and the collection's lock,
     # which say what the library signatures declare, every checked file,
@@ -1169,6 +1185,7 @@ module Sigfactory
       digest = Digest::SHA256.new
       digest << "index-write-value\0" if ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
       digest << "relation-reads\0" if ENV["SIGFACTORY_RELATION_READS"] == "1"
+      digest << "unsaved-bodies\0" if ENV["SIGFACTORY_UNSAVED_BODIES"] == "1"
       digest << JSON.generate(facts.to_h) << "\0"
       own = Dir.glob("**/*.rb", base: File.dirname(__FILE__)).sort.map { File.join(File.dirname(__FILE__), _1) }
       files = [*Declarations.app_files(@root), Init::STEEPFILE, "rbs_collection.lock.yaml", *checked].uniq

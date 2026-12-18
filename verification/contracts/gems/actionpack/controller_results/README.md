@@ -19,3 +19,4 @@ What a controller's `redirect_to` and `head` give when they return: `redirect_to
 ## What it assumes
 
 - No module of the app or a gem defines `redirect_to` or `head` ahead of Action Pack's in a controller. The gem withholds the type where the booted app shows one.
+- No class or module of the app defines the private `_extract_redirect_to_status` ahead of Action Pack's. A controller that does, as one that returns the String `"302"`, gets that value from `redirect_to` and `redirect_back_or_to`, and the signatures do not show a private method. Both members name it in `calls:`, so the booted app is asked about it, and the gem withholds both types where anything answers it ahead. `redirect_back_or_to` names `redirect_to` too, which it calls on self. The conformance checks the override's result.

@@ -2146,7 +2146,7 @@ module Sigfactory
             else
               method = contracted_method(member.owner, member.name) or next
             end
-            reason, fix = withheld(stood, member, method, answer)
+            reason, fix = withheld(stood, member, method, answer, answers)
             # A partial member that does not hold leaves the method untyped
             # only where no other value's overload holds.
             if reason && member.partial then unheld[[member.owner, member.name]] ||= [owner, "method #{"self." if singleton}#{member.name}", reason, fix]
@@ -2340,7 +2340,7 @@ module Sigfactory
               answer = answers&.find { _1.owner == guard.owner && _1.name == name }
               member = Contracts::Member.new(owner: guard.owner, name:, gem: guard.gem, path: guard.path, shape:, type: "() -> untyped", defined_by: nil,
                                              statement: nil, reads: nil, reaches: kept, writers: [], generator: guard.generator, expands: nil, answered_by: nil, by: [], registry: nil,
-                                             partial: false)
+                                             partial: false, calls: [])
               reason = method ? withheld(stood, member, method, answer)&.first : "#{guard.owner} does not define #{name} in the app"
               [name, [reason, answer]]
             end
@@ -2551,8 +2551,9 @@ module Sigfactory
       # @rbs member: Contracts::Member
       # @rbs method: Facts::Method
       # @rbs answer: Facts::TypedMethod?
-      #: (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?) -> [String, String]?
-      def withheld(stood, member, method, answer)
+      # @rbs answers: Array[Facts::TypedMethod]?
+      #: (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> [String, String]?
+      def withheld(stood, member, method, answer, answers = nil)
         broken = broken_premise(stood)
         return broken if broken
 
@@ -2571,8 +2572,29 @@ module Sigfactory
                   "leave #{writer} to #{member.gem}, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
         end
 
-        here = held(member, method, answer) or return nil
-        refusal(member.name, here)
+        here = held(member, method, answer) || displaced_call(member, answers)
+        here && refusal(member.name, here)
+      end
+
+      # Where something answers a method the member's bodies call on self
+      # ahead of its owner: the signatures declare the method on the owner,
+      # so the type would read through a def nobody checked. A module of
+      # by: is the chain the contract read, so it does not count.
+      # @rbs member: Contracts::Member
+      # @rbs answers: Array[Facts::TypedMethod]?
+      #: (Contracts::Member, Array[Facts::TypedMethod]?) -> String?
+      def displaced_call(member, answers)
+        chain = member.by.map { _1.partition("#").first }
+        member.calls.each do |call|
+          owner, name = call.split("#", 2)
+          answer = answers&.find { _1.owner == owner && _1.name == name }
+          return "the app has not answered for #{call}, which it calls on self" unless answer
+          return "#{owner} does not define #{name} itself, which it calls on self" unless answer.state == "defined"
+
+          ahead = answer.ahead.find { _1.kind != "module" || !chain.include?(_1.name.to_s) } or next
+          return "#{ahead.name || "a #{ahead.kind} with no name"} answers #{name} ahead of #{owner}, which it calls on self"
+        end
+        nil
       end
 
       # @rbs name: String

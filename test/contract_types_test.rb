@@ -86,6 +86,24 @@ class ContractTypesTest < Minitest::Test
     assert_equal ["update sigfactory; until it has checked this actionpack, the method stays untyped"], fixes(facts(body: { digest: "bb" }))
   end
 
+  # A member whose bodies call a method on self by its name stands on
+  # what that method gives: an override the signatures do not show, as a
+  # private one is not, leaves the member untyped. A module the contract
+  # read itself (by:) does not count.
+  def test_a_method_the_bodies_call_on_self_answered_ahead_leaves_it_untyped
+    helper = "#{OWNER}#_path_of"
+    calling = PATHS.with(typed: [MEMBER.with(by: ["#{OWNER}#controller_path", helper, "Chain#_path_of"], calls: [helper])])
+    called = ->(ahead) { F::TypedMethod.new(owner: OWNER, name: "_path_of", state: "defined", gem: "actionpack", path: PATH, defined_as: "def", defined_by: nil, reads: nil, ahead: ahead) }
+    with = ->(ahead) { facts.with(typed_methods: [*facts.typed_methods, called.(ahead)]) }
+    assert_includes C.typed([calling]), [OWNER, "_path_of", nil]
+    assert_equal TYPED, written(with.([]), [calling]).fetch(FILE)[TYPED]
+    assert_equal TYPED, written(with.([ahead("Chain", "module")]), [calling]).fetch(FILE)[TYPED]
+    assert_equal plain, written(with.([ahead("ReceiptMailer", "class")]), [calling]).fetch(FILE)
+    assert_equal ["sigfactory has a type for it, and here ReceiptMailer answers _path_of ahead of #{OWNER}, which it calls on self, so it stays untyped"],
+                 reasons(with.([ahead("ReceiptMailer", "class")]), [calling])
+    assert_equal ["sigfactory has a type for it, and here the app has not answered for #{helper}, which it calls on self, so it stays untyped"], reasons(facts, [calling])
+  end
+
   def test_another_method_under_the_name_leaves_it_untyped_and_says_why
     frame = ->(here) { ["sigfactory has a type for it, and here #{here}, so it stays untyped"] }
     {

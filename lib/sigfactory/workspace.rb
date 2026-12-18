@@ -1138,6 +1138,15 @@ module Sigfactory
       readers_written = written_readers(facts, declared)
       readers = checked.flat_map { |path| Outline.attribute_readers(File.read(File.join(@root, path), encoding: "UTF-8"), hooks: HOOKS) }
                        .to_h { |owner, name, variable| [[owner, name], variable] } #: Hash[[String, String], String]
+      # Off by default until it is measured, with declared overrides
+      # (SIGFACTORY_OVERRIDES_ALIASES=1): a method an alias makes returns
+      # what the def it copies returns (Outline.aliases).
+      aliases = {} #: Hash[[String, String, bool], String]
+      if ENV["SIGFACTORY_OVERRIDES_ALIASES"] == "1"
+        checked.each do |path|
+          Outline.aliases(File.read(File.join(@root, path), encoding: "UTF-8"), hooks: HOOKS).each { |owner, name, singleton, copied| aliases[[owner, name, singleton]] = copied }
+        end
+      end
       in_blocks = checked.flat_map { |path| Outline.block_defs(File.read(File.join(@root, path), encoding: "UTF-8"), once: RUNS_ONCE).map { "#{path}:#{_1}" } }
       # The checker keeps a local at the type of its first write past a
       # write it does not follow (Reassigned): the defs that read one stay
@@ -1165,6 +1174,14 @@ module Sigfactory
         project.reread_signatures(changed)
         literal_exits = Set.new #: Set[String]
         results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits) : project.results(typed)
+        # The same switch: an override of a method a signature declares
+        # takes its body's type where the declaration's
+        # result holds it (Results.fits?), so it reads what that result is.
+        # The checker reads the project's own signature files only once it
+        # has checked, so this waits for the first round's results.
+        if rounds.zero? && ENV["SIGFACTORY_OVERRIDES_ALIASES"] == "1"
+          methods = methods.map { |method| (library = method.library) ? method.with(bounds: project.declared_bounds(library, method.name, method.singleton)) : method }
+        end
         unfollowed, unfollowed_lines = unfollowed_locals(project, reassigned, typed, literal_exits)
         observed = project.calls(typed)
         reasons = {} #: Hash[[String, Integer], String]
@@ -1196,7 +1213,7 @@ module Sigfactory
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, in_blocks: in_blocks, unfollowed: unfollowed, readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
-                                   delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written) +
+                                   delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, aliases: aliases) +
                    CurrentAttributes.decide(current, reached, names, unchecked, read_only: hash_reads),
           variables: variables,
           parameters: Parameters.decide(takers, reached, names, unchecked: unchecked) +
@@ -1331,7 +1348,7 @@ module Sigfactory
     # leave a kept decision of the other setting in place.
     KEYED_SWITCHES = %w[
       SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FOREIGN_IVARS
-      SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LAST_STATEMENT SIGFACTORY_LITERAL_EXIT SIGFACTORY_MODULE_VARIABLES
+      SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LAST_STATEMENT SIGFACTORY_LITERAL_EXIT SIGFACTORY_MODULE_VARIABLES SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RESPOND_TO SIGFACTORY_TEST_SELF
       SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM
     ].freeze #: Array[String]

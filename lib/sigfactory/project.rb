@@ -845,7 +845,56 @@ module Sigfactory
       nil
     end
 
+    # The arms of the result of each overload of a library's method, as
+    # the signatures the checker reads declare it, for the rule that types
+    # an override from its body (Results.fits?). nil where the checker does
+    # not declare the method, or where a result names a type the arms
+    # cannot hold: self, instance, class, a type parameter, an interface,
+    # a tuple, a record, or a proc, whose meaning depends on the caller.
+    # owner is the library's class or module, written from the top.
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs singleton: bool
+    #: (String, String, bool) -> Array[Array[String]]?
+    def declared_bounds(owner, name, singleton)
+      builder = alias_builder or return nil
+      type_name = RBS::TypeName.parse(owner.start_with?("::") ? owner : "::#{owner}")
+      definition = singleton ? builder.build_singleton(type_name) : builder.build_instance(type_name)
+      method = definition.methods[name.to_sym] or return nil
+      bounds = method.defs.map do |defined|
+        method_type = defined.type
+        return nil unless method_type.type_params.empty? && method_type.type.is_a?(::RBS::Types::Function)
+
+        bound_arms(expanded_alias(method_type.type.return_type)) or return nil
+      end
+      bounds.empty? ? nil : bounds
+    rescue StandardError
+      nil
+    end
+
     private
+
+    # The arms of a declared result as Steep prints them, or nil where an
+    # arm is not one Results.fits? can hold. void and top hold anything,
+    # and a literal holds itself alone.
+    # @rbs type: untyped
+    #: (untyped) -> Array[String]?
+    def bound_arms(type)
+      case type
+      when ::RBS::Types::Union
+        arms = type.types.map { bound_arms(expanded_alias(_1)) }
+        arms.all? ? arms.flat_map { _1 || [] }.uniq : nil
+      when ::RBS::Types::Optional
+        inner = bound_arms(expanded_alias(type.type)) or return nil
+        (inner + ["nil"]).uniq
+      when ::RBS::Types::Bases::Any, ::RBS::Types::Bases::Void, ::RBS::Types::Bases::Top then ["untyped"]
+      when ::RBS::Types::Bases::Bool then ["bool"]
+      when ::RBS::Types::Bases::Nil then ["nil"]
+      when ::RBS::Types::Literal then [type.to_s]
+      when ::RBS::Types::ClassInstance
+        type.free_variables.empty? && !type.to_s.match?(/\b(?:self|instance|class)\b/) ? [type.to_s] : nil
+      end
+    end
 
     # @rbs error: RBS::DuplicatedDeclarationError
     #: (RBS::DuplicatedDeclarationError) -> String

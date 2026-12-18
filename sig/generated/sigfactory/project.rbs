@@ -501,7 +501,27 @@ module Sigfactory
     # : () -> String?
     def library_conflict: () -> String?
 
+    # The arms of the result of each overload of a library's method, as
+    # the signatures the checker reads declare it, for the rule that types
+    # an override from its body (Results.fits?). nil where the checker does
+    # not declare the method, or where a result names a type the arms
+    # cannot hold: self, instance, class, a type parameter, an interface,
+    # a tuple, a record, or a proc, whose meaning depends on the caller.
+    # owner is the library's class or module, written from the top.
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs singleton: bool
+    # : (String, String, bool) -> Array[Array[String]]?
+    def declared_bounds: (String, String, bool) -> Array[Array[String]]?
+
     private
+
+    # The arms of a declared result as Steep prints them, or nil where an
+    # arm is not one Results.fits? can hold. void and top hold anything,
+    # and a literal holds itself alone.
+    # @rbs type: untyped
+    # : (untyped) -> Array[String]?
+    def bound_arms: (untyped) -> Array[String]?
 
     # @rbs error: RBS::DuplicatedDeclarationError
     # : (RBS::DuplicatedDeclarationError) -> String

@@ -23,7 +23,8 @@ For each factory the booted app holds, and each of the three strategies whose na
 - The compiled constructor must be the block of `initialize_with { new }` that FactoryBot's `Configuration#initialize` holds, written in the gem's own `configuration.rb`. Ruby's `Proc#==` says so; no text is compared.
 - The build class must be an Active Record model with a table, and it and each of its subclasses must answer `new` with Active Record's own, which calls Ruby's.
 - `create` gives a saved record only where the compiled to_create is `==` to the proc of `:save!`; where an `after_create` or `after_all` callback also runs, the factory is told apart (`factory_called_back`).
-- A call with traits: the same, for the factory with each trait it can name (its own, its parent's, and the global ones).
+- A call with traits: the same, for the factory with each trait it can name (its own, its parent's, and the global ones), and the farthest of those from a saved record.
+  A factory with no trait to name keeps its own outcome: a call of that form then passes only overrides, as a Hash, and a trait the factory cannot name raises `KeyError`.
 
 Any error while asking leaves the factory untyped.
 

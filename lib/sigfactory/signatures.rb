@@ -70,6 +70,21 @@ module Sigfactory
       ["reset_%s", "() -> void"]
     ].freeze #: Array[[String, String]]
 
+    # The constructors among SINGULAR_METHODS, which Rails defines only for
+    # an association that is not polymorphic: such a one names no model to
+    # build. A def of the same name the model writes itself, as
+    # delegated_type's build_, comes from the model's own methods instead.
+    CONSTRUCTORS = %w[build_%s create_%s create_%s!].freeze #: Array[String]
+
+    # The methods Rails defines for an association that holds one record.
+    # @rbs association: Facts::Association
+    #: (Facts::Association) -> Array[[String, String]]
+    def self.singular_table(association)
+      methods = SINGULAR_METHODS
+      methods = methods.reject { CONSTRUCTORS.include?(_1.first) } if association.polymorphic
+      association.macro == "belongs_to" ? methods + BELONGS_TO_METHODS : methods
+    end
+
     # A belongs_to also says whether the record it holds changed.
     BELONGS_TO_METHODS = [
       ["%s_changed?", "() -> bool"],
@@ -4431,8 +4446,7 @@ module Sigfactory
       # @rbs target: String?
       #: (Facts::Association, String?) -> Array[String?]
       def singular_methods(association, target)
-        methods = SINGULAR_METHODS
-        methods += BELONGS_TO_METHODS if association.macro == "belongs_to"
+        methods = Signatures.singular_table(association)
         if target.nil?
           return methods.map { |pattern, _| define(format(pattern, association.name), [untyped_method(pattern)]) }
         end

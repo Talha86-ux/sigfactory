@@ -26,6 +26,17 @@ module Sigfactory
     # The methods Rails defines for an association that holds one record.
     SINGULAR_METHODS: Array[[ String, String ]]
 
+    # The constructors among SINGULAR_METHODS, which Rails defines only for
+    # an association that is not polymorphic: such a one names no model to
+    # build. A def of the same name the model writes itself, as
+    # delegated_type's build_, comes from the model's own methods instead.
+    CONSTRUCTORS: Array[String]
+
+    # The methods Rails defines for an association that holds one record.
+    # @rbs association: Facts::Association
+    # : (Facts::Association) -> Array[[String, String]]
+    def self.singular_table: (Facts::Association) -> Array[[ String, String ]]
+
     # A belongs_to also says whether the record it holds changed.
     BELONGS_TO_METHODS: Array[[ String, String ]]
 

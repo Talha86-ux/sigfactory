@@ -59,7 +59,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 68 #: Integer
+    FORMAT = 69 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -178,7 +178,8 @@ module Sigfactory
     # default, which Rails runs on the record.
     # held says a saved record always reads a record through a belongs_to:
     # the database refuses a row without the target, and nothing narrows
-    # the read.
+    # the read. polymorphic says a belongs_to names no one target model,
+    # so Rails defines no build_ or create_ method for it.
     Association = Data.define(
       :name, #: String
       :macro, #: String
@@ -190,6 +191,7 @@ module Sigfactory
       :held, #: bool
       :collection, #: bool
       :inverse_of, #: bool
+      :polymorphic, #: bool
       :ids, #: String?
       :extensions #: Array[String]
     )
@@ -1232,6 +1234,7 @@ end
           held: boolean("held"),
           collection: boolean("collection"),
           inverse_of: boolean("inverse_of"),
+          polymorphic: boolean("polymorphic"),
           ids: optional("ids", String),
           extensions: each("extensions") { _1.as(String) }
         )

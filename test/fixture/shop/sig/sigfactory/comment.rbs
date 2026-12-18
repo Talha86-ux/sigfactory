@@ -103,9 +103,6 @@ class ::Comment < ::ApplicationRecord
   def created_at_for_database: () -> untyped
   def commentable: () -> untyped
   def commentable=: (untyped) -> untyped
-  def build_commentable: (?untyped attributes) ?{ (untyped) -> void } -> untyped
-  def create_commentable: (?untyped attributes) ?{ (untyped) -> void } -> untyped
-  def create_commentable!: (?untyped attributes) ?{ (untyped) -> void } -> untyped
   def reload_commentable: () -> untyped
   def reset_commentable: () -> void
   def commentable_changed?: () -> bool

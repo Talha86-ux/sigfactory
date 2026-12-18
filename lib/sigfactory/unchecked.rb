@@ -237,8 +237,7 @@ module Sigfactory
     def self.association_methods(association)
       table =
         if association.collection then Signatures::COLLECTION_METHODS
-        elsif association.macro == "belongs_to" then Signatures::SINGULAR_METHODS + Signatures::BELONGS_TO_METHODS
-        else Signatures::SINGULAR_METHODS
+        else Signatures.singular_table(association)
         end
       names = table.map { format(_1.first, association.name) }
       ids = association.ids

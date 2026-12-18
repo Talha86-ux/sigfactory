@@ -426,7 +426,7 @@ def self.spec_constants = @spec_constants
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 68,
+        sigfactory: 69,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -3114,6 +3114,9 @@ def self.spec_constants = @spec_constants
         # A loaded collection whose macro names inverse_of finds by a scan of
         # its records (CollectionAssociation#find), which Signatures reads.
         inverse_of: collection && reflection.options[:inverse_of] ? true : false,
+        # Rails defines build_ and create_ for a belongs_to or has_one only
+        # unless it is polymorphic (Builder::SingularAssociation).
+        polymorphic: reflection.polymorphic? ? true : false,
         ids: collection ? "#{name.singularize}_ids" : nil,
         extensions: extensions(reflection, untyped)
       }

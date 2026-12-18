@@ -155,6 +155,7 @@ class ReflectTest < Minitest::Test
     def reflection.collection? = false
     def reflection.scope = nil
     def reflection.extensions = []
+    def reflection.polymorphic? = false
     def reflection.foreign_key = raise(NoMethodError, "undefined method 'klass' for nil")
     def reflection.klass = raise(NoMethodError, "undefined method 'klass' for nil")
     left = []

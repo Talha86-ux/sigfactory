@@ -19,14 +19,18 @@ controller as self.
 
 - The marker lines of `stands_on` in the locked Action Pack:
   `rate_limit` installs a `before_action` that calls `rate_limiting` with
-  the scope defaulting to `controller_path`; `rate_limiting` evaluates
+  the scope defaulting to `controller_path` and `with` defaulting to a
+  lambda that raises `TooManyRequests`; `rate_limiting` evaluates
   `by`, builds the cache key, increments the store, and runs `with` when
   the count exceeds `to`.
 - Active Support's memory store increments a key and returns the count.
 - `rate_limit_conformance.rb` runs `rate_limiting` on a controller of the
   locked gems with named and unnamed keys, counts at and above the limit,
-  a store that returns nil, the default TooManyRequests, Symbol forms of
-  `by:` and `with:`, and lambdas whose self is the controller.
+  a store that returns nil, Symbol forms of `by:` and `with:`, and
+  lambdas whose self is the controller. It also runs an action of a
+  controller that calls `rate_limit` with no `with:`: the first request
+  reaches the action, and the second raises `TooManyRequests` from the
+  default.
 
 ## Why it is right
 

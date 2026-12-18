@@ -2,9 +2,10 @@
 
 # Runs rate_limiting on a controller of the locked Action Pack: the cache
 # key with and without a name, counts at and above the limit, a store that
-# returns nil, the default TooManyRequests, Symbol forms of by: and with:,
-# and lambdas whose self is the controller. It hands the contract each key
-# and outcome it saw.
+# returns nil, Symbol forms of by: and with:, lambdas whose self is the
+# controller, and an action of a controller that calls rate_limit with no
+# with:, so the default TooManyRequests is rate_limit's own. It hands
+# the contract each key and outcome it saw.
 
 require_relative "../../../conformance"
 
@@ -12,6 +13,7 @@ Contracts::Conformance.run("rate_limit", on: :archives, dependencies_of: %w[acti
   require "action_controller"
   require "action_dispatch/testing/test_request"
   require "active_support/cache"
+  require "rack/mock"
 
   raises = lambda do |klass, &block|
     block.call
@@ -84,13 +86,21 @@ Contracts::Conformance.run("rate_limit", on: :archives, dependencies_of: %w[acti
     ]
   end
 
-  # to: 0 makes the first increment exceed, so the default with: runs once.
-  too_many = check.observing do
-    raises.(ActionController::TooManyRequests) do
-      instance.send(:rate_limiting, to: 0, within: 60, by: -> { "ip" }, with: -> { raise ActionController::TooManyRequests },
-        store: ActiveSupport::Cache::MemoryStore.new, name: "raise", scope: "login")
-    end
+  # The default with: is rate_limit's own, so only a controller that calls
+  # rate_limit with no with: and runs an action shows it. to: 1 lets the
+  # first request through, which also shows that the limit runs before
+  # the action and counts each request.
+  limited = Class.new(ActionController::Base) do
+    def self.name = "LimitedController"
+
+    rate_limit to: 1, within: 60, by: -> { "ip" }, store: ActiveSupport::Cache::MemoryStore.new
+
+    def index = head(:ok)
   end
+  request = -> { limited.action(:index).call(Rack::MockRequest.env_for("/")) }
+  first = check.observing { request.call.first }
+  check.holds("rate_limit lets a request under the limit reach the action") { first == 200 }
+  too_many = check.observing { raises.(ActionController::TooManyRequests) { request.call } }
   check.holds("the default with: raises TooManyRequests when the limit is hit") { too_many }
 
   by_self = false
@@ -100,9 +110,10 @@ Contracts::Conformance.run("rate_limit", on: :archives, dependencies_of: %w[acti
   check.holds("by: and with: lambdas run with the controller as self") { by_self && with_self }
 
   by_symbol = check.observing do
-    instance.send(:rate_limiting, to: 10, within: 60, by: :identity, with: -> {}, store: ActiveSupport::Cache::MemoryStore.new,
+    seen_keys.clear
+    instance.send(:rate_limiting, to: 10, within: 60, by: :identity, with: -> {}, store: recording,
       name: "sym-by", scope: "check")
-    true
+    seen_keys.last == "rate-limit:check:sym-by:127.0.0.1"
   end
   with_symbol = check.observing do
     instance.instance_variable_set(:@busy, false)
@@ -111,13 +122,6 @@ Contracts::Conformance.run("rate_limit", on: :archives, dependencies_of: %w[acti
     instance.instance_variable_get(:@busy) == true
   end
   check.holds("a Symbol by: and with: are sent on the controller") { by_symbol && with_symbol }
-
-  check.holds("rate_limit registers a before_action") do
-    Class.new(ActionController::Base) do
-      rate_limit to: 1, within: 60, only: :create
-    end
-    true
-  end
 
   check.saw(keys:, limits:, too_many:, by_self:, with_self:, by_symbol:, with_symbol:)
 end

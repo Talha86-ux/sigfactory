@@ -180,7 +180,11 @@ module Sigfactory
       # only as the library defines them: a def of the name anywhere in the
       # app's texts may be the one the call reaches, and it may return.
       #: (Symbol, bool) -> bool
-      def ends?(name, halts) = (halts ? HALTS : ENDS).include?(name) && !@defined.include?(name)
+      def ends?(name, halts) = (halts ? HALTS : ENDS).include?(name) && !defines?(name)
+
+      # Whether a text of the app defines a method of the name anywhere.
+      #: (Symbol) -> bool
+      def defines?(name) = @defined.include?(name)
 
       # The names a text defines a method under: a def, wherever it is
       # written, an alias, and define_method or alias_method with a literal.

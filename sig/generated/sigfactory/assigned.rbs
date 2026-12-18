@@ -156,6 +156,10 @@ module Sigfactory
       # : (Symbol, bool) -> bool
       def ends?: (Symbol, bool) -> bool
 
+      # Whether a text of the app defines a method of the name anywhere.
+      # : (Symbol) -> bool
+      def defines?: (Symbol) -> bool
+
       # The names a text defines a method under: a def, wherever it is
       # written, an alias, and define_method or alias_method with a literal.
       # : (Prism::Node) -> Array[Symbol]

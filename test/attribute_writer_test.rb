@@ -144,4 +144,64 @@ class AttributeWriterTest < Minitest::Test
     ENV.delete("SIGFACTORY_ATTRIBUTE_WRITER")
     assert_equal signature(old), signature(writer)
   end
+
+  # The text says which writers Ruby makes where nothing runs: a gem read
+  # in plain mode, or a test class the app never loads.
+  def test_the_outline_of_a_text_marks_rubys_writers
+    Hegel.test(test_cases: 30, seed: 1527) do |tc|
+      field = tc.draw(sampled_from(%w[parcel note item]))
+      mode = tc.draw(sampled_from(%w[attr_writer attr_accessor]))
+      after = tc.draw(sampled_from([nil, "def #{field}=(value); end", "alias copy= #{field}=", "define_method(:other) { }",
+                                    "[1].each { def #{field}=(v); end }", "private :#{field}="]))
+      text = "class Box\n  #{mode} :#{field}\n  #{after}\nend\n"
+      methods = Sigfactory::Outline.of(text).first.defined_methods
+      flagged = methods.select(&:attribute_writer).map(&:name).sort
+      expected = case after
+                 when /\Adef /, /define_method/, /each/ then []
+                 when /\Aalias/ then ["copy=", "#{field}="]
+                 else ["#{field}="]
+                 end
+      assert_equal expected, flagged, text
+      refute(methods.any? { _1.attribute_writer && (_1.singleton || !_1.name.end_with?("=")) })
+    end
+    singleton = Sigfactory::Outline.of("class Box\n  class << self\n    attr_writer :item\n  end\nend\n").first
+    refute(singleton.defined_methods.any?(&:attribute_writer))
+  end
+
+  def test_a_plain_project_types_rubys_writer_from_its_argument
+    Dir.mktmpdir do |dir|
+      root = File.realpath(dir)
+      File.write(File.join(root, "crate.gemspec"), <<~RUBY)
+        Gem::Specification.new do |spec|
+          spec.name = "crate"
+          spec.version = "0.1.0"
+          spec.summary = "An invented gem"
+          spec.authors = ["Nobody"]
+          spec.files = Dir["lib/**/*.rb"]
+        end
+      RUBY
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      File.write(File.join(root, "lib/crate.rb"), <<~RUBY)
+        module Crate
+          class Box
+            attr_accessor :parcel
+            attr_writer :note
+
+            def note=(value)
+              nil
+            end
+          end
+        end
+      RUBY
+      results = [nil, "1"].map do |flag|
+        ENV["SIGFACTORY_ATTRIBUTE_WRITER"] = flag
+        status, out, err = Shop.sigfactory(root, flag ? "rbs" : "init")
+        assert_equal 0, status, [out, err].join
+        File.read(File.join(root, "sig/sigfactory/crate/box.rbs"))
+      end
+      refute_includes results.first, "[Value]"
+      assert_includes results.last, "def parcel=: [Value] (Value) ?{ (?) -> untyped } -> Value"
+      refute_includes results.last, "def note=: [Value]"
+    end
+  end
 end

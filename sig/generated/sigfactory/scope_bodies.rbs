@@ -74,6 +74,12 @@ module Sigfactory
     # : (Prism::Node?) -> Hash[Symbol, Prism::Node?]
     def self.settled_locals: (Prism::Node?) -> Hash[Symbol, Prism::Node?]
 
+    # @rbs child: Prism::Node
+    # @rbs nested: bool
+    # @rbs found: Hash[Symbol, Prism::Node?]
+    # : (Prism::Node, bool, Hash[Symbol, Prism::Node?]) -> void
+    def self.collect_locals: (Prism::Node, bool, Hash[Symbol, Prism::Node?]) -> void
+
     # Why the value of a next that leaves the body is not shown, nil when
     # it is.
     # @rbs node: Prism::NextNode

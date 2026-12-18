@@ -4663,10 +4663,10 @@ module Sigfactory
           methods += scope_names.map do |scope|
             # Rails returns what the body gives, which is the relation only
             # where Reflect saw the body give a relation, nil, or false.
-            next define(scope, ["(*untyped, **untyped) -> untyped"], singleton: singleton, owner: owner) if unshown.include?(scope)
-
             interface = @scope_interfaces.fetch(scope, nil)
-            define(scope, ["(*untyped, **untyped) -> #{interface ? "(#{@relation} & #{interface})" : @relation}"], singleton: singleton, owner: owner)
+            result = interface ? "(#{@relation} & #{interface})" : @relation
+            result = "untyped" if unshown.include?(scope)
+            define(scope, ["(*untyped, **untyped) -> #{result}"], singleton: singleton, owner: owner)
           end
         end
         # A contract's type of a method the class answers with an ancestor's
@@ -4683,9 +4683,8 @@ module Sigfactory
         methods += entries.map do |entry|
           # A grouped relation answers these with a Hash by the group's
           # values, and Reflect could not show that none is grouped.
-          next define(entry.name, ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"], singleton: singleton, owner: owner) if grouped && GROUPED_READS.include?(entry.name)
-
-          define(entry.name, overloads(entry, receiver), singleton: singleton, owner: owner)
+          types = grouped && GROUPED_READS.include?(entry.name) ? ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"] : overloads(entry, receiver)
+          define(entry.name, types, singleton: singleton, owner: owner)
         end
 
         methods + delegated(receiver, scope_names + entries.map(&:name) + answered.map(&:first) + withheld + ["in_batches"]) + before_enumerable(receiver)

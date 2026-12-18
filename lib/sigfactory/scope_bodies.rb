@@ -100,18 +100,23 @@ module Sigfactory
     #: (Prism::Node?) -> Hash[Symbol, Prism::Node?]
     def self.settled_locals(node)
       found = {} #: Hash[Symbol, Prism::Node?]
-      walk = ->(child, nested) do
-        case child
-        when Prism::LocalVariableWriteNode
-          found[child.name] = found.key?(child.name) || nested ? nil : child.value
-        when Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableTargetNode
-          found[child.name] = nil
-        end
-        inner = nested || [Prism::BlockNode, Prism::LambdaNode, Prism::WhileNode, Prism::UntilNode, Prism::ForNode].any? { child.is_a?(_1) }
-        child.compact_child_nodes.each { walk.(_1, inner) }
-      end
-      walk.(node, false) if node
+      collect_locals(node, false, found) if node
       found
+    end
+
+    # @rbs child: Prism::Node
+    # @rbs nested: bool
+    # @rbs found: Hash[Symbol, Prism::Node?]
+    #: (Prism::Node, bool, Hash[Symbol, Prism::Node?]) -> void
+    def self.collect_locals(child, nested, found)
+      case child
+      when Prism::LocalVariableWriteNode
+        found[child.name] = found.key?(child.name) || nested ? nil : child.value
+      when Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableTargetNode
+        found[child.name] = nil
+      end
+      inner = nested || [Prism::BlockNode, Prism::LambdaNode, Prism::WhileNode, Prism::UntilNode, Prism::ForNode].any? { child.is_a?(_1) }
+      child.compact_child_nodes.each { collect_locals(_1, inner, found) }
     end
 
     # Why the value of a next that leaves the body is not shown, nil when
@@ -309,7 +314,8 @@ module Sigfactory
       unknown = "it merges `#{node.slice}`, which sigfactory does not know to be a relation"
       return unknown unless node.is_a?(Prism::CallNode)
 
-      root = node #: Prism::Node?
+      # @type var root: Prism::Node?
+      root = node
       root = root.receiver while root.is_a?(Prism::CallNode)
       model = root.is_a?(Prism::ConstantReadNode) || root.is_a?(Prism::ConstantPathNode) ? root.slice.delete_prefix("::") : nil
       return unknown unless model || root.nil? || root.is_a?(Prism::SelfNode)

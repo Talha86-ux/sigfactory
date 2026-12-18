@@ -1202,6 +1202,14 @@ module Sigfactory
     # : (untyped, Array[String], String, Array[String]) -> [Hash[String, String], Set[String]]
     def self.unshown_scopes: (untyped, Array[String], String, Array[String]) -> [ Hash[String, String], Set[String] ]
 
+    # How Reflect reads the body of the scope of this name on the model.
+    # @rbs klass: untyped
+    # @rbs name: String
+    # @rbs dirs: Array[String]
+    # @rbs texts: Hash[String, String?]
+    # : (untyped, String, Array[String], Hash[String, String?]) -> ScopeBodies::Reading
+    def self.scope_reading: (untyped, String, Array[String], Hash[String, String?]) -> ScopeBodies::Reading
+
     # The model a constant written in the model's class names, as Ruby
     # finds it from there, nil where it names no model.
     # @rbs klass: untyped

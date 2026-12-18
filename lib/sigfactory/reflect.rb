@@ -2874,24 +2874,7 @@ def self.spec_constants = @spec_constants
 
       require_relative "scope_bodies"
       texts = {} #: Hash[String, String?]
-      readings = names.to_h do |name|
-        # Rails defines a scope's method on the class that calls scope, so
-        # the method's owner says whose body the model runs.
-        owner = (klass.method(name).owner if klass.respond_to?(name)) #: untyped
-        definer = (owner.attached_object if owner&.singleton_class?) #: untyped
-        next [name, ScopeBodies.refused("its method is not one that scope defines on a class, so sigfactory cannot read its body")] unless definer.is_a?(Class)
-
-        recorded = SCOPE_BODIES[definer]
-        if recorded&.key?(name)
-          place = recorded.fetch(name)
-          next [name, ScopeBodies.refused("its body is not a block, so its value is whatever the object's call gives")] unless place
-        else
-          place = written_scope_place(definer, name, dirs, texts)
-          next [name, ScopeBodies.refused("sigfactory did not see the scope defined, and the app's files do not write one `scope :#{name}` in #{definer.name}, so it cannot read its body")] unless place
-        end
-
-        [name, read_body(place, name, :scope, texts)]
-      end
+      readings = names.to_h { [_1, scope_reading(klass, _1, dirs, texts)] }
       # A scope that calls others on self is a relation once they all are,
       # so the shown ones grow until nothing changes; a cycle stays unshown.
       # A scope of another model that a merge leans on (`Model.name`) is
@@ -2916,6 +2899,31 @@ def self.spec_constants = @spec_constants
       end
       SHOWN[klass] = shown
       [unshown, shown]
+    end
+
+    # How Reflect reads the body of the scope of this name on the model.
+    # @rbs klass: untyped
+    # @rbs name: String
+    # @rbs dirs: Array[String]
+    # @rbs texts: Hash[String, String?]
+    #: (untyped, String, Array[String], Hash[String, String?]) -> ScopeBodies::Reading
+    def self.scope_reading(klass, name, dirs, texts)
+      # Rails defines a scope's method on the class that calls scope, so
+      # the method's owner says whose body the model runs.
+      owner = (klass.method(name).owner if klass.respond_to?(name)) #: untyped
+      definer = (owner.attached_object if owner&.singleton_class?) #: untyped
+      return ScopeBodies.refused("its method is not one that scope defines on a class, so sigfactory cannot read its body") unless definer.is_a?(Class)
+
+      recorded = SCOPE_BODIES[definer]
+      if recorded&.key?(name)
+        place = recorded.fetch(name)
+        return ScopeBodies.refused("its body is not a block, so its value is whatever the object's call gives") unless place
+      else
+        place = written_scope_place(definer, name, dirs, texts)
+        return ScopeBodies.refused("sigfactory did not see the scope defined, and the app's files do not write one `scope :#{name}` in #{definer.name}, so it cannot read its body") unless place
+      end
+
+      read_body(place, name, :scope, texts)
     end
 
     # The model a constant written in the model's class names, as Ruby

@@ -59,7 +59,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 67 #: Integer
+    FORMAT = 68 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -172,8 +172,10 @@ module Sigfactory
 
     # model is nil when sigfactory cannot name the model it holds; the model's
     # untyped list says why. ids is the ids reader of a collection.
-    # extensions are the modules its proxy extends, by name. defaulted says
-    # a belongs_to takes a lambda as its default, which Rails runs on the record.
+    # extensions are the modules its proxy extends, by name. inverse_of says
+    # a collection's macro names its inverse, so a loaded proxy finds by a
+    # scan of its records. defaulted says a belongs_to takes a lambda as its
+    # default, which Rails runs on the record.
     # held says a saved record always reads a record through a belongs_to:
     # the database refuses a row without the target, and nothing narrows
     # the read.
@@ -187,6 +189,7 @@ module Sigfactory
       :defaulted, #: bool
       :held, #: bool
       :collection, #: bool
+      :inverse_of, #: bool
       :ids, #: String?
       :extensions #: Array[String]
     )
@@ -1228,6 +1231,7 @@ end
           defaulted: boolean("defaulted"),
           held: boolean("held"),
           collection: boolean("collection"),
+          inverse_of: boolean("inverse_of"),
           ids: optional("ids", String),
           extensions: each("extensions") { _1.as(String) }
         )

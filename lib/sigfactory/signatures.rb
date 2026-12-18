@@ -3873,6 +3873,7 @@ module Sigfactory
       # @rbs @proxy: String
       # @rbs @key_reads: String
       # @rbs @string_id: bool
+      # @rbs @scanned: bool
       # @rbs @key_writes: String
       # @rbs @written: Set[[String, bool, String]]
       # @rbs @unsaved: Hash[String, String]
@@ -3898,6 +3899,9 @@ module Sigfactory
                      %w[ActiveModel::Type::Integer ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer ActiveRecord::Type::UnsignedInteger].include?(key.type)
         @key_reads = key&.reads || "untyped" #: String
         @key_writes = key&.writes || "untyped" #: String
+        # The proxy class is the model's, whichever association holds it, so
+        # one association that names inverse_of makes its find scan.
+        @scanned = facts.models.any? { |each| each.associations.any? { _1.collection && _1.inverse_of && _1.model == model.name } } #: bool
         @written = Set.new #: Set[[String, bool, String]]
         # Each reader this signature wrote with no nil, with what it
         # reads before the row is written.
@@ -4480,15 +4484,21 @@ module Sigfactory
       # @rbs receiver: Symbol
       #: (Registry::Entry, Symbol) -> Array[String]
       def overloads(entry, receiver)
-        return overloads_of(entry, false) if @string_id && receiver == :proxy && %i[key conditions].include?(entry.kind)
+        scans = @scanned && receiver == :proxy && entry.kind == :key
+        return overloads_of(entry, false, scans: scans) if (@string_id && receiver == :proxy && %i[key conditions].include?(entry.kind)) || scans
 
         @overloads[entry] ||= overloads_of(entry, @string_id)
       end
 
+      # A loaded collection whose association names inverse_of finds by a
+      # scan (scans), and one id in an Array that no record has gives
+      # [nil]: the scan puts the record it did not find in the Array, and
+      # the count it checks is the Array's.
       # @rbs entry: Registry::Entry
       # @rbs string_id: bool
-      #: (Registry::Entry, bool) -> Array[String]
-      def overloads_of(entry, string_id)
+      # @rbs scans: bool
+      #: (Registry::Entry, bool, ?scans: bool) -> Array[String]
+      def overloads_of(entry, string_id, scans: false)
         returns = returns(entry.returns)
         written = case entry.kind
         when :conditions
@@ -4518,7 +4528,7 @@ module Sigfactory
         when :key
           key = Signatures.group(@key_writes)
           single = string_id ? "(::Integer | ::String)" : key
-          ["(#{single} id) -> #{returns}", "(::Array[#{key}] ids) -> ::Array[#{@name}]", "(#{key}, #{key}, *#{key}) -> ::Array[#{@name}]"]
+          ["(#{single} id) -> #{returns}", "(::Array[#{key}] ids) -> ::Array[#{@name}#{"?" if scans}]", "(#{key}, #{key}, *#{key}) -> ::Array[#{@name}]"]
         else raise ArgumentError, "no writer for the #{entry.kind} kind"
         end
         names = Signatures.names(@model, entry.kind).map { Signatures.symbol(_1) }.join(" | ")

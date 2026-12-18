@@ -732,7 +732,7 @@ class ::LineItem::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::As
   def left_outer_joins: (*(:order), **untyped nested) -> ::LineItem::ActiveRecord_Relation
                       | (::String sql) -> ::LineItem::ActiveRecord_Relation
   def find: (::Integer id) -> ::LineItem
-          | (::Array[::Integer] ids) -> ::Array[::LineItem]
+          | (::Array[::Integer] ids) -> ::Array[::LineItem?]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::LineItem]
           | () { (::LineItem) -> boolish } -> ::LineItem?
   def any?: (*untyped args) ?{ (untyped) -> untyped } -> untyped

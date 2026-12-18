@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A loaded collection whose association names `inverse_of` may give nil in place of a record for an id in an Array passed to `find`, as Active Record scans the loaded records and keeps a nil for an id it does not hold. `find` with an Array on such a collection now gives an Array of nilable records. Refresh the facts: their format is now 68.
+
 - An enum's reader and `pluck` of its column may give nil even on a column that holds no nil, as Active Record decodes a stored value the enum does not name. A saved record no longer promises such a reader holds a value. Writes still take only the named values.
 
 - A collection's `delete` and `destroy` may give nil, as they do with no record or when a before_remove callback aborts. `<<`, `push`, and `concat` may give nil, as they do when a saved owner cannot save a record.

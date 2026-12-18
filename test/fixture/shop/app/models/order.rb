@@ -11,7 +11,7 @@ class Order < ApplicationRecord
 
   belongs_to :customer
   belongs_to :coupon, optional: true
-  has_many :line_items, dependent: :destroy
+  has_many :line_items, dependent: :destroy, inverse_of: :order
   accepts_nested_attributes_for :line_items
 
   enum :status, { pending: "pending", paid: "paid", shipped: "shipped" }, default: "pending"

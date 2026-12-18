@@ -413,7 +413,7 @@ def self.spec_constants = @spec_constants
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 67,
+        sigfactory: 68,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -2919,6 +2919,9 @@ def self.spec_constants = @spec_constants
         defaulted: reflection.options[:default].is_a?(Proc),
         held: held?(klass, reflection, target, checked),
         collection: collection,
+        # A loaded collection whose macro names inverse_of finds by a scan of
+        # its records (CollectionAssociation#find), which Signatures reads.
+        inverse_of: collection && reflection.options[:inverse_of] ? true : false,
         ids: collection ? "#{name.singularize}_ids" : nil,
         extensions: extensions(reflection, untyped)
       }

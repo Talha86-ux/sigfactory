@@ -351,6 +351,80 @@ end
     end
   end
 
+  # The checker types a hash literal from its typed keys and values alone:
+  # `{ "v" => 3, "f" => item }` with an untyped item is
+  # `::Hash[::String, ::Integer]`. A value read from such a literal is
+  # untyped, and so is a write of a local that holds one, which
+  # Workspace carries to every read (Reassigned.loose).
+  def test_a_hash_literal_cannot_hide_an_untyped_element
+    with_probe_shop do |dir|
+      File.write(File.join(dir, PATH), <<~CODE)
+        class ProbeLoose
+          def built(item)
+            { "v" => 3, "f" => item }
+          end
+
+          def read(item)
+            { "v" => 3, **item }["v"]
+          end
+
+          def kept(item)
+            h = { "v" => 3, "f" => item }
+            h
+          end
+
+          def plain
+            { "v" => 3, "f" => "x" }
+          end
+
+          # A source map built from a map and a file the checker cannot type.
+          def mapped(map, file)
+            { "version" => 3, "file" => file, "mappings" => map["mappings"] }
+          end
+
+          def symbols(item)
+            { a: item, b: item }
+          end
+
+          def passed(open, item)
+            app = open ? 1 : item
+            take(app)
+          end
+
+          private
+
+          def take(app) = nil
+        end
+      CODE
+      File.write(File.join(dir, "sig/probe_result.rbs"), <<~SIG)
+        class ProbeLoose
+          def built: (untyped) -> untyped
+          def read: (untyped) -> untyped
+          def kept: (untyped) -> untyped
+          def plain: () -> untyped
+          def mapped: (untyped, untyped) -> untyped
+          def symbols: (untyped) -> untyped
+          def passed: (untyped, untyped) -> untyped
+          def take: (untyped) -> untyped
+        end
+      SIG
+      project = Sigfactory::Project.new(dir)
+      project.reading(Shop.facts.libraries&.loaded || [])
+      results = project.results([PATH]).to_h { [_1.name, _1.body] }
+      assert_equal "untyped", results["built"]
+      assert_equal "untyped", results["read"]
+      assert_equal "untyped", results["kept"]
+      assert_equal "::Hash[::String, (::Integer | ::String)]", results["plain"]
+      assert_equal "untyped", results["mapped"]
+      # Every value is untyped, and so is the value of the literal's type.
+      assert_equal "::Hash[::Symbol, untyped]", results["symbols"]
+      writes = project.local_writes([PATH]).map { [_1.name, _1.type, _1.loose] }
+      assert_includes writes, ["h", "untyped", true]
+      take = project.calls([PATH]).find { _1.name == "take" }
+      assert_equal [["lvar", "untyped"]], take.arguments
+    end
+  end
+
   def test_a_local_cannot_hide_an_untyped_branch
     with_probe_shop do |dir|
       File.write(File.join(dir, PATH), <<~CODE)

@@ -81,9 +81,13 @@ module Steep
 
   module AST
     module Types
+      class Any
+      end
+
       module Name
         class Instance
           def name: () -> untyped
+          def args: () -> Array[untyped]
         end
 
         class Singleton

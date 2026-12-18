@@ -165,6 +165,9 @@ module Sigfactory
           case node
           when "splat" then spread ||= "a splat"
           when "forwarded_args", "forwarded_restarg", "forwarded_kwrestarg" then spread ||= "forwarded arguments"
+          # A hash literal leaves an untyped element out of its type, and
+          # the document does not say whether one is (Project#lossy_hash?).
+          when "hash" then arguments << [node, "untyped"]
           else arguments << [node, argument["type"] || "untyped"]
           end
         end
@@ -314,7 +317,8 @@ module Sigfactory
 
         (file["locals"] || []).map do |entry|
           Reassigned::LocalWrite.new(path: path, line: entry.dig("start", "line"), column: entry.dig("start", "column"),
-                                     name: entry.fetch("name"), type: self.class.exact(entry, entry.fetch("type")))
+                                     name: entry.fetch("name"), type: self.class.exact(entry, entry.fetch("type")),
+                                     loose: self.class.exact(entry, entry.fetch("type")) != entry.fetch("type"))
         end
       end
     end

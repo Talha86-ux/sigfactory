@@ -6,8 +6,9 @@ What a record of a model gives from the methods that write its attributes or its
 
 The results are the ones the gem ships (`gives`), for the record of each model. The arguments are the registry entry of the same name (`registry:`), which the gem builds from the model's writers or columns, so a misspelled column is still refused:
 
-- `save`, `update`, `update_columns`, `update_column`, and `toggle!` give a bool.
-- `save!` and `update!` give true, or raise.
+- `save`, `update`, and `toggle!` give a bool, or nil where a callback raises `ActiveRecord::Rollback`: the transaction of the save takes the raise.
+- `update_columns` and `update_column` give a bool. They run no callback.
+- `save!` and `update!` give true, nil where a callback raises `ActiveRecord::Rollback`, or raise.
 - `assign_attributes` gives nothing to use.
 - `increment`, `decrement`, `toggle`, `increment!`, and `decrement!` give the record.
 
@@ -18,10 +19,10 @@ The pipeline writes nothing for these methods, so this contract writes nothing t
 ## What it stands on
 
 - The marker lines of `stands_on` in the locked Active Record and Active Model: each method, and the defs it reaches on the way to the row: `save` and `save!` of `Suppressor`, `Transactions`, `Validations`, and `Persistence`, `create_or_update` of `Callbacks` and `Persistence`, `with_transaction_returning_status`, `update_attribute`, and Active Model's `assign_attributes`.
-- `record_persistence_conformance.rb` runs on the booted application. On a table of its own in memory, it runs each method, with a failed validation for `save`, `save!`, `update`, `update!`, and `toggle!`, with a suppressed class for `save` and `save!`, and with a row that is gone for `update_columns` and `update_column`. It also checks which def answers each name on the record, and that `save` and `save!` run `Suppressor`, `Transactions`, `Validations`, and `Persistence` in that order.
+- `record_persistence_conformance.rb` runs on the booted application. On a table of its own in memory, it runs each method, with a failed validation for `save`, `save!`, `update`, `update!`, and `toggle!`, with a suppressed class for `save` and `save!`, with an `after_update` callback that raises `ActiveRecord::Rollback` for `save`, `save!`, `update`, `update!`, and `toggle!`, and with a row that is gone for `update_columns` and `update_column`. It also checks which def answers each name on the record, and that `save` and `save!` run `Suppressor`, `Transactions`, `Validations`, and `Persistence` in that order.
 
 ## What it assumes
 
 - A record answers these methods with Active Record's own defs. The gem withholds the type where the app holds another.
 
-The contract has no Lean model: the results are bool, true, and the record, which the conformance sees on each method.
+The contract has no Lean model: the results are bool, true, nil, and the record, which the conformance sees on each method.

@@ -114,16 +114,16 @@ class ::Comment < ::ApplicationRecord
   def decrement!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Comment
   def increment: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by) -> ::Comment
   def increment!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Comment
-  def save: (**untyped) ?{ (untyped) -> untyped } -> bool
-  def save!: (**untyped) ?{ (untyped) -> untyped } -> true
+  def save: (**untyped) ?{ (untyped) -> untyped } -> bool?
+  def save!: (**untyped) ?{ (untyped) -> untyped } -> true?
   def toggle: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute) -> ::Comment
-  def toggle!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute) -> bool
-  def update: (?id: ::Integer, ?commentable_type: ::String, ?commentable_id: ::Integer, ?body: ::String, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?commentable: untyped) -> bool
-            | ({ ?id: ::Integer, ?commentable_type: ::String, ?commentable_id: ::Integer, ?body: ::String, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?commentable: untyped } attributes) -> bool
-            | (::Hash[::String, untyped] attributes) -> bool
-  def update!: (?id: ::Integer, ?commentable_type: ::String, ?commentable_id: ::Integer, ?body: ::String, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?commentable: untyped) -> true
-             | ({ ?id: ::Integer, ?commentable_type: ::String, ?commentable_id: ::Integer, ?body: ::String, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?commentable: untyped } attributes) -> true
-             | (::Hash[::String, untyped] attributes) -> true
+  def toggle!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute) -> bool?
+  def update: (?id: ::Integer, ?commentable_type: ::String, ?commentable_id: ::Integer, ?body: ::String, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?commentable: untyped) -> bool?
+            | ({ ?id: ::Integer, ?commentable_type: ::String, ?commentable_id: ::Integer, ?body: ::String, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?commentable: untyped } attributes) -> bool?
+            | (::Hash[::String, untyped] attributes) -> bool?
+  def update!: (?id: ::Integer, ?commentable_type: ::String, ?commentable_id: ::Integer, ?body: ::String, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?commentable: untyped) -> true?
+             | ({ ?id: ::Integer, ?commentable_type: ::String, ?commentable_id: ::Integer, ?body: ::String, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?commentable: untyped } attributes) -> true?
+             | (::Hash[::String, untyped] attributes) -> true?
   def update_column: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String name, untyped value, ?touch: untyped) -> bool
   def update_columns: (?id: ::Integer, ?commentable_type: ::String, ?commentable_id: ::Integer, ?body: ::String, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?touch: untyped) -> bool
                     | ({ ?id: ::Integer, ?commentable_type: ::String, ?commentable_id: ::Integer, ?body: ::String, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?touch: untyped } attributes) -> bool

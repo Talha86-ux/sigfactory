@@ -8,7 +8,9 @@
 # false where no row is left to write; increment, decrement, and toggle
 # give the record itself, increment! and decrement! give it too, with
 # touch and without; toggle! gives true; save gives true and false,
-# save! true or a raise, and true for a suppressed class. It also checks
+# save! true or a raise, and true for a suppressed class; and save,
+# save!, update, update!, and toggle! give nil and write nothing where an
+# after_update callback raises ActiveRecord::Rollback. It also checks
 # that a record answers each with the def of the locked files, and that
 # save and save! run Suppressor, Transactions, Validations, and
 # Persistence, in that order. It runs in the bundle
@@ -105,6 +107,17 @@ Contracts::Conformance.run("record_persistence", database: :memory, plan: :requi
     end
     check.holds("save and save! give true for a suppressed class") do
       record.suppress { record.new(label: "").save == true && record.new(label: "").save! == true }
+    end
+    rolled = Class.new(ActiveRecord::Base) do
+      self.table_name = "sigfactory_persisted_records"
+      def self.name = "SigfactoryRolledRecord"
+      after_update { raise ActiveRecord::Rollback }
+    end
+    check.holds("save, save!, update, update!, and toggle! give nil where a callback raises ActiveRecord::Rollback") do
+      held = rolled.create!(label: "held")
+      held.label = "moved"
+      results = [held.save, held.save!, held.update(label: "x"), held.update!(label: "y"), held.toggle!(:open)]
+      results.all?(&:nil?) && rolled.find(held.id).label == "held" && rolled.find(held.id).open == false
     end
     check.holds("update_columns and update_column give false where no row is left") do
       gone = record.create!(label: "gone")

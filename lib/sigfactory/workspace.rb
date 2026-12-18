@@ -1107,9 +1107,13 @@ module Sigfactory
         results = project.results(typed)
         assignments = Replaced.applied(project.assignments(typed), replaced).map { unfollowed_lines.include?([_1.path, _1.line]) ? _1.with(type: "untyped") : _1 }
         reached = project.calls(typed).map do |call|
-          next call unless unfollowed_lines.include?([call.path, call.line])
-
-          call.with(arguments: call.arguments.map { [_1[0], "untyped"] }, keywords: call.keywords.transform_values { "untyped" }, spread: call.spread && "untyped")
+          # An if keeps the block one value; `next call` made the checkers
+          # read a break of the block type unsolved.
+          if unfollowed_lines.include?([call.path, call.line])
+            call.with(arguments: call.arguments.map { [_1[0], "untyped"] }, keywords: call.keywords.transform_values { "untyped" }, spread: call.spread && "untyped")
+          else
+            call
+          end
         end
         unchecked = Parameters.words(project.failed.keys.select { checked.include?(_1) }.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] })
         rounds += 1

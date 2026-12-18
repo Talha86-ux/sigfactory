@@ -128,10 +128,11 @@ module Sigfactory
 
       around = [*around, node.location.start_line] if CARRIERS.any? { node.is_a?(_1) }
       own = ->(depth_of) { depth_of == depth }
-      case node
-      when Prism::LocalVariableReadNode
+      # A splat in `when` is a form the type checkers do not read, so the
+      # writes are matched with `any?` as the carriers are.
+      if node.is_a?(Prism::LocalVariableReadNode)
         locals.reads[node.name] << around if own.(node.depth)
-      when *WRITES
+      elsif WRITES.any? { node.is_a?(_1) }
         write = node #: Prism::LocalVariableWriteNode
         if own.(write.depth)
           locals.writes[write.name] << again

@@ -22,6 +22,8 @@ These scripts back the journal entry [Which Rails axiom moves a type, and which 
 | `roots.rb` | Follows each untyped result of an app's own method, from a run's `facts.json` and `results.json`, through the app's other untyped methods to its root, and counts the roots. `--list` prints each method with its root. |
 | `SIGFACTORY_RELATION_READS=1` | Adds the methods that read a relation's records (`to_a`, `count`, `size`, `any?`, ...) to the registry, on the condition that no scope groups the relation (`Registry::RELATION_READS`). |
 | `SIGFACTORY_UNSAVED_BODIES=1` | The rounds read the code that runs before a row is written with self a record that may not be saved, as `sigfactory check` does, and a model's own `to_param`, `to_key`, and `to_partial_path` are among that code (`Unsaved::FRAMEWORK_READS`). |
+| `SIGFACTORY_UNSAVED_TO_PARAM=1` | The `_Unsaved` interface of a model with its own `to_param` adds it with nil; the model keeps the type the rounds decided. |
+| `SIGFACTORY_PERMITTED_PARAMS=1` | The mass assignment methods of a model (`new`, `create`, `update`, `assign_attributes`, ...) take `ActionController::Parameters`. |
 
 ## Steps
 

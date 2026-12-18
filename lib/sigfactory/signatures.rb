@@ -160,6 +160,8 @@ module Sigfactory
     # The class every model descends from.
     RECORD = "ActiveRecord::Base" #: String
     PROXY = "ActiveRecord::Associations::CollectionProxy" #: String
+    # The parameters of a request.
+    PARAMETERS = "ActionController::Parameters" #: String
     # What an enum's mapping is.
     MAPPING = "ActiveSupport::HashWithIndifferentAccess" #: String
 
@@ -2877,6 +2879,16 @@ module Sigfactory
       #: (Facts::MethodOwner, Facts::Method) -> String?
       def class_method_type(owner, method) = @writer.result_type(owner.owner, method.with(singleton: owner.singleton))
 
+      # The result type the checker's answers give an instance method that
+      # the class's own files define, or nil.
+      # @rbs name: String
+      #: (String) -> String?
+      def own_result_type(name)
+        method = @namespace.defined_methods.find { !_1.singleton && _1.name == name } or return
+
+        @writer.result_type(@name, method)
+      end
+
       # @rbs namespace: Facts::Namespace
       # @rbs writer: Writer
       def initialize(namespace, writer) #: void
@@ -3962,6 +3974,7 @@ module Sigfactory
         kept, members, record, copies = parts
         interface = Signatures.record_interface(@model.name)
         unsaved = @unsaved.map { |name, reads| Signatures.pure("def #{Signatures.method_name(name)}: () -> #{reads}") }
+        unsaved.concat(unsaved_to_param)
         # A model declares its record methods on itself, where a call reaches
         # their def, but for the ones a module that takes the model's record
         # interface as self can call: those stay on the interface, which the
@@ -4006,6 +4019,21 @@ module Sigfactory
       end
 
       private
+
+      # Research (SIGFACTORY_UNSAVED_TO_PARAM=1): the model's own to_param
+      # on a record that may not be saved, as the record interface reads a
+      # column that is NOT NULL only once the row is written. A body that
+      # returns such a column gives nil on a record from `new`, and Rails
+      # calls to_param on any record. The saved record keeps the type the
+      # rounds decided.
+      # It is not marked pure: the body may compute more than a column.
+      #: () -> Array[String]
+      def unsaved_to_param
+        return [] unless ENV["SIGFACTORY_UNSAVED_TO_PARAM"] == "1" && !@unsaved.key?("to_param")
+
+        type = @skeleton.own_result_type("to_param") or return []
+        ["def to_param: () -> #{Signatures.optional(type)}"]
+      end
 
       # The lines of the record that the model's interface keeps: all of
       # them when the modules that take it may call any name, else the
@@ -4499,7 +4527,8 @@ module Sigfactory
           end
           named(conditions, "conditions", entry, returns)
         when :attributes
-          [*named(Signatures.assignments(@model, writers), "attributes", entry, returns), "(::Hash[::String, untyped] attributes)#{block(entry)} -> #{returns}"]
+          [*named(Signatures.assignments(@model, writers), "attributes", entry, returns), "(::Hash[::String, untyped] attributes)#{block(entry)} -> #{returns}",
+           *permitted_parameters(entry, returns)]
         when :columns then column_overloads(entry, returns)
         when :calculation then ["(::Symbol | ::String operation, #{columns} | #{expression} | nil column) -> #{returns}"]
         when :column_values
@@ -4564,6 +4593,23 @@ module Sigfactory
       # @rbs entry: Registry::Entry
       #: (Registry::Entry) -> String
       def block(entry) = entry.block ? " ?{ (#{unsaved}) -> void }" : ""
+
+      # Research (SIGFACTORY_PERMITTED_PARAMS=1): Active Model's mass
+      # assignment takes the parameters of a request, as
+      # ForbiddenAttributesProtection#sanitize_for_mass_assignment reads
+      # them: permitted ones become a hash of their keys, and unpermitted
+      # ones raise ForbiddenAttributesError. A raise is no result, so the
+      # type takes either, as the hash overload takes keys that raise
+      # UnknownAttributeError. Where no signature knows the class, an
+      # overload that names it would be an unknown constant.
+      # @rbs entry: Registry::Entry
+      # @rbs returns: String
+      #: (Registry::Entry, String) -> Array[String]
+      def permitted_parameters(entry, returns)
+        return [] unless ENV["SIGFACTORY_PERMITTED_PARAMS"] == "1" && @skeleton.known?(PARAMETERS)
+
+        ["(::#{PARAMETERS} attributes)#{block(entry)} -> #{returns}"]
+      end
 
       # A record of the model whose row may not be written yet. It is the
       # model too, so it goes wherever the model does. Every block the

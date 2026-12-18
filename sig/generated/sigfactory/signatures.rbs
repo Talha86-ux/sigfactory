@@ -115,6 +115,9 @@ module Sigfactory
 
     PROXY: String
 
+    # The parameters of a request.
+    PARAMETERS: String
+
     # What an enum's mapping is.
     MAPPING: String
 
@@ -1458,6 +1461,12 @@ module Sigfactory
       # : (Facts::MethodOwner, Facts::Method) -> String?
       def class_method_type: (Facts::MethodOwner, Facts::Method) -> String?
 
+      # The result type the checker's answers give an instance method that
+      # the class's own files define, or nil.
+      # @rbs name: String
+      # : (String) -> String?
+      def own_result_type: (String) -> String?
+
       # @rbs namespace: Facts::Namespace
       # @rbs writer: Writer
       def initialize: (Facts::Namespace namespace, Writer writer) -> void
@@ -2058,6 +2067,16 @@ module Sigfactory
 
       private
 
+      # Research (SIGFACTORY_UNSAVED_TO_PARAM=1): the model's own to_param
+      # on a record that may not be saved, as the record interface reads a
+      # column that is NOT NULL only once the row is written. A body that
+      # returns such a column gives nil on a record from `new`, and Rails
+      # calls to_param on any record. The saved record keeps the type the
+      # rounds decided.
+      # It is not marked pure: the body may compute more than a column.
+      # : () -> Array[String]
+      def unsaved_to_param: () -> Array[String]
+
       # The lines of the record that the model's interface keeps: all of
       # them when the modules that take it may call any name, else the
       # methods they call, class for their self.class, and an alias with
@@ -2249,6 +2268,19 @@ module Sigfactory
       # @rbs entry: Registry::Entry
       # : (Registry::Entry) -> String
       def block: (Registry::Entry) -> String
+
+      # Research (SIGFACTORY_PERMITTED_PARAMS=1): Active Model's mass
+      # assignment takes the parameters of a request, as
+      # ForbiddenAttributesProtection#sanitize_for_mass_assignment reads
+      # them: permitted ones become a hash of their keys, and unpermitted
+      # ones raise ForbiddenAttributesError. A raise is no result, so the
+      # type takes either, as the hash overload takes keys that raise
+      # UnknownAttributeError. Where no signature knows the class, an
+      # overload that names it would be an unknown constant.
+      # @rbs entry: Registry::Entry
+      # @rbs returns: String
+      # : (Registry::Entry, String) -> Array[String]
+      def permitted_parameters: (Registry::Entry, String) -> Array[String]
 
       # A record of the model whose row may not be written yet. It is the
       # model too, so it goes wherever the model does. Every block the

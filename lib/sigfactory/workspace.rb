@@ -1238,7 +1238,16 @@ module Sigfactory
         defs.concat(open.map { "#{path}:#{_1.line}" }.uniq)
         open.each { |check| check.lines.each { lines << [path, _1] } }
       end
-      [defs, lines]
+      # A local whose write the checker typed while a part of the value is
+      # untyped carries the smaller type to every read (Reassigned.loose).
+      places = {} #: Hash[String, Set[[Integer, Integer]]]
+      project.local_writes(typed).each { (places[_1.path] ||= Set.new) << [_1.line, _1.column] if _1.loose }
+      places.each do |path, at|
+        held = Reassigned.loose(File.read(File.join(@root, path), encoding: "UTF-8"), at)
+        defs.concat(held.defs.map { "#{path}:#{_1}" })
+        held.lines.each { lines << [path, _1] }
+      end
+      [defs.uniq, lines]
     end
 
     # The variables of the view classes: what the controllers that render

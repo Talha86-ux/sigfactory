@@ -715,6 +715,42 @@ end
     end
   end
 
+  # With scarp, a write of a container local that a later call of its def
+  # hands an untyped value is loose, so Workspace leaves every read of the
+  # local untyped (Reassigned.loose), as Project does with Steep's typing.
+  def test_scarp_marks_a_container_a_call_hands_an_untyped_value
+    text = <<~RUBY
+      class Shelf
+        def stored(x)
+          h = { "k" => 1 }
+          h["v"] = x
+          h.fetch("v")
+        end
+
+        def typed
+          h = { "k" => 1 }
+          h["v"] = 2
+          h.fetch("v")
+        end
+
+        def looped(items)
+          h = { "k" => 1 }
+          items.each { |item| h.store("v", item) }
+          h
+        end
+      end
+    RUBY
+    call = ->(line, name, type) { Sigfactory::Parameters::Call.new(path: "a.rb", line: line, name: name, kind: "typed", receiver: "lvar", receiver_type: "::Hash[::String, ::Integer]", reached: [], arguments: [["str", "::String"], ["lvar", type]], keywords: {}, spread: nil) }
+    calls = [call.(4, "[]=", "untyped"), call.(10, "[]=", "::Integer"), call.(16, "store", "untyped")]
+    places = Set[[3, 4], [9, 4], [15, 4]]
+    assert_equal Set[[3, 4], [15, 4]], Sigfactory::ScarpProject.handed_writes(text, calls, places)
+    # Only the places the caller names, the writes of a container.
+    assert_equal Set[[3, 4]], Sigfactory::ScarpProject.handed_writes(text, calls, Set[[3, 4], [9, 4]])
+    assert Sigfactory::ScarpProject.holds_elements?("::Hash[::String, ::Integer]")
+    assert Sigfactory::ScarpProject.holds_elements?("[::Integer, ::String]")
+    refute Sigfactory::ScarpProject.holds_elements?("::Parcel")
+  end
+
   def test_a_local_cannot_hide_an_untyped_branch
     with_probe_shop do |dir|
       File.write(File.join(dir, PATH), <<~CODE)

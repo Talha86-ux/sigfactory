@@ -62,6 +62,25 @@ module Sigfactory
     # : () -> bool
     def self.with_fixes_supported?: () -> bool
 
+    # Whether a local's type holds elements a stored value can widen: a
+    # class with type arguments, a tuple, or a record, alone or in a union,
+    # as scarp prints it. Project#holds_elements? reads Steep's types.
+    # @rbs type: String
+    # : (String) -> bool
+    def self.holds_elements?: (String) -> bool
+
+    # The writes, of those at the places given, whose local a call later in
+    # the same def hands a value the checker did not type, as `h["v"] = x`:
+    # the method may keep it in the object the local holds, and the local
+    # keeps its type. Project#lost_branch? finds the same with Steep's
+    # typing; here the calls come from scarp's document, matched by line
+    # and name to a call whose receiver is the local.
+    # @rbs text: String
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs places: Set[[Integer, Integer]]
+    # : (String, Array[Parameters::Call], Set[[Integer, Integer]]) -> Set[[Integer, Integer]]
+    def self.handed_writes: (String, Array[Parameters::Call], Set[[ Integer, Integer ]]) -> Set[[ Integer, Integer ]]
+
     # The type a value of scarp's results stands for: untyped where scarp
     # says that the type holds for part of the value's values alone. Steep's
     # Project leaves the same values untyped (Project#value_type).

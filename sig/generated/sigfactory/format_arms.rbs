@@ -18,10 +18,14 @@ module Sigfactory
     # The call that the respond_to block hands its arms to.
     MIME_RESPONDS: ::String
 
+    # An arm that ends with raise or fail adds no type only where the app
+    # defines no method of the name (defined), since a def of its own may
+    # be what the call reaches, and it may return.
     # @rbs body: untyped
     # @rbs results: ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?
-    # : (untyped, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?) -> String?
-    def self.type: (untyped, ^([ Integer, Integer, Integer, Integer ]) -> [ String, Array[String] ]?) -> String?
+    # @rbs defined: Enumerable[Symbol]
+    # : (untyped, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?, ?Enumerable[Symbol]) -> String?
+    def self.type: (untyped, ^([ Integer, Integer, Integer, Integer ]) -> [ String, Array[String] ]?, ?Enumerable[Symbol]) -> String?
 
     # The one plain parameter of a block. The parser's modern builder
     # writes a lone parameter as procarg0, the default one as arg.
@@ -33,8 +37,9 @@ module Sigfactory
     # @rbs node: untyped
     # @rbs format: Symbol
     # @rbs results: ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?
-    # : (untyped, Symbol, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?) -> Array[String]?
-    def self.arm: (untyped, Symbol, ^([ Integer, Integer, Integer, Integer ]) -> [ String, Array[String] ]?) -> Array[String]?
+    # @rbs defined: Enumerable[Symbol]
+    # : (untyped, Symbol, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?, Enumerable[Symbol]) -> Array[String]?
+    def self.arm: (untyped, Symbol, ^([ Integer, Integer, Integer, Integer ]) -> [ String, Array[String] ]?, Enumerable[Symbol]) -> Array[String]?
 
     # @rbs node: untyped
     # @rbs format: Symbol
@@ -48,8 +53,9 @@ module Sigfactory
 
     # @rbs node: untyped
     # @rbs results: ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?
-    # : (untyped, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?) -> Array[String]?
-    def self.value: (untyped, ^([ Integer, Integer, Integer, Integer ]) -> [ String, Array[String] ]?) -> Array[String]?
+    # @rbs defined: Enumerable[Symbol]
+    # : (untyped, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?, ?Enumerable[Symbol]) -> Array[String]?
+    def self.value: (untyped, ^([ Integer, Integer, Integer, Integer ]) -> [ String, Array[String] ]?, ?Enumerable[Symbol]) -> Array[String]?
 
     # @rbs node: untyped
     # : (untyped) -> [Integer, Integer, Integer, Integer]

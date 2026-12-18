@@ -11,7 +11,7 @@ class FormatArmsTest < Minitest::Test
 
   # The def's body as the checker's parser reads it, and a lookup that
   # answers each call by its method name.
-  def type(source, types, reached: [A::MIME_RESPONDS])
+  def type(source, types, reached: [A::MIME_RESPONDS], defined: [])
     root = Steep::Source.new_parser.parse(Parser::Source::Buffer.new("(test)", 1, source: source))
     calls = {}
     walk = ->(node) do
@@ -24,7 +24,7 @@ class FormatArmsTest < Minitest::Test
       node.children.each { walk.(_1) }
     end
     walk.(root)
-    A.type(root.children.last, ->(key) { calls[key] })
+    A.type(root.children.last, ->(key) { calls[key] }, defined)
   end
 
   def test_the_value_is_the_union_of_the_arms
@@ -50,6 +50,35 @@ class FormatArmsTest < Minitest::Test
       end
     RUBY
     assert_equal "::String", type(source, { render: "::String" })
+  end
+
+  # A fail the app defines may be the method the call reaches, and return.
+  def test_an_arm_that_ends_with_a_fail_the_app_defines_is_read_as_a_call
+    source = <<~RUBY
+      def show
+        respond_to do |format|
+          format.html { render :show }
+          format.json { fail NotFound }
+        end
+      end
+    RUBY
+    assert_equal "::String", type(source, { render: "::String" })
+    assert_nil type(source, { render: "::String" }, defined: [:fail])
+    assert_equal "(::String | nil)", type(source, { render: "::String", fail: "nil" }, defined: [:fail])
+  end
+
+  # A safe navigation write gives nil where its receiver is nil.
+  def test_a_safe_navigation_write_adds_nil
+    source = <<~RUBY
+      def update
+        respond_to do |format|
+          format.html { @item&.name = render(:show) }
+          format.json { @item.name = render(:show) }
+        end
+      end
+    RUBY
+    assert_equal "(::String | nil)", type(source, { render: "::String" })
+    assert_equal "::String", type(source.sub("@item&.name", "@item.name"), { render: "::String" })
   end
 
   def test_an_untyped_arm_leaves_the_result_untyped

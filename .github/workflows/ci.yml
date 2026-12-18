@@ -72,6 +72,7 @@ jobs:
         env:
           BUNDLE_FROZEN: "true"
       - run: bundle exec bin/test
+      - run: bundle exec ruby verification/contracts/contracts_test.rb
 
   # What an installed RBS collection changes for the shop. The collection
   # of test/fixture/collection is installed there, the tests lay it over

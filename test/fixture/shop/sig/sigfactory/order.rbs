@@ -689,11 +689,11 @@ class ::Order::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Assoc
   def reload: () -> self
   def replace: (::Array[::Order]) -> ::Array[::Order]
              | (::Order::ActiveRecord_Associations_CollectionProxy) -> (::Array[::Order] | ::Order::ActiveRecord_Associations_CollectionProxy)
-  def delete: (*(::Order | (::Order::Id | ::Integer | ::String))) -> ::Array[::Order]
-  def destroy: (*(::Order | (::Order::Id | ::Integer | ::String))) -> ::Array[::Order]
-  def `<<`: (*(::Order | ::Array[::Order])) -> self
-  def push: (*(::Order | ::Array[::Order])) -> self
-  def concat: (*(::Order | ::Array[::Order])) -> self
+  def delete: (*(::Order | (::Order::Id | ::Integer | ::String))) -> ::Array[::Order]?
+  def destroy: (*(::Order | (::Order::Id | ::Integer | ::String))) -> ::Array[::Order]?
+  def `<<`: (*(::Order | ::Array[::Order])) -> self?
+  def push: (*(::Order | ::Array[::Order])) -> self?
+  def concat: (*(::Order | ::Array[::Order])) -> self?
 end
 
 interface ::Order::_WhereChain

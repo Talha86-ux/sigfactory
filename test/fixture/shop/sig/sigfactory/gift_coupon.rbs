@@ -492,11 +492,11 @@ class ::GiftCoupon::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::
   def reload: () -> self
   def replace: (::Array[::GiftCoupon]) -> ::Array[::GiftCoupon]
              | (::GiftCoupon::ActiveRecord_Associations_CollectionProxy) -> (::Array[::GiftCoupon] | ::GiftCoupon::ActiveRecord_Associations_CollectionProxy)
-  def delete: (*(::GiftCoupon | ::Integer)) -> ::Array[::GiftCoupon]
-  def destroy: (*(::GiftCoupon | ::Integer)) -> ::Array[::GiftCoupon]
-  def `<<`: (*(::GiftCoupon | ::Array[::GiftCoupon])) -> self
-  def push: (*(::GiftCoupon | ::Array[::GiftCoupon])) -> self
-  def concat: (*(::GiftCoupon | ::Array[::GiftCoupon])) -> self
+  def delete: (*(::GiftCoupon | ::Integer)) -> ::Array[::GiftCoupon]?
+  def destroy: (*(::GiftCoupon | ::Integer)) -> ::Array[::GiftCoupon]?
+  def `<<`: (*(::GiftCoupon | ::Array[::GiftCoupon])) -> self?
+  def push: (*(::GiftCoupon | ::Array[::GiftCoupon])) -> self?
+  def concat: (*(::GiftCoupon | ::Array[::GiftCoupon])) -> self?
 end
 
 interface ::GiftCoupon::_WhereChain

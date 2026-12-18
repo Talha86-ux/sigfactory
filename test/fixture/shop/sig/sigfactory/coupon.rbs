@@ -500,11 +500,11 @@ class ::Coupon::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Asso
   def reload: () -> self
   def replace: (::Array[::Coupon]) -> ::Array[::Coupon]
              | (::Coupon::ActiveRecord_Associations_CollectionProxy) -> (::Array[::Coupon] | ::Coupon::ActiveRecord_Associations_CollectionProxy)
-  def delete: (*(::Coupon | ::Integer)) -> ::Array[::Coupon]
-  def destroy: (*(::Coupon | ::Integer)) -> ::Array[::Coupon]
-  def `<<`: (*(::Coupon | ::Array[::Coupon])) -> self
-  def push: (*(::Coupon | ::Array[::Coupon])) -> self
-  def concat: (*(::Coupon | ::Array[::Coupon])) -> self
+  def delete: (*(::Coupon | ::Integer)) -> ::Array[::Coupon]?
+  def destroy: (*(::Coupon | ::Integer)) -> ::Array[::Coupon]?
+  def `<<`: (*(::Coupon | ::Array[::Coupon])) -> self?
+  def push: (*(::Coupon | ::Array[::Coupon])) -> self?
+  def concat: (*(::Coupon | ::Array[::Coupon])) -> self?
 end
 
 interface ::Coupon::_WhereChain

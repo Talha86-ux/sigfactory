@@ -580,11 +580,11 @@ class ::Customer::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::As
   def reload: () -> self
   def replace: (::Array[::Customer]) -> ::Array[::Customer]
              | (::Customer::ActiveRecord_Associations_CollectionProxy) -> (::Array[::Customer] | ::Customer::ActiveRecord_Associations_CollectionProxy)
-  def delete: (*(::Customer | (::Customer::Id | ::Integer | ::String))) -> ::Array[::Customer]
-  def destroy: (*(::Customer | (::Customer::Id | ::Integer | ::String))) -> ::Array[::Customer]
-  def `<<`: (*(::Customer | ::Array[::Customer])) -> self
-  def push: (*(::Customer | ::Array[::Customer])) -> self
-  def concat: (*(::Customer | ::Array[::Customer])) -> self
+  def delete: (*(::Customer | (::Customer::Id | ::Integer | ::String))) -> ::Array[::Customer]?
+  def destroy: (*(::Customer | (::Customer::Id | ::Integer | ::String))) -> ::Array[::Customer]?
+  def `<<`: (*(::Customer | ::Array[::Customer])) -> self?
+  def push: (*(::Customer | ::Array[::Customer])) -> self?
+  def concat: (*(::Customer | ::Array[::Customer])) -> self?
 end
 
 interface ::Customer::_WhereChain

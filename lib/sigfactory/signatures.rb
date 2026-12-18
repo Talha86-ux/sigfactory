@@ -4335,11 +4335,15 @@ module Sigfactory
           # or, when the records are the ones it holds already, what it was
           # given, which may be a proxy. It never gives the proxy it is called on.
           define("replace", ["(::Array[#{@name}]) -> ::Array[#{@name}]", "(#{@proxy}) -> (::Array[#{@name}] | #{@proxy})"], owner: owner),
-          define("delete", ["(*(#{record})) -> ::Array[#{@name}]"], owner: owner),
-          define("destroy", ["(*(#{record})) -> ::Array[#{@name}]"], owner: owner),
-          define("<<", ["(*(#{@name} | ::Array[#{@name}])) -> self"], owner: owner),
-          define("push", ["(*(#{@name} | ::Array[#{@name}])) -> self"], owner: owner),
-          define("concat", ["(*(#{@name} | ::Array[#{@name}])) -> self"], owner: owner)
+          # delete and destroy give nil when they are given no record or a
+          # before_remove callback throws :abort.
+          define("delete", ["(*(#{record})) -> ::Array[#{@name}]?"], owner: owner),
+          define("destroy", ["(*(#{record})) -> ::Array[#{@name}]?"], owner: owner),
+          # On a saved owner, a record that does not save rolls the
+          # transaction back, and the proxy gives nil in place of itself.
+          define("<<", ["(*(#{@name} | ::Array[#{@name}])) -> self?"], owner: owner),
+          define("push", ["(*(#{@name} | ::Array[#{@name}])) -> self?"], owner: owner),
+          define("concat", ["(*(#{@name} | ::Array[#{@name}])) -> self?"], owner: owner)
         ]
       end
 

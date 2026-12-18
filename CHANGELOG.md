@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A collection's `delete` and `destroy` may give nil, as they do with no record or when a before_remove callback aborts. `<<`, `push`, and `concat` may give nil, as they do when a saved owner cannot save a record.
+
 - A collection's `replace` now gives an Array of records for an Array, and an Array or the given proxy for a proxy, as Active Record returns. An ids writer called as a method gives the records it found, not the keys.
 
 - Body inference no longer keeps a type that an untyped argument picked from an overload a signature adds with `| ...`, as bigdecimal adds `(BigDecimal) -> BigDecimal` to `Float#+`. The overloads the addition keeps are read too, so `1.0 + value` with an untyped value stays untyped. With scarp this needs a scarp that knows `--with-fixes`, its one switch for fixes of where Steep is unsound; sigfactory always passes it where the installed scarp names it.

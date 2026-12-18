@@ -435,11 +435,11 @@ class ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy < ::Active
   def reload: () -> self
   def replace: (::Array[::Tracking::Shipment]) -> ::Array[::Tracking::Shipment]
              | (::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy) -> (::Array[::Tracking::Shipment] | ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy)
-  def delete: (*(::Tracking::Shipment | ::Integer)) -> ::Array[::Tracking::Shipment]
-  def destroy: (*(::Tracking::Shipment | ::Integer)) -> ::Array[::Tracking::Shipment]
-  def `<<`: (*(::Tracking::Shipment | ::Array[::Tracking::Shipment])) -> self
-  def push: (*(::Tracking::Shipment | ::Array[::Tracking::Shipment])) -> self
-  def concat: (*(::Tracking::Shipment | ::Array[::Tracking::Shipment])) -> self
+  def delete: (*(::Tracking::Shipment | ::Integer)) -> ::Array[::Tracking::Shipment]?
+  def destroy: (*(::Tracking::Shipment | ::Integer)) -> ::Array[::Tracking::Shipment]?
+  def `<<`: (*(::Tracking::Shipment | ::Array[::Tracking::Shipment])) -> self?
+  def push: (*(::Tracking::Shipment | ::Array[::Tracking::Shipment])) -> self?
+  def concat: (*(::Tracking::Shipment | ::Array[::Tracking::Shipment])) -> self?
 end
 
 interface ::Tracking::Shipment::_WhereChain

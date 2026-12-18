@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "sigfactory/reassigned"
 
 # Project#results and Project#assignments answer with the types the checker
 # gave each checked def body, each return value, and each write to an
@@ -387,6 +388,40 @@ end
       assert_equal "::Integer", results.fetch(2).body
     end
   end
+
+# The checker types a local past a write in a block as its first write,
+# and says nothing, so the body of last reads as nil. Results leaves it
+# untyped when the place is among the defs Reassigned names.
+def test_a_local_written_again_in_a_block_is_typed_as_its_first_write
+  with_probe_shop do |dir|
+    File.write(File.join(dir, PATH), <<~CODE)
+      class ProbeLoose
+        def last(items)
+          found = nil
+          items.each { |item| found = item }
+          found
+        end
+      end
+    CODE
+    File.write(File.join(dir, "sig/probe_result.rbs"), <<~SIG)
+      class ProbeLoose
+        def last: (::Array[::String] items) -> untyped
+      end
+    SIG
+    project = Sigfactory::Project.new(dir)
+    project.reading(Shop.facts.libraries&.loaded || [])
+    assert_empty project.diagnostics([PATH]).reject { _1.severity == :hint }
+    results = project.results([PATH])
+    assert_equal "nil", results.fetch(0).body
+    method = Sigfactory::Results::Method.new(owner: "::ProbeLoose", name: "last", singleton: false, overloaded: false, declared: false, family: [], library: nil)
+    assert_equal "nil", Sigfactory::Results.decide([method], results).fetch(0).type
+    unfollowed = Sigfactory::Reassigned.defs(File.read(File.join(dir, PATH))).map { "#{PATH}:#{_1}" }
+    decision = Sigfactory::Results.decide([method], results, unfollowed: unfollowed).fetch(0)
+    assert_nil decision.type
+    assert_equal "a local it reads is written again in a block, a lambda, a loop, a rescue, or an ensure (the def at #{PATH}:2), " \
+                 "a write the checker does not follow, so sigfactory leaves its result untyped", decision.reason
+  end
+end
 
   def test_a_final_write_keeps_an_unknown_arm
     with_probe_shop do |dir|

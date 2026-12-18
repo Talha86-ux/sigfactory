@@ -63,6 +63,24 @@ module Sigfactory
     # : (String, Integer, String, ?Symbol) -> Reading
     def self.read: (String, Integer, String, ?Symbol) -> Reading
 
+    # Where the reading keeps the locals of the body it reads, by name:
+    # the value of the one write of each, nil for one written otherwise.
+    LOCALS: ::Symbol
+
+    # Each local the body writes, with the value of its one plain write
+    # outside any block, lambda, or loop, else nil: a local written more
+    # than once, or in a way that is not a plain write, is not followed.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Hash[Symbol, Prism::Node?]
+    def self.settled_locals: (Prism::Node?) -> Hash[Symbol, Prism::Node?]
+
+    # Why the value of a next that leaves the body is not shown, nil when
+    # it is.
+    # @rbs node: Prism::NextNode
+    # @rbs scopes: Array[String]
+    # : (Prism::NextNode, Array[String]) -> String?
+    def self.next_value: (Prism::NextNode, Array[String]) -> String?
+
     # @rbs reason: String
     # : (String) -> Reading
     def self.refused: (String) -> Reading
@@ -101,10 +119,14 @@ module Sigfactory
 
     # The first return, next, break, redo, retry, or throw in the body: a
     # lambda's return gives its value from anywhere in it, and the others
-    # leave in ways this reading does not follow.
+    # leave in ways this reading does not follow. A next outside every
+    # block, lambda, and loop of the body ends the body with its value, so
+    # it goes into exits.
     # @rbs node: Prism::Node?
-    # : (Prism::Node?) -> Prism::Node?
-    def self.leaves: (Prism::Node?) -> Prism::Node?
+    # @rbs exits: Array[Prism::NextNode]
+    # @rbs nested: bool
+    # : (Prism::Node?, Array[Prism::NextNode], ?bool) -> Prism::Node?
+    def self.leaves: (Prism::Node?, Array[Prism::NextNode], ?bool) -> Prism::Node?
 
     # Why the value of a node is not shown to be nil, false, or a relation,
     # nil when it is. The scopes it calls on self go into scopes.
@@ -134,6 +156,17 @@ module Sigfactory
     # @rbs scopes: Array[String]
     # : (Prism::Node, Array[String]) -> String?
     def self.merged: (Prism::Node, Array[String]) -> String?
+
+    # The value of the one write of the local, where the body has one
+    # (settled_locals) and the value does not read the local itself.
+    # @rbs node: Prism::LocalVariableReadNode
+    # : (Prism::LocalVariableReadNode) -> Prism::Node?
+    def self.local: (Prism::LocalVariableReadNode) -> Prism::Node?
+
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def self.reads?: (Prism::Node, Symbol) -> bool
 
     # Whether a call of the name may be another scope of the model: a name
     # the query methods do not hold, which a relation hands on to its

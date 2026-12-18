@@ -77,12 +77,53 @@ module Sigfactory
       return refused("the block on line #{line} is not written as the body of `#{written}`") unless calls.any? { body_of?(_1, body, name, kind) }
 
       statements = body.is_a?(Prism::LambdaNode) ? body.body : body.then { _1.is_a?(Prism::BlockNode) ? _1.body : nil }
-      leaving = leaves(statements)
+      exits = [] #: Array[Prism::NextNode]
+      leaving = leaves(statements, exits)
       return refused("its body leaves with `#{leaving.slice}`, whose value sigfactory does not follow") if leaving
 
       scopes = [] #: Array[String]
-      reason = value(statements, scopes)
+      Thread.current[LOCALS] = settled_locals(statements)
+      reason = exits.lazy.filter_map { next_value(_1, scopes) }.first || value(statements, scopes)
       Reading.new(scopes: scopes.uniq, reason: reason)
+    ensure
+      Thread.current[LOCALS] = nil
+    end
+
+    # Where the reading keeps the locals of the body it reads, by name:
+    # the value of the one write of each, nil for one written otherwise.
+    LOCALS = :sigfactory_scope_locals
+
+    # Each local the body writes, with the value of its one plain write
+    # outside any block, lambda, or loop, else nil: a local written more
+    # than once, or in a way that is not a plain write, is not followed.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> Hash[Symbol, Prism::Node?]
+    def self.settled_locals(node)
+      found = {} #: Hash[Symbol, Prism::Node?]
+      walk = ->(child, nested) do
+        case child
+        when Prism::LocalVariableWriteNode
+          found[child.name] = found.key?(child.name) || nested ? nil : child.value
+        when Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableTargetNode
+          found[child.name] = nil
+        end
+        inner = nested || [Prism::BlockNode, Prism::LambdaNode, Prism::WhileNode, Prism::UntilNode, Prism::ForNode].any? { child.is_a?(_1) }
+        child.compact_child_nodes.each { walk.(_1, inner) }
+      end
+      walk.(node, false) if node
+      found
+    end
+
+    # Why the value of a next that leaves the body is not shown, nil when
+    # it is.
+    # @rbs node: Prism::NextNode
+    # @rbs scopes: Array[String]
+    #: (Prism::NextNode, Array[String]) -> String?
+    def self.next_value(node, scopes)
+      given = node.arguments&.arguments || []
+      return "its body leaves with `#{node.slice}`, which gives an array" if given.size > 1
+
+      value(given.first, scopes)
     end
 
     # @rbs reason: String
@@ -156,15 +197,24 @@ module Sigfactory
 
     # The first return, next, break, redo, retry, or throw in the body: a
     # lambda's return gives its value from anywhere in it, and the others
-    # leave in ways this reading does not follow.
+    # leave in ways this reading does not follow. A next outside every
+    # block, lambda, and loop of the body ends the body with its value, so
+    # it goes into exits.
     # @rbs node: Prism::Node?
-    #: (Prism::Node?) -> Prism::Node?
-    def self.leaves(node)
+    # @rbs exits: Array[Prism::NextNode]
+    # @rbs nested: bool
+    #: (Prism::Node?, Array[Prism::NextNode], ?bool) -> Prism::Node?
+    def self.leaves(node, exits, nested = false)
       return nil if node.nil?
+      if node.is_a?(Prism::NextNode) && !nested
+        exits << node
+        return nil
+      end
       return node if [Prism::ReturnNode, Prism::NextNode, Prism::BreakNode, Prism::RedoNode, Prism::RetryNode].any? { node.is_a?(_1) }
       return node if node.is_a?(Prism::CallNode) && node.receiver.nil? && %i[throw catch].include?(node.name)
 
-      node.compact_child_nodes.each { |child| (found = leaves(child)) and return found }
+      inner = nested || [Prism::BlockNode, Prism::LambdaNode, Prism::WhileNode, Prism::UntilNode, Prism::ForNode].any? { node.is_a?(_1) }
+      node.compact_child_nodes.each { |child| (found = leaves(child, exits, inner)) and return found }
       nil
     end
 
@@ -187,6 +237,8 @@ module Sigfactory
       when Prism::UnlessNode
         value(node.statements, scopes) || value(node.else_clause&.statements, scopes)
       when Prism::CallNode then relation(node, scopes)
+      when Prism::LocalVariableReadNode
+        local(node).then { |written| written ? value(written, scopes) : "its body ends with `#{node.slice}`, a local sigfactory does not follow" }
       else "its body ends with `#{node.slice}`, which sigfactory does not know to give a relation"
       end
     end
@@ -259,6 +311,27 @@ module Sigfactory
       relation(node, scopes, model) && unknown
     end
 
+    # The value of the one write of the local, where the body has one
+    # (settled_locals) and the value does not read the local itself.
+    # @rbs node: Prism::LocalVariableReadNode
+    #: (Prism::LocalVariableReadNode) -> Prism::Node?
+    def self.local(node)
+      locals = Thread.current[LOCALS] || {} #: Hash[Symbol, Prism::Node?]
+      written = locals[node.name]
+      return nil if written.nil? || reads?(written, node.name)
+
+      written
+    end
+
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    #: (Prism::Node, Symbol) -> bool
+    def self.reads?(node, name)
+      return true if node.is_a?(Prism::LocalVariableReadNode) && node.name == name
+
+      node.compact_child_nodes.any? { reads?(_1, name) }
+    end
+
     # Whether a call of the name may be another scope of the model: a name
     # the query methods do not hold, which a relation hands on to its
     # class. Whether it is one, shown to give the relation, is the
@@ -278,6 +351,15 @@ module Sigfactory
     def self.relation_or_self(node, scopes, unknown, model = nil)
       return model ? unknown : nil if node.nil? || node.is_a?(Prism::SelfNode)
       return (node.slice.delete_prefix("::") == model ? nil : unknown) if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+      if node.is_a?(Prism::LocalVariableReadNode)
+        written = local(node)
+        return unknown unless written
+        # A local of nil makes the call raise, which gives no value.
+        return nil if written.is_a?(Prism::NilNode)
+        return unknown unless written.is_a?(Prism::CallNode)
+
+        return relation(written, scopes, model) && unknown
+      end
       return unknown unless node.is_a?(Prism::CallNode)
 
       relation(node, scopes, model) && unknown

@@ -42,6 +42,19 @@ class ScopeBodiesTest < Minitest::Test
     end
   end
 
+  # A local written once outside any block or loop stands for its value,
+  # and a next outside them ends the body with its value.
+  def test_a_local_and_a_next_are_followed
+    ["->(u) { q = where(a: 1).where.not(b: 2); u ? q.or(where(u: u)) : q }", "->(u) { next all unless u\n  where(a: u) }"].each do |body|
+      assert_equal Sigfactory::ScopeBodies::Reading.new(scopes: [], reason: nil), reading(body), body
+    end
+    { "->(u) { next 7 unless u\n  all }" => "its body ends with `7`", "->(u) { q = where(a: 1); q = 7 if u; q }" => "its body ends with `q`, a local",
+      "-> { q = q.where(a: 1); q }" => "its body ends with `q`, a local", "-> { q = group(:a); q.where(a: 1) }" => "its body ends with `q.where(a: 1)`",
+      "-> { [1].each { next 7 }; all }" => "its body leaves with `next 7`", "-> { [1].each { q = 7 }; q = all; q }" => "its body ends with `q`, a local" }.each do |body, reason|
+      assert reading(body).reason&.start_with?(reason), "#{body}: #{reading(body).reason}"
+    end
+  end
+
   def test_a_call_on_self_outside_the_query_methods_leans_on_a_scope
     assert_equal ["fresh"], reading("-> { fresh.where(a: 1) }").scopes
     assert_equal ["newest"], reading("-> { newest }").scopes

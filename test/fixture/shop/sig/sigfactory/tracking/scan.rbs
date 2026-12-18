@@ -464,12 +464,13 @@ class ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy < ::ActiveReco
   def to_a: () ?{ (untyped) -> untyped } -> untyped
   def without: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def reload: () -> self
-  def replace: (::Array[::Tracking::Scan] | ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy) -> self
-  def delete: (*(::Tracking::Scan | ::Integer)) -> ::Array[::Tracking::Scan]
-  def destroy: (*(::Tracking::Scan | ::Integer)) -> ::Array[::Tracking::Scan]
-  def `<<`: (*(::Tracking::Scan | ::Array[::Tracking::Scan])) -> self
-  def push: (*(::Tracking::Scan | ::Array[::Tracking::Scan])) -> self
-  def concat: (*(::Tracking::Scan | ::Array[::Tracking::Scan])) -> self
+  def replace: (::Array[::Tracking::Scan]) -> ::Array[::Tracking::Scan]?
+             | (::Tracking::Scan::ActiveRecord_Associations_CollectionProxy) -> (::Array[::Tracking::Scan] | ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy)?
+  def delete: (*(::Tracking::Scan | ::Integer)) -> ::Array[::Tracking::Scan]?
+  def destroy: (*(::Tracking::Scan | ::Integer)) -> ::Array[::Tracking::Scan]?
+  def `<<`: (*(::Tracking::Scan | ::Array[::Tracking::Scan])) -> self?
+  def push: (*(::Tracking::Scan | ::Array[::Tracking::Scan])) -> self?
+  def concat: (*(::Tracking::Scan | ::Array[::Tracking::Scan])) -> self?
 end
 
 interface ::Tracking::Scan::_WhereChain

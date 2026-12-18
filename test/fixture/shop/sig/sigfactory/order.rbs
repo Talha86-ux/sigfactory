@@ -223,9 +223,9 @@ class ::Order < ::ApplicationRecord
   def coupon_changed?: () -> bool
   def coupon_previously_changed?: () -> bool
   def line_items: () -> ::LineItem::ActiveRecord_Associations_CollectionProxy
-  def line_items=: (::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem]) -> (::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem])
+  def line_items=: (::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem]) -> (::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem])?
   def line_item_ids: () -> ::Array[::Integer]
-  def line_item_ids=: (::Array[::Integer]) -> ::Array[::Integer]
+  def line_item_ids=: (::Array[::Integer]) -> ::Array[::LineItem]?
   def pending?: () -> bool
   def pending!: () -> true
   def paid?: () -> bool
@@ -328,7 +328,7 @@ class ::Order < ::ApplicationRecord
   def self.pluck: [T1, T2] (:id column) -> ::Array[::Order::Id]
                 | [T1, T2, T3, T4, T5] (:customer_id column) -> ::Array[::Customer::Id]
                 | [T1, T2, T3, T4] (:coupon_id column) -> ::Array[::Integer?]
-                | [T1, T2, T3, T4, T5, T6, T7, T8] (:status column) -> ::Array["pending" | "paid" | "shipped"]
+                | [T1, T2, T3, T4, T5, T6, T7, T8] (:status column) -> ::Array[("pending" | "paid" | "shipped")?]
                 | [T1, T2, T3, T4, T5, T6, T7, T8, T9] (:total column) -> ::Array[::Money]
                 | [T1, T2, T3, T4, T5, T6, T7] (:placed_at column) -> ::Array[::ActiveSupport::TimeWithZone?]
                 | [T1, T2, T3, T4, T5, T6] (:note | :remark column) -> ::Array[::String?]
@@ -381,7 +381,7 @@ end
 
 interface ::Order::_Record
   def class: () -> singleton(::Order)
-  def status: () -> ("pending" | "paid" | "shipped")
+  %a{pure} def status: () -> ("pending" | "paid" | "shipped")?
   %a{pure} def note: () -> ::String?
   alias remark note
   def heading: () ?{ (?) -> untyped } -> untyped
@@ -392,7 +392,6 @@ end
 interface ::Order::_Unsaved
   %a{pure} def id: () -> ::Order::Id?
   %a{pure} def customer_id: () -> ::Customer::Id?
-  %a{pure} def status: () -> ("pending" | "paid" | "shipped")?
   %a{pure} def total: () -> ::Money?
   %a{pure} def created_at: () -> ::ActiveSupport::TimeWithZone?
   %a{pure} def updated_at: () -> ::ActiveSupport::TimeWithZone?
@@ -476,7 +475,7 @@ class ::Order::ActiveRecord_Relation < ::ActiveRecord::Relation
   def pluck: [T1, T2] (:id column) -> ::Array[::Order::Id]
            | [T1, T2, T3, T4, T5] (:customer_id column) -> ::Array[::Customer::Id]
            | [T1, T2, T3, T4] (:coupon_id column) -> ::Array[::Integer?]
-           | [T1, T2, T3, T4, T5, T6, T7, T8] (:status column) -> ::Array["pending" | "paid" | "shipped"]
+           | [T1, T2, T3, T4, T5, T6, T7, T8] (:status column) -> ::Array[("pending" | "paid" | "shipped")?]
            | [T1, T2, T3, T4, T5, T6, T7, T8, T9] (:total column) -> ::Array[::Money]
            | [T1, T2, T3, T4, T5, T6, T7] (:placed_at column) -> ::Array[::ActiveSupport::TimeWithZone?]
            | [T1, T2, T3, T4, T5, T6] (:note | :remark column) -> ::Array[::String?]
@@ -621,7 +620,7 @@ class ::Order::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Assoc
   def pluck: [T1, T2] (:id column) -> ::Array[::Order::Id]
            | [T1, T2, T3, T4, T5] (:customer_id column) -> ::Array[::Customer::Id]
            | [T1, T2, T3, T4] (:coupon_id column) -> ::Array[::Integer?]
-           | [T1, T2, T3, T4, T5, T6, T7, T8] (:status column) -> ::Array["pending" | "paid" | "shipped"]
+           | [T1, T2, T3, T4, T5, T6, T7, T8] (:status column) -> ::Array[("pending" | "paid" | "shipped")?]
            | [T1, T2, T3, T4, T5, T6, T7, T8, T9] (:total column) -> ::Array[::Money]
            | [T1, T2, T3, T4, T5, T6, T7] (:placed_at column) -> ::Array[::ActiveSupport::TimeWithZone?]
            | [T1, T2, T3, T4, T5, T6] (:note | :remark column) -> ::Array[::String?]
@@ -687,12 +686,13 @@ class ::Order::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Assoc
   def to_a: () ?{ (untyped) -> untyped } -> untyped
   def without: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def reload: () -> self
-  def replace: (::Array[::Order] | ::Order::ActiveRecord_Associations_CollectionProxy) -> self
-  def delete: (*(::Order | (::Order::Id | ::Integer | ::String))) -> ::Array[::Order]
-  def destroy: (*(::Order | (::Order::Id | ::Integer | ::String))) -> ::Array[::Order]
-  def `<<`: (*(::Order | ::Array[::Order])) -> self
-  def push: (*(::Order | ::Array[::Order])) -> self
-  def concat: (*(::Order | ::Array[::Order])) -> self
+  def replace: (::Array[::Order]) -> ::Array[::Order]?
+             | (::Order::ActiveRecord_Associations_CollectionProxy) -> (::Array[::Order] | ::Order::ActiveRecord_Associations_CollectionProxy)?
+  def delete: (*(::Order | (::Order::Id | ::Integer | ::String))) -> ::Array[::Order]?
+  def destroy: (*(::Order | (::Order::Id | ::Integer | ::String))) -> ::Array[::Order]?
+  def `<<`: (*(::Order | ::Array[::Order])) -> self?
+  def push: (*(::Order | ::Array[::Order])) -> self?
+  def concat: (*(::Order | ::Array[::Order])) -> self?
 end
 
 interface ::Order::_WhereChain

@@ -878,6 +878,20 @@ module Sigfactory
       # : () -> Array[Parameters::Method]
       def own_publics: () -> Array[Parameters::Method]
 
+      # Research (SIGFACTORY_CLASS_METHODS=1, on top of the closed world):
+      # the public class methods of the app's own classes and modules, as
+      # Parameters takes them, named `self.name`. A call reaches one on the
+      # class, on a class that inherits it, or on a relation or collection
+      # proxy of a model whose class answers the name with it: Active
+      # Record defines the relation's method of the name as
+      # `scoping { klass.name(...) }`, which hands the arguments on as they
+      # came. The same reasons as an instance method's keep it open, and an
+      # override in either direction among the app's classes does too,
+      # since a call the checker gives the one may run the other.
+      # @rbs own: Array[String]
+      # : (Array[String]) -> Array[Parameters::Method]
+      def own_class_publics: (Array[String]) -> Array[Parameters::Method]
+
       # Why something other than a call of new that the checker sees may run
       # the initialize of the class or module named, nil when nothing can.
       # callers are the classes that inherit it.

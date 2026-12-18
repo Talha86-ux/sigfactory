@@ -68,13 +68,35 @@ module Sigfactory
     # instances run it: its owner and every one that inherits or includes
     # it. open is the reason every parameter stays untyped whatever the
     # calls say, nil when the calls decide.
+    #
+    # Research (SIGFACTORY_CLASS_METHODS=1): a public class method is named
+    # `self.name`, so its decisions key apart from an instance method of the
+    # same name without a field the results file would carry for every
+    # row. Its callers are the types a call of its name may be made on:
+    # `singleton(...)` of the class and of each class that inherits it.
+    # forwarders are the declarations whose bodies pass their arguments on
+    # to it unchanged, as a relation or a collection proxy of a model
+    # passes a call of the model class method name to that method, so a
+    # call that reaches one of them reaches the method too.
     Method = Data.define(
       :owner, #: String
       :name, #: String
       :parameters, #: Array[Facts::Parameter]
       :callers, #: Array[String]
-      :open #: String?
+      :open, #: String?
+      :forwarders #: Array[String]
     )
+
+    class Method
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs parameters: Array[Facts::Parameter]
+      # @rbs callers: Array[String]
+      # @rbs open: String?
+      # @rbs forwarders: Array[String]
+      #: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String]) -> void
+      def initialize(owner:, name:, parameters:, callers:, open:, forwarders: []) = super
+    end
 
     # What was decided for one parameter: its type, or nil with the reason.
     Decision = Data.define(
@@ -158,7 +180,7 @@ module Sigfactory
         typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
         next [] if typed.empty?
 
-        place = unread.fetch(method.name, nil)
+        place = unread.fetch(called_as(method), nil)
         reason = if method.open
                    "#{method.open}, so sigfactory leaves its parameters untyped"
                  else
@@ -202,9 +224,10 @@ module Sigfactory
     #: (Method, Hash[String, Array[Call]], Array[Call], Array[Name]) -> String?
     def self.public_opening(method, by_name, calls, names)
       left = "so sigfactory leaves its parameters untyped"
-      named = names.find { %w[symbol string].include?(_1.how) && _1.name == method.name }
+      bare = called_as(method)
+      named = names.find { %w[symbol string].include?(_1.how) && _1.name == bare }
       if named
-        spelled = named.how == "symbol" ? ":#{method.name}" : "\"#{method.name}\""
+        spelled = named.how == "symbol" ? ":#{bare}" : "\"#{bare}\""
         return "#{spelled} at #{named.path}:#{named.line} names it, and something may call it by that name, #{left}"
       end
       callers = method.callers.to_set
@@ -214,7 +237,7 @@ module Sigfactory
       sent = calls.find { by_name_on_any?(_1, callers) && accepts?(method, _1.spread || !_1.keywords.empty? ? nil : _1.arguments.size - 1) }
       return "a call of #{sent.name} at #{sent.path}:#{sent.line} names its method at run time, #{left}" if sent
 
-      open = by_name.fetch(method.name, []).find { _1.kind != "typed" }
+      open = by_name.fetch(bare, []).find { _1.kind != "typed" }
       return "the checker could not resolve the call at #{open.path}:#{open.line} (#{open.kind}), which may reach it, #{left}" if open
       return "no call the checker read reaches it, #{left}" if reaching(method, by_name).empty?
 
@@ -237,7 +260,8 @@ module Sigfactory
     def self.seen(methods, calls, names, unread)
       by_name = calls.group_by(&:name)
       methods.each_with_object(Set.new) do |method, found|
-        next if method.open || unread.key?(method.name)
+        # A class method has no instance variables of the instance to guard.
+        next if method.open || method.name.start_with?("self.") || unread.key?(method.name)
         next if opening(method, by_name, calls, names, any_receiver: true)
 
         found << [method.owner, method.name.to_sym]
@@ -269,19 +293,25 @@ module Sigfactory
     # The methods a call of the method reaches as the checker names them.
     # @rbs method: Method
     #: (Method) -> String
-    def self.target(method) = method.name == "initialize" ? "#{method.owner}.new" : "#{method.owner}##{method.name}"
+    def self.target(method)
+      return "#{method.owner}.new" if method.name == "initialize"
+
+      class_method = method.name.delete_prefix("self.")
+      class_method == method.name ? "#{method.owner}##{method.name}" : "#{method.owner}.#{class_method}"
+    end
 
     # The name a caller writes to reach the method.
     # @rbs method: Method
     #: (Method) -> String
-    def self.called_as(method) = method.name == "initialize" ? "new" : method.name
+    def self.called_as(method) = method.name == "initialize" ? "new" : method.name.delete_prefix("self.")
 
     # @rbs method: Method
     # @rbs by_name: Hash[String, Array[Call]]
     #: (Method, Hash[String, Array[Call]]) -> Array[Call]
     def self.reaching(method, by_name)
       target = target(method)
-      by_name.fetch(called_as(method), []).select { _1.kind == "typed" && _1.reached.include?(target) }
+      targets = [target, *method.forwarders]
+      by_name.fetch(called_as(method), []).select { |call| call.kind == "typed" && call.reached.any? { targets.include?(_1) } }
     end
 
     # The first reason a call may reach the method without the checker
@@ -401,11 +431,20 @@ module Sigfactory
           typed.each { refused[_1.name.to_s] ||= "the arguments of the call at #{place} do not match its parameters, #{left}" }
           next
         end
+        # Research (SIGFACTORY_CLASS_METHODS): an instance variable a guard
+        # holds, as a before_action that stops the request without it does,
+        # still reads with nil in the rounds, since the guard's note comes
+        # after them; so a class method's parameter that takes such a value
+        # stays untyped rather than take a nil it may never get. A type is
+        # matched to the argument by its text, which can only refuse more.
+        held = call.arguments.filter_map { _2 if method.name.start_with?("self.") && _1 == "ivar" && Results.arms(_2).include?("nil") }
         typed.each do |parameter|
           name = parameter.name.to_s
           type = matched[name]
           if type.nil?
             refused[name] ||= "the call at #{place} leaves it to its default, #{left}"
+          elsif held.include?(type)
+            refused[name] ||= "the value passed at #{place} is an instance variable that may be nil there, and a guard may hold it, which sigfactory notes only after the rounds, #{left}"
           elsif (refusal = Results.unwritten(type))
             refused[name] ||= "the value passed at #{place} is #{refusal}, #{left}"
           else

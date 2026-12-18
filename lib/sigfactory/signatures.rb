@@ -1379,7 +1379,7 @@ module Sigfactory
       #: (String, Facts::Method) -> Hash[String, String]
       def parameter_types(owner, method)
         none = {} #: Hash[String, String]
-        method.singleton ? none : @parameters.fetch(["::#{owner}", method.name], none)
+        @parameters.fetch(["::#{owner}", method.singleton ? "self.#{method.name}" : method.name], none)
       end
 
       # Notes a method of a class or module of the app's own whose parameters
@@ -1415,7 +1415,8 @@ module Sigfactory
             reason = "a view mixes in #{owner}, and the check does not read the templates that may call it"
           end
           Parameters::Method.new(owner: "::#{owner}", name: name, parameters: found.fetch(key).parameters,
-                                 callers: callers.sort.map { "::#{_1}" }, open: reason && "#{reason}, so sigfactory leaves its parameters untyped")
+                                 callers: callers.sort.map { "::#{_1}" }, open: reason && "#{reason}, so sigfactory leaves its parameters untyped",
+                                 forwarders: [])
         end
       end
 
@@ -1444,7 +1445,50 @@ module Sigfactory
                      else overridden(owner, name, callers)
                      end
             Parameters::Method.new(owner: "::#{owner}", name: name, parameters: method.parameters,
-                                   callers: callers.sort.map { "::#{_1}" }, open: reason)
+                                   callers: callers.sort.map { "::#{_1}" }, open: reason, forwarders: [])
+          end
+        end + (ENV["SIGFACTORY_CLASS_METHODS"] == "1" ? own_class_publics(own) : [])
+      end
+
+      # Research (SIGFACTORY_CLASS_METHODS=1, on top of the closed world):
+      # the public class methods of the app's own classes and modules, as
+      # Parameters takes them, named `self.name`. A call reaches one on the
+      # class, on a class that inherits it, or on a relation or collection
+      # proxy of a model whose class answers the name with it: Active
+      # Record defines the relation's method of the name as
+      # `scoping { klass.name(...) }`, which hands the arguments on as they
+      # came. The same reasons as an instance method's keep it open, and an
+      # override in either direction among the app's classes does too,
+      # since a call the checker gives the one may run the other.
+      # @rbs own: Array[String]
+      #: (Array[String]) -> Array[Parameters::Method]
+      def own_class_publics(own)
+        below = own.to_h { |name| [name, own.select { superclasses(_1).include?(name) }] }
+        own.sort.flat_map do |owner|
+          namespace_of(owner).defined_methods.filter_map do |method|
+            next unless method.singleton && method.visibility == "public"
+
+            name = method.name
+            heirs = below.fetch(owner)
+            reason = if !name.match?(/\A[a-z_][a-zA-Z0-9_]*[?!]?\z/) then "Ruby or a library calls #{name} by its form"
+                     elsif @declared.method_named?(name) then "a signature declares a method #{name}, which a library may call"
+                     elsif (above = ancestors_of(owner, true).find { |ancestor, kind| answers?(ancestor, kind, name) }&.first)
+                       "it overrides #{above}.#{name}"
+                     elsif (other = heirs.find { |heir| namespace_of(heir).defined_methods.any? { _1.singleton && _1.name == name } })
+                       "#{other}.#{name} overrides it"
+                     end
+            forwarders = @facts.models.flat_map do |model|
+              next [] unless model.class_method_owners[name] == Facts::MethodOwner.new(owner: owner, singleton: true)
+
+              copies = { "ActiveRecord_Relation" => model.relation_methods, "ActiveRecord_Associations_CollectionProxy" => model.proxy_methods }
+              copies.filter_map { |copy, methods| "::#{model.name}::#{copy}##{name}" if methods.any? { _1.name == name } }
+            end
+            # The types a send of a name that is no literal may be made on,
+            # and the classes whose own code may make one on self.
+            callers = [owner, *heirs].flat_map { ["::#{_1}", "singleton(::#{_1})"] } +
+                      forwarders.map { _1.split("#").fetch(0) } + %w[::Class ::Module]
+            Parameters::Method.new(owner: "::#{owner}", name: "self.#{name}", parameters: method.parameters,
+                                   callers: callers.sort, open: reason, forwarders: forwarders.sort)
           end
         end
       end

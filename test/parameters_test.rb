@@ -257,4 +257,23 @@ class ParametersTest < Minitest::Test
     assert_match(/a call at app\/models\/crate.rb:8/, public_decide(method, [call], [dynamic]).fetch("item"))
     assert_equal "::Integer", public_decide(method, [call], [dynamic.with(passes: 0)]).fetch("item")
   end
+  def test_a_class_method_takes_the_calls_on_its_class_and_on_the_relations_that_forward_to_it
+    found = P::Method.new(owner: "::Crate", name: "self.pack", parameters: [parameter("req", "item")],
+                          callers: ["::Crate", "singleton(::Crate)", "::Crate::ActiveRecord_Relation"], open: nil,
+                          forwarders: ["::Crate::ActiveRecord_Relation#pack"])
+    on_class = call("pack", reached: ["::Crate.pack"], receiver: "const", receiver_type: "singleton(::Crate)")
+    on_relation = call("pack", [["str", "::String"]], line: 4, reached: ["::Crate::ActiveRecord_Relation#pack"],
+                       receiver: "lvar", receiver_type: "::Crate::ActiveRecord_Relation")
+    decided = P.decide_public([found], [on_class, on_relation], [], {})
+    assert_equal [["self.pack", "item", "::Integer | ::String"]], decided.map { [_1.method, _1.parameter, _1.type] }
+    # An instance method of the name is another method: its call does not count.
+    on_instance = call("pack", [["sym", "::Symbol"]], line: 5, reached: ["::Crate#pack"], receiver: "lvar", receiver_type: "::Crate")
+    assert_equal "::Integer | ::String", public_decide(found, [on_class, on_relation, on_instance]).fetch("item")
+    sent = call("public_send", [["lvar", "::Symbol"], ["int", "::Integer"]], line: 6, reached: ["::Kernel#public_send"],
+                receiver: "lvar", receiver_type: "::Crate::ActiveRecord_Relation")
+    assert_match(/public_send at app\/models\/crate.rb:6/, public_decide(found, [on_class, sent]).fetch("item"))
+    held = call("pack", [["ivar", "::Integer | nil"]], line: 8, reached: ["::Crate.pack"], receiver: "const", receiver_type: "singleton(::Crate)")
+    assert_match(/instance variable that may be nil there/, public_decide(found, [on_class, held]).fetch("item"))
+    assert_match(/:pack at/, public_decide(found, [on_class], [P::Name.new(path: PATH, line: 7, owner: nil, name: "pack", how: "symbol", passes: nil)]).fetch("item"))
+  end
 end

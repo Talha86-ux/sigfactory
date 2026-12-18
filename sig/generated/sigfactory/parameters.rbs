@@ -90,6 +90,16 @@ module Sigfactory
     # instances run it: its owner and every one that inherits or includes
     # it. open is the reason every parameter stays untyped whatever the
     # calls say, nil when the calls decide.
+    #
+    # Research (SIGFACTORY_CLASS_METHODS=1): a public class method is named
+    # `self.name`, so its decisions key apart from an instance method of the
+    # same name without a field the results file would carry for every
+    # row. Its callers are the types a call of its name may be made on:
+    # `singleton(...)` of the class and of each class that inherits it.
+    # forwarders are the declarations whose bodies pass their arguments on
+    # to it unchanged, as a relation or a collection proxy of a model
+    # passes a call of the model class method name to that method, so a
+    # call that reaches one of them reaches the method too.
     class Method < Data
       attr_reader owner(): String
 
@@ -101,12 +111,25 @@ module Sigfactory
 
       attr_reader open(): String?
 
-      def self.new: (String owner, String name, Array[Facts::Parameter] parameters, Array[String] callers, String? open) -> instance
-                  | (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?) -> instance
+      attr_reader forwarders(): Array[String]
 
-      def self.members: () -> [ :owner, :name, :parameters, :callers, :open ]
+      def self.new: (String owner, String name, Array[Facts::Parameter] parameters, Array[String] callers, String? open, Array[String] forwarders) -> instance
+                  | (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, forwarders: Array[String]) -> instance
 
-      def members: () -> [ :owner, :name, :parameters, :callers, :open ]
+      def self.members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders ]
+
+      def members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders ]
+    end
+
+    class Method
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs parameters: Array[Facts::Parameter]
+      # @rbs callers: Array[String]
+      # @rbs open: String?
+      # @rbs forwarders: Array[String]
+      # : (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String]) -> void
+      def initialize: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String]) -> void
     end
 
     # What was decided for one parameter: its type, or nil with the reason.

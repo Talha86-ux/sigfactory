@@ -360,6 +360,14 @@ module Sigfactory
     # : (String) -> Array[RBS::EnvironmentLoader]
     def libraries: (String) -> Array[RBS::EnvironmentLoader]
 
+    # Enumerate files as the target does. Loading a whole prefix would
+    # pick up the generated skeleton itself for signature ".".
+    # : () -> Hash[String, Array[String]]
+    def external_signatures: () -> Hash[String, Array[String]]
+
+    # : () -> Array[String]
+    def dependency_signatures: () -> Array[String]
+
     # What keeps Steep from reading the RBS collection a target uses, nil
     # when nothing does or no target uses one. Without the collection there
     # are no Rails signatures, and every model call is an error.

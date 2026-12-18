@@ -612,9 +612,16 @@ module Sigfactory
       # fails. Reflect says BasicObject for such a module of a booted app,
       # as Ruby's own Kernel does; the source says it here.
       under_object = OBJECT_ANCESTORS.flat_map { namespaces[_1]&.then { |object| object.includes + object.prepends } || [] }
-      under_object.map { _1.delete_prefix("::") }.uniq.each do |mixed|
+      seen = Set.new #: Set[String]
+      under_object.each do |item|
+        mixed = item.delete_prefix("::")
+        next unless seen.add?(mixed)
+
         found = namespaces.fetch(mixed, nil)
-        next unless found && found.kind == "module" && found.self_type.nil? && !declared.declared?(mixed)
+        next unless found && found.kind == "module"
+
+        under_object.concat(found.includes + found.prepends)
+        next unless found.self_type.nil? && !declared.declared?(mixed)
 
         namespaces[mixed] = found.with(self_type: "BasicObject")
       end
@@ -1167,7 +1174,11 @@ module Sigfactory
       # Whether sigfactory gives the module named a self type.
       # @rbs name: String
       #: (String) -> bool
-      def self_typed?(name) = !@facts.namespace(name)&.self_type.nil?
+      def self_typed?(name)
+        type = @facts.namespace(name)&.self_type
+        # The implicit Object self of another module meets BasicObject.
+        !type.nil? && !(@facts.read_from == "text" && type == "BasicObject")
+      end
 
       # Whether the class named descends from a controller class of Rails,
       # through the app's own classes.

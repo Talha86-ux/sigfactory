@@ -575,17 +575,28 @@ module Sigfactory
     #: (String) -> Array[RBS::EnvironmentLoader]
     def libraries(path)
       readers = @steep.targets.select { _1.possible_signature_file?(Pathname(path)) }
+      external = external_signatures
       (readers.empty? ? @steep.targets : readers).map do |target|
         loader = target.new_env_loader
-        target.signature_pattern.prefixes.each do |prefix|
-          next if "#{prefix.chomp("/")}/".start_with?("sig/") || prefix.chomp("/") == "sig"
-
-          dir = Pathname(File.join(@root, prefix))
-          loader.add(path: dir) if dir.directory?
-        end
+        external.fetch(target.name.to_s).each { loader.add(path: Pathname(@root).join(_1)) }
         loader
       end
     end
+
+    # Enumerate files as the target does. Loading a whole prefix would
+    # pick up the generated skeleton itself for signature ".".
+    #: () -> Hash[String, Array[String]]
+    def external_signatures
+      loader = Steep::Services::FileLoader.new(base_dir: Pathname(@root))
+      @steep.targets.to_h do |target|
+        files = [*target.groups, target].flat_map { loader.each_path_in_patterns(_1.signature_pattern).to_a }
+        paths = files.select { target.possible_signature_file?(_1) }.map(&:to_s).reject { _1.start_with?("sig/") }
+        [target.name.to_s, paths.uniq.sort]
+      end
+    end
+
+    #: () -> Array[String]
+    def dependency_signatures = external_signatures.values.flatten.uniq.sort
 
     # What keeps Steep from reading the RBS collection a target uses, nil
     # when nothing does or no target uses one. Without the collection there

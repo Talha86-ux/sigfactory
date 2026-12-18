@@ -1159,6 +1159,17 @@ blank? and present? of nil, false, and true give the literal that each body is: 
 - Takes for true: no file of the application defines blank? or present? again on NilClass, FalseClass, or TrueClass
 - Lean model: none
 
+### record_presence
+
+The two Active Record core predicates return opposite literals for every record.
+
+- Folder: [gems/activerecord/record_presence](gems/activerecord/record_presence/)
+- Reads the signatures after: `core_ext`
+- Stands on activerecord: 2 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: dispatch reaches the reviewed ActiveRecord::Core body with no intervening override
+- Lean model: none
+
 ### transaction
 
 Active Record transactions: transaction gives the block's value or nil, and the handle's closed? gives nil, true, or a state.

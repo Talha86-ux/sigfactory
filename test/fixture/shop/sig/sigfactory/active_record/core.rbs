@@ -7,7 +7,7 @@ module ::ActiveRecord::Core
   def `==`: (untyped comparison_object) ?{ (untyped) -> untyped } -> untyped
   private def all_attributes_for_inspect: () ?{ (untyped) -> untyped } -> untyped
   private def attributes_for_inspect: () ?{ (untyped) -> untyped } -> untyped
-  def blank?: () ?{ (untyped) -> untyped } -> untyped
+  def blank?: () -> false
   def connection_handler: () ?{ (untyped) -> untyped } -> untyped
   private def custom_inspect_method_defined?: () ?{ (untyped) -> untyped } -> untyped
   def encode_with: (untyped coder) ?{ (untyped) -> untyped } -> untyped
@@ -26,7 +26,7 @@ module ::ActiveRecord::Core
   def inspect: () ?{ (untyped) -> untyped } -> untyped
   private def inspect_with_attributes: (untyped attributes_to_list) ?{ (untyped) -> untyped } -> untyped
   private def inspection_filter: () ?{ (untyped) -> untyped } -> untyped
-  def present?: () ?{ (untyped) -> untyped } -> untyped
+  def present?: () -> true
   def pretty_print: (untyped pp) ?{ (untyped) -> untyped } -> untyped
   def readonly!: () ?{ (untyped) -> untyped } -> untyped
   def readonly?: () ?{ (untyped) -> untyped } -> untyped

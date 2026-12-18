@@ -283,7 +283,8 @@ module Sigfactory
         return relation_or_self(receiver, scopes, unknown, model)
       end
       if model.nil? && (receiver.nil? || receiver.is_a?(Prism::SelfNode))
-        return nil if RELATION.include?(name) && !(name == "where" && node.arguments.nil?)
+        return chain_reason(node) if name == "where" && !passes_one?(node)
+        return nil if RELATION.include?(name)
         return unknown unless scope_name?(name)
 
         scopes << name
@@ -295,13 +296,37 @@ module Sigfactory
 
         return relation_or_self(receiver.receiver, scopes, unknown, model)
       end
-      return relation_or_self(receiver, scopes, unknown, model) if RELATION.include?(name) && !(name == "where" && node.arguments.nil?)
+      return chain_reason(node) if name == "where" && !passes_one?(node)
+      return relation_or_self(receiver, scopes, unknown, model) if RELATION.include?(name)
       return unknown unless scope_name?(name)
 
       # A relation answers a scope of its model as the class does, with the
       # relation's own conditions around the body.
       scopes << (model ? "#{model}.#{name}" : name)
       relation_or_self(receiver, scopes, unknown, model)
+    end
+
+    # Whether the call passes at least one argument whatever its splats
+    # hold. `where` with none gives a WhereChain, not a relation, and a
+    # splat of an empty array or a keyword splat of an empty hash passes
+    # none, so only a plain argument or a keyword written out counts.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def self.passes_one?(node)
+      (node.arguments&.arguments || []).any? do |argument|
+        case argument
+        when Prism::SplatNode, Prism::ForwardingArgumentsNode then false
+        when Prism::KeywordHashNode then argument.elements.any? { !_1.is_a?(Prism::AssocSplatNode) }
+        else true
+        end
+      end
+    end
+
+    # Why a `where` that may pass no argument is not shown to give a relation.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> String
+    def self.chain_reason(node)
+      "its body ends with `#{node.slice}`, which may pass `where` no argument, and `where` with none gives a WhereChain, not a relation"
     end
 
     # Why the argument of a merge is not shown to be a relation that

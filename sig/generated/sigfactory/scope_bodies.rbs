@@ -155,6 +155,19 @@ module Sigfactory
     # : (Prism::CallNode, Array[String], ?String?) -> String?
     def self.relation: (Prism::CallNode, Array[String], ?String?) -> String?
 
+    # Whether the call passes at least one argument whatever its splats
+    # hold. `where` with none gives a WhereChain, not a relation, and a
+    # splat of an empty array or a keyword splat of an empty hash passes
+    # none, so only a plain argument or a keyword written out counts.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.passes_one?: (Prism::CallNode) -> bool
+
+    # Why a `where` that may pass no argument is not shown to give a relation.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> String
+    def self.chain_reason: (Prism::CallNode) -> String
+
     # Why the argument of a merge is not shown to be a relation that
     # nothing groups, nil when it is: a relation of the model itself, or
     # one written from another model's constant.

@@ -201,4 +201,12 @@ class GuardedTest < Minitest::Test
     assert_equal 3, Sigfactory::Guarded.place(found, text, used)
     assert_equal Set[2, 3], used
   end
+
+# A read after a call of fail is guarded only where fail is Kernel's: a
+# def of the name in the app returns, and the read can then find nil.
+def test_a_fail_the_app_defines_does_not_guard
+  text = "class Shelf\n  def fail = nil\n\n  def get\n    return @box if @box\n    fail\n    @box\n  end\nend\n"
+  assert_empty Sigfactory::Guarded.notes({ "shop.rb" => text }, [], [["::Shelf", "@box", "::Box | nil"]])
+  refute_empty Sigfactory::Guarded.notes({ "shop.rb" => text.sub("  def fail = nil\n\n", "") }, [], [["::Shelf", "@box", "::Box | nil"]])
+end
 end

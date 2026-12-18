@@ -154,6 +154,7 @@ module Sigfactory
       attr_reader :module_reads #: Set[Symbol]
 
       # @rbs @written: Hash[String, Set[Symbol]]
+      # @rbs @defined: Set[Symbol]
       # @rbs @fetched: Set[Symbol]
       # @rbs @fetches_any: bool
 
@@ -171,6 +172,36 @@ module Sigfactory
           fetches(tree)
         end
         @written = {} #: Hash[String, Set[Symbol]]
+        @defined = files.values.flat_map { Code.defined_names(Prism.parse(_1).value) }.to_set
+      end
+
+      # Whether a call of the name with no receiver ends the path. raise and
+      # fail end it, and render and the redirects end a before_action's,
+      # only as the library defines them: a def of the name anywhere in the
+      # app's texts may be the one the call reaches, and it may return.
+      #: (Symbol, bool) -> bool
+      def ends?(name, halts) = (halts ? HALTS : ENDS).include?(name) && !@defined.include?(name)
+
+      # The names a text defines a method under: a def, wherever it is
+      # written, an alias, and define_method or alias_method with a literal.
+      #: (Prism::Node) -> Array[Symbol]
+      def self.defined_names(node)
+        found = [] #: Array[Symbol]
+        pending = [node] #: Array[Prism::Node]
+        until pending.empty?
+          child = pending.pop or break
+          case child
+          when Prism::DefNode then found << child.name
+          when Prism::AliasMethodNode
+            name = child.new_name
+            found << name.unescaped.to_sym if name.is_a?(Prism::SymbolNode)
+          when Prism::CallNode
+            first = child.arguments&.arguments&.first
+            found << first.unescaped.to_sym if %i[define_method alias_method].include?(child.name) && first.is_a?(Prism::SymbolNode)
+          end
+          pending.concat(child.compact_child_nodes)
+        end
+        found
       end
 
       # Whether some text can fetch the variable's value without a read
@@ -504,6 +535,9 @@ module Sigfactory
         @memo[key] = flow.run(found.last.node.body, false) != false && !flow.early_return
       end
 
+      #: (Symbol, bool) -> bool
+      def ends?(name, halts) = @code.ends?(name, halts)
+
       # The def a call on self reaches, by where it is written.
       #: (String, Symbol) -> [String, Symbol]?
       def target(klass, name)
@@ -751,7 +785,7 @@ module Sigfactory
 
         on_self = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
         return at unless on_self
-        return :gone if node.receiver.nil? && (@halts ? HALTS : ENDS).include?(node.name)
+        return :gone if node.receiver.nil? && @verdict.ends?(node.name, @halts)
 
         key = @verdict.target(@klass, node.name) or return at
         @verdict.called(key, at == true)

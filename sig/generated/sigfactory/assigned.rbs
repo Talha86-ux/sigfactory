@@ -141,11 +141,25 @@ module Sigfactory
 
       @fetched: Set[Symbol]
 
+      @defined: Set[Symbol]
+
       @written: Hash[String, Set[Symbol]]
 
       # @rbs files: Hash[String, String]
       # : (Hash[String, String]) -> void
       def initialize: (Hash[String, String]) -> void
+
+      # Whether a call of the name with no receiver ends the path. raise and
+      # fail end it, and render and the redirects end a before_action's,
+      # only as the library defines them: a def of the name anywhere in the
+      # app's texts may be the one the call reaches, and it may return.
+      # : (Symbol, bool) -> bool
+      def ends?: (Symbol, bool) -> bool
+
+      # The names a text defines a method under: a def, wherever it is
+      # written, an alias, and define_method or alias_method with a literal.
+      # : (Prism::Node) -> Array[Symbol]
+      def self.defined_names: (Prism::Node) -> Array[Symbol]
 
       # Whether some text can fetch the variable's value without a read
       # that the flow sees: `instance_variable_get` with its name, with a
@@ -257,6 +271,9 @@ module Sigfactory
       # renders or redirects ends too, as a before_action's does.
       # : (String, Symbol, bool) -> bool
       def writes?: (String, Symbol, bool) -> bool
+
+      # : (Symbol, bool) -> bool
+      def ends?: (Symbol, bool) -> bool
 
       # The def a call on self reaches, by where it is written.
       # : (String, Symbol) -> [String, Symbol]?

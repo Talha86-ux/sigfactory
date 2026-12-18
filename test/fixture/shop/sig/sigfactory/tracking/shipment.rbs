@@ -62,9 +62,9 @@ class ::Tracking::Shipment < ::Tracking::Record
   def carrier_before_type_cast: () -> untyped
   def carrier_for_database: () -> untyped
   def scans: () -> ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy
-  def scans=: (::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Array[::Tracking::Scan]) -> (::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Array[::Tracking::Scan])
+  def scans=: (::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Array[::Tracking::Scan]) -> (::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Array[::Tracking::Scan])?
   def scan_ids: () -> ::Array[::Integer]
-  def scan_ids=: (::Array[::Integer]) -> ::Array[::Tracking::Scan]
+  def scan_ids=: (::Array[::Integer]) -> ::Array[::Tracking::Scan]?
   def assign_attributes: (?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Array[::Tracking::Scan]) -> void
                        | ({ ?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Array[::Tracking::Scan] } attributes) -> void
                        | (::Hash[::String, untyped] attributes) -> void
@@ -433,8 +433,8 @@ class ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy < ::Active
   def to_a: () ?{ (untyped) -> untyped } -> untyped
   def without: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def reload: () -> self
-  def replace: (::Array[::Tracking::Shipment]) -> ::Array[::Tracking::Shipment]
-             | (::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy) -> (::Array[::Tracking::Shipment] | ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy)
+  def replace: (::Array[::Tracking::Shipment]) -> ::Array[::Tracking::Shipment]?
+             | (::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy) -> (::Array[::Tracking::Shipment] | ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy)?
   def delete: (*(::Tracking::Shipment | ::Integer)) -> ::Array[::Tracking::Shipment]?
   def destroy: (*(::Tracking::Shipment | ::Integer)) -> ::Array[::Tracking::Shipment]?
   def `<<`: (*(::Tracking::Shipment | ::Array[::Tracking::Shipment])) -> self?

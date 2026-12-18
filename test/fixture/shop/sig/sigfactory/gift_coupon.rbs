@@ -102,9 +102,9 @@ class ::GiftCoupon < ::Coupon
   def type_before_type_cast: () -> untyped
   def type_for_database: () -> untyped
   def orders: () -> (::Order::ActiveRecord_Associations_CollectionProxy & ::Coupon::OrdersAssociationExtension)
-  def orders=: (::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order]) -> (::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order])
+  def orders=: (::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order]) -> (::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order])?
   def order_ids: () -> ::Array[::Order::Id]
-  def order_ids=: (::Array[(::Order::Id | ::Integer | ::String)]) -> ::Array[::Order]
+  def order_ids=: (::Array[(::Order::Id | ::Integer | ::String)]) -> ::Array[::Order]?
   def assign_attributes: (?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order]) -> void
                        | ({ ?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order] } attributes) -> void
                        | (::Hash[::String, untyped] attributes) -> void
@@ -490,8 +490,8 @@ class ::GiftCoupon::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::
   def to_a: () ?{ (untyped) -> untyped } -> untyped
   def without: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def reload: () -> self
-  def replace: (::Array[::GiftCoupon]) -> ::Array[::GiftCoupon]
-             | (::GiftCoupon::ActiveRecord_Associations_CollectionProxy) -> (::Array[::GiftCoupon] | ::GiftCoupon::ActiveRecord_Associations_CollectionProxy)
+  def replace: (::Array[::GiftCoupon]) -> ::Array[::GiftCoupon]?
+             | (::GiftCoupon::ActiveRecord_Associations_CollectionProxy) -> (::Array[::GiftCoupon] | ::GiftCoupon::ActiveRecord_Associations_CollectionProxy)?
   def delete: (*(::GiftCoupon | ::Integer)) -> ::Array[::GiftCoupon]?
   def destroy: (*(::GiftCoupon | ::Integer)) -> ::Array[::GiftCoupon]?
   def `<<`: (*(::GiftCoupon | ::Array[::GiftCoupon])) -> self?

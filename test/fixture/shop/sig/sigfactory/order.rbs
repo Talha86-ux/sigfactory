@@ -223,9 +223,9 @@ class ::Order < ::ApplicationRecord
   def coupon_changed?: () -> bool
   def coupon_previously_changed?: () -> bool
   def line_items: () -> ::LineItem::ActiveRecord_Associations_CollectionProxy
-  def line_items=: (::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem]) -> (::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem])
+  def line_items=: (::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem]) -> (::LineItem::ActiveRecord_Associations_CollectionProxy | ::Array[::LineItem])?
   def line_item_ids: () -> ::Array[::Integer]
-  def line_item_ids=: (::Array[::Integer]) -> ::Array[::LineItem]
+  def line_item_ids=: (::Array[::Integer]) -> ::Array[::LineItem]?
   def pending?: () -> bool
   def pending!: () -> true
   def paid?: () -> bool
@@ -686,8 +686,8 @@ class ::Order::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Assoc
   def to_a: () ?{ (untyped) -> untyped } -> untyped
   def without: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def reload: () -> self
-  def replace: (::Array[::Order]) -> ::Array[::Order]
-             | (::Order::ActiveRecord_Associations_CollectionProxy) -> (::Array[::Order] | ::Order::ActiveRecord_Associations_CollectionProxy)
+  def replace: (::Array[::Order]) -> ::Array[::Order]?
+             | (::Order::ActiveRecord_Associations_CollectionProxy) -> (::Array[::Order] | ::Order::ActiveRecord_Associations_CollectionProxy)?
   def delete: (*(::Order | (::Order::Id | ::Integer | ::String))) -> ::Array[::Order]?
   def destroy: (*(::Order | (::Order::Id | ::Integer | ::String))) -> ::Array[::Order]?
   def `<<`: (*(::Order | ::Array[::Order])) -> self?

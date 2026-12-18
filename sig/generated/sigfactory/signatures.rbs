@@ -35,6 +35,8 @@ module Sigfactory
 
     # The methods Rails defines for an association that holds many records.
     # The reader's proxy also extends the association's extension modules.
+    # The writer replaces the records in a transaction, which gives nil when
+    # a callback rolls it back.
     COLLECTION_METHODS: Array[[ String, String ]]
 
     DIRECTION: String

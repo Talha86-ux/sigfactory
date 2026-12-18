@@ -475,8 +475,8 @@ class ::Comment::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Ass
   def to_a: () ?{ (untyped) -> untyped } -> untyped
   def without: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def reload: () -> self
-  def replace: (::Array[::Comment]) -> ::Array[::Comment]
-             | (::Comment::ActiveRecord_Associations_CollectionProxy) -> (::Array[::Comment] | ::Comment::ActiveRecord_Associations_CollectionProxy)
+  def replace: (::Array[::Comment]) -> ::Array[::Comment]?
+             | (::Comment::ActiveRecord_Associations_CollectionProxy) -> (::Array[::Comment] | ::Comment::ActiveRecord_Associations_CollectionProxy)?
   def delete: (*(::Comment | ::Integer)) -> ::Array[::Comment]?
   def destroy: (*(::Comment | ::Integer)) -> ::Array[::Comment]?
   def `<<`: (*(::Comment | ::Array[::Comment])) -> self?

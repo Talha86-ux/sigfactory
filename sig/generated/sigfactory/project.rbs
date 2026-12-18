@@ -991,8 +991,9 @@ module Sigfactory
     # another type, such as a record, is held to every element.
     # @rbs node: untyped
     # @rbs typing: untyped
-    # : (untyped, untyped) -> bool
-    def lossy_hash?: (untyped, untyped) -> bool
+    # @rbs parents: Hash[untyped, untyped]
+    # : (untyped, untyped, ?Hash[untyped, untyped]) -> bool
+    def lossy_hash?: (untyped, untyped, ?Hash[untyped, untyped]) -> bool
 
     # Whether the key and the value of a hash literal's own type are
     # typed: both false where the literal is `::Hash[untyped, untyped]` or
@@ -1011,6 +1012,16 @@ module Sigfactory
     # : (untyped, untyped, Hash[untyped, untyped]) -> bool
     def read_from_lossy_hash?: (untyped, untyped, Hash[untyped, untyped]) -> bool
 
+    # Whether an element of a hash literal can hold a value the checker
+    # did not type: its own type is untyped, or a value it can end with
+    # is, as the untyped branch of `x ? x : 2`, which Steep joins into
+    # `::Integer`.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (untyped, untyped, Hash[untyped, untyped]) -> bool
+    def untyped_element?: (untyped, untyped, Hash[untyped, untyped]) -> bool
+
     # A node the checker has no type for counts as untyped.
     # @rbs node: untyped
     # @rbs typing: untyped
@@ -1025,6 +1036,31 @@ module Sigfactory
     # @rbs parents: Hash[untyped, untyped]
     # : (untyped, untyped, Hash[untyped, untyped]) -> bool
     def lost_branch?: (untyped, untyped, Hash[untyped, untyped]) -> bool
+
+    # Whether the node calls a method on the local with an argument the
+    # checker did not type, as `h["v"] = x`, `h.store("v", x)`, or
+    # `h << x`: the method may keep the value in the object the local
+    # holds, and the local keeps its type. A nested def, class, or module
+    # holds other locals.
+    # @rbs node: untyped
+    # @rbs name: Symbol
+    # @rbs typing: untyped
+    # : (untyped, Symbol, untyped) -> bool
+    def handed_untyped?: (untyped, Symbol, untyped) -> bool
+
+    # Whether a type holds elements whose type a stored value can widen:
+    # a class instance with type arguments, a tuple, or a record, alone or
+    # in a union.
+    # @rbs type: untyped
+    # : (untyped) -> bool
+    def holds_elements?: (untyped) -> bool
+
+    # Whether a block's parameters name the local, so the block's reads
+    # are of its own local.
+    # @rbs args: untyped
+    # @rbs name: Symbol
+    # : (untyped, Symbol) -> bool
+    def declares?: (untyped, Symbol) -> bool
 
     # Whether a call in the node passes an untyped argument to a method
     # whose overloads that the call's shape can reach return different

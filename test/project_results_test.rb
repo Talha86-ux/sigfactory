@@ -625,6 +625,96 @@ end
     end
   end
 
+  # A hash keeps what its elements can be only where the checker saw
+  # them: an element that ends with an untyped branch, a value stored
+  # later through a call on the local, and a write read inside a block.
+  def test_a_hash_cannot_hide_an_untyped_value_it_holds
+    with_probe_shop do |dir|
+      File.write(File.join(dir, PATH), <<~CODE)
+        class ProbeHeld
+          def branched(x)
+            h = { "k" => 1, "v" => (x ? x : 2) }
+            h.fetch("v")
+          end
+
+          def stored(x)
+            h = { "k" => 1 }
+            h["v"] = x
+            h.fetch("v")
+          end
+
+          def kept(x)
+            h = { "k" => 1 }
+            h.store("v", x)
+            h
+          end
+
+          def looped(items)
+            h = { "k" => 1 }
+            items.each { |item| h["v"] = item }
+            h.fetch("v")
+          end
+
+          def inside(x)
+            h = { "k" => 1, "v" => x }
+            [1].map { h.fetch("v") }
+          end
+
+          def shadowed(x)
+            h = { "k" => 1 }
+            [{ "k" => 2 }].map { |h| h["v"] = x; 1 }
+            h.fetch("k")
+          end
+
+          def typed
+            h = { "k" => 1 }
+            h["v"] = 2
+            h.fetch("v")
+          end
+
+          # The checker types `@x ||= y` as y, and drops an untyped y from
+          # the join of the branches.
+          def memo(x, args)
+            if args.empty?
+              @memo ||= x
+            else
+              1
+            end
+          end
+
+          def record(x)
+            user = Object.new
+            user.instance_variable_set(:@name, x)
+            user
+          end
+        end
+      CODE
+      File.write(File.join(dir, "sig/probe_result.rbs"), <<~SIG)
+        class ProbeHeld
+          def branched: (untyped) -> untyped
+          def stored: (untyped) -> untyped
+          def kept: (untyped) -> untyped
+          def looped: (untyped) -> untyped
+          def inside: (untyped) -> untyped
+          def shadowed: (untyped) -> untyped
+          def typed: () -> untyped
+          def record: (untyped) -> untyped
+          def memo: (untyped, untyped) -> untyped
+          @memo: Integer?
+        end
+      SIG
+      project = Sigfactory::Project.new(dir)
+      project.reading(Shop.facts.libraries&.loaded || [])
+      results = project.results([PATH]).to_h { [_1.name, _1.body] }
+      %w[branched stored kept looped memo].each { assert_equal "untyped", results[_1], _1 }
+      assert_equal "::Array[untyped]", results["inside"]
+      assert_equal "::Integer", results["shadowed"]
+      assert_equal "::Integer", results["typed"]
+      # An object that is no container keeps its class whatever it holds.
+      assert_equal "::Object", results["record"]
+    end
+  end
+
   def test_a_local_cannot_hide_an_untyped_branch
     with_probe_shop do |dir|
       File.write(File.join(dir, PATH), <<~CODE)

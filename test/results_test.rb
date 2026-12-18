@@ -271,6 +271,26 @@ class ResultsTest < Minitest::Test
     assert_equal [["::Box", "::Float | nil"], ["::Letter", "::Integer | nil"]], siblings.map { [_1.owner, _1.type] }
   end
 
+  # A module's variable lives on its hosts' objects: with the hierarchy
+  # (research switch), it takes the writes that can land there, with nil,
+  # and a host takes the module's writes. A class the module cannot reach
+  # keeps its own.
+  def test_a_module_variable_takes_the_writes_on_its_hosts_with_the_switch
+    hierarchy = Sigfactory::Receivers.hierarchy(parents: { "Parcel" => nil, "Crate" => nil }, modules: Set["Signed"], mixins: { "Parcel" => ["Signed"], "Crate" => [] },
+                                                closed: Set["Parcel", "Crate"])
+    writes = [write("@seal", "::String", owner: "::Signed"), write("@seal", "::Symbol"), write("@seal", "::Integer", owner: "::Crate")]
+    assert_equal [["::Crate", "::Integer"], [OWNER, "::Symbol"], ["::Signed", nil]],
+                 R.variables(writes, modules: ["::Signed"], settled: [[OWNER, "@seal"], ["::Crate", "@seal"]]).map { [_1.owner, _1.type] }
+    assert_equal [["::Crate", "::Integer"], [OWNER, "::String | ::Symbol"], ["::Signed", "::String | ::Symbol | nil"]],
+                 R.variables(writes, modules: ["::Signed"], settled: [[OWNER, "@seal"], ["::Crate", "@seal"]], hosted: hierarchy).map { [_1.owner, _1.type] }
+    # Two paths from Parcel to Signed, which RBS refuses for a variable
+    # Signed declares.
+    twice = Sigfactory::Receivers.hierarchy(parents: { "Parcel" => nil }, modules: Set["Signed", "Stamped"],
+                                            mixins: { "Parcel" => ["Signed", "Stamped"], "Stamped" => ["Signed"] }, closed: Set["Parcel"])
+    row = R.variables([write("@seal", "::String", owner: "::Signed")], modules: ["::Signed"], hosted: twice).fetch(0)
+    assert_equal [nil, true], [row.type, row.reason.include?("more than one path")]
+  end
+
 # A callback a concern adds runs on each class that includes it and on
 # each subclass. With the ancestors named, only the topmost of those
 # declares the variable.

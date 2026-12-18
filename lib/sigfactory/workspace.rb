@@ -1091,7 +1091,7 @@ module Sigfactory
         concerns.each { |row| written << [row.owner, row.name] }
         known = written.select { |owner, name| !owner.empty? && writer.declares_variable?(owner.delete_prefix("::"), name) }
         variables = Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related, attributes: attributes, reads: reads, before: decisions.variables, unchecked: unchecked,
-                                      ancestors: ancestors)
+                                      ancestors: ancestors, hosted: (hierarchy if ENV["SIGFACTORY_MODULE_VARIABLES"] == "1"))
         variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known, attributes:, unchecked:, ancestors:, reads:, before: decisions.variables)
         variables += view_variables(texts, facts, variables, assignments)
         found = Results::Decisions.new(
@@ -1188,6 +1188,7 @@ module Sigfactory
       digest << "unsaved-bodies\0" if ENV["SIGFACTORY_UNSAVED_BODIES"] == "1"
       digest << "permitted-params\0" if ENV["SIGFACTORY_PERMITTED_PARAMS"] == "1"
       digest << "unsaved-to-param\0" if ENV["SIGFACTORY_UNSAVED_TO_PARAM"] == "1"
+      digest << "module-variables\0" if ENV["SIGFACTORY_MODULE_VARIABLES"] == "1"
       digest << JSON.generate(facts.to_h) << "\0"
       own = Dir.glob("**/*.rb", base: File.dirname(__FILE__)).sort.map { File.join(File.dirname(__FILE__), _1) }
       files = [*Declarations.app_files(@root), Init::STEEPFILE, "rbs_collection.lock.yaml", *checked].uniq

@@ -1498,7 +1498,9 @@ module Sigfactory
       # : () -> Array[String]
       def members: () -> Array[String]
 
-      # The instance variables of a class that the checker's answers type.
+      # The instance variables of a class that the checker's answers type,
+      # and of a module, which only a research switch types
+      # (Results.variables, hosted).
       # : () -> Array[String]
       def variable_lines: () -> Array[String]
 

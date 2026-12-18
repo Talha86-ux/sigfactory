@@ -2974,10 +2974,12 @@ module Sigfactory
       #: () -> Array[String]
       def members = [*constants, *variable_lines, *included_hook, *class_of_includers, *test_blocks, *spec_blocks, *controller_macros, *record_methods, *defined_methods, *generated_methods, *answered_methods, *mailer_actions, *model_class_methods]
 
-      # The instance variables of a class that the checker's answers type.
+      # The instance variables of a class that the checker's answers type,
+      # and of a module, which only a research switch types
+      # (Results.variables, hosted).
       #: () -> Array[String]
       def variable_lines
-        return [] unless @namespace.kind == "class"
+        return [] unless @namespace.kind == "class" || ENV["SIGFACTORY_MODULE_VARIABLES"] == "1"
 
         @writer.typed_variables(@name).map { "#{_1.name}: #{_1.type}" }
       end

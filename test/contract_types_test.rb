@@ -88,20 +88,33 @@ class ContractTypesTest < Minitest::Test
 
   # A member whose bodies call a method on self by its name stands on
   # what that method gives: an override the signatures do not show, as a
-  # private one is not, leaves the member untyped. A module the contract
-  # read itself (by:) does not count.
+  # private one is not, leaves the member untyped. A module ahead counts
+  # as read only where by: names its def of that name; one that by: names
+  # for another method, as an app that reopens
+  # ActionController::Instrumentation to define the status helper there,
+  # holds a def nobody read. The owner's def must be the one read.
   def test_a_method_the_bodies_call_on_self_answered_ahead_leaves_it_untyped
     helper = "#{OWNER}#_path_of"
-    calling = PATHS.with(typed: [MEMBER.with(by: ["#{OWNER}#controller_path", helper, "Chain#_path_of"], calls: [helper])])
-    called = ->(ahead) { F::TypedMethod.new(owner: OWNER, name: "_path_of", state: "defined", gem: "actionpack", path: PATH, defined_as: "def", defined_by: nil, reads: nil, ahead: ahead) }
-    with = ->(ahead) { facts.with(typed_methods: [*facts.typed_methods, called.(ahead)]) }
+    read = C::Premise.new(gem: "actionpack", path: PATH, key: "#{helper}@0", bodies: %w[cc])
+    calling = PATHS.with(premises: [PREMISE, read], typed: [MEMBER.with(by: ["#{OWNER}#controller_path", helper, "Chain#_path_of", "Loud#controller_path"], calls: [helper])])
+    called = ->(ahead, at = {}) { F::TypedMethod.new(owner: OWNER, name: "_path_of", state: "defined", gem: "actionpack", path: PATH, defined_as: "def", defined_by: nil, reads: nil, ahead: ahead, **at) }
+    with = lambda do |ahead, at = {}|
+      base = facts
+      body = F::Body.new(gem: "actionpack", version: "8.1.0", path: PATH, key: read.key, digest: "cc", state: "active", detail: nil)
+      base.with(bodies: [*base.bodies, body], typed_methods: [*base.typed_methods, called.(ahead, at)])
+    end
+    frame = ->(here) { ["sigfactory has a type for it, and here #{here}, so it stays untyped"] }
     assert_includes C.typed([calling]), [OWNER, "_path_of", nil]
     assert_equal TYPED, written(with.([]), [calling]).fetch(FILE)[TYPED]
     assert_equal TYPED, written(with.([ahead("Chain", "module")]), [calling]).fetch(FILE)[TYPED]
     assert_equal plain, written(with.([ahead("ReceiptMailer", "class")]), [calling]).fetch(FILE)
-    assert_equal ["sigfactory has a type for it, and here ReceiptMailer answers _path_of ahead of #{OWNER}, which it calls on self, so it stays untyped"],
-                 reasons(with.([ahead("ReceiptMailer", "class")]), [calling])
-    assert_equal ["sigfactory has a type for it, and here the app has not answered for #{helper}, which it calls on self, so it stays untyped"], reasons(facts, [calling])
+    assert_equal frame.("ReceiptMailer answers _path_of ahead of #{OWNER}, which it calls on self"), reasons(with.([ahead("ReceiptMailer", "class")]), [calling])
+    assert_equal plain, written(with.([ahead("Loud", "module")]), [calling]).fetch(FILE)
+    assert_equal frame.("Loud answers _path_of ahead of #{OWNER}, which it calls on self"), reasons(with.([ahead("Loud", "module")]), [calling])
+    assert_equal frame.("#{helper}, which it calls on self, is defined in config/initializers/paths.rb, not where the contract read it"),
+                 reasons(with.([], { gem: nil, path: "config/initializers/paths.rb" }), [calling])
+    unanswered = with.([]).then { _1.with(typed_methods: _1.typed_methods&.reject { |answer| answer.name == "_path_of" }) }
+    assert_equal frame.("the app has not answered for #{helper}, which it calls on self"), reasons(unanswered, [calling])
   end
 
   def test_another_method_under_the_name_leaves_it_untyped_and_says_why

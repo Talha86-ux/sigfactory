@@ -2572,26 +2572,35 @@ module Sigfactory
                   "leave #{writer} to #{member.gem}, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
         end
 
-        here = held(member, method, answer) || displaced_call(member, answers)
+        here = held(member, method, answer) || displaced_call(member, answers, stood.contract.premises)
         here && refusal(member.name, here)
       end
 
       # Where something answers a method the member's bodies call on self
-      # ahead of its owner: the signatures declare the method on the owner,
-      # so the type would read through a def nobody checked. A module of
-      # by: is the chain the contract read, so it does not count.
+      # ahead of its owner, or the owner's def is not the one the contract
+      # read: the signatures declare the method on the owner, so the type
+      # would read through a def nobody checked. A module ahead counts only
+      # where by: names its own def of the same name, which the contract
+      # read; a module that by: names for another method, as an app that
+      # reopens ActionController::Instrumentation to define
+      # _extract_redirect_to_status there, holds a def nobody read.
       # @rbs member: Contracts::Member
       # @rbs answers: Array[Facts::TypedMethod]?
-      #: (Contracts::Member, Array[Facts::TypedMethod]?) -> String?
-      def displaced_call(member, answers)
-        chain = member.by.map { _1.partition("#").first }
+      # @rbs premises: Array[Contracts::Premise]
+      #: (Contracts::Member, Array[Facts::TypedMethod]?, ?Array[Contracts::Premise]) -> String?
+      def displaced_call(member, answers, premises = [])
         member.calls.each do |call|
           owner, name = call.split("#", 2)
           answer = answers&.find { _1.owner == owner && _1.name == name }
           return "the app has not answered for #{call}, which it calls on self" unless answer
           return "#{owner} does not define #{name} itself, which it calls on self" unless answer.state == "defined"
 
-          ahead = answer.ahead.find { _1.kind != "module" || !chain.include?(_1.name.to_s) } or next
+          read = premises.find { _1.key.start_with?("#{call}@") }
+          unless read && answer.gem == read.gem && answer.path == read.path
+            place = [answer.gem, answer.path].compact.join("/")
+            return "#{call}, which it calls on self, is defined #{place.empty? ? "where Ruby names no file" : "in #{place}"}, not where the contract read it"
+          end
+          ahead = answer.ahead.find { _1.kind != "module" || !member.by.include?("#{_1.name}##{name}") } or next
           return "#{ahead.name || "a #{ahead.kind} with no name"} answers #{name} ahead of #{owner}, which it calls on self"
         end
         nil

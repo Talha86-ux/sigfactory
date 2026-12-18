@@ -51,6 +51,19 @@ Contracts::Conformance.run("controller_results", plan: :required) do |check|
         call.(instance) == "302"
       end
     end
+    # A module ahead of Redirecting that the contract read for redirect_to
+    # alone can hold the helper too, as an app that reopens
+    # ActionController::Instrumentation does.
+    reopened = Module.new do
+      private def _extract_redirect_to_status(_options, _response_options) = "303"
+    end
+    instrumented = Class.new(ActionController::Base) { include reopened }
+    check.holds("a module ahead of Redirecting that defines _extract_redirect_to_status decides what redirect_to gives") do
+      instance = instrumented.new
+      instance.set_request!(ActionDispatch::TestRequest.create)
+      instance.set_response!(ActionDispatch::Response.new)
+      instance.redirect_to("/parcels") == "303"
+    end
     found
   end
   check.saw(**seen.transform_keys(&:to_sym))

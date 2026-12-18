@@ -162,7 +162,7 @@ class SignaturesTest < Minitest::Test
         def id_will_change!: () -> void
         def order_ids: () -> ::Array[::Order::Id]
         def order_ids=: (::Array[(::Order::Id | ::Integer | ::String)]) -> ::Array[::Order]?
-        def orders=: (::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order]) -> (::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order])?
+        def orders=: (::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Array[::Order]) -> (::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Array[::Order])?
         def restore_id!: () -> void
       end
     RBS

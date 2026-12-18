@@ -630,6 +630,24 @@ class OutlineTest < Minitest::Test
     assert_empty Sigfactory::Outline.calls("stamp.set_seal!(", %w[set_seal!])
   end
 
+  # bare_outside: false leaves out a call with no receiver written outside
+  # every class and module body, as a test's block holds one; a call with a
+  # receiver, and one in a class or module body, still count.
+  def test_calls_can_leave_out_bare_calls_outside_every_body
+    text = <<~RUBY
+      describe "a crate" do
+        it { process(box) }
+        it { mailer.flush(box) }
+      end
+      module Helpers
+        def again = process(box)
+      end
+    RUBY
+    assert_equal %w[process flush], Sigfactory::Outline.calls(text, %w[process flush])
+    assert_equal %w[process flush], Sigfactory::Outline.calls(text, %w[process flush], bare_outside: false)
+    assert_equal %w[flush], Sigfactory::Outline.calls(text.sub(/module Helpers.*end\n/m, ""), %w[process flush], bare_outside: false)
+  end
+
   # A module can call on its self what its body calls, writes, defines,
   # or spells as a symbol, on any receiver, over every place it is
   # opened; one that sends a name it does not spell may call any.

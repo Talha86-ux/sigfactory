@@ -25,6 +25,13 @@ module Sigfactory
   # and the lines where a note can say what self is out. It knows Prism
   # and the facts, and nothing of Steep or files.
   module Unsaved
+    # Research (SIGFACTORY_UNSAVED_BODIES=1): the methods of Active Model's
+    # conversion that Action Pack and Action View call on any record they
+    # are handed, saved or not, as url_for calls to_param and render calls
+    # to_partial_path. A model's own def of one of them runs on a record
+    # from `new` with no call of the app's in between, so it is a root.
+    FRAMEWORK_READS = %w[to_param to_key to_partial_path].freeze #: Array[String]
+
     # Where a walk starts. kind says what Rails runs: the method a callback
     # names (`callback`), a callback's block (`block`), a writer of the
     # model's own (`writer`), or initialize (`initialize`). name is the
@@ -213,11 +220,15 @@ module Sigfactory
           [block, path, root(:block, callback), []] #: [node, String, Root, Array[String]]
         end
       end
+      framework = ENV["SIGFACTORY_UNSAVED_BODIES"] == "1" ? FRAMEWORK_READS : [] #: Array[String]
       others = defined.filter_map do |name, place|
-        next unless name.end_with?("=") || name == "initialize"
+        next unless name.end_with?("=") || name == "initialize" || framework.include?(name)
 
         node = trees.def_at(place.path, place.line, name) or next
-        kind = name.end_with?("=") ? :writer : :initialize
+        kind = if name.end_with?("=") then :writer
+               elsif name == "initialize" then :initialize
+               else :framework
+               end
         [node, place.path, Root.new(kind:, name:, condition: nil), []] #: [node, String, Root, Array[String]]
       end
       found + others

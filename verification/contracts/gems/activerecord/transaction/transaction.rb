@@ -42,6 +42,16 @@ module Contracts
     # It runs each case of the model and each handle on the bundle's own Active Record.
     observed_by "transaction_conformance"
 
+    # The types the gem ships, which the pipeline writes too. A model's
+    # transaction hands the options and the block to the connection's,
+    # which gives the block's value, or nil when the block raises
+    # ActiveRecord::Rollback; a record's calls its class's.
+    TRANSACTION_TYPE = "[A] (?requires_new: bool?, ?joinable: bool) { (::ActiveRecord::Transaction) -> A } -> A?"
+    BY = ["ActiveRecord::Transactions::ClassMethods#transaction", "ActiveRecord::ConnectionAdapters::DatabaseStatements#transaction",
+          "ActiveRecord::ConnectionAdapters::TransactionManager#within_new_transaction"].freeze
+    gives "ActiveRecord::Transactions::ClassMethods#transaction", TRANSACTION_TYPE, by: BY
+    gives "ActiveRecord::Transactions#transaction", TRANSACTION_TYPE, by: ["ActiveRecord::Transactions#transaction", *BY]
+
     CASES = {
       "committed" => ["value", true], "false_value" => ["falseValue", true],
       "rolled_back" => ["nilValue", false], "raised" => ["exception", false],

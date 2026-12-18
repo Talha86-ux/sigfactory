@@ -209,8 +209,17 @@ module Contracts
       # the gem builds the arguments of such a method from each model, as
       # the writers update takes, `registry:` names the gem's registry
       # entry that builds them, and the type is the result the bodies give.
+      # `partial: true` says that the type answers only the calls that
+      # name the value it is filled with, as `create(:user)` names one
+      # factory: the gem joins the overloads of every value, and any other
+      # call keeps the untyped overload of the method's shape.
+      # `assumes:` names what this type alone takes for granted of the
+      # app, beside what the whole contract assumes (`assumes`): a type
+      # derived on a condition is kept apart from the contract's checked
+      # types, and an app that says the sentence does not hold
+      # (`Sigfactory.does_not_hold`) takes back only this type.
       def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil, answered_by: nil,
-                registry: nil)
+                registry: nil, partial: false, assumes: [])
         return @gives if method.nil? && type.nil? && by.nil?
 
         form = if answered_by then ANSWERED_METHOD
@@ -251,7 +260,11 @@ module Contracts
         raise ArgumentError, "gives #{method}: the name and keeps: hold %{...} exactly when generator: names the def that makes the method" unless named == !generator.nil?
         raise ArgumentError, "gives #{method}: the type holds %{...} exactly when expands: names where the app reads the values" unless (named || !answered_by.nil? || type.include?("%{")) == !expands.nil?
 
-        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands:, answered_by:, registry: }
+        raise ArgumentError, "gives #{method}: a partial type is made by a generator for each value, so partial: goes with generator: and expands:" if partial && (generator.nil? || expands.nil?)
+        assumes = Array(assumes)
+        raise ArgumentError, "gives #{method}: assumes: is a list of sentences" unless assumes.all? { _1.is_a?(String) && !_1.strip.empty? }
+
+        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands:, answered_by:, registry:, partial:, assumes: }
 
       end
 
@@ -768,7 +781,8 @@ module Contracts
       report[:parts] = standing.keys unless @contract.parts.empty?
       report[:annotations] = @annotations unless @annotations.empty?
       report[:saved] = @saved unless @saved.empty?
-      report[:assumptions] = @contract.assumptions unless @contract.assumptions.empty?
+      assumptions = (@contract.assumptions + @contract.gives.flat_map { _1.fetch(:assumes, []) }).uniq
+      report[:assumptions] = assumptions unless assumptions.empty?
       [text + @added, report]
     end
   end

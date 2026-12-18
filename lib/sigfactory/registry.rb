@@ -57,6 +57,24 @@ module Sigfactory
     #: (String) -> Array[String]
     def self.finder_types(model) = ["() -> #{model}?", "(::Integer) -> ::Array[#{model}]"]
 
+    # Research (SIGFACTORY_RELATION_READS=1, a condition): the methods that
+    # read the records of a relation. count gives a Hash on a grouped
+    # relation. The registry already writes group as untyped and minimum and
+    # maximum as one value, so a relation it types is taken as one that no
+    # scope groups; these take the same premise. any?, many?, none?, and
+    # one? load the records or ask the database, and give true or false
+    # either way.
+    RELATION_READS = [
+      entry("to_a", :no_arguments, :records, receivers: %i[relation proxy], common: true),
+      entry("records", :no_arguments, :records, receivers: %i[relation proxy], common: true),
+      entry("count", :no_arguments, :integer, also: ["(::Symbol | ::String column_name) -> %{returns}", "() { (%{model}) -> boolish } -> %{returns}"], common: true),
+      entry("size", :no_arguments, :integer, receivers: %i[relation proxy], common: true),
+      entry("length", :no_arguments, :integer, receivers: %i[relation proxy], common: true),
+      entry("empty?", :no_arguments, :bool, receivers: %i[relation proxy], common: true),
+      *%w[any? many? none? one?].map { entry(_1, :no_arguments, :bool, also: ["() { (%{model}) -> boolish } -> %{returns}"], common: true) },
+      entry("sole", :no_arguments, :record, common: true)
+    ].freeze #: Array[Entry]
+
     METHODS = [
       entry("first", :finder, :record_or_nil, common: true),
       entry("last", :finder, :record_or_nil, common: true),
@@ -146,7 +164,9 @@ module Sigfactory
       entry("left_outer_joins", :associations, :relation, also: ["(::String sql) -> %{returns}"]),
 
       # find takes what the primary key accepts.
-      entry("find", :key, :record, also: ["() { (%{model}) -> boolish } -> %{model}?"], common: true)
+      entry("find", :key, :record, also: ["() { (%{model}) -> boolish } -> %{model}?"], common: true),
+
+      *RELATION_READS.select { ENV["SIGFACTORY_RELATION_READS"] == "1" }
     ].freeze #: Array[Entry]
 
     BY_NAME = METHODS.group_by(&:name).freeze #: Hash[String, Array[Entry]]

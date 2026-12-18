@@ -453,8 +453,17 @@ module Sigfactory
     # @rbs before: Array[Variable]
     # @rbs unchecked: Hash[String, String]
     # @rbs ancestors: Hash[String, Array[String]]?
-    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?) -> Array[Variable]
-    def self.variables(assignments, declared: [], modules: [], settled: [], related: {}, attributes: [], reads: [], before: [], unchecked: {}, ancestors: nil)
+    # hosted, where the caller gives it, is what is known of the classes
+    # and modules (a research switch, `SIGFACTORY_MODULE_VARIABLES=1`). A
+    # module's variable lives on the objects of the classes that mix the
+    # module in, so its writes are every write that can land on such an
+    # object (Receivers.shared?), the module's own and its hosts' alike,
+    # with nil, since a host may read it before any write. A class's
+    # variable takes the writes of the modules that can land on it too.
+    # Without it, a module's variable stays untyped.
+    # @rbs hosted: Receivers::Hierarchy?
+    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?hosted: Receivers::Hierarchy?) -> Array[Variable]
+    def self.variables(assignments, declared: [], modules: [], settled: [], related: {}, attributes: [], reads: [], before: [], unchecked: {}, ancestors: nil, hosted: nil)
       known = declared.to_set
       within = modules.to_set
       external = attributes.to_set
@@ -482,10 +491,40 @@ module Sigfactory
         else
           shared = related.fetch(owner, []).sort.find { writers.fetch(name).include?(_1) }
         end
-        writer = [owner, *related.fetch(owner, [])].find { external.include?([_1, name]) }
+        in_module = within.include?(owner)
+        writer = nil #: String?
+        # RBS refuses a variable that a module declares where a class
+        # reaches the module along two paths, as a view class does a helper
+        # through two HelperMethods modules (InstanceVariableDuplicationError),
+        # so only a module with one path from one class gets a type.
+        two_paths = hosted && in_module && !one_path?(hosted, owner.delete_prefix("::"))
+        if hosted && !two_paths
+          # A module's variable takes every write that can land on a host's
+          # object; a class's takes the modules' writes that can land on it.
+          # A class takes the writes of the modules it or a class of its
+          # lineage mixes in. Receivers.shared? would also count a module
+          # that an unknown subclass might mix in, which every class above
+          # a library's has; the rounds never counted those for a class,
+          # and the switch keeps that as it was.
+          mixed = in_module ? Set.new : mixed_modules(hosted, [owner, *related.fetch(owner, [])].map { _1.delete_prefix("::") })
+          landing = assignments.select do |write|
+            other = write.owner.to_s
+            next false unless write.name == name && !other.empty?
+
+            in_module ? Receivers.shared?(hosted, owner.delete_prefix("::"), other.delete_prefix("::")) : within.include?(other) && mixed.include?(other.delete_prefix("::"))
+          end
+          writes = (writes + landing).uniq
+          writer = external.find { |klass, variable| variable == name && Receivers.shared?(hosted, owner.delete_prefix("::"), klass.delete_prefix("::")) }&.first
+          # A host may read a module's variable before any write.
+          family ||= in_module
+          in_module = false
+        end
+        writer ||= [owner, *related.fetch(owner, [])].find { external.include?([_1, name]) }
         # A file the checker gave no answer for may write it with any value.
         unread = unchecked.fetch(name, nil)
-        type, reason = if unread
+        type, reason = if two_paths
+                         [nil, "a module writes it, and a class may mix the module in along more than one path, where RBS refuses a variable the module declares, so sigfactory leaves it untyped"]
+                       elsif unread
                          [nil, "#{unread} names it, and the checker gave no answer for that file, so sigfactory leaves it untyped"]
                        elsif writer
                          [nil, "an attribute writer on #{writer} can store other values in #{name}, so sigfactory leaves it untyped"]
@@ -493,10 +532,41 @@ module Sigfactory
                          [nil, "#{shared}, which shares the instances of #{owner} through inheritance, writes it too, so sigfactory leaves it untyped"]
                        else
                          later = waiting(writes, [owner, *related.fetch(owner, [])], reading, cycles, decisions)
-                         variable(writes, within.include?(owner), !family && first.include?([owner, name]), later: later)
+                         variable(writes, in_module, !family && first.include?([owner, name]), later: later)
                        end
         Variable.new(owner: owner, name: name, type: type, reason: reason)
       end.sort_by { [_1.owner, _1.name] }
+    end
+
+    # Whether one class mixes the module in, along one path: one host, a
+    # class or a module that is so itself.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs name: String
+    # @rbs seen: Set[String]
+    #: (Receivers::Hierarchy, String, ?Set[String]) -> bool
+    def self.one_path?(hierarchy, name, seen = Set.new)
+      return false unless seen.add?(name)
+
+      hosts = hierarchy.hosts.fetch(name, [])
+      return false unless hosts.size == 1
+
+      host = hosts.fetch(0)
+      return true if hierarchy.parents.key?(host) || hierarchy.views.include?(host)
+
+      hierarchy.modules.include?(host) && one_path?(hierarchy, host, seen)
+    end
+
+    # The modules the classes mix in, and the modules those mix in.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs classes: Array[String]
+    #: (Receivers::Hierarchy, Array[String]) -> Set[String]
+    def self.mixed_modules(hierarchy, classes)
+      found = Set.new #: Set[String]
+      queue = classes.flat_map { hierarchy.mixins.fetch(_1, []) }
+      while (name = queue.pop)
+        queue.concat(hierarchy.mixins.fetch(name, [])) if found.add?(name)
+      end
+      found
     end
 
     # A callback writes on the controller that runs it. Count all writes

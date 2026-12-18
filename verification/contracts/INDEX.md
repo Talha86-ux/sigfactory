@@ -540,6 +540,17 @@ A subclass of ActiveSupport::CurrentAttributes answers each public instance meth
 - Takes for true: no file of the application defines a class method of the same name on the subclass, which Rails would keep
 - Lean model: none
 
+### error_add
+
+ActiveModel::Errors#add gives the ActiveModel::Error it appended.
+
+- Folder: [gems/activemodel/error_add](gems/activemodel/error_add/)
+- Reads the signatures after: `model_errors`
+- Stands on activemodel: 4 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: no code of the app reopens ActiveModel::Errors to define add; the gem withholds the type where the booted app shows another def
+- Lean model: none
+
 ### mailbox_mail
 
 The mail of a mailbox: inbound_email is the ActionMailbox::InboundEmail the mailbox was made with, and mail the Mail::Message parsed from its source.
@@ -627,6 +638,19 @@ FactoryBot's definition files: the self of the blocks of define, factory, trait,
 - Takes for true: no code of the app defines a method on FactoryBot::DefinitionProxy, FactoryBot::Syntax::Default::DSL, or FactoryBot::Evaluator; a name the booted app defines on the proxy is left out, and the gem withholds a type where the app holds another def
 - Lean model: none
 
+### strategies
+
+FactoryBot's build, create, and build_stubbed with the name of a factory: a record of the factory's build class, saved by create where the factory keeps FactoryBot's own constructor, to_create, and no callback after the save, for the call with traits only where no trait changes them.
+
+- Folder: [gems/factory_bot/strategies](gems/factory_bot/strategies/)
+- Reads the signatures after: `definitions`
+- Stands on factory_bot: 28 lines of 12 files
+- Stands on activerecord: 2 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files
+- Takes for true: no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods
+- Lean model: none
+
 ## After the stage `routed`
 
 ### controller_responses
@@ -656,6 +680,32 @@ A before action runs on the controller. A page cache wrapper can pass its own co
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: the application keeps the Rails callbacks, Kernel proc and the page cache methods in place
 - Lean model: [ActionCallbacks.lean](gems/actionpack/action_callbacks/ActionCallbacks.lean)
+
+### controller_results
+
+A controller's redirect_to and redirect_back_or_to give the Integer status they set, and head gives true.
+
+- Folder: [gems/actionpack/controller_results](gems/actionpack/controller_results/)
+- Reads the signatures after: `controller_responses`
+- Stands on actionpack: 12 lines of 4 files
+- Stands on rack: 2 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: no module of the app or a gem defines redirect_to or head ahead of Action Pack's in a controller; the gem withholds the type where the booted app shows one
+- Lean model: none
+
+### controller_renders
+
+A controller's render gives the String body it set, for an ordinary render: no stream:, string values for plain:, html:, and body:, and Rails' own renderers.
+
+- Folder: [gems/actionpack/controller_renders](gems/actionpack/controller_renders/)
+- Reads the signatures after: `controller_results`
+- Stands on actionpack: 8 lines of 5 files
+- Stands on actionview: 1 line of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: no render passes stream: true; a streamed render gives a streaming body, not a String
+- Takes for true: the values of plain:, html:, and body: are Strings, and json:, js:, and xml: are values Rails turns into a String
+- Takes for true: no app or gem adds a renderer with ActionController.add_renderer, and no module defines render ahead of Action Pack's in a controller
+- Lean model: none
 
 ## After the stage `model_keys`
 

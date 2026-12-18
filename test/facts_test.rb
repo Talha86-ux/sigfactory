@@ -58,6 +58,16 @@ class FactsTest < Minitest::Test
     assert_equal File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS)), Shop.facts.to_json
   end
 
+  # Reflect writes each value of an expansion in the form it checks, and
+  # the facts read it back with their own table: a key that only one side
+  # knows fails the read in an app that fills it, never in the shop.
+  def test_the_facts_read_every_key_that_reflect_fills_in_its_form
+    require "sigfactory/reflect"
+    filled = Sigfactory::Reflect::EXPANSION_FILLS.values.flatten.uniq.sort
+    assert_equal filled.to_h { [_1, Sigfactory::Reflect::EXPANSION_FORMS.fetch(_1)] },
+      Sigfactory::Facts::EXPANSION_KEYS.slice(*filled)
+  end
+
   # With no collection, sigfactory reads every standard library the shop
   # can call. A collection's lock names most of them, and names none that
   # the bundle has no gem for and no gem's signatures lean on, such as

@@ -11,7 +11,7 @@ module ::ActionController::Redirecting
   private def _handle_path_relative_redirect: (untyped url) ?{ (untyped) -> untyped } -> untyped
   private def _url_host_allowed?: (untyped url) ?{ (untyped) -> untyped } -> untyped
   def redirect_back: (fallback_location: untyped, ?allow_other_host: untyped, **untyped args) ?{ (untyped) -> untyped } -> untyped
-  def redirect_back_or_to: (untyped fallback_location, ?allow_other_host: untyped, **untyped options) ?{ (untyped) -> untyped } -> untyped
+  def redirect_back_or_to: (untyped fallback_location, ?allow_other_host: untyped, **untyped) -> ::Integer
   def redirect_to: (?untyped options, ?untyped response_options) ?{ (untyped) -> untyped } -> untyped
   def url_from: (untyped location) ?{ (untyped) -> untyped } -> untyped
   def self._compute_redirect_to_location: (untyped request, untyped options) ?{ (untyped) -> untyped } -> untyped

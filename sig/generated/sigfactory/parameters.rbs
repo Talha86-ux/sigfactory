@@ -60,6 +60,10 @@ module Sigfactory
     # the send family whose name is no literal ("dynamic", or "public" when
     # the call reaches public methods alone). owner is the class or module
     # it is written in ("::Shop"), nil at the top.
+    #
+    # passes is, for a call of the send family, how many positional
+    # arguments it hands the method it names, nil when that is not plain
+    # (a splat, a keyword, or for any other name).
     class Name < Data
       attr_reader path(): String
 
@@ -71,12 +75,14 @@ module Sigfactory
 
       attr_reader how(): String
 
-      def self.new: (String path, Integer line, String? owner, String? name, String how) -> instance
-                  | (path: String, line: Integer, owner: String?, name: String?, how: String) -> instance
+      attr_reader passes(): Integer?
 
-      def self.members: () -> [ :path, :line, :owner, :name, :how ]
+      def self.new: (String path, Integer line, String? owner, String? name, String how, Integer? passes) -> instance
+                  | (path: String, line: Integer, owner: String?, name: String?, how: String, passes: Integer?) -> instance
 
-      def members: () -> [ :path, :line, :owner, :name, :how ]
+      def self.members: () -> [ :path, :line, :owner, :name, :how, :passes ]
+
+      def members: () -> [ :path, :line, :owner, :name, :how, :passes ]
     end
 
     # A method whose parameters may be typed here: a private instance
@@ -84,6 +90,16 @@ module Sigfactory
     # instances run it: its owner and every one that inherits or includes
     # it. open is the reason every parameter stays untyped whatever the
     # calls say, nil when the calls decide.
+    #
+    # Research (SIGFACTORY_CLASS_METHODS=1): a public class method is named
+    # `self.name`, so its decisions key apart from an instance method of the
+    # same name without a field the results file would carry for every
+    # row. Its callers are the types a call of its name may be made on:
+    # `singleton(...)` of the class and of each class that inherits it.
+    # forwarders are the declarations whose bodies pass their arguments on
+    # to it unchanged, as a relation or a collection proxy of a model
+    # passes a call of the model class method name to that method, so a
+    # call that reaches one of them reaches the method too.
     class Method < Data
       attr_reader owner(): String
 
@@ -95,12 +111,25 @@ module Sigfactory
 
       attr_reader open(): String?
 
-      def self.new: (String owner, String name, Array[Facts::Parameter] parameters, Array[String] callers, String? open) -> instance
-                  | (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?) -> instance
+      attr_reader forwarders(): Array[String]
 
-      def self.members: () -> [ :owner, :name, :parameters, :callers, :open ]
+      def self.new: (String owner, String name, Array[Facts::Parameter] parameters, Array[String] callers, String? open, Array[String] forwarders) -> instance
+                  | (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, forwarders: Array[String]) -> instance
 
-      def members: () -> [ :owner, :name, :parameters, :callers, :open ]
+      def self.members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders ]
+
+      def members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders ]
+    end
+
+    class Method
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs parameters: Array[Facts::Parameter]
+      # @rbs callers: Array[String]
+      # @rbs open: String?
+      # @rbs forwarders: Array[String]
+      # : (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String]) -> void
+      def initialize: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String]) -> void
     end
 
     # What was decided for one parameter: its type, or nil with the reason.
@@ -152,6 +181,45 @@ module Sigfactory
     # @rbs unchecked: Hash[String, String]
     # : (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String]) -> Array[Decision]
     def self.decide: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String]) -> Array[Decision]
+
+    # Research, on only with SIGFACTORY_CLOSED_WORLD=1: the parameters of
+    # the app's public methods, from every call of the method's name in the
+    # code sigfactory reads. It stands on an assumption, which a run can
+    # withdraw: no code outside the files the check reads (a library, a
+    # console, another app) calls one of these methods with an argument.
+    # A public method may be called on any receiver, so every call of its
+    # name must be one the checker resolved, on whatever receiver; a name
+    # that a symbol, a string, a call of the send family, or a file the
+    # check does not read holds keeps the parameters untyped, as does each
+    # reason own_publics gives (Rails runs it by name, a view mixes it in,
+    # a library declares the name, it overrides).
+    CLOSED_WORLD: String
+
+    # @rbs methods: Array[Method]
+    # @rbs calls: Array[Call]
+    # @rbs names: Array[Name]
+    # @rbs unread: Hash[String, String]
+    # : (Array[Method], Array[Call], Array[Name], Hash[String, String]) -> Array[Decision]
+    def self.decide_public: (Array[Method], Array[Call], Array[Name], Hash[String, String]) -> Array[Decision]
+
+    # Whether a call that hands the method count positional arguments and
+    # no keyword can run it, as Ruby matches them: a call with too few or
+    # too many raises before the body runs, so it passes the parameters
+    # nothing. nil, a count that is not plain, may run it.
+    # @rbs method: Method
+    # @rbs count: Integer?
+    # : (Method, Integer?) -> bool
+    def self.accepts?: (Method, Integer?) -> bool
+
+    # The first reason a call the checker did not resolve may reach the
+    # public method, nil when every call of its name is resolved and one
+    # reaches it.
+    # @rbs method: Method
+    # @rbs by_name: Hash[String, Array[Call]]
+    # @rbs calls: Array[Call]
+    # @rbs names: Array[Name]
+    # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name]) -> String?
+    def self.public_opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name]) -> String?
 
     # The public methods, by owner and name, that only calls on self the
     # checker resolved can reach: Guarded then reads every way in, as it

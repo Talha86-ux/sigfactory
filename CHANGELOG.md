@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `redirect_to` and `redirect_back_or_to` also stay untyped where the app defines `_extract_redirect_to_status` in a module of Action Pack it reopens ahead of Redirecting, as `ActionController::Instrumentation`, or where the helper Redirecting answers with is defined outside Action Pack. A module ahead counts as read only for the methods the contract read in it.
 - In a plain project, a module of the source that Object or Kernel mixes in, as a mocking library mixes its methods into every object, is written with `BasicObject` for its self, as a booted app's facts already say. With no self type RBS gave it Object, the two were each other's ancestors, and the checker read none of the project's files.
 - The signature directories a Steepfile names outside `sig/`, such as one that holds a dependency's signatures, are read as library signatures. A constant the project sets in a module declared there, as `Parser::MESSAGES`, is no longer declared again in the skeleton, which RBS refused, so the checker read none of the files.
 - Body inference now types a method of the app's own that overrides a method of a library which no signature declares and no shipped contract types, such as a migration's `up` and `down`, a job's `perform`, or a record's `to_param`, from its body. Only the untyped skeleton sigfactory writes answers such a method, so any result fits it. An override of a method a signature declares, such as `Object#to_s`, stays untyped, and `sigfactory untyped` now says "whose result a signature or a shipped contract gives".

@@ -475,6 +475,13 @@ module Sigfactory
           model = writer.sole_class(concern) || writer.patched_into(name, :extends)
           next known.call(model) ? "singleton(::#{model})" : nil if model
 
+          # Several classes that the booted app saw extend the module run
+          # its methods, each on itself, so a call on self is checked on
+          # each class, its own scopes and columns among them, where the
+          # self type below holds only what they share.
+          classes = writer.extenders(name)
+          next classes.map { "singleton(::#{_1})" }.join(" | ") if classes && classes.all? { known.call(_1) }
+
           # The self type does not extend the module, as each class that
           # includes the concern does, so the module joins it.
           base = facts.namespace(concern)&.self_type
@@ -1839,9 +1846,24 @@ module Sigfactory
         includer.name
       end
 
+      # The classes of the app that extend the module named, sorted, when
+      # there are several, no module does, and no library class is patched
+      # with it; nil otherwise.
+      # @rbs name: String
+      #: (String) -> Array[String]?
+      def extenders(name)
+        return nil if @facts.patches.any? { _1.extends.include?(name) }
+
+        extending = @facts.namespaces.select { _1.extends.include?(name) }
+        return nil unless extending.size > 1 && extending.all? { _1.kind == "class" }
+
+        extending.map(&:name).sort
+      end
+
       # The one library class that the app mixes the module named into, such
       # as ActiveRecord::Base for a concern an initializer includes there, when
-      # no class or module of the app's includes it; nil otherwise.
+      # no class or module of the app's includes it, or extends it where the
+      # module is extended; nil otherwise.
       # @rbs name: String
       # @rbs mixin: :includes | :extends
       #: (String, ?(:includes | :extends)) -> String?
@@ -1854,6 +1876,9 @@ module Sigfactory
         # for a controller's helpers.
         library = @outside.include?(name)
         return nil if @facts.namespaces.any? { (library || !@outside.include?(_1.name)) && _1.mixes_in?(name) }
+
+        # A class of the app's that extends the module runs it as well.
+        return nil if mixin == :extends && @facts.namespaces.any? { !@outside.include?(_1.name) && _1.extends.include?(name) }
 
         patched = @facts.patches.select { (mixin == :includes ? _1.includes + _1.prepends : _1.extends).include?(name) }.map(&:name)
         outside = @facts.namespaces.select { !library && _1.kind == "class" && @outside.include?(_1.name) && (mixin == :includes ? _1.includes + _1.prepends : _1.extends).include?(name) }.map(&:name)

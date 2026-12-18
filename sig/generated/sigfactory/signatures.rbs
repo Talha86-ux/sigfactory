@@ -1067,9 +1067,17 @@ module Sigfactory
       # : (String) -> String?
       def sole_class: (String) -> String?
 
+      # The classes of the app that extend the module named, sorted, when
+      # there are several, no module does, and no library class is patched
+      # with it; nil otherwise.
+      # @rbs name: String
+      # : (String) -> Array[String]?
+      def extenders: (String) -> Array[String]?
+
       # The one library class that the app mixes the module named into, such
       # as ActiveRecord::Base for a concern an initializer includes there, when
-      # no class or module of the app's includes it; nil otherwise.
+      # no class or module of the app's includes it, or extends it where the
+      # module is extended; nil otherwise.
       # @rbs name: String
       # @rbs mixin: :includes | :extends
       # : (String, ?(:includes | :extends)) -> String?

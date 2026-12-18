@@ -1091,7 +1091,7 @@ module Sigfactory
     #: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) -> Settled
     def settle(project, facts, declared, outlines, settled: [])
       checked = project.checked_files.select { _1.end_with?(".rb") }
-      key = results_key(facts, checked)
+      key = results_key(facts, checked + project.dependency_signatures)
       writes = written_variables(project.checked_files, facts)
       calls = module_calls(project.checked_files)
       if (kept = decisions(key))

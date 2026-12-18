@@ -36,7 +36,8 @@
             "ActionMailbox::Base#initialize"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -134,7 +135,8 @@
             "Mail.new"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -297,7 +299,8 @@
             "Mail.new"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -376,7 +379,8 @@
             "Mail.new"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -510,7 +514,8 @@
             "ActionController::Streaming#_render_template"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -565,13 +570,14 @@
             "ActionController::Head#head"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "no module of the app or a gem defines redirect_to or head ahead of Action Pack's in a controller; the gem withholds the type where the booted app shows one"
+        "no module of the app or a gem defines redirect_to, head, or _extract_redirect_to_status ahead of Action Pack's in a controller; the gem withholds the type where the booted app shows one"
       ],
       "string_ids": false,
       "forwards": [],
@@ -650,13 +656,16 @@
             "ActionController::Redirecting#_extract_redirect_to_status"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": [
+            "ActionController::Redirecting#_extract_redirect_to_status"
+          ]
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "no module of the app or a gem defines redirect_to or head ahead of Action Pack's in a controller; the gem withholds the type where the booted app shows one"
+        "no module of the app or a gem defines redirect_to, head, or _extract_redirect_to_status ahead of Action Pack's in a controller; the gem withholds the type where the booted app shows one"
       ],
       "string_ids": false,
       "forwards": [],
@@ -746,13 +755,17 @@
             "ActionController::Redirecting#_extract_redirect_to_status"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": [
+            "ActionController::Instrumentation#redirect_to",
+            "ActionController::Redirecting#_extract_redirect_to_status"
+          ]
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "no module of the app or a gem defines redirect_to or head ahead of Action Pack's in a controller; the gem withholds the type where the booted app shows one"
+        "no module of the app or a gem defines redirect_to, head, or _extract_redirect_to_status ahead of Action Pack's in a controller; the gem withholds the type where the booted app shows one"
       ],
       "string_ids": false,
       "forwards": [],
@@ -824,7 +837,8 @@
             "ActionDispatch::Flash::RequestMethods#flash"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -918,7 +932,8 @@
             "ActionDispatch::Request#default_session"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -986,7 +1001,8 @@
             "ActionDispatch::Flash::RequestMethods#flash"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -1065,7 +1081,8 @@
             "ActionDispatch::Request#default_session"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -1148,7 +1165,8 @@
             "ActionDispatch::Flash::RequestMethods#flash"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -1242,7 +1260,8 @@
             "ActionDispatch::Request#default_session"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -1790,7 +1809,8 @@
             "ActionController::Metal#dispatch"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -1881,7 +1901,8 @@
             "ActionController::Metal#dispatch"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -2090,7 +2111,8 @@
             "ActionController::StrongParameters#params"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -2946,7 +2968,8 @@
             "ActiveModel::Errors#add"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -3020,7 +3043,8 @@
             "ActiveModel::Validations#init_internals"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -3084,7 +3108,8 @@
             "ActiveRecord::TypedStore::Field#initialize"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -3147,7 +3172,8 @@
             "ActiveRecord::TypedStore::Field#initialize"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -3210,7 +3236,8 @@
             "ActiveRecord::TypedStore::Field#initialize"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -3273,7 +3300,8 @@
             "ActiveRecord::TypedStore::DSL#initialize"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -3454,7 +3482,8 @@
             "ActiveRecord::Inheritance::ClassMethods#polymorphic_class_for"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -3509,7 +3538,8 @@
             "ActiveRecord::DelegatedType#define_delegated_type_methods"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -4372,7 +4402,8 @@
             "ActiveRecord::ConnectionAdapters::MySQL::SchemaStatements#create_table"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -4716,7 +4747,8 @@
             "ActiveRecord::ConnectionAdapters::MySQL::SchemaStatements#create_table"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -5060,7 +5092,8 @@
             "ActiveRecord::ConnectionAdapters::MySQL::SchemaStatements#create_table"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -5348,7 +5381,8 @@
             "ActiveRecord::ConnectionAdapters::MySQL::SchemaStatements#update_table_definition"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -5692,7 +5726,8 @@
             "ActiveRecord::ConnectionAdapters::MySQL::SchemaStatements#create_table"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -5756,7 +5791,8 @@
             "ActiveSupport::Concern#append_features"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -5831,7 +5867,8 @@
             "ActiveRecord::Schema.[]"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -6068,7 +6105,8 @@
             "ActiveRecord::FinderMethods#find_nth_with_limit"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -6187,7 +6225,8 @@
             "ActiveRecord::FinderMethods#find_nth_with_limit"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -6317,7 +6356,8 @@
             "ActiveRecord::FinderMethods#find_nth_with_limit"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -6458,7 +6498,8 @@
             "ActiveRecord::FinderMethods#find_nth_with_limit"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -6577,7 +6618,8 @@
             "ActiveRecord::Relation#records"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -6707,7 +6749,8 @@
             "ActiveRecord::Relation#records"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -6792,7 +6835,8 @@
             "ActiveRecord::Associations::CollectionProxy#find_nth_with_limit"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -6888,7 +6932,8 @@
             "ActiveRecord::Associations::CollectionProxy#find_nth_with_limit"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -7006,7 +7051,8 @@
             "ActiveRecord::Associations::CollectionProxy#find_nth_with_limit"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -7135,7 +7181,8 @@
             "ActiveRecord::Associations::CollectionProxy#find_nth_with_limit"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -7231,7 +7278,8 @@
             "ActiveRecord::Relation#records"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -7338,7 +7386,8 @@
             "ActiveRecord::Relation#records"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -7412,7 +7461,8 @@
             "ActiveRecord::FinderMethods#find_nth_with_limit"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -7497,7 +7547,8 @@
             "ActiveRecord::FinderMethods#find_nth_with_limit"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -7593,7 +7644,8 @@
             "ActiveRecord::FinderMethods#find_nth_with_limit"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -7700,7 +7752,8 @@
             "ActiveRecord::FinderMethods#find_nth_with_limit"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -7785,7 +7838,8 @@
             "ActiveRecord::Relation#records"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -7881,7 +7935,8 @@
             "ActiveRecord::Relation#records"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -7933,7 +7988,8 @@
             "ActiveModel::AttributeAssignment#assign_attributes"
           ],
           "registry": "assign_attributes",
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -7996,7 +8052,8 @@
             "ActiveRecord::Persistence#increment"
           ],
           "registry": "decrement",
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -8081,7 +8138,8 @@
             "ActiveRecord::Persistence#increment"
           ],
           "registry": "decrement!",
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -8133,7 +8191,8 @@
             "ActiveRecord::Persistence#increment"
           ],
           "registry": "increment",
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -8207,7 +8266,8 @@
             "ActiveRecord::Persistence#increment"
           ],
           "registry": "increment!",
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -8314,7 +8374,8 @@
             "ActiveRecord::Persistence#create_or_update"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -8421,7 +8482,8 @@
             "ActiveRecord::Persistence#create_or_update"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -8473,7 +8535,8 @@
             "ActiveRecord::Persistence#toggle"
           ],
           "registry": "toggle",
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -8613,7 +8676,8 @@
             "ActiveRecord::Persistence#create_or_update"
           ],
           "registry": "toggle!",
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -8754,7 +8818,8 @@
             "ActiveRecord::Persistence#create_or_update"
           ],
           "registry": "update",
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -8895,7 +8960,8 @@
             "ActiveRecord::Persistence#create_or_update"
           ],
           "registry": "update!",
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -8958,7 +9024,8 @@
             "ActiveRecord::Persistence#update_columns"
           ],
           "registry": "update_column",
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -9010,7 +9077,8 @@
             "ActiveRecord::Persistence#update_columns"
           ],
           "registry": "update_columns",
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -9142,7 +9210,8 @@
             "ActiveRecord::Batches#batch_on_unloaded_relation"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -9263,7 +9332,8 @@
             "ActiveRecord::Batches#batch_on_unloaded_relation"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -9373,7 +9443,8 @@
             "ActiveRecord::Batches#batch_on_unloaded_relation"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -9471,7 +9542,8 @@
             "ActiveRecord::Batches#batch_on_unloaded_relation"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -9558,7 +9630,8 @@
             "ActiveRecord::Batches#batch_on_unloaded_relation"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -9634,7 +9707,8 @@
             "ActiveRecord::Batches#batch_on_unloaded_relation"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -9732,7 +9806,8 @@
             "ActiveRecord::Batches#batch_on_unloaded_relation"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -9819,7 +9894,8 @@
             "ActiveRecord::Batches#batch_on_unloaded_relation"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -9895,7 +9971,8 @@
             "ActiveRecord::Batches#batch_on_unloaded_relation"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -10056,7 +10133,8 @@
             "ActiveRecord::Associations::CollectionAssociation#load_target"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -10163,7 +10241,8 @@
             "ActiveRecord::Relation#instantiate_records"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -10249,7 +10328,8 @@
             "ActiveRecord::ConnectionAdapters::TransactionManager#within_new_transaction"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -10322,7 +10402,8 @@
             "ActiveRecord::ConnectionAdapters::TransactionManager#within_new_transaction"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -10372,7 +10453,8 @@
             "FalseClass#blank?"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -10424,7 +10506,8 @@
             "FalseClass#present?"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -10476,7 +10559,8 @@
             "NilClass#blank?"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -10528,7 +10612,8 @@
             "NilClass#present?"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -10580,7 +10665,8 @@
             "TrueClass#blank?"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -10632,7 +10718,8 @@
             "TrueClass#present?"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -10788,7 +10875,8 @@
             "Devise::Controllers::Helpers.define_helpers"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -10868,7 +10956,8 @@
             "Warden::Proxy#authenticate"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -11184,7 +11273,8 @@
             "FactoryBot::Callback#syntax_runner"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -11291,7 +11381,8 @@
             "FactoryBot::Callback#syntax_runner"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -11387,7 +11478,8 @@
             "FactoryBot::Callback#syntax_runner"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -11450,7 +11542,8 @@
             "FactoryBot::Syntax::Default::DSL#factory"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -11535,7 +11628,8 @@
             "FactoryBot::AttributeAssigner#method_tracking_evaluator"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -11598,7 +11692,8 @@
             "FactoryBot::Trait#initialize"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -11650,7 +11745,8 @@
             "FactoryBot::DefinitionProxy#transient"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -11713,7 +11809,8 @@
             "FactoryBot::Syntax::Default::DSL.run"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -11765,7 +11862,8 @@
             "FactoryBot::Syntax::Default::DSL#factory"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -11828,7 +11926,8 @@
             "FactoryBot::Trait#initialize"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -12227,7 +12326,8 @@
             "FactoryBot::Evaluation#create"
           ],
           "registry": null,
-          "partial": true
+          "partial": true,
+          "calls": []
         }
       ],
       "guards": [],
@@ -12503,7 +12603,8 @@
             "FactoryBot::Factory#with_traits"
           ],
           "registry": null,
-          "partial": true
+          "partial": true,
+          "calls": []
         }
       ],
       "guards": [],
@@ -12768,7 +12869,8 @@
             "FactoryBot::Evaluation#create"
           ],
           "registry": null,
-          "partial": true
+          "partial": true,
+          "calls": []
         }
       ],
       "guards": [],
@@ -13043,7 +13145,8 @@
             "FactoryBot::Factory#with_traits"
           ],
           "registry": null,
-          "partial": true
+          "partial": true,
+          "calls": []
         }
       ],
       "guards": [],
@@ -13285,7 +13388,8 @@
             "ActiveRecord::Inheritance::ClassMethods#find_sti_class"
           ],
           "registry": null,
-          "partial": true
+          "partial": true,
+          "calls": []
         }
       ],
       "guards": [],
@@ -13538,7 +13642,8 @@
             "FactoryBot::Factory#with_traits"
           ],
           "registry": null,
-          "partial": true
+          "partial": true,
+          "calls": []
         }
       ],
       "guards": [],
@@ -13813,7 +13918,8 @@
             "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method"
           ],
           "registry": null,
-          "partial": true
+          "partial": true,
+          "calls": []
         }
       ],
       "guards": [],
@@ -14100,7 +14206,8 @@
             "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method"
           ],
           "registry": null,
-          "partial": true
+          "partial": true,
+          "calls": []
         }
       ],
       "guards": [],
@@ -14376,7 +14483,8 @@
             "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method"
           ],
           "registry": null,
-          "partial": true
+          "partial": true,
+          "calls": []
         }
       ],
       "guards": [],
@@ -14662,7 +14770,8 @@
             "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method"
           ],
           "registry": null,
-          "partial": true
+          "partial": true,
+          "calls": []
         }
       ],
       "guards": [],
@@ -14915,7 +15024,8 @@
             "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method"
           ],
           "registry": null,
-          "partial": true
+          "partial": true,
+          "calls": []
         }
       ],
       "guards": [],
@@ -15179,7 +15289,8 @@
             "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method"
           ],
           "registry": null,
-          "partial": true
+          "partial": true,
+          "calls": []
         }
       ],
       "guards": [],
@@ -15454,7 +15565,8 @@
             "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method"
           ],
           "registry": null,
-          "partial": true
+          "partial": true,
+          "calls": []
         }
       ],
       "guards": [],
@@ -15741,7 +15853,8 @@
             "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method"
           ],
           "registry": null,
-          "partial": true
+          "partial": true,
+          "calls": []
         }
       ],
       "guards": [],
@@ -16017,7 +16130,8 @@
             "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method"
           ],
           "registry": null,
-          "partial": true
+          "partial": true,
+          "calls": []
         }
       ],
       "guards": [],
@@ -16303,7 +16417,8 @@
             "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method"
           ],
           "registry": null,
-          "partial": true
+          "partial": true,
+          "calls": []
         }
       ],
       "guards": [],
@@ -16556,7 +16671,8 @@
             "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method"
           ],
           "registry": null,
-          "partial": true
+          "partial": true,
+          "calls": []
         }
       ],
       "guards": [],
@@ -16820,7 +16936,8 @@
             "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method"
           ],
           "registry": null,
-          "partial": true
+          "partial": true,
+          "calls": []
         }
       ],
       "guards": [],
@@ -16873,7 +16990,8 @@
             "Mocha::ClassMethods#any_instance"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -16948,7 +17066,8 @@
             "Parslet::Atoms::Entity#parslet"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -17002,7 +17121,8 @@
             "Rails::<<self#application"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -17083,7 +17203,8 @@
             "Rails::Application#config"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -17144,7 +17265,8 @@
             "Rails::Application#config"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -17203,7 +17325,8 @@
             "Rails::Railtie#configure"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],

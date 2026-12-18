@@ -96366,6 +96366,17 @@
     },
     {
       "owner": "ActionController::Redirecting",
+      "name": "_extract_redirect_to_status",
+      "state": "defined",
+      "gem": "actionpack",
+      "path": "lib/action_controller/metal/redirecting.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActionController::Redirecting",
       "name": "redirect_back_or_to",
       "state": "defined",
       "gem": "actionpack",

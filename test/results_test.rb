@@ -230,7 +230,7 @@ class ResultsTest < Minitest::Test
   end
 
   def test_an_override_of_a_library_method_stays_untyped
-    assert_equal [["to_s", nil, "it overrides Object#to_s, which a signature declares, so sigfactory leaves its result untyped"]],
+    assert_equal [["to_s", nil, "it overrides Object#to_s, whose result a signature or a shipped contract gives, so sigfactory leaves its result untyped"]],
                  decide([method_of("to_s", library: "Object")], [result("to_s", "::String")])
   end
 

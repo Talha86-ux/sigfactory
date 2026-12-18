@@ -1163,8 +1163,9 @@ module Sigfactory
         changed = write_signatures(facts, declared, outlines, decisions, written: writes, calls:)
         touched |= changed
         project.reread_signatures(changed)
-        results = project.results(typed)
-        unfollowed, unfollowed_lines = unfollowed_locals(project, reassigned, typed)
+        literal_exits = Set.new #: Set[String]
+        results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits) : project.results(typed)
+        unfollowed, unfollowed_lines = unfollowed_locals(project, reassigned, typed, literal_exits)
         observed = project.calls(typed)
         reasons = {} #: Hash[[String, Integer], String]
         if shadows
@@ -1241,8 +1242,9 @@ module Sigfactory
     # @rbs project: Project | ScarpProject
     # @rbs reassigned: Hash[String, Reassigned::Found]
     # @rbs typed: Array[String]
-    #: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String]) -> [Array[String], Set[[String, Integer]]]
-    def unfollowed_locals(project, reassigned, typed)
+    # @rbs literal_exits: Set[String]
+    #: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String]) -> [Array[String], Set[[String, Integer]]]
+    def unfollowed_locals(project, reassigned, typed, literal_exits)
       found = reassigned.select { |path, each| typed.include?(path) && !each.checks.empty? }
       none = {} #: Hash[[Integer, Integer], Reassigned::LocalWrite]
       by_path = {} #: Hash[String, Hash[[Integer, Integer], Reassigned::LocalWrite]]
@@ -1264,7 +1266,9 @@ module Sigfactory
       project.local_writes(typed).each { (places[_1.path] ||= Set.new) << [_1.line, _1.column] if _1.loose }
       places.each do |path, at|
         held = Reassigned.loose(File.read(File.join(@root, path), encoding: "UTF-8"), at)
-        defs.concat(held.defs.map { "#{path}:#{_1}" })
+        # A proven terminal literal does not take its type from the loose
+        # local. Keep every call and ivar hold, and every earlier hold.
+        defs.concat(held.defs.map { "#{path}:#{_1}" }.reject { literal_exits.include?(_1) })
         held.lines.each { lines << [path, _1] }
       end
       [defs.uniq, lines]

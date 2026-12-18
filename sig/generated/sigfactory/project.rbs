@@ -914,7 +914,14 @@ module Sigfactory
     # @rbs body: untyped
     # @rbs check: ^(untyped, bool) -> bool
     # : (untyped, ^(untyped, bool) -> bool) -> bool
-    def partial_result?: (untyped, ^(untyped, bool) -> bool) -> bool
+    def partial_result?: (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool) -> bool
+
+    # Follow only values that can supply a write. A captured local may
+    # refer to any of its writes, including ones in a sibling block.
+    # @rbs value: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (untyped, Hash[untyped, untyped]) -> bool
+    def loop_source?: (untyped, Hash[untyped, untyped]) -> bool
 
     # A reported result can omit a refused call, a bottom call which
     # returns by break, or a member of a literal. Walk value positions,

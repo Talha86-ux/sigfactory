@@ -27,6 +27,23 @@ class ResultsTest < Minitest::Test
 
   def decide(methods, results, **options) = R.decide(methods, results, **options).map { [_1.name, _1.type, _1.reason] }
 
+  def test_integer_memo_requires_the_old_value_too
+    method = method_of("weight")
+    memo = result("weight", "untyped", body_text: "@weight ||= 3")
+    variable = R::Variable.new(owner: OWNER, name: "@weight", type: "::Integer", reason: nil)
+    assert_nil R.decide([method], [memo]).first.type
+    ["::Integer", "::Integer | nil"].each do |type|
+      assert_equal "::Integer", R.decide([method], [memo], variables: [variable.with(type: type)]).first.type
+    end
+    [nil, "::String", "::String | ::Integer"].each do |type|
+      assert_nil R.decide([method], [memo], variables: [variable.with(type: type)]).first.type
+    end
+    ["@weight &&= 3", "@weight ||= x", "@other ||= 3", "f; @weight ||= 3"].each do |text|
+      assert_nil R.decide([method], [memo.with(body_text: text)], variables: [variable]).first.type
+    end
+    assert_nil R.decide([method], [memo.with(returns: ["::String"])], variables: [variable]).first.type
+  end
+
   def test_a_method_gets_the_union_of_its_body_and_its_returns
     assert_equal [["weight", "::Integer", nil], ["label", "::String | ::Symbol | nil", nil], ["lookup", "::Parcel", nil]],
                  decide([method_of("weight"), method_of("label"), method_of("lookup", singleton: true)],

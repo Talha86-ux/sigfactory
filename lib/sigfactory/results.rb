@@ -408,6 +408,17 @@ module Sigfactory
         return [nil, "a local it reads is written again in a block, a lambda, a loop, a rescue, or an ensure (the def at #{place}), a write the checker does not follow, #{left}"]
       end
 
+      # The write alone says nothing about a truthy old value. For a
+      # single integer memo, require the variable decision for this
+      # receiver to cover both the first call and all later reads.
+      if !method.singleton && found.body == "untyped" && found.returns.empty?
+        memo = /\A(@[a-z_]\w*)[ \t]*\|\|=[ \t]*[0-9]+\z/.match(found.body_text.to_s)
+        if memo
+          previous = variables[[method.owner, memo[1].to_s]]&.type
+          return ["::Integer", nil] if ["::Integer", "::Integer | nil", "nil | ::Integer", "::Integer?"].include?(previous.to_s)
+        end
+      end
+
       ending = found.body_text ? "the value its body ends with (`#{found.body_text}`)" : "the value its body ends with"
       ends = found.body == "bot" ? [] : [[ending, found.body]] #: Array[[String, String]]
       values = ends + found.returns.map { ["a value it returns", _1] } #: Array[[String, String]]

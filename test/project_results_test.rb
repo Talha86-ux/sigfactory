@@ -99,6 +99,53 @@ class ProjectResultsTest < Minitest::Test
           def state(x)
             @state ||= (x.value if x)
           end
+          def matched(b, x)
+            while b
+              begin
+                break(x) if yield(x)
+              ensure
+                b = false
+              end
+            end
+          end
+          def copied_loop(b)
+            result = until b
+              break 1, 2
+            end
+            result
+          end
+          def indirect(b, x)
+            z = while b
+              break x
+            end
+            y = z
+            @other = y
+            @group = (while b; break x; end)
+            @branch = b ? (while b; break x; end) : 1
+            @copy ||= z
+            @independent = 2
+            1
+          end
+          def forwarded_loop
+            x = while true; break "s"; end
+            @forwarded = x.itself
+          end
+          def sent_loop
+            x = while true; break "s"; end
+            x.itself
+          end
+          def nested_loop(b)
+            while b
+              [1].each { break 1 }
+              break
+            end
+          end
+          def discarded_loop(b)
+            @loop_value = while b
+              break 1
+            end
+            1
+          end
           def known
             discarded = choose("bad")
             isolated = -> { return choose("bad") }
@@ -126,6 +173,13 @@ class ProjectResultsTest < Minitest::Test
           def restored: (untyped, bool) -> untyped
           def known_join: (bool) -> untyped
           def state: (untyped) -> untyped
+          def matched: (bool, untyped) { (untyped) -> bool } -> untyped
+          def copied_loop: (bool) -> untyped
+          def indirect: (bool, untyped) -> untyped
+          def forwarded_loop: () -> untyped
+          def sent_loop: () -> untyped
+          def nested_loop: (bool) -> untyped
+          def discarded_loop: (bool) -> untyped
           def known: () -> untyped
         end
       SIG
@@ -137,7 +191,13 @@ class ProjectResultsTest < Minitest::Test
         rows = project.results([PATH])
         state = project.assignments([PATH]).find { _1.name == "@state" }
         assert_equal "untyped", state.type, checker.name
-        assert_equal ["untyped"] * 13 + ["(::String | ::Integer)", "untyped", "::Hash[::Symbol, ::Integer]"], rows.map(&:body), checker.name
+        loop_value = project.assignments([PATH]).find { _1.name == "@loop_value" }
+        assert_equal "untyped", loop_value.type, checker.name
+        writes = project.assignments([PATH]).to_h { |w| [w.name, w.type] }
+        assert_equal ["untyped"] * 4, writes.values_at("@other", "@group", "@branch", "@copy"), checker.name
+        assert_equal "untyped", writes["@forwarded"], checker.name
+        assert_equal "::Integer", writes["@independent"], checker.name
+        assert_equal ["untyped"] * 13 + ["(::String | ::Integer)", "untyped", "untyped", "untyped", "::Integer", "untyped", "untyped", "nil", "::Integer", "::Hash[::Symbol, ::Integer]"], rows.map(&:body), checker.name
       end
     end
   end

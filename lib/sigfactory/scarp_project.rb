@@ -457,6 +457,12 @@ module Sigfactory
       calls = (file["calls"] || []).reject { _1["built"] }.group_by { [range_in(_1), _1["method_name"]] }
       held = Set.new #: Set[[Integer, Integer, String]]
       [root, *parents.keys].each do |node|
+        if node.type == :ivasgn
+          if loop_source?(written_value(node, parents[node]), parents)
+            held << [node.location.line, node.location.column, node.children.first.to_s]
+          end
+          next
+        end
         next unless %i[or_asgn and_asgn].include?(node.type)
         lhs, rhs = node.children
         next unless lhs.type == :ivasgn
@@ -507,8 +513,9 @@ module Sigfactory
         body = node.type == :def ? node.children[2] : node.children[3]
         singleton = node.type == :defs || in_sclass?(node, parents)
         key = [node.location.line, name, singleton] #: [Integer, String, bool]
-        texts[key] = body_text_of(body)
-        unknown << key if partial_result?(body, ->(n, bottom) {
+        # Two classes on one line can share a key. Neither body is evidence for the other.
+        texts[key] = texts.key?(key) ? nil : body_text_of(body)
+        unknown << key if partial_result?(body, parents, ->(n, bottom) {
           if n.type == :lvasgn
             next partial_writes.include?([n.location.line, n.location.column, n.children.first.to_s])
           end

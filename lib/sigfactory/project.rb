@@ -1292,7 +1292,11 @@ module Sigfactory
     def body_text_of(node)
       return nil unless node.is_a?(::Parser::AST::Node)
 
+      whole = node
       node = node.children.last while node.is_a?(::Parser::AST::Node) && node.type == :begin && !node.children.empty?
+      # Only a whole memo expression may justify a result in Results.
+      return one_line(whole) if node&.type == :or_asgn && !whole.equal?(node)
+
       node.is_a?(::Parser::AST::Node) && node.location&.expression ? one_line(node) : nil
     end
 
@@ -1401,7 +1405,7 @@ module Sigfactory
           body_node = node.type == :def ? node.children[2] : node.children[3]
           body = body_node ? body_type(body_node, typing, parents) : "nil"
           body = "::String" if body == "untyped" && string_index_write?(body_node)
-          body = "untyped" if partial_result?(body_node, ->(n, bottom) { bottom ? type_of(n, typing) == "bot" : partial_call?(n, typing) })
+          body = "untyped" if partial_result?(body_node, parents, ->(n, bottom) { bottom ? type_of(n, typing) == "bot" : partial_call?(n, typing) })
           input = if body == "untyped"
                     unknown_input(body_node, ->(part) {
                       call = %i[send csend].include?(part.type) ? part : part.children.first
@@ -1680,6 +1684,7 @@ module Sigfactory
     def record_assignment(path, node, name, typing, parents, owner, within, singleton, found, built: built_hash?(node.children[1]))
       value = node.type == :ivasgn ? written_value(node, parents[node]) : node.children[1]
       type = overload_by_untyped?(node, typing) || untyped_part?(value, typing, parents) ? "untyped" : typing.type_of(node: node).to_s
+      type = "untyped" if node.type == :ivasgn && loop_source?(value, parents)
       if node.type == :ivasgn && !node.children[1] && value
         type = "untyped" if overload_by_untyped?(value, typing) || partial_exit?(value, ->(n) { partial_call?(n, typing) })
       end
@@ -1988,18 +1993,21 @@ module Sigfactory
     # but a later write must not clear a risk on another path.
     # @rbs body: untyped
     # @rbs check: ^(untyped, bool) -> bool
-    #: (untyped, ^(untyped, bool) -> bool) -> bool
-    def partial_result?(body, check)
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool) -> bool
+    def partial_result?(body, parents, check)
       return false unless body
 
       writes = {} #: Hash[Symbol, Array[untyped]]
       pending = [body] #: Array[untyped]
+      has_loop = false
       stack = [[body, true]] #: Array[[untyped, bool]]
       until stack.empty?
         node, outer = stack.pop
         next unless node.is_a?(::Parser::AST::Node)
         next if LOCAL_SCOPES.include?(node.type)
 
+        has_loop = true if %i[while until while_post until_post for].include?(node.type)
         # A call typed bot can hide the rest of a sequence (for example
         # loop can finish on StopIteration). A later expression may run.
         if outer && %i[send csend block numblock itblock].include?(node.type) && check.call(node, true)
@@ -2015,6 +2023,10 @@ module Sigfactory
         outer = false if lambda_block?(node)
         node.children.each { |child| stack << [child, !!outer] }
       end
+      # Even a typed call can carry a missing break value through its
+      # receiver or an argument. Follow only dependencies of exits.
+      return true if has_loop && pending.any? { loop_source?(_1, parents) }
+
       # At a final direct read, a preceding unconditional assignment
       # replaces older values. Keep every nested or later write. Restrict
       # this to literal replacements so the RHS cannot need the old value.
@@ -2042,6 +2054,51 @@ module Sigfactory
       false
     end
 
+    # Follow only values that can supply a write. A captured local may
+    # refer to any of its writes, including ones in a sibling block.
+    # @rbs value: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, Hash[untyped, untyped]) -> bool
+    def loop_source?(value, parents)
+      pending = [value] #: Array[untyped]
+      seen = Set.new #: Set[Symbol]
+      locals = [] #: Array[untyped]
+      indexed = false
+      until pending.empty?
+        part = pending.pop
+        next unless part.is_a?(::Parser::AST::Node)
+
+        parts = part.children
+        case part.type
+        when :while, :until, :while_post, :until_post, :for
+          return true if partial_exit?(part, ->(_) { false })
+        when :lvar
+          next unless seen.add?(parts.first)
+
+          unless indexed
+            indexed = true
+            scope = part
+            scope = parents[scope] while parents[scope] && !LOCAL_SCOPES.include?(scope.type)
+            locals = [scope, *within(scope)].select { _1.type == :lvasgn }
+          end
+          locals.each do |write|
+            pending << written_value(write, parents[write]) if write.children.first == parts.first
+          end
+        when :if, :case, :case_match then pending.concat(parts.drop(1))
+        when :when, :in_pattern, :begin, :kwbegin then pending << parts.last
+        when :ensure then pending << parts.first
+        when :resbody then pending << parts[2]
+        when :ivasgn, :lvasgn, :gvasgn then pending << parts[1]
+        when :send, :csend, :return, :hash, :pair, :kwsplat, :block_pass, :super
+          pending.concat(parts)
+        when :block, :numblock, :itblock
+          pending << parts.first << parts.last
+        when :or, :and, :rescue, :or_asgn, :and_asgn, :array, :splat then pending.concat(parts)
+        end
+      end
+      false
+    end
+
     # A reported result can omit a refused call, a bottom call which
     # returns by break, or a member of a literal. Walk value positions,
     # not predicates or discarded statements.
@@ -2055,6 +2112,29 @@ module Sigfactory
       parts = node.children
       case node.type
       when :lvar, :ivar, :gvar then return check.call(node) && member
+      when :while, :until, :while_post, :until_post, :for
+        # A value carried by break can be missing from the loop type.
+        # Hold this exit only when the loop supplies its value.
+        pending = parts.dup #: Array[untyped]
+        until pending.empty?
+          part = pending.pop
+          next unless part.is_a?(::Parser::AST::Node)
+          next if LOCAL_SCOPES.include?(part.type)
+          return true if part.type == :break && !part.children.empty?
+
+          case part.type
+          when :block, :numblock, :itblock
+            # The call is evaluated outside the block's break target.
+            pending << part.children.first
+          when :while, :until, :while_post, :until_post
+            next
+          when :for
+            pending << part.children[1]
+          else
+            pending.concat(part.children)
+          end
+        end
+        return false
       when :sclass then return true
       when :if, :case, :case_match then parts = parts.drop(1)
       when :when, :in_pattern, :begin, :kwbegin then parts = [parts.last]

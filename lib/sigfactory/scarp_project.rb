@@ -20,6 +20,7 @@ module Sigfactory
     # @rbs!
     #   self.@available: bool
     #   self.@results_supported: bool
+    #   self.@with_fixes_supported: bool
 
     # @rbs @trees: Hash[String, [untyped, Hash[untyped, untyped]]]
     # @rbs @files: Hash[String, Hash[String, untyped]]?
@@ -75,6 +76,23 @@ module Sigfactory
       rescue JSON::ParserError, KeyError
         false
       end
+    end
+
+    # Whether the installed scarp binary knows `--with-fixes`, the one flag
+    # that turns on scarp's fixes of where Steep is unsound, such as reading
+    # a method a signature extends with `| ...` as all of its overloads when
+    # it marks a result chosen_by_untyped (Steep keeps the added overload's
+    # type, as bigdecimal's Float#+ gives BigDecimal). sigfactory always asks
+    # for the fixes, and a fix stays harmless once Steep makes it. Its usage
+    # line names the flag, and scarp prints that line for an argument it
+    # does not know.
+    #: () -> bool
+    def self.with_fixes_supported?
+      return @with_fixes_supported if defined?(@with_fixes_supported)
+      return @with_fixes_supported = false unless executable?
+
+      _, err, = Open3.capture3(Scarp.command_env, Scarp.executable, "check", "--sigfactory-probe")
+      @with_fixes_supported = err.include?("--with-fixes")
     end
 
     # The type a value of scarp's results stands for: untyped where scarp
@@ -425,6 +443,7 @@ module Sigfactory
       @trees = {} #: Hash[String, [untyped, Hash[untyped, untyped]]]
       args = ["check", "--format=json", "--calls"]
       args << "--results" if results
+      args << "--with-fixes" if self.class.with_fixes_supported?
       document = Tempfile.create(["sigfactory", ".json"]) do |output|
         output.close
         _, err, status = in_checked_root { |dir| Open3.capture3(Scarp.command_env, Scarp.executable, *args, "--output=#{output.path}", chdir: dir) }

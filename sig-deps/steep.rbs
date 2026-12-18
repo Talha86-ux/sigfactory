@@ -48,7 +48,16 @@ module Steep
     def self.new_parser: () -> untyped
   end
 
+  # The name of the method a call reached, as MethodCall::Typed#method_decls
+  # gives it with each declaration.
+  class InstanceMethodName
+    def type_name: () -> RBS::TypeName
+    def method_name: () -> Symbol
+  end
+
   class SingletonMethodName
+    def type_name: () -> RBS::TypeName
+    def method_name: () -> Symbol
   end
 
   class Typing

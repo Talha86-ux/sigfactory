@@ -3218,6 +3218,10 @@ module Sigfactory
       def constants
         @namespace.constants.filter_map do |name|
           next if declared?(:constant, name)
+          # `X = something` and a later `class X` in the same text name one
+          # constant; RBS refuses a constant beside a class or module of the
+          # name, and the declaration says more than an untyped value.
+          next if @writer.known?("#{@name}::#{name}")
           next "#{name}: untyped" if name.match?(/\A[A-Z][A-Za-z0-9_]*\z/)
 
           @writer.leave(@name, "constant #{name}", "RBS cannot spell its name, so sigfactory leaves it out")

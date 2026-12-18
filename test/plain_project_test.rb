@@ -278,6 +278,19 @@ class PlainProjectTest < Minitest::Test
     end
   end
 
+  # `Parser = build` and a later `class Parser` reopen one constant. RBS
+  # refuses a constant beside a class of the name, and the class says more.
+  def test_a_constant_that_a_class_reopens_is_written_as_the_class
+    Dir.mktmpdir do |dir|
+      root = gem_in(dir)
+      File.write(File.join(root, "lib/crate/parser.rb"), "module Crate\n  Parser = Class.new\n\n  class Parser\n    def parse(text) = text.to_s\n  end\nend\n")
+      status, _out, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      refute_includes File.read(File.join(root, "sig/sigfactory/crate.rbs")), "Parser: untyped"
+      assert_includes File.read(File.join(root, "sig/sigfactory/crate/parser.rbs")), "class ::Crate::Parser"
+    end
+  end
+
   private
 
   def gem_in(dir)

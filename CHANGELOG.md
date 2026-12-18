@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- A constant that the checked code sets and then reopens as a class or module, as `Parser = build` and a later `class Parser`, is written as the class alone. RBS refuses a constant beside a class of the same name, and the whole environment failed, so the checker read none of the files.
 - In a plain project, a class or module the text writes inside a name that no signature declares and the text does not define, such as `class Lib::Adapter` reopening a library's class, gets no skeleton, and `sigfactory untyped` says why. The text does not say whether the outer name is a class or a module, and a skeleton that named it made the checker read none of the project's files.
 - In a plain project, a call on `tag` no longer writes the element methods of Action View's tag builder. With no Rails booted, `tag` is the project's own method, and the reopened class named what no signature declared, so the checker read none of the project's files.
 - A model's and a record's `transaction` return the value of their block, or nil where the block raises `ActiveRecord::Rollback`, so a method that ends in a transaction gets a result type.

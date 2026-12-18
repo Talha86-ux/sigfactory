@@ -182,12 +182,26 @@ module Sigfactory
       #: (Symbol, bool) -> bool
       def ends?(name, halts) = (halts ? HALTS : ENDS).include?(name) && !defines?(name)
 
-      # Whether a text of the app defines a method of the name anywhere.
+      # Whether a text of the app defines a method of the name anywhere, or
+      # defines one under a name the text does not spell.
       #: (Symbol) -> bool
-      def defines?(name) = @defined.include?(name)
+      def defines?(name) = @defined.include?(name) || @defined.include?(UNKNOWN)
+
+      # What defined_names gives for a method defined under a name the text
+      # does not spell, which may be any name.
+      UNKNOWN = :"(a name the text does not spell)" #: Symbol
+
+      # The calls that define a method under the name of their first
+      # argument, and the attribute macros, each of whose arguments names
+      # a reader, or a writer (`name=`).
+      DEFINERS = %i[define_method define_singleton_method alias_method].freeze #: Array[Symbol]
+      READERS = %i[attr attr_reader attr_accessor].freeze #: Array[Symbol]
+      WRITERS = %i[attr_writer attr_accessor].freeze #: Array[Symbol]
 
       # The names a text defines a method under: a def, wherever it is
-      # written, an alias, and define_method or alias_method with a literal.
+      # written, an alias, define_method or alias_method with a symbol or a
+      # string, and the readers and writers attr and its kin make. A name
+      # any of them takes that is not a literal gives UNKNOWN.
       #: (Prism::Node) -> Array[Symbol]
       def self.defined_names(node)
         found = [] #: Array[Symbol]
@@ -196,16 +210,29 @@ module Sigfactory
           child = pending.pop or break
           case child
           when Prism::DefNode then found << child.name
-          when Prism::AliasMethodNode
-            name = child.new_name
-            found << name.unescaped.to_sym if name.is_a?(Prism::SymbolNode)
+          when Prism::AliasMethodNode then found << (literal_name(child.new_name) || UNKNOWN)
           when Prism::CallNode
-            first = child.arguments&.arguments&.first
-            found << first.unescaped.to_sym if %i[define_method alias_method].include?(child.name) && first.is_a?(Prism::SymbolNode)
+            arguments = child.arguments&.arguments || []
+            found << (literal_name(arguments.first) || UNKNOWN) if DEFINERS.include?(child.name) && arguments.any?
+            if READERS.include?(child.name) || WRITERS.include?(child.name)
+              arguments.each do |argument|
+                name = literal_name(argument)
+                next found << UNKNOWN unless name
+
+                found << name if READERS.include?(child.name)
+                found << :"#{name}=" if WRITERS.include?(child.name)
+              end
+            end
           end
           pending.concat(child.compact_child_nodes)
         end
         found
+      end
+
+      # The name a symbol or a string spells, nil for any other node.
+      #: (Prism::Node?) -> Symbol?
+      def self.literal_name(node)
+        node.unescaped.to_sym if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
       end
 
       # Whether some text can fetch the variable's value without a read

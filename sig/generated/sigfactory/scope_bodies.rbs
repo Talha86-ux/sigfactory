@@ -1,0 +1,193 @@
+# Generated from lib/sigfactory/scope_bodies.rb with RBS::Inline
+
+module Sigfactory
+  # Whether the body of a named scope is shown to give a relation. Rails
+  # runs the body on the model's relation and returns what it gives, or
+  # the relation where it gives nil or false, so `scope :seven, -> { 7 }`
+  # makes `Item.seven` return 7. A scope is the model's relation only
+  # where the text shows that every value its body can end with is nil,
+  # false, or a relation: a query method of Active Record on self, or
+  # another scope of the model, which the caller settles.
+  #
+  # Knows Prism and nothing of Rails, files, or Steep: a text and the
+  # line the body's block starts on in, a reason or the scopes it leans
+  # on out.
+  module ScopeBodies
+    # The methods of a relation that give a new relation whatever they are
+    # given, as Active Record's QueryMethods and SpawnMethods spawn one. A
+    # method that also takes a block gives something else with it, as
+    # select does, so a call with a block is not read. group and regroup
+    # are left out: the signature of the model's relation takes it as one
+    # that nothing groups, as its minimum and maximum give one value where
+    # a grouped relation gives a Hash. merge is read apart (merged),
+    # and extending is left out, since what it is given may replace the
+    # relation's methods.
+    RELATION: Array[String]
+
+    # The query methods left out of RELATION, which a scope of the model
+    # cannot be named either.
+    UNREAD: Array[String]
+
+    # The methods of `where` with no argument (its chain) that give a relation.
+    CHAIN: Array[String]
+
+    # What the body says: the scopes of the model it leans on, or why it
+    # is not shown to give a relation.
+    class Reading < Data
+      attr_reader scopes(): Array[String]
+
+      attr_reader reason(): String?
+
+      def self.new: (Array[String] scopes, String? reason) -> instance
+                  | (scopes: Array[String], reason: String?) -> instance
+
+      def self.members: () -> [ :scopes, :reason ]
+
+      def members: () -> [ :scopes, :reason ]
+    end
+
+    # The calls whose block argument a body is read from: the second
+    # argument of `scope :name`, of an association's macro, where Rails
+    # runs it on the target's relation as it runs a scope, and the first
+    # argument or the block of `default_scope`.
+    KINDS: Hash[Symbol, Array[Symbol]]
+
+    # Reads the body whose block starts on line, written as a lambda or a
+    # block of `lambda` or `proc`, or as the block of `default_scope`, in
+    # the call of its kind for the name (KINDS). Only one block may start
+    # on that line, since Ruby gives a block's line and not its column.
+    # @rbs text: String
+    # @rbs line: Integer
+    # @rbs name: String
+    # @rbs kind: Symbol
+    # : (String, Integer, String, ?Symbol) -> Reading
+    def self.read: (String, Integer, String, ?Symbol) -> Reading
+
+    # Where the reading keeps the locals of the body it reads, by name:
+    # the value of the one write of each, nil for one written otherwise.
+    LOCALS: ::Symbol
+
+    # Each local the body writes, with the value of its one plain write
+    # outside any block, lambda, or loop, else nil: a local written more
+    # than once, or in a way that is not a plain write, is not followed.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Hash[Symbol, Prism::Node?]
+    def self.settled_locals: (Prism::Node?) -> Hash[Symbol, Prism::Node?]
+
+    # @rbs child: Prism::Node
+    # @rbs nested: bool
+    # @rbs found: Hash[Symbol, Prism::Node?]
+    # : (Prism::Node, bool, Hash[Symbol, Prism::Node?]) -> void
+    def self.collect_locals: (Prism::Node, bool, Hash[Symbol, Prism::Node?]) -> void
+
+    # Why the value of a next that leaves the body is not shown, nil when
+    # it is.
+    # @rbs node: Prism::NextNode
+    # @rbs scopes: Array[String]
+    # : (Prism::NextNode, Array[String]) -> String?
+    def self.next_value: (Prism::NextNode, Array[String]) -> String?
+
+    # @rbs reason: String
+    # : (String) -> Reading
+    def self.refused: (String) -> Reading
+
+    # The lines a text starts the body of `scope :name` on, in a body of
+    # the class named, as its nesting spells it.
+    # @rbs text: String
+    # @rbs class_name: String
+    # @rbs name: String
+    # : (String, String, String) -> Array[Integer]
+    def self.places: (String, String, String) -> Array[Integer]
+
+    # Every lambda, every block of a `lambda`, `proc`, or `default_scope`
+    # call, and every call.
+    # @rbs node: Prism::Node
+    # @rbs blocks: Array[Prism::Node]
+    # @rbs calls: Array[Prism::CallNode]
+    # : (Prism::Node, Array[Prism::Node], Array[Prism::CallNode]) -> void
+    def self.gather: (Prism::Node, Array[Prism::Node], Array[Prism::CallNode]) -> void
+
+    # Whether the body is what the call on self of the kind runs: its
+    # block argument, for a scope or an association after the name.
+    # @rbs call: Prism::CallNode
+    # @rbs body: Prism::Node
+    # @rbs name: String
+    # @rbs kind: Symbol
+    # : (Prism::CallNode, Prism::Node, String, Symbol) -> bool
+    def self.body_of?: (Prism::CallNode, Prism::Node, String, Symbol) -> bool
+
+    # Whether the argument is the body, or a `lambda` or `proc` call whose
+    # block it is.
+    # @rbs argument: Prism::Node?
+    # @rbs body: Prism::Node
+    # : (Prism::Node?, Prism::Node) -> bool
+    def self.given?: (Prism::Node?, Prism::Node) -> bool
+
+    # The first return, next, break, redo, retry, or throw in the body: a
+    # lambda's return gives its value from anywhere in it, and the others
+    # leave in ways this reading does not follow. A next outside every
+    # block, lambda, and loop of the body ends the body with its value, so
+    # it goes into exits.
+    # @rbs node: Prism::Node?
+    # @rbs exits: Array[Prism::NextNode]
+    # @rbs nested: bool
+    # : (Prism::Node?, Array[Prism::NextNode], ?bool) -> Prism::Node?
+    def self.leaves: (Prism::Node?, Array[Prism::NextNode], ?bool) -> Prism::Node?
+
+    # Why the value of a node is not shown to be nil, false, or a relation,
+    # nil when it is. The scopes it calls on self go into scopes.
+    # @rbs node: Prism::Node?
+    # @rbs scopes: Array[String]
+    # : (Prism::Node?, Array[String]) -> String?
+    def self.value: (Prism::Node?, Array[String]) -> String?
+
+    # The statements of an elsif or an else.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Prism::Node?
+    def self.branch: (Prism::Node?) -> Prism::Node?
+
+    # Why the call is not shown to give a relation, nil when it is. With a
+    # model, the call is on a relation of that model, written from its
+    # class's constant, and a scope it leans on is written `Model.name`.
+    # @rbs node: Prism::CallNode
+    # @rbs scopes: Array[String]
+    # @rbs model: String?
+    # : (Prism::CallNode, Array[String], ?String?) -> String?
+    def self.relation: (Prism::CallNode, Array[String], ?String?) -> String?
+
+    # Why the argument of a merge is not shown to be a relation that
+    # nothing groups, nil when it is: a relation of the model itself, or
+    # one written from another model's constant.
+    # @rbs node: Prism::Node
+    # @rbs scopes: Array[String]
+    # : (Prism::Node, Array[String]) -> String?
+    def self.merged: (Prism::Node, Array[String]) -> String?
+
+    # The value of the one write of the local, where the body has one
+    # (settled_locals) and the value does not read the local itself.
+    # @rbs node: Prism::LocalVariableReadNode
+    # : (Prism::LocalVariableReadNode) -> Prism::Node?
+    def self.local: (Prism::LocalVariableReadNode) -> Prism::Node?
+
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def self.reads?: (Prism::Node, Symbol) -> bool
+
+    # Whether a call of the name may be another scope of the model: a name
+    # the query methods do not hold, which a relation hands on to its
+    # class. Whether it is one, shown to give the relation, is the
+    # caller's to settle.
+    # @rbs name: String
+    # : (String) -> bool
+    def self.scope_name?: (String) -> bool
+
+    # Why a receiver is not self or a relation, nil when it is one.
+    # @rbs node: Prism::Node?
+    # @rbs scopes: Array[String]
+    # @rbs unknown: String
+    # @rbs model: String?
+    # : (Prism::Node?, Array[String], String, ?String?) -> String?
+    def self.relation_or_self: (Prism::Node?, Array[String], String, ?String?) -> String?
+  end
+end

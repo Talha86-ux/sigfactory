@@ -86,6 +86,10 @@ module Sigfactory
     # parameters or more handed over with `&` gets that warning.
     LIBRARY_BLOCK: String
 
+    # The reads of a relation that give a Hash by the group's values where
+    # the relation is grouped.
+    GROUPED_READS: Array[String]
+
     # The self of a helper module, which Rails mixes into every view.
     VIEW: String
 
@@ -2292,6 +2296,13 @@ module Sigfactory
       # @rbs receiver: Symbol
       # : (Symbol) -> Array[String?]
       def query: (Symbol) -> Array[String?]
+
+      # Whether Reflect left the receiver's reads that a group changes
+      # untyped: the model's default scope reaches its class, its relation,
+      # and its proxy, and an association's scope the proxy alone.
+      # @rbs receiver: Symbol
+      # : (Symbol) -> bool
+      def grouped?: (Symbol) -> bool
 
       # The overloads of the registry entry a contract's member names for
       # the method (Contracts::Member#registry), which the gem builds from

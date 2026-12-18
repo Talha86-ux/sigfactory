@@ -45,6 +45,12 @@ module ActiveRecord
   module Associations
     class CollectionProxy < Relation
     end
+
+    module Builder
+      class Association
+        def self.build_scope: (untyped scope) -> untyped
+      end
+    end
   end
 end
 

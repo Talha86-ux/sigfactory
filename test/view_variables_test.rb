@@ -143,6 +143,14 @@ def test_a_return_of_a_halting_call_the_app_defines_needs_a_write
   assert_equal ["::Parcel", nil], decide(show, text: kept).fetch([VIEW, "@parcel"])
 end
 
+  def test_a_return_of_a_halting_call_defined_without_a_def_needs_a_write
+    show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
+    ["define_method(\"head\") { |*| nil }", "attr_reader :head"].each do |line|
+      headed = PARCELS.sub("  def show\n", "  #{line}\n\n  def show\n    return head(:ok) unless params[:id]\n")
+      assert_match(/returns before ParcelsController#show writes @parcel, #{LEFT}\z/, decide(show, text: headed).fetch([VIEW, "@parcel"]).last, line)
+    end
+  end
+
   def test_a_render_the_text_does_not_name_keeps_every_page_untyped
     text = PARCELS.sub("    render :edit\n", "    render params[:view]\n")
     found = decide([template("app/views/parcels/show.html.erb", "@parcel.weight\n")], text:)

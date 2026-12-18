@@ -309,6 +309,11 @@ def self.spec_constants = @spec_constants
     # defines for the scope.
     SCOPE_EXTENSIONS = {} #: Hash[untyped, Hash[String, Module?]]
 
+    # The file and line of each scope's body, by class and scope name, nil
+    # for a body that is not a block. Rails keeps the body only inside the
+    # method it defines, and the method's own place is Rails's file.
+    SCOPE_BODIES = {} #: Hash[untyped, Hash[String, [String, Integer]?]]
+
     # Records the extension of every scope defined after it is installed,
     # built from the block as Rails builds it. A scope with no block is
     # recorded too, as it replaces a superclass's scope of the same name.
@@ -318,6 +323,8 @@ def self.spec_constants = @spec_constants
       #: (untyped, untyped) ?{ (?) [self: Module] -> untyped } -> untyped
       def scope(name, body, &block)
         (SCOPE_EXTENSIONS[self] ||= {})[name.to_s] = block && Module.new(&block)
+        file, line = body.is_a?(Proc) ? body.source_location : nil
+        (SCOPE_BODIES[self] ||= {})[name.to_s] = file && line ? [file, line] : nil
         super
       end
     end
@@ -426,7 +433,7 @@ def self.spec_constants = @spec_constants
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 69,
+        sigfactory: 71,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -1926,6 +1933,9 @@ def self.spec_constants = @spec_constants
       raise ArgumentError, "#{klass.name} has no source file" unless file
 
       enums = enums(klass, untyped)
+      unshown, shown = unshown_scopes(klass, scopes(klass, enums), root, dirs)
+      unshown.each { untyped << { subject: "scope #{_1}", reason: _2, fix: nil } }
+      untyped.concat(grouping(klass, models, root, shown))
       relation_methods = delegated(klass, dirs, ActiveRecord::Relation)
       proxy_methods = delegated(klass, dirs, ActiveRecord::Associations::CollectionProxy)
       {
@@ -2847,6 +2857,263 @@ def self.spec_constants = @spec_constants
           method_fact(name, false, visibility, method)
         end
       end
+    end
+
+    # Why each scope of the model is not shown to give its relation, by
+    # name. Rails returns what a scope's body gives, and the relation only
+    # where that is nil or false, so a scope is the relation only where the
+    # text of its body shows it (ScopeBodies), and the scopes it calls on
+    # self are too. ScopeBodies needs Prism, which is loaded here only.
+    # @rbs klass: untyped
+    # @rbs names: Array[String]
+    # @rbs root: String
+    # @rbs dirs: Array[String]
+    #: (untyped, Array[String], String, Array[String]) -> [Hash[String, String], Set[String]]
+    def self.unshown_scopes(klass, names, root, dirs)
+      return [{}, Set.new] if names.empty?
+
+      require_relative "scope_bodies"
+      texts = {} #: Hash[String, String?]
+      readings = names.to_h { [_1, scope_reading(klass, _1, dirs, texts)] }
+      # A scope that calls others on self is a relation once they all are,
+      # so the shown ones grow until nothing changes; a cycle stays unshown.
+      # A scope of another model that a merge leans on (`Model.name`) is
+      # settled first, by that model's own reading.
+      readings = readings.transform_values do |reading|
+        reading.with(scopes: reading.scopes.map { |dependency| dependency.split(".", 2).then { |model, scope| scope && model_named(klass, model.to_s) == klass ? scope : dependency } })
+      end
+      shown = Set.new #: Set[String]
+      readings.each_value.flat_map(&:scopes).uniq.each do |dependency|
+        model, scope = dependency.split(".", 2)
+        other = scope && model_named(klass, model.to_s)
+        shown << dependency if other && shown_scopes(other, root, dirs).include?(scope)
+      end
+      loop do
+        grown = readings.select { |name, reading| !shown.include?(name) && reading.reason.nil? && reading.scopes.all? { shown.include?(_1) } }.keys
+        break if grown.empty?
+
+        shown.merge(grown)
+      end
+      unshown = readings.reject { |name, _| shown.include?(name) }.to_h do |name, reading|
+        [name, "#{unshown_reason(reading, shown)}, so sigfactory leaves it untyped"]
+      end
+      SHOWN[klass] = shown
+      [unshown, shown]
+    end
+
+    # How Reflect reads the body of the scope of this name on the model.
+    # @rbs klass: untyped
+    # @rbs name: String
+    # @rbs dirs: Array[String]
+    # @rbs texts: Hash[String, String?]
+    #: (untyped, String, Array[String], Hash[String, String?]) -> ScopeBodies::Reading
+    def self.scope_reading(klass, name, dirs, texts)
+      # Rails defines a scope's method on the class that calls scope, so
+      # the method's owner says whose body the model runs.
+      owner = (klass.method(name).owner if klass.respond_to?(name)) #: untyped
+      definer = (owner.attached_object if owner&.singleton_class?) #: untyped
+      return ScopeBodies.refused("its method is not one that scope defines on a class, so sigfactory cannot read its body") unless definer.is_a?(Class)
+
+      recorded = SCOPE_BODIES[definer]
+      if recorded&.key?(name)
+        place = recorded.fetch(name)
+        return ScopeBodies.refused("its body is not a block, so its value is whatever the object's call gives") unless place
+      else
+        place = written_scope_place(definer, name, dirs, texts)
+        return ScopeBodies.refused("sigfactory did not see the scope defined, and the app's files do not write one `scope :#{name}` in #{definer.name}, so it cannot read its body") unless place
+      end
+
+      read_body(place, name, :scope, texts)
+    end
+
+    # The model a constant written in the model's class names, as Ruby
+    # finds it from there, nil where it names no model.
+    # @rbs klass: untyped
+    # @rbs name: String
+    #: (untyped, String) -> untyped
+    def self.model_named(klass, name)
+      found = klass.const_get(name)
+      found.is_a?(Class) && found < ActiveRecord::Base ? found : nil
+    rescue NameError
+      nil
+    end
+
+    # The scopes of a model shown to give its relation, read once a run.
+    # A model whose reading is under way, as in a cycle of merges, shows
+    # none to the model that asks.
+    SHOWN = {} #: Hash[untyped, Set[String]?]
+
+    # @rbs klass: untyped
+    # @rbs root: String
+    # @rbs dirs: Array[String]
+    #: (untyped, String, Array[String]) -> Set[String]
+    def self.shown_scopes(klass, root, dirs)
+      return SHOWN[klass] || Set.new if SHOWN.key?(klass)
+
+      SHOWN[klass] = nil
+      SHOWN[klass] = unshown_scopes(klass, scopes(klass, enums(klass, [])), root, dirs).last
+    end
+
+    # Where the app's files write the scope's body in the class, for a
+    # class Ruby loaded before Reflect could see its scopes defined: the
+    # one `scope :name` call in a body of the class across the files under
+    # the directories the app autoloads from, nil where there is none or
+    # more than one.
+    # @rbs klass: untyped
+    # @rbs name: String
+    # @rbs dirs: Array[String]
+    # @rbs texts: Hash[String, String?]
+    #: (untyped, String, Array[String], Hash[String, String?]) -> [String, Integer]?
+    def self.written_scope_place(klass, name, dirs, texts)
+      return nil unless klass.name
+
+      places = dirs.flat_map { Dir.glob(File.join(_1, "**/*.rb")) }.uniq.flat_map do |file|
+        text = texts.fetch(file) { texts[file] = File.read(file, encoding: "UTF-8") }
+        next [] unless text&.include?(name)
+
+        ScopeBodies.places(text, klass.name, name).map { [file, _1] } #: Array[[String, Integer]]
+      end
+      places.size == 1 ? places.first : nil
+    end
+
+    # Why a body is not shown to give the relation, nil when it is.
+    # @rbs reading: ScopeBodies::Reading
+    # @rbs shown: Set[String]
+    #: (ScopeBodies::Reading, Set[String]) -> String?
+    def self.unshown_reason(reading, shown)
+      return reading.reason if reading.reason
+
+      left = reading.scopes.reject { shown.include?(_1) }
+      "its body calls #{left.join(", ")}, which is not shown to be a scope that gives the relation" unless left.empty?
+    end
+
+    # The body at a place a proc gives, read as ScopeBodies reads one of
+    # the kind. A library's file is read as the app's is: a scope that a
+    # library's macro defines, as Active Storage's `with_attached_` ones,
+    # runs the body written there.
+    # @rbs place: [String, Integer]
+    # @rbs name: String
+    # @rbs kind: Symbol
+    # @rbs texts: Hash[String, String?]
+    #: ([String, Integer], String, Symbol, Hash[String, String?]) -> ScopeBodies::Reading
+    def self.read_body(place, name, kind, texts)
+      file, line = place
+      text = texts.fetch(file) { texts[file] = File.file?(file) ? File.read(file, encoding: "UTF-8") : nil }
+      return ScopeBodies.refused("the file Ruby gives for its body cannot be read") unless text
+
+      ScopeBodies.read(text, line, name, kind)
+    end
+
+    # The reads of a relation or a proxy of the model that may be grouped.
+    # A grouped relation answers minimum, maximum, count, and size with a
+    # Hash by the group's values, so where the model's default scope, or
+    # the scope of an association whose records are the model's, is not
+    # shown to give a relation that nothing groups (ScopeBodies, with the
+    # model's scopes that are shown), those reads stay untyped: the default
+    # scope on the class, its relation, and its proxy, an association's
+    # scope on the proxy, which every association of the model shares.
+    # @rbs klass: untyped
+    # @rbs models: Array[untyped]
+    # @rbs root: String
+    # @rbs shown: Set[String]
+    #: (untyped, Array[untyped], String, Set[String]) -> Array[Hash[Symbol, untyped]]
+    def self.grouping(klass, models, root, shown)
+      require_relative "scope_bodies"
+      texts = {} #: Hash[String, String?]
+      entries = [] #: Array[Hash[Symbol, untyped]]
+      default = default_scope_reason(klass, root, shown, texts)
+      entries << { subject: "grouped relation", reason: "its default scope is not shown to give a relation that nothing groups (#{default}), so it may be grouped, and minimum, maximum, count, and size on the model, its relation, and its associations stay untyped", fix: nil } if default
+      found = models.flat_map do |model|
+        model.reflect_on_all_associations.filter_map do |reflection|
+          next unless reflection.collection? && target?(reflection, klass)
+
+          reason = association_scope_reason(reflection, klass, root, shown, texts)
+          reason && "the scope of #{model.name}##{reflection.name} is not shown to give a relation that nothing groups (#{reason})"
+        end
+      end
+      entries << { subject: "grouped proxy", reason: "#{found.first}, so an association of the model may be grouped, and minimum, maximum, count, and size on it stay untyped", fix: nil } if found.any?
+      entries
+    end
+
+    # Whether the association's records are the model's. A class Ruby
+    # cannot load is compared by the name the association gives.
+    # @rbs reflection: untyped
+    # @rbs klass: untyped
+    #: (untyped, untyped) -> bool
+    def self.target?(reflection, klass)
+      reflection.klass == klass
+    rescue StandardError, LoadError
+      reflection.class_name.to_s.delete_prefix("::") == klass.name
+    end
+
+    # Why the model's default scope is not shown to give an ungrouped
+    # relation, nil when it is or when there is none.
+    # @rbs klass: untyped
+    # @rbs root: String
+    # @rbs shown: Set[String]
+    # @rbs texts: Hash[String, String?]
+    #: (untyped, String, Set[String], Hash[String, String?]) -> String?
+    def self.default_scope_reason(klass, root, shown, texts)
+      # Active Record calls a default_scope method of the app's own in
+      # place of the bodies, the same test it makes.
+      return "it is a method of its own" unless ActiveRecord::Base.is_a?(klass.method(:default_scope).owner)
+
+      klass.default_scopes.each do |scope|
+        body = scope.scope
+        place = body.is_a?(Proc) ? body.source_location : nil
+        return "it is not a block, so it gives whatever the object's call gives" unless place
+
+        reason = unshown_reason(read_body([place[0], place[1]], "", :default_scope, texts), shown)
+        return reason if reason
+      end
+      nil
+    end
+
+    # Why the scopes an association runs on its records are not shown to
+    # give an ungrouped relation, nil when they are or when it has none.
+    # A through association runs the scope of each reflection on its way.
+    # A scope it calls is the model's own only on a step whose records are
+    # the model's; on another step none is taken as shown.
+    # @rbs reflection: untyped
+    # @rbs klass: untyped
+    # @rbs root: String
+    # @rbs shown: Set[String]
+    # @rbs texts: Hash[String, String?]
+    #: (untyped, untyped, String, Set[String], Hash[String, String?]) -> String?
+    def self.association_scope_reason(reflection, klass, root, shown, texts)
+      steps(reflection).each do |step|
+        body = step.scope&.then { written_scope(_1) } or next
+        place = body.is_a?(Proc) ? body.source_location : nil
+        return "it is not a block, so it gives whatever the object's call gives" unless place
+
+        known = target?(step, klass) ? shown : Set.new
+        reason = unshown_reason(read_body([place[0], place[1]], step.name.to_s, :association, texts), known)
+        return reason if reason
+      end
+      nil
+    end
+
+    # The block the app wrote for an association's scope. Active Record
+    # wraps a block that takes no argument in one of its own, which runs
+    # the app's with instance_exec, so the place Ruby gives is the wrapper's.
+    # @rbs body: untyped
+    #: (untyped) -> untyped
+    def self.written_scope(body)
+      file, = ActiveRecord::Associations::Builder::Association.method(:build_scope).source_location
+      return body unless body.is_a?(Proc) && body.source_location&.first == file && body.binding.local_variable_defined?(:scope)
+
+      written = body.binding.local_variable_get(:scope)
+      written.is_a?(Proc) ? written : body
+    end
+
+    # The reflection, and for a through one the reflections it goes
+    # through and the one it takes its records from, each the same way.
+    # @rbs reflection: untyped
+    #: (untyped) -> Array[untyped]
+    def self.steps(reflection)
+      return [reflection].compact unless reflection&.through_reflection?
+
+      [reflection, *steps(reflection.through_reflection), *steps(reflection.source_reflection)].uniq
     end
 
     # The public methods of each scope's block, for the scopes the model

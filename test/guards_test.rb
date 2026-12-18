@@ -147,6 +147,13 @@ def test_an_app_def_of_a_halting_call_guards_nothing
   end
 end
 
+  def test_a_halting_call_defined_without_a_def_guards_nothing
+    ["define_method(\"render\") { |*| nil }", "attr_reader :head", "alias_method \"redirect_to\", :to_s"].each do |line|
+      files = { "application.rb" => APPLICATION, "orders.rb" => ORDERS, "lib/quiet.rb" => "module Quiet\n  #{line}\nend\n" }
+      assert_equal [[], []], notes(files:), line
+    end
+  end
+
   def test_a_controller_that_does_not_descend_from_action_controller_is_not_guarded
     files = { "application.rb" => APPLICATION.sub("ActionController::Base", "Devise::SessionsController"), "orders.rb" => ORDERS }
 

@@ -1202,6 +1202,24 @@ module Sigfactory
     # : (untyped, Array[String], String, Array[String]) -> [Hash[String, String], Set[String]]
     def self.unshown_scopes: (untyped, Array[String], String, Array[String]) -> [ Hash[String, String], Set[String] ]
 
+    # The model a constant written in the model's class names, as Ruby
+    # finds it from there, nil where it names no model.
+    # @rbs klass: untyped
+    # @rbs name: String
+    # : (untyped, String) -> untyped
+    def self.model_named: (untyped, String) -> untyped
+
+    # The scopes of a model shown to give its relation, read once a run.
+    # A model whose reading is under way, as in a cycle of merges, shows
+    # none to the model that asks.
+    SHOWN: Hash[untyped, Set[String]?]
+
+    # @rbs klass: untyped
+    # @rbs root: String
+    # @rbs dirs: Array[String]
+    # : (untyped, String, Array[String]) -> Set[String]
+    def self.shown_scopes: (untyped, String, Array[String]) -> Set[String]
+
     # Where the app's files write the scope's body in the class, for a
     # class Ruby loaded before Reflect could see its scopes defined: the
     # one `scope :name` call in a body of the class across the files under

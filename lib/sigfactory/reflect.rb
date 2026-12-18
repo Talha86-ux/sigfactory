@@ -2894,7 +2894,17 @@ def self.spec_constants = @spec_constants
       end
       # A scope that calls others on self is a relation once they all are,
       # so the shown ones grow until nothing changes; a cycle stays unshown.
+      # A scope of another model that a merge leans on (`Model.name`) is
+      # settled first, by that model's own reading.
+      readings = readings.transform_values do |reading|
+        reading.with(scopes: reading.scopes.map { |dependency| dependency.split(".", 2).then { |model, scope| scope && model_named(klass, model.to_s) == klass ? scope : dependency } })
+      end
       shown = Set.new #: Set[String]
+      readings.each_value.flat_map(&:scopes).uniq.each do |dependency|
+        model, scope = dependency.split(".", 2)
+        other = scope && model_named(klass, model.to_s)
+        shown << dependency if other && shown_scopes(other, root, dirs).include?(scope)
+      end
       loop do
         grown = readings.select { |name, reading| !shown.include?(name) && reading.reason.nil? && reading.scopes.all? { shown.include?(_1) } }.keys
         break if grown.empty?
@@ -2904,7 +2914,36 @@ def self.spec_constants = @spec_constants
       unshown = readings.reject { |name, _| shown.include?(name) }.to_h do |name, reading|
         [name, "#{unshown_reason(reading, shown)}, so sigfactory leaves it untyped"]
       end
+      SHOWN[klass] = shown
       [unshown, shown]
+    end
+
+    # The model a constant written in the model's class names, as Ruby
+    # finds it from there, nil where it names no model.
+    # @rbs klass: untyped
+    # @rbs name: String
+    #: (untyped, String) -> untyped
+    def self.model_named(klass, name)
+      found = klass.const_get(name)
+      found.is_a?(Class) && found < ActiveRecord::Base ? found : nil
+    rescue NameError
+      nil
+    end
+
+    # The scopes of a model shown to give its relation, read once a run.
+    # A model whose reading is under way, as in a cycle of merges, shows
+    # none to the model that asks.
+    SHOWN = {} #: Hash[untyped, Set[String]?]
+
+    # @rbs klass: untyped
+    # @rbs root: String
+    # @rbs dirs: Array[String]
+    #: (untyped, String, Array[String]) -> Set[String]
+    def self.shown_scopes(klass, root, dirs)
+      return SHOWN[klass] || Set.new if SHOWN.key?(klass)
+
+      SHOWN[klass] = nil
+      SHOWN[klass] = unshown_scopes(klass, scopes(klass, enums(klass, [])), root, dirs).last
     end
 
     # Where the app's files write the scope's body in the class, for a

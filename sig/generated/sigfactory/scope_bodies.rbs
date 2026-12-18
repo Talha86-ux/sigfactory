@@ -19,9 +19,9 @@ module Sigfactory
     # select does, so a call with a block is not read. group and regroup
     # are left out: the signature of the model's relation takes it as one
     # that nothing groups, as its minimum and maximum give one value where
-    # a grouped relation gives a Hash. merge and extending are left out
-    # too, since what they are given may group the relation or replace
-    # its methods.
+    # a grouped relation gives a Hash. merge is read apart (merged),
+    # and extending is left out, since what it is given may replace the
+    # relation's methods.
     RELATION: Array[String]
 
     # The query methods left out of RELATION, which a scope of the model
@@ -118,11 +118,22 @@ module Sigfactory
     # : (Prism::Node?) -> Prism::Node?
     def self.branch: (Prism::Node?) -> Prism::Node?
 
-    # Why the call is not shown to give a relation, nil when it is.
+    # Why the call is not shown to give a relation, nil when it is. With a
+    # model, the call is on a relation of that model, written from its
+    # class's constant, and a scope it leans on is written `Model.name`.
     # @rbs node: Prism::CallNode
     # @rbs scopes: Array[String]
-    # : (Prism::CallNode, Array[String]) -> String?
-    def self.relation: (Prism::CallNode, Array[String]) -> String?
+    # @rbs model: String?
+    # : (Prism::CallNode, Array[String], ?String?) -> String?
+    def self.relation: (Prism::CallNode, Array[String], ?String?) -> String?
+
+    # Why the argument of a merge is not shown to be a relation that
+    # nothing groups, nil when it is: a relation of the model itself, or
+    # one written from another model's constant.
+    # @rbs node: Prism::Node
+    # @rbs scopes: Array[String]
+    # : (Prism::Node, Array[String]) -> String?
+    def self.merged: (Prism::Node, Array[String]) -> String?
 
     # Whether a call of the name may be another scope of the model: a name
     # the query methods do not hold, which a relation hands on to its
@@ -136,7 +147,8 @@ module Sigfactory
     # @rbs node: Prism::Node?
     # @rbs scopes: Array[String]
     # @rbs unknown: String
-    # : (Prism::Node?, Array[String], String) -> String?
-    def self.relation_or_self: (Prism::Node?, Array[String], String) -> String?
+    # @rbs model: String?
+    # : (Prism::Node?, Array[String], String, ?String?) -> String?
+    def self.relation_or_self: (Prism::Node?, Array[String], String, ?String?) -> String?
   end
 end

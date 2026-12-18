@@ -26,8 +26,19 @@ class ScopeBodiesTest < Minitest::Test
       "-> { select { _1 } }" => "its body ends with `select { _1 }`", "-> { where }" => "its body ends with `where`",
       "-> { Other.where(a: 1) }" => "its body ends with `Other.where(a: 1)`", "-> { return 7 if a; all }" => "its body leaves with `return 7`",
       "-> { where(a: 1)&.order(:id) }" => "its body ends with `where(a: 1)&.order(:id)`",
-      "-> { group(:state) }" => "its body ends with `group(:state)`", "-> { merge(Other.all) }" => "its body ends with `merge(Other.all)`" }.each do |body, reason|
+      "-> { group(:state) }" => "its body ends with `group(:state)`", "-> { merge(Other.group(:a)) }" => "its body ends with `merge(Other.group(:a))`" }.each do |body, reason|
       assert reading(body).reason&.start_with?(reason), "#{body}: #{reading(body).reason}"
+    end
+  end
+
+  # merge groups only where its argument does, so it is read as one of
+  # the model itself or one written from another model's constant.
+  def test_a_merge_leans_on_what_it_merges
+    assert_equal ["User.active"], reading("-> { joins(:user).merge(User.active) }").scopes
+    assert_equal ["fresh"], reading("-> { merge(where(a: 1).fresh) }").scopes
+    assert_nil reading("-> { merge(User.where.not(a: nil)) }").reason
+    ["-> { merge(User.group(:a)) }", "->(user) { merge(user) }", "-> { User.where(a: 1) }", "-> { merge(User) }"].each do |body|
+      refute_nil reading(body).reason, body
     end
   end
 
@@ -71,13 +82,15 @@ class ScopeBodiesTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       coupon = File.read(File.join(dir, "app/models/coupon.rb"))
-      Probe.write(dir, "app/models/coupon.rb", coupon.sub("  attribute :code", "  scope :seven, -> { 7 }\n  scope :after_seven, -> { seven.where(code: \"A\") }\n  scope :coded, -> { where.not(code: nil) }\n\n  attribute :code"))
+      Probe.write(dir, "app/models/coupon.rb", coupon.sub("  attribute :code", "  scope :seven, -> { 7 }\n  scope :after_seven, -> { seven.where(code: \"A\") }\n  scope :coded, -> { where.not(code: nil) }\n  scope :paid, -> { joins(:orders).merge(Order.where(status: \"paid\")) }\n  scope :by_status, -> { joins(:orders).merge(Order.group(:status)) }\n\n  attribute :code"))
       status, _, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, err
       signature = File.read(File.join(dir, "sig/sigfactory/coupon.rbs"))
       assert_includes signature, "def self.seven: (*untyped, **untyped) -> untyped"
       assert_includes signature, "def self.after_seven: (*untyped, **untyped) -> untyped"
       assert_includes signature, "def self.coded: (*untyped, **untyped) -> ::Coupon::ActiveRecord_Relation"
+      assert_includes signature, "def self.paid: (*untyped, **untyped) -> ::Coupon::ActiveRecord_Relation"
+      assert_includes signature, "def self.by_status: (*untyped, **untyped) -> untyped"
 
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal 0, status, err

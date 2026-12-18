@@ -22,9 +22,9 @@ module Sigfactory
     # select does, so a call with a block is not read. group and regroup
     # are left out: the signature of the model's relation takes it as one
     # that nothing groups, as its minimum and maximum give one value where
-    # a grouped relation gives a Hash. merge and extending are left out
-    # too, since what they are given may group the relation or replace
-    # its methods.
+    # a grouped relation gives a Hash. merge is read apart (merged),
+    # and extending is left out, since what it is given may replace the
+    # relation's methods.
     RELATION = %w[
       all annotate create_with distinct eager_load except excluding from having in_order_of includes joins
       left_joins left_outer_joins limit lock none offset only optimizer_hints or order preload readonly references
@@ -198,17 +198,28 @@ module Sigfactory
       node.is_a?(Prism::ElseNode) ? node.statements : node
     end
 
-    # Why the call is not shown to give a relation, nil when it is.
+    # Why the call is not shown to give a relation, nil when it is. With a
+    # model, the call is on a relation of that model, written from its
+    # class's constant, and a scope it leans on is written `Model.name`.
     # @rbs node: Prism::CallNode
     # @rbs scopes: Array[String]
-    #: (Prism::CallNode, Array[String]) -> String?
-    def self.relation(node, scopes)
+    # @rbs model: String?
+    #: (Prism::CallNode, Array[String], ?String?) -> String?
+    def self.relation(node, scopes, model = nil)
       unknown = "its body ends with `#{node.slice}`, which sigfactory does not know to give a relation"
       return unknown if node.block || node.safe_navigation?
 
       name = node.name.to_s
       receiver = node.receiver
-      if receiver.nil? || receiver.is_a?(Prism::SelfNode)
+      if name == "merge"
+        # merge adds what its argument holds, so it groups only where the
+        # argument does: a relation of a model shown the same way.
+        arguments = node.arguments&.arguments || []
+        return unknown unless arguments.size == 1 && merged(arguments.fetch(0), scopes).nil?
+
+        return relation_or_self(receiver, scopes, unknown, model)
+      end
+      if model.nil? && (receiver.nil? || receiver.is_a?(Prism::SelfNode))
         return nil if RELATION.include?(name) && !(name == "where" && node.arguments.nil?)
         return unknown unless scope_name?(name)
 
@@ -219,15 +230,33 @@ module Sigfactory
       if CHAIN.include?(name)
         return unknown unless receiver.is_a?(Prism::CallNode) && receiver.name == :where && receiver.arguments.nil? && receiver.block.nil?
 
-        return relation_or_self(receiver.receiver, scopes, unknown)
+        return relation_or_self(receiver.receiver, scopes, unknown, model)
       end
-      return relation_or_self(receiver, scopes, unknown) if RELATION.include?(name) && !(name == "where" && node.arguments.nil?)
+      return relation_or_self(receiver, scopes, unknown, model) if RELATION.include?(name) && !(name == "where" && node.arguments.nil?)
       return unknown unless scope_name?(name)
 
       # A relation answers a scope of its model as the class does, with the
       # relation's own conditions around the body.
-      scopes << name
-      relation_or_self(receiver, scopes, unknown)
+      scopes << (model ? "#{model}.#{name}" : name)
+      relation_or_self(receiver, scopes, unknown, model)
+    end
+
+    # Why the argument of a merge is not shown to be a relation that
+    # nothing groups, nil when it is: a relation of the model itself, or
+    # one written from another model's constant.
+    # @rbs node: Prism::Node
+    # @rbs scopes: Array[String]
+    #: (Prism::Node, Array[String]) -> String?
+    def self.merged(node, scopes)
+      unknown = "it merges `#{node.slice}`, which sigfactory does not know to be a relation"
+      return unknown unless node.is_a?(Prism::CallNode)
+
+      root = node #: Prism::Node?
+      root = root.receiver while root.is_a?(Prism::CallNode)
+      model = root.is_a?(Prism::ConstantReadNode) || root.is_a?(Prism::ConstantPathNode) ? root.slice.delete_prefix("::") : nil
+      return unknown unless model || root.nil? || root.is_a?(Prism::SelfNode)
+
+      relation(node, scopes, model) && unknown
     end
 
     # Whether a call of the name may be another scope of the model: a name
@@ -244,12 +273,14 @@ module Sigfactory
     # @rbs node: Prism::Node?
     # @rbs scopes: Array[String]
     # @rbs unknown: String
-    #: (Prism::Node?, Array[String], String) -> String?
-    def self.relation_or_self(node, scopes, unknown)
-      return nil if node.nil? || node.is_a?(Prism::SelfNode)
+    # @rbs model: String?
+    #: (Prism::Node?, Array[String], String, ?String?) -> String?
+    def self.relation_or_self(node, scopes, unknown, model = nil)
+      return model ? unknown : nil if node.nil? || node.is_a?(Prism::SelfNode)
+      return (node.slice.delete_prefix("::") == model ? nil : unknown) if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
       return unknown unless node.is_a?(Prism::CallNode)
 
-      relation(node, scopes) && unknown
+      relation(node, scopes, model) && unknown
     end
   end
 end

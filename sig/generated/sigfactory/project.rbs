@@ -921,7 +921,8 @@ module Sigfactory
     # but a later write must not clear a risk on another path.
     # @rbs body: untyped
     # @rbs check: ^(untyped, bool) -> bool
-    # : (untyped, ^(untyped, bool) -> bool) -> bool
+    # @rbs parents: Hash[untyped, untyped]
+    # : (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool) -> bool
     def partial_result?: (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool) -> bool
 
     # Follow only values that can supply a write. A captured local may

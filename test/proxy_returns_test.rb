@@ -29,7 +29,7 @@ class ProxyReturnsTest < Minitest::Test
                   "             | (::Order::ActiveRecord_Associations_CollectionProxy) -> (::Array[::Order] | ::Order::ActiveRecord_Associations_CollectionProxy)?"],
                  declared(files.fetch("order.rbs"), "replace")
     assert_equal ["  def order_ids=: (::Array[(::Order::Id | ::Integer | ::String)]) -> ::Array[::Order]?"], declared(files.fetch("customer.rbs"), "order_ids=")
-    assert_equal ["  def orders=: (::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order]) -> (::Order::ActiveRecord_Associations_CollectionProxy | ::Array[::Order])?"],
+    assert_equal ["  def orders=: (::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Array[::Order]) -> (::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Array[::Order])?"],
                  declared(files.fetch("customer.rbs"), "orders=")
 
     Shop.require!(self)

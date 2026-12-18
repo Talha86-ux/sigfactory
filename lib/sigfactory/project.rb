@@ -566,13 +566,37 @@ module Sigfactory
 
     # The library signatures (core, the Steepfile's libraries, and the RBS
     # collection) of each target that reads the signature file, or of every
-    # target when none does: what a signature written there can name.
+    # target when none does: what a signature written there can name. A
+    # signature directory the Steepfile names outside sig/, such as one that
+    # holds a dependency's signatures, is read as a library too: what it
+    # declares is not the project's own claim, and a skeleton that declared
+    # a constant again beside it would make the environment fail.
     # @rbs path: String
     #: (String) -> Array[RBS::EnvironmentLoader]
     def libraries(path)
       readers = @steep.targets.select { _1.possible_signature_file?(Pathname(path)) }
-      (readers.empty? ? @steep.targets : readers).map(&:new_env_loader)
+      external = external_signatures
+      (readers.empty? ? @steep.targets : readers).map do |target|
+        loader = target.new_env_loader
+        external.fetch(target.name.to_s).each { loader.add(path: Pathname(@root).join(_1)) }
+        loader
+      end
     end
+
+    # Enumerate files as the target does. Loading a whole prefix would
+    # pick up the generated skeleton itself for signature ".".
+    #: () -> Hash[String, Array[String]]
+    def external_signatures
+      loader = Steep::Services::FileLoader.new(base_dir: Pathname(@root))
+      @steep.targets.to_h do |target|
+        files = [*target.groups, target].flat_map { loader.each_path_in_patterns(_1.signature_pattern).to_a }
+        paths = files.select { target.possible_signature_file?(_1) }.map(&:to_s).reject { _1.start_with?("sig/") }
+        [target.name.to_s, paths.uniq.sort]
+      end
+    end
+
+    #: () -> Array[String]
+    def dependency_signatures = external_signatures.values.flatten.uniq.sort
 
     # What keeps Steep from reading the RBS collection a target uses, nil
     # when nothing does or no target uses one. Without the collection there

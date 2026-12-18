@@ -98,6 +98,118 @@ module Sigfactory
       @with_fixes_supported = err.include?("--with-fixes")
     end
 
+    # Whether a local's type holds elements a stored value can widen: a
+    # class with type arguments, a tuple, or a record, alone or in a union,
+    # as scarp prints it. Project#holds_elements? reads Steep's types.
+    # @rbs type: String
+    #: (String) -> bool
+    def self.holds_elements?(type)
+      type.include?("[") || type.include?("{")
+    end
+
+    # The writes, of those at the places given, whose local a call later in
+    # the same def hands a value the checker did not type, as `h["v"] = x`:
+    # the method may keep it in the object the local holds, and the local
+    # keeps its type. Project#lost_branch? finds the same with Steep's
+    # typing; here the calls come from scarp's document, matched by line
+    # and name to a call whose receiver is the local.
+    # @rbs text: String
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs places: Set[[Integer, Integer]]
+    #: (String, Array[Parameters::Call], Set[[Integer, Integer]]) -> Set[[Integer, Integer]]
+    def self.handed_writes(text, calls, places)
+      found = Set.new #: Set[[Integer, Integer]]
+      untyped = calls.select { _1.receiver == "lvar" && (_1.arguments.any? { |_node, type| type == "untyped" } || _1.keywords.value?("untyped")) }
+                     .to_set { [_1.line, _1.name] }
+      return found if untyped.empty?
+
+      result = Prism.parse(text)
+      return found unless result.success?
+
+      queue = [result.value] #: Array[Prism::Node]
+      while (node = queue.pop)
+        queue.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::DefNode) && node.body
+
+        handed = [] #: Array[Symbol]
+        writes = [] #: Array[[Symbol, Integer, Integer]]
+        inner = [node.body] #: Array[Prism::Node]
+        while (child = inner.pop)
+          next if child.is_a?(Prism::DefNode) || child.is_a?(Prism::ClassNode) || child.is_a?(Prism::ModuleNode) || child.is_a?(Prism::SingletonClassNode)
+
+          inner.concat(child.compact_child_nodes)
+          case child
+          when Prism::LocalVariableWriteNode
+            writes << [child.name, child.name_loc.start_line, child.name_loc.start_column]
+          when Prism::CallNode
+            receiver = child.receiver
+            handed << receiver.name if receiver.is_a?(Prism::LocalVariableReadNode) && untyped.include?([child.location.start_line, child.name.to_s])
+          end
+        end
+        writes.each { |name, line, column| found << [line, column] if handed.include?(name) && places.include?([line, column]) }
+      end
+      found
+    end
+
+    # The calls, with untyped for each argument and keyword value written as
+    # a hash literal that holds a value other than a literal. Steep's
+    # type of such a literal leaves out an untyped element (Project#lossy_hash?
+    # reads the elements in Steep's typing), and scarp's document gives the
+    # literal's type alone, so only a literal of literals is sure to hold
+    # nothing the checker did not type.
+    # @rbs text: String
+    # @rbs calls: Array[Parameters::Call]
+    #: (String, Array[Parameters::Call]) -> Array[Parameters::Call]
+    def self.unread_hashes(text, calls)
+      return calls unless text.include?("{") || text.include?("=>") || text.include?(":")
+
+      result = Prism.parse(text)
+      return calls unless result.success?
+
+      # Per line and name, the positions of the positional arguments and the
+      # keywords that such a literal gives.
+      lossy = {} #: Hash[[Integer, String], [Set[Integer], Set[String]]]
+      queue = [result.value] #: Array[Prism::Node]
+      while (node = queue.pop)
+        queue.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::CallNode)
+
+        positions, names = lossy[[node.location.start_line, node.name.to_s]] ||= [Set.new, Set.new]
+        positional = (node.arguments&.arguments || []).reject { _1.is_a?(Prism::BlockArgumentNode) }
+        positional.each_with_index do |argument, index|
+          if argument.is_a?(Prism::KeywordHashNode)
+            argument.elements.each do |element|
+              next unless element.is_a?(Prism::AssocNode) && element.key.is_a?(Prism::SymbolNode)
+
+              names << element.key.unescaped if element.value.is_a?(Prism::HashNode) && !literal?(element.value)
+            end
+          elsif argument.is_a?(Prism::HashNode) && !literal?(argument)
+            positions << index
+          end
+        end
+      end
+      calls.map do |call|
+        found = lossy.fetch([call.line, call.name], nil) or next call
+        at, named = found
+        next call if at.empty? && named.empty?
+
+        call.with(arguments: call.arguments.each_with_index.map { |(node, type), index| at.include?(index) ? [node, "untyped"] : [node, type] },
+                  keywords: call.keywords.to_h { |name, type| [name, named.include?(name) ? "untyped" : type] })
+      end
+    end
+
+    # Whether a value is written out of literals alone.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.literal?(node)
+      case node
+      when Prism::IntegerNode, Prism::FloatNode, Prism::StringNode, Prism::SymbolNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode then true
+      when Prism::ArrayNode then node.elements.all? { literal?(_1) }
+      when Prism::HashNode then node.elements.all? { _1.is_a?(Prism::AssocNode) && literal?(_1.key) && literal?(_1.value) }
+      else false
+      end
+    end
+
     # The type a value of scarp's results stands for: untyped where scarp
     # says that the type holds for part of the value's values alone. Steep's
     # Project leaves the same values untyped (Project#value_type).
@@ -367,10 +479,14 @@ module Sigfactory
         next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
         next [] if @templates.key?(path)
 
-        (file["locals"] || []).map do |entry|
-          Reassigned::LocalWrite.new(path: path, line: entry.dig("start", "line"), column: entry.dig("start", "column"),
+        entries = file["locals"] || []
+        containers = entries.select { self.class.holds_elements?(_1.fetch("type")) }.map { [_1.dig("start", "line"), _1.dig("start", "column")] }
+        handed = containers.empty? ? Set.new : self.class.handed_writes(File.read(File.join(@root, path), encoding: "UTF-8"), self.class.calls_from(file), containers.to_set)
+        entries.map do |entry|
+          place = [entry.dig("start", "line"), entry.dig("start", "column")]
+          Reassigned::LocalWrite.new(path: path, line: place[0], column: place[1],
                                      name: entry.fetch("name"), type: self.class.exact(entry, entry.fetch("type")),
-                                     loose: self.class.exact(entry, entry.fetch("type")) != entry.fetch("type"))
+                                     loose: self.class.exact(entry, entry.fetch("type")) != entry.fetch("type") || handed.include?(place))
         end
       end
     end
@@ -388,7 +504,7 @@ module Sigfactory
         if ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
           file = with_index_arguments(file, root, parents) if root
         end
-        calls = self.class.calls_from(file)
+        calls = self.class.unread_hashes(File.read(File.join(@root, path), encoding: "UTF-8"), self.class.calls_from(file))
         root ? hold_loop_arguments(calls, root, parents) : calls
       end
     end

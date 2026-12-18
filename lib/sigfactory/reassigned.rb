@@ -186,7 +186,8 @@ def self.loose(text, places)
 
     locals = Locals.new
     walk(node.body, 0, false, retried?(node), locals, [])
-    names = locals.writes.filter_map { |name, writes| name if locals.reads.key?(name) && writes.any? { places.include?([_1.line, _1.column]) } }
+    names = copied(node.body, locals.writes.filter_map { |name, writes| name if writes.any? { places.include?([_1.line, _1.column]) } })
+    names = names.select { locals.reads.key?(_1) }
     next if names.empty?
 
     defs << node.location.start_line
@@ -194,6 +195,49 @@ def self.loose(text, places)
   end
   Found.new(defs: defs.sort, lines: lines, checks: [])
 end
+
+    # The locals of a body that may hold what a loose local holds: the loose
+    # ones, and each one a write gives a value that reads one of them, as
+    # `copy = data`. The checker carries the smaller type through the copy
+    # too. A name is a name here, whatever block writes it, which can only
+    # leave more untyped.
+    # @rbs body: Prism::Node
+    # @rbs names: Array[Symbol]
+    #: (Prism::Node, Array[Symbol]) -> Array[Symbol]
+    def self.copied(body, names)
+      return names if names.empty?
+
+      writes = [] #: Array[[Symbol, Set[Symbol]]]
+      queue = [body] #: Array[Prism::Node]
+      while (node = queue.pop)
+        next if SCOPES.any? { node.is_a?(_1) }
+
+        queue.concat(node.compact_child_nodes)
+        case node
+        when Prism::LocalVariableWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode
+          name = node.name
+          value = node.value
+        else next
+        end
+
+        read = Set.new #: Set[Symbol]
+        inner = [value] #: Array[Prism::Node]
+        while (child = inner.pop)
+          next if SCOPES.any? { child.is_a?(_1) }
+
+          read << child.name if child.is_a?(Prism::LocalVariableReadNode)
+          inner.concat(child.compact_child_nodes)
+        end
+        writes << [name, read]
+      end
+      found = names.to_set
+      size = -1
+      until size == found.size
+        size = found.size
+        writes.each { |name, read| found << name if read.intersect?(found) }
+      end
+      found.to_a
+    end
 
     # The local named of the def, with its first write where the shape lets
     # the checker's types of its writes settle what it holds: the first

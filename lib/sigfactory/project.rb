@@ -1522,7 +1522,8 @@ module Sigfactory
         when :kwargs
           argument.children.each do |pair|
             if pair.type == :pair && pair.children[0].type == :sym
-              keywords[pair.children[0].children[0].to_s] = type_of(pair.children[1], typing)
+              value = pair.children[1]
+              keywords[pair.children[0].children[0].to_s] = read_from_lossy_hash?(value, typing, parents) ? "untyped" : type_of(value, typing)
             else
               spread ||= "a keyword splat"
             end
@@ -2264,6 +2265,10 @@ module Sigfactory
               when :case, :case_match then node.children.drop(1)
               when :when, :in_pattern, :begin, :kwbegin then [node.children.last]
               when :ivasgn, :lvasgn then [node.children[1]]
+              # `@x ||= y` ends with the variable as it was or with y, and
+              # Steep joins the two and drops an untyped y. The variable as it
+              # was has a declared type, or the checker reports it.
+              when :or_asgn, :and_asgn then [node.children[1]]
               when :or, :and then node.children
               when :rescue then node.children
               when :resbody then [node.children[2]]
@@ -2286,15 +2291,16 @@ module Sigfactory
     # another type, such as a record, is held to every element.
     # @rbs node: untyped
     # @rbs typing: untyped
-    #: (untyped, untyped) -> bool
-    def lossy_hash?(node, typing)
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, untyped, ?Hash[untyped, untyped]) -> bool
+    def lossy_hash?(node, typing, parents = {})
       key, value = hash_parts(node, typing)
       node.children.any? do |element|
         case element.type
         when :pair
-          (key && untyped_or_unread?(element.children[0], typing)) ||
-            (value && untyped_or_unread?(element.children[1], typing))
-        when :kwsplat then (key || value) && untyped_or_unread?(element.children[0], typing)
+          (key && untyped_element?(element.children[0], typing, parents)) ||
+            (value && untyped_element?(element.children[1], typing, parents))
+        when :kwsplat then (key || value) && untyped_element?(element.children[0], typing, parents)
         else false
         end
       end
@@ -2328,12 +2334,24 @@ module Sigfactory
       return false unless node.is_a?(::Parser::AST::Node)
 
       case node.type
-      when :hash then lossy_hash?(node, typing)
+      when :hash then lossy_hash?(node, typing, parents)
       when :lvar then lost_branch?(node, typing, parents)
       when :send, :csend then read_from_lossy_hash?(node.children[0], typing, parents)
       when :begin, :kwbegin then read_from_lossy_hash?(node.children.last, typing, parents)
       else false
       end
+    end
+
+    # Whether an element of a hash literal can hold a value the checker
+    # did not type: its own type is untyped, or a value it can end with
+    # is, as the untyped branch of `x ? x : 2`, which Steep joins into
+    # `::Integer`.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, untyped, Hash[untyped, untyped]) -> bool
+    def untyped_element?(node, typing, parents)
+      untyped_or_unread?(node, typing) || untyped_part?(node, typing, parents)
     end
 
     # A node the checker has no type for counts as untyped.
@@ -2355,11 +2373,29 @@ module Sigfactory
     #: (untyped, untyped, Hash[untyped, untyped]) -> bool
     def lost_branch?(node, typing, parents)
       name = node.children.first
+      # A value kept in the object the local holds changes no type but the
+      # type arguments of a container's, as `::Hash[::String, ::Integer]`.
+      holder = holds_elements?(begin
+        typing.type_of(node: node)
+      rescue Steep::Typing::UnknownNodeError
+        nil
+      end)
       while (parent = parents[node])
-        break if LOCAL_SCOPES.include?(parent.type) || %i[block numblock itblock].include?(parent.type)
+        break if LOCAL_SCOPES.include?(parent.type)
+        # A block or a loop may run its body again after the read, so a
+        # call anywhere in it counts, and a block that takes the name as a
+        # parameter holds another local.
+        if %i[block numblock itblock while until for while_post until_post].include?(parent.type)
+          return true if holder && handed_untyped?(parent, name, typing)
+          break if parent.type == :block && declares?(parent.children[1], name)
+        end
 
         if %i[begin kwbegin].include?(parent.type)
           parent.children.take_while { !_1.equal?(node) }.reverse_each do |statement|
+            # A call on the local between its write and the read can store
+            # an untyped value in it, as `h["v"] = x`, which the checker
+            # accepts without changing the local's type.
+            return true if holder && handed_untyped?(statement, name, typing)
             next unless statement.type == :lvasgn && statement.children.first == name
 
             value = statement.children[1]
@@ -2371,6 +2407,65 @@ module Sigfactory
         node = parent
       end
       false
+    end
+
+    # Whether the node calls a method on the local with an argument the
+    # checker did not type, as `h["v"] = x`, `h.store("v", x)`, or
+    # `h << x`: the method may keep the value in the object the local
+    # holds, and the local keeps its type. A nested def, class, or module
+    # holds other locals.
+    # @rbs node: untyped
+    # @rbs name: Symbol
+    # @rbs typing: untyped
+    #: (untyped, Symbol, untyped) -> bool
+    def handed_untyped?(node, name, typing)
+      return false unless node.is_a?(::Parser::AST::Node)
+      return false if LOCAL_SCOPES.include?(node.type)
+      # A block that takes the name as a parameter holds another local.
+      return handed_untyped?(node.children[0], name, typing) if node.type == :block && declares?(node.children[1], name)
+
+      on_local = ->(receiver) { receiver.is_a?(::Parser::AST::Node) && receiver.type == :lvar && receiver.children.first == name }
+      case node.type
+      when :send, :csend
+        if on_local.(node.children[0])
+          arguments = node.children.drop(2).reject { _1.is_a?(::Parser::AST::Node) && _1.type == :block_pass }
+          return true if arguments.any? { untyped_element?(_1, typing, {}) }
+        end
+      when :indexasgn
+        return true if on_local.(node.children[0]) && node.children.drop(1).any? { untyped_element?(_1, typing, {}) }
+      when :op_asgn, :or_asgn, :and_asgn
+        target = node.children[0]
+        if %i[send csend indexasgn].include?(target.type) && on_local.(target.children[0])
+          return true if untyped_element?(node.children.last, typing, {})
+        end
+      end
+      node.children.any? { handed_untyped?(_1, name, typing) }
+    end
+
+    # Whether a type holds elements whose type a stored value can widen:
+    # a class instance with type arguments, a tuple, or a record, alone or
+    # in a union.
+    # @rbs type: untyped
+    #: (untyped) -> bool
+    def holds_elements?(type)
+      case type
+      when Steep::AST::Types::Name::Instance then !type.args.empty?
+      when Steep::AST::Types::Tuple, Steep::AST::Types::Record then true
+      when Steep::AST::Types::Union then type.types.any? { holds_elements?(_1) }
+      else false
+      end
+    end
+
+    # Whether a block's parameters name the local, so the block's reads
+    # are of its own local.
+    # @rbs args: untyped
+    # @rbs name: Symbol
+    #: (untyped, Symbol) -> bool
+    def declares?(args, name)
+      return false unless args.is_a?(::Parser::AST::Node)
+      return true if %i[arg optarg restarg kwarg kwoptarg kwrestarg blockarg shadowarg procarg0].include?(args.type) && args.children.first == name
+
+      args.children.any? { declares?(_1, name) }
     end
 
     # Whether a call in the node passes an untyped argument to a method

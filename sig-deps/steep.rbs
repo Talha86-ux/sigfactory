@@ -84,6 +84,16 @@ module Steep
       class Any
       end
 
+      class Tuple
+      end
+
+      class Record
+      end
+
+      class Union
+        def types: () -> Array[untyped]
+      end
+
       module Name
         class Instance
           def name: () -> untyped

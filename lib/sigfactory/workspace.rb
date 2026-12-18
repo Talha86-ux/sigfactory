@@ -525,6 +525,7 @@ module Sigfactory
       others = [] #: Array[Symbol]
       empty = [] #: Array[String]
       extra = facts.route_extensions.empty? ? empty : facts.inputs.files.keys.select { _1.end_with?(".rb") && facts.inputs.autoloaded?(_1) } - facts.unloaded
+      mixed = [] #: Array[[String, String, Outline::Reference]]
       found = (checked | extra).sort.flat_map do |path|
         text = File.read(File.join(@root, path), encoding: "UTF-8")
         tags.concat(Outline.tags(text)) if checking.include?(path)
@@ -546,6 +547,7 @@ module Sigfactory
               end
             end
           end
+          mixed.concat(Outline.mixed_at_top(text))
           Outline.of(text, matchers: matchers && path.start_with?("spec/"), hooks: RakeFiles.file?(path) ? HOOKS + RakeFiles::IN_PLACE : HOOKS, path: path)
         elsif (checking.include?(path) && text.include?("private_constant")) || (!facts.route_extensions.empty? && text.include?(Outline::ROUTES))
           Outline.of(text, hooks: HOOKS).filter_map do |found|
@@ -568,6 +570,7 @@ module Sigfactory
         included = rails + included
       end
       included = included.reject(&:type) if derived
+      found = mixed_at_top(found, mixed) unless mixed.empty?
       # A test library's module joins every group where no file chose
       # another framework for it.
       tested = facts.test_modules.reject { others.include?(Specs::FRAMEWORKS.fetch(_1, :none)) }.map { Specs::Included.new(path: _1, type: nil) }
@@ -577,6 +580,28 @@ module Sigfactory
       # tag builder, and reopening it would make the whole environment fail;
       # there a call on `tag` is the project's own method.
       tags.empty? || facts.read_from == "text" ? found : [*found, tag_builder(tags.uniq.sort)]
+    end
+
+    # The modules a file mixes in at its top into a class another file
+    # defines (Outline.mixed_at_top), added to that class's outline. A
+    # class no outline defines is left as the facts hold it: the booted
+    # app answers its ancestors itself, and a plain project would need a
+    # declaration the text does not give.
+    # @rbs found: Array[Outline::Namespace]
+    # @rbs mixed: Array[[String, String, Outline::Reference]]
+    #: (Array[Outline::Namespace], Array[[String, String, Outline::Reference]]) -> Array[Outline::Namespace]
+    def mixed_at_top(found, mixed)
+      by_target = mixed.group_by(&:first)
+      seen = Set.new #: Set[String]
+      found.map do |namespace|
+        next namespace if seen.include?(namespace.name)
+
+        rows = by_target.fetch(namespace.name, nil) or next namespace
+        seen << namespace.name
+        includes = rows.select { _2 == "include" }.map(&:last)
+        extends = rows.select { _2 == "extend" }.map(&:last)
+        namespace.with(includes: namespace.includes | includes, extends: namespace.extends | extends)
+      end
     end
 
     # Nested groups inherit their parent's modules. Only an outer group

@@ -291,6 +291,37 @@ class PlainProjectTest < Minitest::Test
     end
   end
 
+  # A gem can mix a module into a class from the module's own file, at its
+  # top. The class's file never says so, and without the mixin every call
+  # of the module's methods on the class would be refused.
+  def test_a_module_mixed_in_at_the_top_of_another_file_joins_the_class
+    Dir.mktmpdir do |dir|
+      root = gem_in(dir)
+      File.write(File.join(root, "lib/crate/label.rb"), <<~RUBY)
+        module Crate
+          module Label
+            def label = "box"
+          end
+        end
+
+        Crate::Shelf.include Crate::Label
+        Crate::Shelf.send(:extend, Crate::Label)
+        if false
+          Crate::Parcel.include Crate::Label
+        end
+      RUBY
+      File.write(File.join(root, "lib/crate/tag.rb"), "module Crate\n  module Tag\n    def self.run = [Shelf.allocate.label, Shelf.label]\n  end\nend\n")
+      status, _out, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      shelf = File.read(File.join(root, "sig/sigfactory/crate/shelf.rbs"))
+      assert_includes shelf, "  include ::Crate::Label\n"
+      assert_includes shelf, "  extend ::Crate::Label\n"
+      refute_includes File.read(File.join(root, "sig/sigfactory/crate/parcel.rbs")), "Label", "a statement in a body may not run"
+      _, out, = Shop.sigfactory(root, "check", "--no-baseline")
+      assert_empty out.lines(chomp: true).grep(/tag\.rb.*\[error\]/)
+    end
+  end
+
   private
 
   def gem_in(dir)

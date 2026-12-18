@@ -526,6 +526,43 @@ module Sigfactory
       found.uniq.sort
     end
 
+    # The modules a statement at the top of the text mixes into a class or
+    # module named as a constant, as `Shop::Order.include Shop::Export`
+    # does: each as the name the receiver is written with, `include` or
+    # `extend`, and the module. A gem can mix a module in this way from
+    # the file that defines the module, so the class's own file never
+    # says it. Only the top of the text counts, where a written name is
+    # looked up from the top and settles which class it is; a statement
+    # in a body or a block may not run, or may name another class.
+    # @rbs text: String
+    #: (String) -> Array[[String, String, Reference]]
+    def self.mixed_at_top(text)
+      return [] unless text.include?("include") || text.include?("extend")
+
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      result.value.statements.body.flat_map do |node|
+        next [] unless node.is_a?(Prism::CallNode) && (target = node.receiver && written(node.receiver))
+
+        how, arguments = if %i[include extend].include?(node.name)
+                           [node.name.to_s, node.arguments&.arguments || []]
+                         elsif %i[send __send__].include?(node.name) && (first = node.arguments&.arguments&.first).is_a?(Prism::SymbolNode) &&
+                               %w[include extend].include?(first.unescaped)
+                           [first.unescaped, node.arguments&.arguments&.drop(1) || []]
+                         end
+        next [] unless how && arguments
+
+        # Ruby mixes the last argument in first, so `include A, B` puts A
+        # before B among the ancestors, as Reader#mix keeps them.
+        arguments.reverse.filter_map do |argument|
+          path = written(argument) or next
+          found = [target.delete_prefix("::"), how.to_s, Reference.new(path: path, nesting: [])] #: [String, String, Reference]
+          found
+        end
+      end
+    end
+
     # Walks a whole tree for the constants it names, keeping the nesting.
     class Referrer < Prism::Visitor
       # @rbs @nesting: Array[String]

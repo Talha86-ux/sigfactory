@@ -392,7 +392,7 @@ module Sigfactory
     def self.verdict(method, defs, blocks, readers: {}, variables: {}, unfollowed: Set.new)
       left = "so sigfactory leaves its result untyped"
       if method.library
-        return [nil, "it overrides #{method.library}#{method.singleton ? "." : "#"}#{method.name}, which a signature declares, #{left}"]
+        return [nil, "it overrides #{method.library}#{method.singleton ? "." : "#"}#{method.name}, whose result a signature or a shipped contract gives, #{left}"]
       end
       return reader(method, readers.fetch([method.owner, method.name]), variables) if defs.empty? && !method.singleton && readers.key?([method.owner, method.name])
       return [nil, "the checker read no def of it, as with define_method or a file the check does not read, #{left}"] if defs.empty?

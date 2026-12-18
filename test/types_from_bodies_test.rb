@@ -321,6 +321,38 @@ end
     end
   end
 
+  # A custom attribute type overrides methods of Active Model's value
+  # type, which no signature declares here, so only the untyped skeleton
+  # sigfactory writes answers them and the body decides. Its to_s
+  # overrides Object#to_s, whose result Ruby's own signature gives, so
+  # that one stays untyped: the body's type is not checked against it.
+  SHELF_TYPE = <<~RUBY
+    class ShelfType < ActiveModel::Type::Value
+      def type = :shelf
+
+      def to_s = "shelf"
+    end
+  RUBY
+
+  def test_an_override_of_a_skeleton_takes_its_body_and_one_of_a_signature_does_not
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "app/models/shelf_type.rb", SHELF_TYPE)
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+      status, _, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, err
+      shelf = File.read(File.join(dir, "sig/sigfactory/shelf_type.rbs"))
+      assert_match(/-> ::Symbol\z/, line_of(shelf, "type"))
+      assert_match(/-> untyped\z/, line_of(shelf, "to_s"))
+
+      status, out, err = Shop.sigfactory(dir, "untyped")
+      assert_equal 0, status, err
+      assert_includes out, "ShelfType method to_s: it overrides Object#to_s, whose result a signature or a shipped contract gives, so sigfactory leaves its result untyped"
+      refute_includes out, "ShelfType method type:"
+    end
+  end
+
   # A mailer that writes a variable before `mail` hands it to the
   # template `mail` renders, so the view of the mailer reads the type the
   # rounds decide for it; one written after `mail` stays untyped there.

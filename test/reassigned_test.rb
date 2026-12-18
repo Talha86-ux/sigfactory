@@ -126,13 +126,13 @@ class ReassignedTest < Minitest::Test
     assert_empty followed.("::String", Set[3])
   end
 
-  # A local written twice where the checker follows both writes, or a
-  # target among the writes, has no first write to settle it.
+  # A target among the writes, or a first write in a block, leaves no
+  # first write to settle the local.
   def test_other_shapes_have_no_first_write
     firsts = Sigfactory::Reassigned.scan(<<~RUBY).checks.map { [_1.name, _1.first.nil?] }
-      def twice(items)
-        a = nil
-        a = 1 if items.empty?
+      def inner(items)
+        a = 0 while items.pop
+        a = 1
         items.each { |item| a = item }
         a
       end
@@ -182,6 +182,28 @@ class ReassignedTest < Minitest::Test
       end
     RUBY
     assert_equal [["x", true], ["w", true], ["z", true], ["o", true], ["u", false]], firsts
+  end
+
+  # A later write the checker follows must hold the first write's type
+  # exactly: the checker carries the last followed type into the block,
+  # so `x = nil` after `x = name_or_nil` leaves nil where the block writes
+  # a String.
+  def test_a_later_followed_write_holds_the_first_type_exactly
+    text = <<~RUBY
+      def joined(name, items)
+        text = name
+        text = nil
+        items.each { |item| text = item }
+        text
+      end
+    RUBY
+    check = Sigfactory::Reassigned.scan(text).checks.fetch(0)
+    assert_equal [[3, 2]], check.same.map { [_1.line, _1.column] }
+    assert_equal [[4, 22]], check.again.map { [_1.line, _1.column] }
+    write = ->(line, column, type) { [[line, column], Sigfactory::Reassigned::LocalWrite.new(path: "a.rb", line:, column:, name: "text", type:)] }
+    followed = ->(same) { Sigfactory::Reassigned.followed([check], [write.(2, 2, "(::String | nil)"), write.(3, 2, same), write.(4, 22, "::String")].to_h, Set.new) }
+    assert_empty followed.("nil")
+    assert_equal [check], followed.("(::String | nil)")
   end
 
   def test_members_split_a_union_at_its_top

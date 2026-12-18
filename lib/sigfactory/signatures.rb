@@ -75,6 +75,10 @@ module Sigfactory
       ["%s_previously_changed?", "() -> bool"]
     ].freeze #: Array[[String, String]]
 
+    # The type Reflect names for an enum's column, as Active Record names its
+    # class; Signatures loads nothing of Reflect.
+    ENUM_TYPE = "ActiveRecord::Enum::EnumType" #: String
+
     # The methods Rails defines for an association that holds many records.
     # The reader's proxy also extends the association's extension modules.
     COLLECTION_METHODS = [
@@ -3492,6 +3496,15 @@ module Sigfactory
     #: (String) -> String
     def self.group(type) = type == "untyped" || type.match?(/\A[\w:]+\z/) ? type : "(#{type})"
 
+    # Whether a column can read nil. One that holds no nil can too when
+    # Active Record decodes it as an enum: the decoder gives nil for a
+    # value the database holds that the enum does not name, and no
+    # constraint the facts know keeps such a value out. A write still
+    # takes what the column takes.
+    # @rbs attribute: Facts::Attribute
+    #: (Facts::Attribute) -> bool
+    def self.reads_nil?(attribute) = attribute.null || attribute.type == ENUM_TYPE
+
     # The tag of an arm that takes no column of a model: SQL, Arel's
     # nodes, or several columns at once. A column's tag is larger.
     EXPRESSION_TAG = 1 #: Integer
@@ -3504,7 +3517,7 @@ module Sigfactory
     #: (Facts::Attribute, bool) -> String
     def self.column_read(attribute, each)
       reads = attribute.reads || "untyped"
-      each && attribute.null ? optional(reads) : reads
+      each && reads_nil?(attribute) ? optional(reads) : reads
     end
 
     # The tag of each column name, the same in every model: two names of
@@ -3708,7 +3721,7 @@ module Sigfactory
       facts.models.each do |model|
         own = (facts.namespace(model.name)&.defined_methods || []).reject(&:singleton).to_set(&:name)
         holders = ["::#{model.name}", record_interface(model.name)]
-        typed = model.attributes.select { _1.null && (_1.reads || "untyped") != "untyped" }.map(&:name) +
+        typed = model.attributes.select { reads_nil?(_1) && (_1.reads || "untyped") != "untyped" }.map(&:name) +
                 model.associations.select { !_1.collection && !_1.held && _1.model }.map(&:name)
         (typed - own.to_a).each { |name| holders.each { pure << "#{_1}##{name}" } }
         (unsaved_readers(model) - own.to_a).each { pure << "#{unsaved_interface(model.name)}##{_1}" }
@@ -3806,7 +3819,7 @@ module Sigfactory
     # @rbs model: Facts::Model
     #: (Facts::Model) -> Array[String]
     def self.unsaved_readers(model)
-      held = model.attributes.reject { _1.null || (_1.reads || "untyped") == "untyped" }.map(&:name)
+      held = model.attributes.reject { reads_nil?(_1) || (_1.reads || "untyped") == "untyped" }.map(&:name)
       attributes = (model.attributes + model.virtual_attributes).map(&:name)
       held + model.aliases.select { |name, target| held.include?(target) && !attributes.include?(name) }.keys +
         model.associations.select { _1.held && _1.model }.map(&:name)
@@ -4135,7 +4148,7 @@ module Sigfactory
           held = columns.include?(attribute.name) && unsaved.include?(attribute.name)
           writes = attribute.writes || "untyped"
           types = {
-            reads: attribute.null ? Signatures.optional(reads) : Signatures.group(reads),
+            reads: Signatures.reads_nil?(attribute) ? Signatures.optional(reads) : Signatures.group(reads),
             writes: attribute.null ? Signatures.optional(writes) : Signatures.group(writes),
             compared: Signatures.optional(writes),
             was: Signatures.optional(reads),
@@ -4146,7 +4159,7 @@ module Sigfactory
             next written unless written && pattern == READER
 
             @unsaved[attribute.name] = Signatures.optional(reads) if held
-            attribute.null && reads != "untyped" ? Signatures.pure(written) : written
+            Signatures.reads_nil?(attribute) && reads != "untyped" ? Signatures.pure(written) : written
           end
         end
       end

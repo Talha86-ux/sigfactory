@@ -858,7 +858,7 @@ module Sigfactory
           reads = attribute.reads or next
           next if reads == "untyped"
 
-          found[[owner, attribute.name]] = attribute.null ? Signatures.optional(reads) : Signatures.group(reads)
+          found[[owner, attribute.name]] = Signatures.reads_nil?(attribute) ? Signatures.optional(reads) : Signatures.group(reads)
         end
         model.associations.each do |association|
           target = association.model

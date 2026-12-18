@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- An enum's reader and `pluck` of its column may give nil even on a column that holds no nil, as Active Record decodes a stored value the enum does not name. A saved record no longer promises such a reader holds a value. Writes still take only the named values.
+
 - A collection's `delete` and `destroy` may give nil, as they do with no record or when a before_remove callback aborts. `<<`, `push`, and `concat` may give nil, as they do when a saved owner cannot save a record.
 
 - A collection's `replace` now gives an Array of records for an Array, and an Array or the given proxy for a proxy, as Active Record returns. An ids writer called as a method gives the records it found, not the keys.

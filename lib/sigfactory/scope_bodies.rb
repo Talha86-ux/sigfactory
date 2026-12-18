@@ -45,25 +45,36 @@ module Sigfactory
       :reason #: String?
     )
 
-    # Reads the body of the scope named, whose block starts on line: the
-    # second argument of a `scope :name` call, written as a lambda or a
-    # block of `lambda` or `proc`. Only one block may start on that line,
-    # since Ruby gives a block's line and not its column.
+    # The calls whose block argument a body is read from: the second
+    # argument of `scope :name`, of an association's macro, where Rails
+    # runs it on the target's relation as it runs a scope, and the first
+    # argument or the block of `default_scope`.
+    KINDS = {
+      scope: %i[scope],
+      association: %i[has_many has_one belongs_to has_and_belongs_to_many],
+      default_scope: %i[default_scope]
+    }.freeze #: Hash[Symbol, Array[Symbol]]
+
+    # Reads the body whose block starts on line, written as a lambda or a
+    # block of `lambda` or `proc`, or as the block of `default_scope`, in
+    # the call of its kind for the name (KINDS). Only one block may start
+    # on that line, since Ruby gives a block's line and not its column.
     # @rbs text: String
     # @rbs line: Integer
     # @rbs name: String
-    #: (String, Integer, String) -> Reading
-    def self.read(text, line, name)
+    # @rbs kind: Symbol
+    #: (String, Integer, String, ?Symbol) -> Reading
+    def self.read(text, line, name, kind = :scope)
       root = Prism.parse(text).value
       blocks = [] #: Array[Prism::Node]
-      calls = [] #: Array[[Prism::Node, Prism::Node?]]
+      calls = [] #: Array[Prism::CallNode]
       gather(root, blocks, calls)
       starting = blocks.select { _1.location.start_line == line }
       return refused("#{starting.size} blocks start on line #{line}, and Ruby says only the line of the scope's") unless starting.size == 1
 
       body = starting.fetch(0)
-      call = calls.find { |_, argument| argument.equal?(body) || (argument.is_a?(Prism::CallNode) && argument.block.equal?(body)) }
-      return refused("the block on line #{line} is not written as the body of `scope :#{name}`") unless call && scope_call?(call[0], name)
+      written = kind == :default_scope ? "default_scope" : "#{kind == :scope ? "scope" : "an association"} :#{name}"
+      return refused("the block on line #{line} is not written as the body of `#{written}`") unless calls.any? { body_of?(_1, body, name, kind) }
 
       statements = body.is_a?(Prism::LambdaNode) ? body.body : body.then { _1.is_a?(Prism::BlockNode) ? _1.body : nil }
       leaving = leaves(statements)
@@ -78,30 +89,45 @@ module Sigfactory
     #: (String) -> Reading
     def self.refused(reason) = Reading.new(scopes: [], reason: reason)
 
-    # Every lambda and every block of a `lambda` or `proc` call, and each
-    # call with the node of its second argument.
+    # Every lambda, every block of a `lambda`, `proc`, or `default_scope`
+    # call, and every call.
     # @rbs node: Prism::Node
     # @rbs blocks: Array[Prism::Node]
-    # @rbs calls: Array[[Prism::Node, Prism::Node?]]
-    #: (Prism::Node, Array[Prism::Node], Array[[Prism::Node, Prism::Node?]]) -> void
+    # @rbs calls: Array[Prism::CallNode]
+    #: (Prism::Node, Array[Prism::Node], Array[Prism::CallNode]) -> void
     def self.gather(node, blocks, calls)
       blocks << node if node.is_a?(Prism::LambdaNode)
       if node.is_a?(Prism::CallNode)
-        blocks << node.block if node.receiver.nil? && %i[lambda proc].include?(node.name) && node.block.is_a?(Prism::BlockNode)
-        calls << [node, node.arguments&.arguments&.[](1)]
+        blocks << node.block if node.receiver.nil? && %i[lambda proc default_scope].include?(node.name) && node.block.is_a?(Prism::BlockNode)
+        calls << node
       end
       node.compact_child_nodes.each { gather(_1, blocks, calls) }
     end
 
-    # Whether the call is `scope :name, ...` on self.
-    # @rbs node: Prism::Node
+    # Whether the body is what the call on self of the kind runs: its
+    # block argument, for a scope or an association after the name.
+    # @rbs call: Prism::CallNode
+    # @rbs body: Prism::Node
     # @rbs name: String
-    #: (Prism::Node, String) -> bool
-    def self.scope_call?(node, name)
-      return false unless node.is_a?(Prism::CallNode) && node.name == :scope && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+    # @rbs kind: Symbol
+    #: (Prism::CallNode, Prism::Node, String, Symbol) -> bool
+    def self.body_of?(call, body, name, kind)
+      return false unless KINDS.fetch(kind).include?(call.name) && (call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode))
 
-      first = node.arguments&.arguments&.first
-      (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && first.unescaped == name
+      arguments = call.arguments&.arguments || []
+      return call.block.equal?(body) || given?(arguments.first, body) if kind == :default_scope
+
+      first = arguments.first
+      (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && first.unescaped == name && given?(arguments[1], body)
+    end
+
+    # Whether the argument is the body, or a `lambda` or `proc` call whose
+    # block it is.
+    # @rbs argument: Prism::Node?
+    # @rbs body: Prism::Node
+    #: (Prism::Node?, Prism::Node) -> bool
+    def self.given?(argument, body)
+      argument.equal?(body) || (argument.is_a?(Prism::CallNode) && argument.block.equal?(body))
     end
 
     # The first return, next, break, redo, retry, or throw in the body: a

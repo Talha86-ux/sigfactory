@@ -76,4 +76,41 @@ class ScopeBodiesTest < Minitest::Test
       assert_includes out, "its body calls seven, which is not shown to be a scope that gives the relation, so sigfactory leaves it untyped"
     end
   end
+  def test_an_association_or_a_default_scope_is_read_from_its_own_call
+    text = "class Item\n  has_many :parts, -> { where(a: 1) }\n  has_many :rows, -> { group(:a) }\n  default_scope { order(:id) }\n  default_scope -> { 7 }\n  has_many :other, -> { all }\nend\n"
+    assert_nil Sigfactory::ScopeBodies.read(text, 2, "parts", :association).reason
+    assert_match(/ends with `group\(:a\)`/, Sigfactory::ScopeBodies.read(text, 3, "rows", :association).reason)
+    assert_nil Sigfactory::ScopeBodies.read(text, 4, "", :default_scope).reason
+    assert_match(/ends with `7`/, Sigfactory::ScopeBodies.read(text, 5, "", :default_scope).reason)
+    assert_match(/not written as the body of `an association :parts`/, Sigfactory::ScopeBodies.read(text, 6, "parts", :association).reason)
+    assert_match(/not written as the body of `scope :parts`/, Sigfactory::ScopeBodies.read(text, 2, "parts").reason)
+  end
+
+  # The booted shop: a default scope that groups leaves the reads a group
+  # changes untyped on the model, its relation, and its proxy, and an
+  # association's scope that groups leaves them untyped on the proxy of
+  # the association's model alone.
+  def test_the_booted_app_leaves_a_grouped_read_untyped
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      coupon = File.read(File.join(dir, "app/models/coupon.rb"))
+      Probe.write(dir, "app/models/coupon.rb", coupon.sub("  attribute :code", "  default_scope { group(:code) }\n\n  attribute :code"))
+      customer = File.read(File.join(dir, "app/models/customer.rb"))
+      Probe.write(dir, "app/models/customer.rb", customer.sub("  has_many :orders,", "  has_many :grouped_orders, -> { group(:status) }, class_name: \"Order\"\n  has_many :orders,"))
+      status, _, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, err
+      untyped = "minimum: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped"
+      coupon = File.read(File.join(dir, "sig/sigfactory/coupon.rbs"))
+      assert_equal 3, coupon.scan(untyped).size, coupon
+      order = File.read(File.join(dir, "sig/sigfactory/order.rbs"))
+      assert_equal 1, order.scan(untyped).size
+      assert_includes order, "def self.minimum: [T1, T2] (:id column) -> ::Order::Id?"
+
+      status, out, err = Shop.sigfactory(dir, "untyped")
+      assert_equal 0, status, err
+      assert_includes out, "its default scope is not shown to give a relation that nothing groups (its body ends with `group(:code)`"
+      assert_includes out, "the scope of Customer#grouped_orders is not shown to give a relation that nothing groups (its body ends with `group(:status)`"
+    end
+  end
 end

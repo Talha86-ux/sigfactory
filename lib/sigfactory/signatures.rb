@@ -138,6 +138,10 @@ module Sigfactory
     # parameters or more handed over with `&` gets that warning.
     LIBRARY_BLOCK = "?{ (untyped) -> untyped }" #: String
 
+    # The reads of a relation that give a Hash by the group's values where
+    # the relation is grouped.
+    GROUPED_READS = %w[minimum maximum count size].freeze #: Array[String]
+
     # The self of a helper module, which Rails mixes into every view.
     VIEW = "ActionView::Base" #: String
 
@@ -4675,10 +4679,29 @@ module Sigfactory
         withheld = @skeleton.unanswered(key)
         methods += withheld.map { define(_1, ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"], singleton: singleton, owner: owner) }
         entries = Registry::METHODS.select { _1.receivers.include?(receiver) }
-        methods += entries.map { define(_1.name, overloads(_1, receiver), singleton: singleton, owner: owner) }
+        grouped = grouped?(receiver)
+        methods += entries.map do |entry|
+          # A grouped relation answers these with a Hash by the group's
+          # values, and Reflect could not show that none is grouped.
+          next define(entry.name, ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"], singleton: singleton, owner: owner) if grouped && GROUPED_READS.include?(entry.name)
+
+          define(entry.name, overloads(entry, receiver), singleton: singleton, owner: owner)
+        end
 
         methods + delegated(receiver, scope_names + entries.map(&:name) + answered.map(&:first) + withheld + ["in_batches"]) + before_enumerable(receiver)
 
+      end
+
+      # Whether Reflect left the receiver's reads that a group changes
+      # untyped: the model's default scope reaches its class, its relation,
+      # and its proxy, and an association's scope the proxy alone.
+      # @rbs receiver: Symbol
+      #: (Symbol) -> bool
+      def grouped?(receiver)
+        subjects = @model.untyped.map(&:subject)
+        return true if subjects.include?("grouped relation") && %i[class relation proxy].include?(receiver)
+
+        subjects.include?("grouped proxy") && receiver == :proxy
       end
 
       # The overloads of the registry entry a contract's member names for

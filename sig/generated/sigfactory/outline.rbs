@@ -254,6 +254,18 @@ module Sigfactory
     # : (String) -> Array[String]
     def self.mixed: (String) -> Array[String]
 
+    # The modules a statement at the top of the text mixes into a class or
+    # module named as a constant, as `Shop::Order.include Shop::Export`
+    # does: each as the name the receiver is written with, `include` or
+    # `extend`, and the module. A gem can mix a module in this way from
+    # the file that defines the module, so the class's own file never
+    # says it. Only the top of the text counts, where a written name is
+    # looked up from the top and settles which class it is; a statement
+    # in a body or a block may not run, or may name another class.
+    # @rbs text: String
+    # : (String) -> Array[[String, String, Reference]]
+    def self.mixed_at_top: (String) -> Array[[ String, String, Reference ]]
+
     # Walks a whole tree for the constants it names, keeping the nesting.
     class Referrer < Prism::Visitor
       @nesting: Array[String]

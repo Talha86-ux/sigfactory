@@ -84940,6 +84940,10 @@
       "nesting": []
     },
     {
+      "path": "::ActiveRecord::Core",
+      "nesting": []
+    },
+    {
       "path": "::ActiveRecord::Migration",
       "nesting": []
     },
@@ -86652,6 +86656,24 @@
       "path": "lib/active_record/connection_adapters/sqlite3/schema_statements.rb",
       "key": "ActiveRecord::ConnectionAdapters::SQLite3::SchemaStatements#create_table_definition@0",
       "digest": "f42a49164e20d6bc27aa5ee8f0b85f8cb6525a93c31cf881347b84af2e86822f",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/core.rb",
+      "key": "ActiveRecord::Core#blank?@0",
+      "digest": "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/core.rb",
+      "key": "ActiveRecord::Core#present?@0",
+      "digest": "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5",
       "state": "active",
       "detail": null
     },
@@ -96604,6 +96626,28 @@
       "state": "defined",
       "gem": "activemodel",
       "path": "lib/active_model/validations.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActiveRecord::Core",
+      "name": "blank?",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/core.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActiveRecord::Core",
+      "name": "present?",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/core.rb",
       "defined_as": "def",
       "defined_by": null,
       "reads": null,

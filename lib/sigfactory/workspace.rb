@@ -15,6 +15,7 @@ require_relative "false_signatures"
 require_relative "init"
 require_relative "inputs"
 require_relative "outline"
+require_relative "reassigned"
 require_relative "parameters"
 require_relative "plain"
 require_relative "rake_files"
@@ -1078,6 +1079,13 @@ module Sigfactory
       readers = checked.flat_map { |path| Outline.attribute_readers(File.read(File.join(@root, path), encoding: "UTF-8"), hooks: HOOKS) }
                        .to_h { |owner, name, variable| [[owner, name], variable] } #: Hash[[String, String], String]
       in_blocks = checked.flat_map { |path| Outline.block_defs(File.read(File.join(@root, path), encoding: "UTF-8"), once: RUNS_ONCE).map { "#{path}:#{_1}" } }
+      # The checker keeps a local at the type of its first write past a
+      # write it does not follow (Reassigned): the defs that read one stay
+      # untyped, and so does a value written or passed on a line that reads
+      # one.
+      reassigned = checked.to_h { |path| [path, Reassigned.scan(File.read(File.join(@root, path), encoding: "UTF-8"))] }
+      unfollowed = reassigned.flat_map { |path, found| found.defs.map { "#{path}:#{_1}" } }
+      unfollowed_lines = reassigned.flat_map { |path, found| found.lines.map { [path, _1] } }.to_set
       reads = checked.flat_map { |path| Outline.variable_reads(File.read(File.join(@root, path), encoding: "UTF-8")).map { |line, written, read| [path, line, written, read] } } #: Array[[String, Integer, String, String]]
       texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
       hierarchy = receivers(texts.values, facts)
@@ -1097,8 +1105,16 @@ module Sigfactory
         touched |= changed
         project.reread_signatures(changed)
         results = project.results(typed)
-        assignments = Replaced.applied(project.assignments(typed), replaced)
-        reached = project.calls(typed)
+        assignments = Replaced.applied(project.assignments(typed), replaced).map { unfollowed_lines.include?([_1.path, _1.line]) ? _1.with(type: "untyped") : _1 }
+        reached = project.calls(typed).map do |call|
+          # An if keeps the block one value; `next call` made the checkers
+          # read a break of the block type unsolved.
+          if unfollowed_lines.include?([call.path, call.line])
+            call.with(arguments: call.arguments.map { [_1[0], "untyped"] }, keywords: call.keywords.transform_values { "untyped" }, spread: call.spread && "untyped")
+          else
+            call
+          end
+        end
         unchecked = Parameters.words(project.failed.keys.select { checked.include?(_1) }.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] })
         rounds += 1
         written = assignments.map { [_1.owner.to_s, _1.name] }.uniq #: Array[[String, String]]
@@ -1109,7 +1125,7 @@ module Sigfactory
         variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known, attributes:, unchecked:, ancestors:, reads:, before: decisions.variables)
         variables += view_variables(texts, facts, variables, assignments)
         found = Results::Decisions.new(
-          methods: Results.decide(methods, results, in_blocks: in_blocks, readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
+          methods: Results.decide(methods, results, in_blocks: in_blocks, unfollowed: unfollowed, readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
                                    delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written) +
                    CurrentAttributes.decide(current, reached, names, unchecked, read_only: hash_reads),

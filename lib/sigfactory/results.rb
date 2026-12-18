@@ -155,7 +155,8 @@ module Sigfactory
 
     # The decisions for the methods, from the results of one round.
     # in_blocks holds the places ("path:line") of the defs written in a
-    # block.
+    # block, and unfollowed those of the defs that read a local the checker
+    # does not follow (Reassigned).
     #
     # A family of overrides gets one result type or none: the checker
     # does not hold an override to the method it overrides, so a caller
@@ -196,6 +197,7 @@ module Sigfactory
     # methods nil answers: a nil target gets such a call, so its delegate
     # stays untyped.
     # @rbs in_blocks: Array[String]
+    # @rbs unfollowed: Array[String]
     # @rbs readers: Hash[[String, String], String]
     # @rbs variables: Array[Variable]
     # @rbs forwards: Hash[[String, String], [String, String]]
@@ -206,15 +208,16 @@ module Sigfactory
     # @rbs undelegated: String?
     # @rbs nil_answers: Set[String]
     # @rbs written: Hash[[String, String], String]
-    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String]) -> Array[Decision]
-    def self.decide(methods, results, in_blocks: [], readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {})
+    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String]) -> Array[Decision]
+    def self.decide(methods, results, in_blocks: [], unfollowed: [], readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {})
       read = results.group_by { [_1.owner, _1.name, _1.singleton] }
       held = variables.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
       blocks = in_blocks.to_set
+      reassigned = unfollowed.to_set
       decided = methods.filter_map do |method|
         next if method.declared || method.overloaded || (method.name == "initialize" && !method.singleton)
 
-        type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks, readers:, variables: held)
+        type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks, readers:, variables: held, unfollowed: reassigned)
         [method, Decision.new(owner: method.owner, name: method.name, singleton: method.singleton, type: type, reason: reason, pure: false)]
       end #: Array[[Method, Decision]]
       types = decided.to_h { |pair| [[pair[0].owner, pair[0].name, pair[0].singleton], pair[1].type] } #: Hash[[String, String, bool], String?]
@@ -384,8 +387,9 @@ module Sigfactory
     # @rbs blocks: Set[String]
     # @rbs readers: Hash[[String, String], String]
     # @rbs variables: Hash[[String, String], Variable]
-    #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable]) -> [String?, String?]
-    def self.verdict(method, defs, blocks, readers: {}, variables: {})
+    # @rbs unfollowed: Set[String]
+    #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String]) -> [String?, String?]
+    def self.verdict(method, defs, blocks, readers: {}, variables: {}, unfollowed: Set.new)
       left = "so sigfactory leaves its result untyped"
       if method.library
         return [nil, "it overrides #{method.library}#{method.singleton ? "." : "#"}#{method.name}, which a signature declares, #{left}"]
@@ -397,6 +401,12 @@ module Sigfactory
       found = defs.fetch(0)
       place = "#{found.path}:#{found.line}"
       return [nil, "it is defined in a block at #{place}, which Ruby may run more than once or never, #{left}"] if blocks.include?(place)
+      # The checker keeps a local at the type of its first write past a
+      # write in a block, a loop, a rescue, or an ensure, without a word, so
+      # the type it gives the body may be wrong.
+      if unfollowed.include?(place)
+        return [nil, "a local it reads is written again in a block, a lambda, a loop, a rescue, or an ensure (the def at #{place}), a write the checker does not follow, #{left}"]
+      end
 
       ending = found.body_text ? "the value its body ends with (`#{found.body_text}`)" : "the value its body ends with"
       ends = found.body == "bot" ? [] : [[ending, found.body]] #: Array[[String, String]]

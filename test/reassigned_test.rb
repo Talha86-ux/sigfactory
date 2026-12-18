@@ -232,4 +232,22 @@ class ReassignedTest < Minitest::Test
     assert_equal Set[3], found.lines
     assert_empty Sigfactory::Reassigned.loose(text, Set.new).defs
   end
+  # A copy holds what the loose local holds, and the checker gives it the
+  # same smaller type, so a call that reads the copy counts too.
+  def test_a_copy_of_a_loose_local_is_loose
+    text = <<~RUBY
+      def copied(item)
+        data = { d: item, c: 1 }
+        copy = data
+        again = copy
+        note(again)
+        other = 1
+        note(other)
+      end
+    RUBY
+    found = Sigfactory::Reassigned.loose(text, Set[[2, 2]])
+    assert_equal [1], found.defs
+    assert_equal Set[5], found.lines
+    assert_equal %i[data copy again].to_set, Sigfactory::Reassigned.copied(Prism.parse(text).value.statements.body.first.body, [:data]).to_set
+  end
 end

@@ -751,6 +751,60 @@ end
     refute Sigfactory::ScarpProject.holds_elements?("::Parcel")
   end
 
+  # A parameter takes the type of what its calls pass, so a hash literal
+  # whose type left out an untyped value cannot type it, whether it is
+  # passed itself, as a keyword's value, or through a local and its copy,
+  # as `annotate(request, data)` after `data = { count: count, key: key }`.
+  def test_a_call_cannot_pass_a_hash_that_left_out_an_untyped_value
+    with_probe_shop do |dir|
+      File.write(File.join(dir, PATH), <<~CODE)
+        class ProbePassed
+          def matched(request, key)
+            data = { key: key, count: 1, period: nil }
+            annotate(request, data)
+            annotate(request, { key: key, count: 1 })
+            keyed(data: { key: key, count: 1 })
+            annotate(request, { count: 1 })
+            keyed(data: { count: 1 })
+          end
+
+          private
+
+          def annotate(request, data) = data
+          def keyed(data:) = data
+        end
+      CODE
+      File.write(File.join(dir, "sig/probe_result.rbs"), "class ProbePassed\n  def matched: (untyped, untyped) -> untyped\nend\n")
+      project = Sigfactory::Project.new(dir)
+      project.reading(Shop.facts.libraries&.loaded || [])
+      calls = project.calls([PATH]).select { %w[annotate keyed].include?(_1.name) }.sort_by(&:line)
+      passed = calls.map { _1.arguments.last&.last || _1.keywords.fetch("data") }
+      assert_equal ["untyped", "untyped", "untyped", "::Hash[::Symbol, ::Integer]", "::Hash[::Symbol, ::Integer]"], passed
+    end
+  end
+
+  # scarp's document gives a literal's type alone, so a hash literal that
+  # holds anything but literals is passed untyped.
+  def test_scarp_passes_a_hash_of_more_than_literals_untyped
+    text = <<~RUBY
+      class Shelf
+        def run(x)
+          annotate(1, { key: x, count: 1 })
+          keyed(data: { key: x }, other: x)
+          annotate(1, { count: 1, tags: [:a] })
+        end
+      end
+    RUBY
+    call = ->(line, name, arguments, keywords) { Sigfactory::Parameters::Call.new(path: "a.rb", line: line, name: name, kind: "typed", receiver: nil, receiver_type: nil, reached: [], arguments: arguments, keywords: keywords, spread: nil) }
+    calls = [call.(3, "annotate", [["int", "::Integer"], ["hash", "::Hash[::Symbol, ::Integer]"]], {}),
+             call.(4, "keyed", [], { "data" => "::Hash[::Symbol, untyped]", "other" => "::String" }),
+             call.(5, "annotate", [["int", "::Integer"], ["hash", "::Hash[::Symbol, (::Integer | ::Array[::Symbol])]"]], {})]
+    found = Sigfactory::ScarpProject.unread_hashes(text, calls)
+    assert_equal [["int", "::Integer"], ["hash", "untyped"]], found[0].arguments
+    assert_equal({ "data" => "untyped", "other" => "::String" }, found[1].keywords)
+    assert_equal calls[2], found[2]
+  end
+
   def test_a_local_cannot_hide_an_untyped_branch
     with_probe_shop do |dir|
       File.write(File.join(dir, PATH), <<~CODE)

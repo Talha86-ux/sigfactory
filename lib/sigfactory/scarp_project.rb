@@ -151,6 +151,65 @@ module Sigfactory
       found
     end
 
+    # The calls, with untyped for each argument and keyword value written as
+    # a hash literal that holds a value other than a literal. Steep's
+    # type of such a literal leaves out an untyped element (Project#lossy_hash?
+    # reads the elements in Steep's typing), and scarp's document gives the
+    # literal's type alone, so only a literal of literals is sure to hold
+    # nothing the checker did not type.
+    # @rbs text: String
+    # @rbs calls: Array[Parameters::Call]
+    #: (String, Array[Parameters::Call]) -> Array[Parameters::Call]
+    def self.unread_hashes(text, calls)
+      return calls unless text.include?("{") || text.include?("=>") || text.include?(":")
+
+      result = Prism.parse(text)
+      return calls unless result.success?
+
+      # Per line and name, the positions of the positional arguments and the
+      # keywords that such a literal gives.
+      lossy = {} #: Hash[[Integer, String], [Set[Integer], Set[String]]]
+      queue = [result.value] #: Array[Prism::Node]
+      while (node = queue.pop)
+        queue.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::CallNode)
+
+        positions, names = lossy[[node.location.start_line, node.name.to_s]] ||= [Set.new, Set.new]
+        positional = (node.arguments&.arguments || []).reject { _1.is_a?(Prism::BlockArgumentNode) }
+        positional.each_with_index do |argument, index|
+          if argument.is_a?(Prism::KeywordHashNode)
+            argument.elements.each do |element|
+              next unless element.is_a?(Prism::AssocNode) && element.key.is_a?(Prism::SymbolNode)
+
+              names << element.key.unescaped if element.value.is_a?(Prism::HashNode) && !literal?(element.value)
+            end
+          elsif argument.is_a?(Prism::HashNode) && !literal?(argument)
+            positions << index
+          end
+        end
+      end
+      calls.map do |call|
+        found = lossy.fetch([call.line, call.name], nil) or next call
+        at, named = found
+        next call if at.empty? && named.empty?
+
+        call.with(arguments: call.arguments.each_with_index.map { |(node, type), index| at.include?(index) ? [node, "untyped"] : [node, type] },
+                  keywords: call.keywords.to_h { |name, type| [name, named.include?(name) ? "untyped" : type] })
+      end
+    end
+
+    # Whether a value is written out of literals alone.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.literal?(node)
+      case node
+      when Prism::IntegerNode, Prism::FloatNode, Prism::StringNode, Prism::SymbolNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode then true
+      when Prism::ArrayNode then node.elements.all? { literal?(_1) }
+      when Prism::HashNode then node.elements.all? { _1.is_a?(Prism::AssocNode) && literal?(_1.key) && literal?(_1.value) }
+      else false
+      end
+    end
+
     # The type a value of scarp's results stands for: untyped where scarp
     # says that the type holds for part of the value's values alone. Steep's
     # Project leaves the same values untyped (Project#value_type).
@@ -445,7 +504,7 @@ module Sigfactory
         if ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
           file = with_index_arguments(file, root, parents) if root
         end
-        calls = self.class.calls_from(file)
+        calls = self.class.unread_hashes(File.read(File.join(@root, path), encoding: "UTF-8"), self.class.calls_from(file))
         root ? hold_loop_arguments(calls, root, parents) : calls
       end
     end

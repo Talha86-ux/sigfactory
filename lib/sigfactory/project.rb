@@ -1522,7 +1522,8 @@ module Sigfactory
         when :kwargs
           argument.children.each do |pair|
             if pair.type == :pair && pair.children[0].type == :sym
-              keywords[pair.children[0].children[0].to_s] = type_of(pair.children[1], typing)
+              value = pair.children[1]
+              keywords[pair.children[0].children[0].to_s] = read_from_lossy_hash?(value, typing, parents) ? "untyped" : type_of(value, typing)
             else
               spread ||= "a keyword splat"
             end

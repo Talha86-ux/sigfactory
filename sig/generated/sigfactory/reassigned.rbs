@@ -184,6 +184,16 @@ module Sigfactory
     # : (String, Set[[Integer, Integer]]) -> Found
     def self.loose: (String, Set[[ Integer, Integer ]]) -> Found
 
+    # The locals of a body that may hold what a loose local holds: the loose
+    # ones, and each one a write gives a value that reads one of them, as
+    # `copy = data`. The checker carries the smaller type through the copy
+    # too. A name is a name here, whatever block writes it, which can only
+    # leave more untyped.
+    # @rbs body: Prism::Node
+    # @rbs names: Array[Symbol]
+    # : (Prism::Node, Array[Symbol]) -> Array[Symbol]
+    def self.copied: (Prism::Node, Array[Symbol]) -> Array[Symbol]
+
     # The local named of the def, with its first write where the shape lets
     # the checker's types of its writes settle what it holds: the first
     # write in the text one the checker follows, and no target among them.

@@ -81,6 +81,22 @@ module Sigfactory
     # : (String, Array[Parameters::Call], Set[[Integer, Integer]]) -> Set[[Integer, Integer]]
     def self.handed_writes: (String, Array[Parameters::Call], Set[[ Integer, Integer ]]) -> Set[[ Integer, Integer ]]
 
+    # The calls, with untyped for each argument and keyword value written as
+    # a hash literal that holds a value other than a literal. Steep's
+    # type of such a literal leaves out an untyped element (Project#lossy_hash?
+    # reads the elements in Steep's typing), and scarp's document gives the
+    # literal's type alone, so only a literal of literals is sure to hold
+    # nothing the checker did not type.
+    # @rbs text: String
+    # @rbs calls: Array[Parameters::Call]
+    # : (String, Array[Parameters::Call]) -> Array[Parameters::Call]
+    def self.unread_hashes: (String, Array[Parameters::Call]) -> Array[Parameters::Call]
+
+    # Whether a value is written out of literals alone.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.literal?: (Prism::Node) -> bool
+
     # The type a value of scarp's results stands for: untyped where scarp
     # says that the type holds for part of the value's values alone. Steep's
     # Project leaves the same values untyped (Project#value_type).

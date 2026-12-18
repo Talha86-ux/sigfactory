@@ -218,8 +218,9 @@ module Sigfactory
     end
 
     # @rbs paths: Array[String]
-    #: (?Array[String]) -> Array[Results::Result]
-    def results(paths = [])
+    # @rbs literal_exits: Set[String]?
+    #: (?Array[String], ?literal_exits: Set[String]?) -> Array[Results::Result]
+    def results(paths = [], literal_exits: nil)
       files = files_with_results
       files.keys.sort.flat_map do |path|
         file = files.fetch(path)
@@ -230,7 +231,20 @@ module Sigfactory
         root, parents = tree(path)
         texts, inputs, unknown = body_ends_in(file, root, parents)
         rows = self.class.results_from(file, inputs: inputs, unknown: unknown, body_texts: texts, built: built_ends_in(root, parents))
-        rows = with_literal_exits(file, rows, root, parents, unknown) if root && ENV["SIGFACTORY_LITERAL_EXIT"] == "1"
+        if root && ENV["SIGFACTORY_LITERAL_EXIT"] == "1"
+          original = rows
+          rows = with_literal_exits(file, rows, root, parents, unknown)
+          if literal_exits
+            # A hold is keyed by line. A second def there must not share
+            # the proof of the independent terminal literal.
+            counts = original.map(&:line).tally
+            rows.each_with_index do |row, i|
+              next if row.body == original.fetch(i).body || counts[row.line] != 1
+
+              literal_exits << "#{row.path}:#{row.line}"
+            end
+          end
+        end
         rows = with_format_arms(file, rows, root, parents) if root && ENV["SIGFACTORY_RESPOND_TO"] == "1"
         next rows unless root && ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
 

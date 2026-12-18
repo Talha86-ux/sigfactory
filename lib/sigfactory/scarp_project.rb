@@ -9,6 +9,7 @@ require "tempfile"
 require "tmpdir"
 require_relative "project"
 require_relative "format_arms"
+require_relative "assigned"
 
 module Sigfactory
   # A project that scarp type checks: a checker that reports what Steep
@@ -26,6 +27,7 @@ module Sigfactory
     # @rbs @trees: Hash[String, [untyped, Hash[untyped, untyped]]]
     # @rbs @files: Hash[String, Hash[String, untyped]]?
     # @rbs @with_results: bool
+    # @rbs @defined_names: Set[Symbol]?
 
     # Tells sigfactory which checker to use whatever is installed: "steep" or
     # "scarp".
@@ -269,9 +271,19 @@ module Sigfactory
         node = defs[[row.line, row.name]]
         next row unless row.body == "untyped" && node
 
-        type = FormatArms.type(node.children.last, ->(key) { calls[key] })
+        type = FormatArms.type(node.children.last, ->(key) { calls[key] }, defined_names)
         type ? row.with(body: type, input: nil) : row
       end
+    end
+
+    # The names a checked Ruby file of the app defines a method under
+    # (Assigned::Code.defined_names), read once a check.
+    #: () -> Set[Symbol]
+    def defined_names
+      @defined_names ||= files_with_results.select { |_, file| file["kind"] == "ruby" }.keys.flat_map do |path|
+        text = @templates[path]&.text || File.read(File.join(@root, path), encoding: "UTF-8")
+        Assigned::Code.defined_names(Prism.parse(text).value)
+      end.to_set
     end
 
     # @rbs paths: Array[String]

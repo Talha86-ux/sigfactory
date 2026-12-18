@@ -383,6 +383,9 @@ module Sigfactory
         end
       end
 
+      #: (Symbol, bool) -> bool
+      def ends?(name, halts) = @code.ends?(name, halts)
+
       # The def a call on self reaches, by where it is written.
       #: (String, Symbol) -> [String, Symbol]?
       def target(klass, name)
@@ -696,7 +699,7 @@ module Sigfactory
         return at if at == :gone
 
         on_self = receiver.nil? || receiver.is_a?(Prism::SelfNode)
-        return :gone if receiver.nil? && (@halts ? Assigned::HALTS : Assigned::ENDS).include?(node.name)
+        return :gone if receiver.nil? && @walk.ends?(node.name, @halts)
 
         key = on_self ? @walk.target(@klass, node.name) : nil
         @walk.called(key, at == true) if key

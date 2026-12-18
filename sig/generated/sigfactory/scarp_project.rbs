@@ -14,6 +14,8 @@ module Sigfactory
 
     self.@with_fixes_supported: bool
 
+    @defined_names: Set[Symbol]?
+
     @with_results: bool
 
     @files: Hash[String, Hash[String, untyped]]?
@@ -111,6 +113,11 @@ module Sigfactory
     # @rbs parents: Hash[untyped, untyped]
     # : (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped]) -> Array[Results::Result]
     def with_format_arms: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped]) -> Array[Results::Result]
+
+    # The names a checked Ruby file of the app defines a method under
+    # (Assigned::Code.defined_names), read once a check.
+    # : () -> Set[Symbol]
+    def defined_names: () -> Set[Symbol]
 
     # @rbs paths: Array[String]
     # : (?Array[String]) -> Array[Results::Assignment]

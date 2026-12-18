@@ -166,6 +166,38 @@ class SharedRecordTest < Minitest::Test
                  Probe.check(ruby, outlined: true).map(&:to_s)
   end
 
+  # Its class methods run on each class that extends their module, so
+  # self is the union of those classes: a call reaches each one's own
+  # scope, where the concern's self type holds only what they share.
+  def test_the_class_methods_of_a_concern_of_several_models_run_on_each
+    ruby = <<~RUBY
+      module Labelled
+        extend ActiveSupport::Concern
+
+        class_methods do
+          def label_prefix
+            newest_first.first
+            newest_frst
+            model_name.human
+          end
+        end
+      end
+    RUBY
+    assert_equal ["app/probe.rb:7:6: [error] Type `(singleton(::Coupon) | singleton(::Customer))` does not have method `newest_frst`"],
+                 Probe.check(ruby, outlined: true).map(&:to_s)
+  end
+
+  # A library class that extends the module runs it too, so self stays
+  # the concern's self type.
+  def test_class_methods_a_library_class_also_takes_keep_the_self_type
+    patch = Shop.facts.patches.first.with(extends: [*Shop.facts.patches.first.extends, "Labelled::ClassMethods"])
+    facts = Shop.facts.with(patches: [patch, *Shop.facts.patches.drop(1)])
+    _, self_of, = Sigfactory::Signatures.known(facts, Shop.declarations, Shop.outlines)
+    assert_equal "singleton(::ApplicationRecord) & ::Labelled::ClassMethods", self_of.call("Labelled::ClassMethods")
+    _, self_of, = Sigfactory::Signatures.known(Shop.facts, Shop.declarations, Shop.outlines)
+    assert_equal "singleton(::Coupon) | singleton(::Customer)", self_of.call("Labelled::ClassMethods")
+  end
+
   # A library class the app mixes the concern into runs it too, and the
   # facts list none of its objects, so self stays the shared interface and
   # the interface names no classes.

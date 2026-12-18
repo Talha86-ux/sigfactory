@@ -166,11 +166,13 @@ module Contracts
     # the contract would hide it from every file loaded after it. A gem's
     # constant is not asked about: a process that runs a conformance on
     # the target's bundle loads the gem first, and its contract is named
-    # after it (`Capybara`, `Devise`).
+    # after it (`Capybara`, `Devise`). Ruby 4 defines Set in C and gives its
+    # place as `["ruby", 0]`, the name Ruby gives to what it defines while
+    # it starts, so that place is Ruby's own too.
     def ruby_constant?
       return false unless Object.const_defined?(constant, false)
       file, = Object.const_source_location(constant)
-      file.nil? || file.start_with?("<internal:", RbConfig::CONFIG.fetch("rubylibdir"))
+      file.nil? || file == "ruby" || file.start_with?("<internal:", RbConfig::CONFIG.fetch("rubylibdir"))
     end
 
     def implementation

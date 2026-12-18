@@ -4119,10 +4119,20 @@ def self.spec_constants = @spec_constants
                 file = method.source_location&.first
                 next unless anywhere || (app ? !file.nil? && app_file?(file) : own_file?(file))
 
-                found[[singleton, name]] ||= {
+                entry = {
                   name: name.to_s, singleton: singleton, visibility: visibility.to_s,
                   parameters: method.parameters.map { |kind, parameter| parameter ? [kind.to_s, parameter.to_s] : [kind.to_s] }
-                }
+                } #: Hash[Symbol, untyped]
+                # As in Definitions.reads, a source rules out C methods and
+                # an instruction sequence rules out a Ruby body, even one
+                # with a destructured (and thus anonymous) argument.
+                if !anywhere && !app && !singleton && file && name.to_s.match?(/\A[a-z_]\w*=\z/) &&
+                   method.owner.equal?(holder) && method.original_name == name &&
+                   method.arity == 1 && method.parameters == [[:req]] &&
+                   defined?(RubyVM::InstructionSequence) && !RubyVM::InstructionSequence.of(method)
+                  entry[:attribute_writer] = true
+                end
+                found[[singleton, name]] ||= entry
               end
             end
           end

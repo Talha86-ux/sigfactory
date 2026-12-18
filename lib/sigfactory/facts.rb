@@ -94,14 +94,27 @@ module Sigfactory
       :name, #: String
       :singleton, #: bool
       :visibility, #: String
-      :parameters #: Array[Parameter]
+      :parameters, #: Array[Parameter]
+      :attribute_writer #: bool
     )
 
     class Method
+      # @rbs name: String
+      # @rbs singleton: bool
+      # @rbs visibility: String
+      # @rbs parameters: Array[Parameter]
+      # @rbs attribute_writer: bool
+      #: (name: String, singleton: bool, visibility: String, parameters: Array[Parameter], ?attribute_writer: bool) -> void
+      def initialize(name:, singleton:, visibility:, parameters:, attribute_writer: false) = super
+
       # The method as facts.json writes it, each parameter as
       # Method#parameters gives it.
       #: () -> Hash[Symbol, untyped]
-      def to_json_value = to_h.merge(parameters: parameters.map { [_1.kind, _1.name].compact })
+      def to_json_value
+        row = to_h.merge(parameters: parameters.map { [_1.kind, _1.name].compact })
+        row.delete(:attribute_writer) unless attribute_writer
+        row
+      end
     end
 
     # A Data or a Struct class: its fields are its members, in order.
@@ -1042,6 +1055,7 @@ end
           name: fetch("name", String),
           singleton: boolean("singleton"),
           visibility: one_of("visibility", VISIBILITIES),
+          attribute_writer: as(Hash).key?("attribute_writer") && boolean("attribute_writer"),
           parameters: each("parameters") { _1.parameter }
         )
       end

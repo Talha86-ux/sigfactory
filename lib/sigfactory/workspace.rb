@@ -948,7 +948,7 @@ module Sigfactory
     def tag_builder(names)
       Outline::Namespace.new(
         name: TAG_BUILDER, kind: "class", superclass: nil, includes: [], extends: [], constants: [], private_constants: [], record: nil, ran: [], tests: nil,
-        defined_methods: names.map { Facts::Method.new(name: _1, singleton: false, visibility: "public", parameters: TAG_PARAMETERS) }
+        defined_methods: names.map { Facts::Method.new(name: _1, singleton: false, visibility: "public", attribute_writer: false, parameters: TAG_PARAMETERS) }
       )
     end
 
@@ -1301,6 +1301,7 @@ module Sigfactory
     #: (Facts, Array[String]) -> String
     def results_key(facts, checked)
       digest = Digest::SHA256.new
+      digest << "attribute-writer\0" if ENV["SIGFACTORY_ATTRIBUTE_WRITER"] == "1"
       digest << "index-write-value\0" if ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
       digest << "relation-reads\0" if ENV["SIGFACTORY_RELATION_READS"] == "1"
       digest << "unsaved-bodies\0" if ENV["SIGFACTORY_UNSAVED_BODIES"] == "1"

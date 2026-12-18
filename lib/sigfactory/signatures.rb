@@ -606,6 +606,18 @@ module Sigfactory
           namespaces[name] = read.with(self_type: patched_base(facts, declared, read))
         end
       end
+      # A module of the source that Object or Kernel mixes in cannot have
+      # Object for its self, which RBS gives a module that names none: the
+      # two would be each other's ancestors, and the whole environment
+      # fails. Reflect says BasicObject for such a module of a booted app,
+      # as Ruby's own Kernel does; the source says it here.
+      under_object = OBJECT_ANCESTORS.flat_map { namespaces[_1]&.then { |object| object.includes + object.prepends } || [] }
+      under_object.map { _1.delete_prefix("::") }.uniq.each do |mixed|
+        found = namespaces.fetch(mixed, nil)
+        next unless found && found.kind == "module" && found.self_type.nil? && !declared.declared?(mixed)
+
+        namespaces[mixed] = found.with(self_type: "BasicObject")
+      end
       facts.with(namespaces: namespaces.values.sort_by(&:name), outside: facts.outside&.map { outside.fetch(_1.namespace.name, _1) })
     end
 

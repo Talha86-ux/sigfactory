@@ -351,7 +351,11 @@ module Sigfactory
 
     # The library signatures (core, the Steepfile's libraries, and the RBS
     # collection) of each target that reads the signature file, or of every
-    # target when none does: what a signature written there can name.
+    # target when none does: what a signature written there can name. A
+    # signature directory the Steepfile names outside sig/, such as one that
+    # holds a dependency's signatures, is read as a library too: what it
+    # declares is not the project's own claim, and a skeleton that declared
+    # a constant again beside it would make the environment fail.
     # @rbs path: String
     # : (String) -> Array[RBS::EnvironmentLoader]
     def libraries: (String) -> Array[RBS::EnvironmentLoader]

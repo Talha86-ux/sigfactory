@@ -566,12 +566,25 @@ module Sigfactory
 
     # The library signatures (core, the Steepfile's libraries, and the RBS
     # collection) of each target that reads the signature file, or of every
-    # target when none does: what a signature written there can name.
+    # target when none does: what a signature written there can name. A
+    # signature directory the Steepfile names outside sig/, such as one that
+    # holds a dependency's signatures, is read as a library too: what it
+    # declares is not the project's own claim, and a skeleton that declared
+    # a constant again beside it would make the environment fail.
     # @rbs path: String
     #: (String) -> Array[RBS::EnvironmentLoader]
     def libraries(path)
       readers = @steep.targets.select { _1.possible_signature_file?(Pathname(path)) }
-      (readers.empty? ? @steep.targets : readers).map(&:new_env_loader)
+      (readers.empty? ? @steep.targets : readers).map do |target|
+        loader = target.new_env_loader
+        target.signature_pattern.prefixes.each do |prefix|
+          next if "#{prefix.chomp("/")}/".start_with?("sig/") || prefix.chomp("/") == "sig"
+
+          dir = Pathname(File.join(@root, prefix))
+          loader.add(path: dir) if dir.directory?
+        end
+        loader
+      end
     end
 
     # What keeps Steep from reading the RBS collection a target uses, nil

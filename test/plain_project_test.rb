@@ -322,6 +322,57 @@ class PlainProjectTest < Minitest::Test
     end
   end
 
+  # A gem that mixes its own module into Object, as a mocking library does,
+  # makes the module an ancestor of Object. With no self type RBS would
+  # give the module Object for its self, the two would be each other's
+  # ancestors, and the checker would read none of the files.
+  def test_a_module_mixed_into_object_stands_under_basic_object
+    Dir.mktmpdir do |dir|
+      root = gem_in(dir)
+      File.write(File.join(root, "lib/crate/inspect.rb"), <<~RUBY)
+        module Crate
+          module Inspect
+            def crate_inspect = inspect
+          end
+        end
+
+        class Object
+          include Crate::Inspect
+        end
+      RUBY
+      File.write(File.join(root, "lib/crate/tag.rb"), "module Crate\n  module Tag\n    def self.run = 1.crate_inspect\n  end\nend\n")
+      status, _out, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      assert_includes File.read(File.join(root, "sig/sigfactory/crate/inspect.rbs")), "module ::Crate::Inspect : ::BasicObject\n"
+      _, out, = Shop.sigfactory(root, "check", "--no-baseline")
+      refute_match(/RecursiveAncestor/, out)
+      assert_empty out.lines(chomp: true).grep(/tag\.rb.*\[error\]/)
+    end
+  end
+
+  # A gem can set a constant in a dependency's module, whose signatures the
+  # Steepfile reads from a directory outside sig/. The skeleton must leave
+  # the constant out: RBS refuses a second declaration of it, and the
+  # checker would read none of the files.
+  def test_a_constant_a_signature_directory_declares_is_not_declared_again
+    Dir.mktmpdir do |dir|
+      root = gem_in(dir)
+      FileUtils.mkdir_p(File.join(root, "deps/parcel_post"))
+      File.write(File.join(root, "deps/parcel_post/parcel_post.rbs"), "module ParcelPost\n  RATES: Hash[Symbol, Integer]\nend\n")
+      File.write(File.join(root, "lib/crate/rates.rb"), "module ParcelPost\n  RATES = { box: 1 }\nend\n")
+      status, _out, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      steepfile = File.read(File.join(root, "Steepfile"))
+      File.write(File.join(root, "Steepfile"), steepfile.sub(/^(\s*)signature "sig"\n/) { "#{$&}#{$1}signature \"deps/parcel_post\"\n" })
+      status, _out, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      written = Dir.glob("sig/sigfactory/**/*.rbs", base: root).sum("") { File.read(File.join(root, _1)) }
+      refute_includes written, "RATES: untyped"
+      _, out, = Shop.sigfactory(root, "check", "--no-baseline")
+      refute_match(/DuplicatedDeclaration/, out)
+    end
+  end
+
   private
 
   def gem_in(dir)

@@ -1307,6 +1307,7 @@ module Sigfactory
       digest << "permitted-params\0" if ENV["SIGFACTORY_PERMITTED_PARAMS"] == "1"
       digest << "unsaved-to-param\0" if ENV["SIGFACTORY_UNSAVED_TO_PARAM"] == "1"
       digest << "module-variables\0" if ENV["SIGFACTORY_MODULE_VARIABLES"] == "1"
+      digest << "literal-exit\0" if ENV["SIGFACTORY_LITERAL_EXIT"] == "1"
       digest << "current-attributes\0" if ENV["SIGFACTORY_CURRENT_ATTRIBUTES"] == "1"
       digest << JSON.generate(facts.to_h) << "\0"
       own = Dir.glob("**/*.rb", base: File.dirname(__FILE__)).sort.map { File.join(File.dirname(__FILE__), _1) }

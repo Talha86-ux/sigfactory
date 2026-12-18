@@ -707,6 +707,19 @@ A controller's render gives the String body it set, for an ordinary render: no s
 - Takes for true: no app or gem adds a renderer with ActionController.add_renderer, and no module defines render ahead of Action Pack's in a controller
 - Lean model: none
 
+### rate_limit
+
+rate_limit on a controller: a cache key from the scope, name, and by identity, an increment, and TooManyRequests when the count exceeds to; by: and with: run on the controller.
+
+- Folder: [gems/actionpack/rate_limit](gems/actionpack/rate_limit/)
+- Reads the signatures after: `action_callbacks`
+- Stands on actionpack: 6 lines of 1 file
+- Stands on activesupport: 1 line of 1 file
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: ordinary controller request and cache dispatch
+- Takes for true: no application replacement of rate_limit or rate_limiting
+- Lean model: [RateLimit.lean](gems/actionpack/rate_limit/RateLimit.lean)
+
 ## After the stage `model_keys`
 
 ### attribute_aliases

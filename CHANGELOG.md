@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- In a plain project, a call on `tag` no longer writes the element methods of Action View's tag builder. With no Rails booted, `tag` is the project's own method, and the reopened class named what no signature declared, so the checker read none of the project's files.
 - A model's and a record's `transaction` return the value of their block, or nil where the block raises `ActiveRecord::Rollback`, so a method that ends in a transaction gets a result type.
 - FactoryBot's `create` returns the saved model also for a factory with an `after(:create)` or `after(:all)` callback. This type takes for true that the callback sets no key or NOT NULL column to nil, and `sigfactory assumed` lists that sentence; `Sigfactory.does_not_hold` with it takes back only these types.
 - A has-many writer and the matching keyword of `new`, `update`, and `assign_attributes` take a relation of the target model as well, as Rails replaces the records with any enumerable of them.

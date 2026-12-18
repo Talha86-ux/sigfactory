@@ -245,6 +245,21 @@ class PlainProjectTest < Minitest::Test
     end
   end
 
+  # A plain project boots no Rails, so `tag.x` is the project's own
+  # method and no tag builder of Action View: reopening that class there
+  # names what no signature declares, and the checker reads nothing.
+  def test_a_call_on_tag_is_the_projects_own_method
+    Dir.mktmpdir do |dir|
+      root = gem_in(dir)
+      File.write(File.join(root, "lib/crate/label.rb"), "module Crate\n  class Label\n    attr_reader :tag\n\n    def initialize(tag) = @tag = tag.to_s\n\n    def size = tag.size\n  end\nend\n")
+      status, _out, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      status, _out, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      refute File.exist?(File.join(root, "sig/sigfactory/action_view/helpers/tag_helper/tag_builder.rbs"))
+    end
+  end
+
   private
 
   def gem_in(dir)

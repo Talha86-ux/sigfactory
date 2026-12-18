@@ -572,7 +572,10 @@ module Sigfactory
       tested = facts.test_modules.reject { others.include?(Specs::FRAMEWORKS.fetch(_1, :none)) }.map { Specs::Included.new(path: _1, type: nil) }
       included = [*tested, *included]
       found = in_every_group(found, included.uniq, types) unless included.empty?
-      tags.empty? ? found : [*found, tag_builder(tags.uniq.sort)]
+      # A plain project boots no Rails, so no signature it reads declares the
+      # tag builder, and reopening it would make the whole environment fail;
+      # there a call on `tag` is the project's own method.
+      tags.empty? || facts.read_from == "text" ? found : [*found, tag_builder(tags.uniq.sort)]
     end
 
     # Nested groups inherit their parent's modules. Only an outer group

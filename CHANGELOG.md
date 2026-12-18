@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Body inference no longer keeps a type that an untyped argument picked from an overload a signature adds with `| ...`, as bigdecimal adds `(BigDecimal) -> BigDecimal` to `Float#+`. The overloads the addition keeps are read too, so `1.0 + value` with an untyped value stays untyped. With scarp this needs a scarp that knows `--whole-overloads`; sigfactory passes it where the installed scarp names it.
+- Body inference no longer keeps a type that an untyped argument picked from an overload a signature adds with `| ...`, as bigdecimal adds `(BigDecimal) -> BigDecimal` to `Float#+`. The overloads the addition keeps are read too, so `1.0 + value` with an untyped value stays untyped. With scarp this needs a scarp that knows `--with-fixes`, its one switch for fixes of where Steep is unsound; sigfactory always passes it where the installed scarp names it.
 
 - With `SIGFACTORY_INDEX_WRITE_VALUE=1`, body inference can recover the string value of a literal indexed assignment used as a result or a single argument.
 

@@ -20,7 +20,7 @@ module Sigfactory
     # @rbs!
     #   self.@available: bool
     #   self.@results_supported: bool
-    #   self.@whole_overloads_supported: bool
+    #   self.@with_fixes_supported: bool
 
     # @rbs @trees: Hash[String, [untyped, Hash[untyped, untyped]]]
     # @rbs @files: Hash[String, Hash[String, untyped]]?
@@ -78,21 +78,22 @@ module Sigfactory
       end
     end
 
-# Whether the installed scarp binary reads a method that a signature
-# extends with `| ...` as all of its overloads when it marks a result
-# chosen_by_untyped (`--whole-overloads`). Steep reads only the added
-# overload, and scarp follows Steep unless asked; without the flag an
-# untyped argument keeps the added overload's type, as bigdecimal's
-# Float#+ gives BigDecimal. Its usage line names the flag, and scarp
-# prints that line for an argument it does not know.
-#: () -> bool
-def self.whole_overloads_supported?
-  return @whole_overloads_supported if defined?(@whole_overloads_supported)
-  return @whole_overloads_supported = false unless executable?
+    # Whether the installed scarp binary knows `--with-fixes`, the one flag
+    # that turns on scarp's fixes of where Steep is unsound, such as reading
+    # a method a signature extends with `| ...` as all of its overloads when
+    # it marks a result chosen_by_untyped (Steep keeps the added overload's
+    # type, as bigdecimal's Float#+ gives BigDecimal). sigfactory always asks
+    # for the fixes, and a fix stays harmless once Steep makes it. Its usage
+    # line names the flag, and scarp prints that line for an argument it
+    # does not know.
+    #: () -> bool
+    def self.with_fixes_supported?
+      return @with_fixes_supported if defined?(@with_fixes_supported)
+      return @with_fixes_supported = false unless executable?
 
-  _, err, = Open3.capture3(Scarp.command_env, Scarp.executable, "check", "--sigfactory-probe")
-  @whole_overloads_supported = err.include?("--whole-overloads")
-end
+      _, err, = Open3.capture3(Scarp.command_env, Scarp.executable, "check", "--sigfactory-probe")
+      @with_fixes_supported = err.include?("--with-fixes")
+    end
 
     # The type a value of scarp's results stands for: untyped where scarp
     # says that the type holds for part of the value's values alone. Steep's
@@ -442,7 +443,7 @@ end
       @trees = {} #: Hash[String, [untyped, Hash[untyped, untyped]]]
       args = ["check", "--format=json", "--calls"]
       args << "--results" if results
-      args << "--whole-overloads" if results && self.class.whole_overloads_supported?
+      args << "--with-fixes" if self.class.with_fixes_supported?
       document = Tempfile.create(["sigfactory", ".json"]) do |output|
         output.close
         _, err, status = in_checked_root { |dir| Open3.capture3(Scarp.command_env, Scarp.executable, *args, "--output=#{output.path}", chdir: dir) }

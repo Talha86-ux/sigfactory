@@ -12,7 +12,7 @@ module Sigfactory
 
     self.@results_supported: bool
 
-    self.@whole_overloads_supported: bool
+    self.@with_fixes_supported: bool
 
     @with_results: bool
 
@@ -49,15 +49,16 @@ module Sigfactory
     # : () -> bool
     def self.results_supported?: () -> bool
 
-    # Whether the installed scarp binary reads a method that a signature
-    # extends with `| ...` as all of its overloads when it marks a result
-    # chosen_by_untyped (`--whole-overloads`). Steep reads only the added
-    # overload, and scarp follows Steep unless asked; without the flag an
-    # untyped argument keeps the added overload's type, as bigdecimal's
-    # Float#+ gives BigDecimal. Its usage line names the flag, and scarp
-    # prints that line for an argument it does not know.
+    # Whether the installed scarp binary knows `--with-fixes`, the one flag
+    # that turns on scarp's fixes of where Steep is unsound, such as reading
+    # a method a signature extends with `| ...` as all of its overloads when
+    # it marks a result chosen_by_untyped (Steep keeps the added overload's
+    # type, as bigdecimal's Float#+ gives BigDecimal). sigfactory always asks
+    # for the fixes, and a fix stays harmless once Steep makes it. Its usage
+    # line names the flag, and scarp prints that line for an argument it
+    # does not know.
     # : () -> bool
-    def self.whole_overloads_supported?: () -> bool
+    def self.with_fixes_supported?: () -> bool
 
     # The type a value of scarp's results stands for: untyped where scarp
     # says that the type holds for part of the value's values alone. Steep's

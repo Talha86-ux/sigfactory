@@ -38,7 +38,7 @@ class SignaturesPropertyTest < Minitest::Test
     held = macro == "belongs_to" && !model.nil? && !scoped && tc.draw(booleans)
     Sigfactory::Facts::Association.new(name: association_name, macro: macro, model: model,
                                     foreign_key: "#{association_name}_id", optional: tc.draw(booleans), scoped: scoped, defaulted: false, held: held,
-                                    collection: collection, ids: collection ? "#{association_name}_ids" : nil,
+                                    collection: collection, inverse_of: collection && tc.draw(booleans), ids: collection ? "#{association_name}_ids" : nil,
                                     extensions: collection ? tc.draw(arrays(sampled_from(["Quote", "Pricing::Rule", "Unknown::Ext"]), max_size: 2, unique: true)) : [])
   end
 
@@ -409,7 +409,7 @@ class SignaturesPropertyTest < Minitest::Test
       held = macro == "belongs_to" && tc.draw(booleans)
       association = Sigfactory::Facts::Association.new(name: "customer", macro: macro, model: "Customer", foreign_key: "customer_id",
                                                     optional: optional, scoped: !held && tc.draw(booleans), defaulted: false, held: held,
-                                                    collection: false, ids: nil, extensions: [])
+                                                    collection: false, inverse_of: false, ids: nil, extensions: [])
       attribute = Sigfactory::Facts::Attribute.new(name: "id", null: false, reads: "::Integer", writes: "::Integer", type: "integer", untyped: nil)
       model = Sigfactory::Facts::Model.new(name: "Order", superclass: "ApplicationRecord", table: "orders", primary_key: "id",
                                         path: "app/models/order.rb", attributes: [attribute], virtual_attributes: [], aliases: {},

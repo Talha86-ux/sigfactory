@@ -29,11 +29,16 @@ module Sigfactory
     # A belongs_to also says whether the record it holds changed.
     BELONGS_TO_METHODS: Array[[ String, String ]]
 
+    # The type Reflect names for an enum's column, as Active Record names its
+    # class; Signatures loads nothing of Reflect.
+    ENUM_TYPE: String
+
     # The methods Rails defines for an association that holds many records.
     # The reader's proxy also extends the association's extension modules.
     # The writer replaces the records with any enumerable of them, so it
     # takes a relation of the target as well: a relation hands each and the
-    # set operations replace runs on to its records.
+    # set operations replace runs on to its records. It replaces them in a
+    # transaction, which gives nil when a callback rolls it back.
     COLLECTION_METHODS: Array[[ String, String ]]
 
     DIRECTION: String
@@ -1821,6 +1826,15 @@ module Sigfactory
     # : (String) -> String
     def self.group: (String) -> String
 
+    # Whether a column can read nil. One that holds no nil can too when
+    # Active Record decodes it as an enum: the decoder gives nil for a
+    # value the database holds that the enum does not name, and no
+    # constraint the facts know keeps such a value out. A write still
+    # takes what the column takes.
+    # @rbs attribute: Facts::Attribute
+    # : (Facts::Attribute) -> bool
+    def self.reads_nil?: (Facts::Attribute) -> bool
+
     # The tag of an arm that takes no column of a model: SQL, Arel's
     # nodes, or several columns at once. A column's tag is larger.
     EXPRESSION_TAG: Integer
@@ -2058,6 +2072,8 @@ module Sigfactory
 
       @key_writes: String
 
+      @scanned: bool
+
       @string_id: bool
 
       @key_reads: String
@@ -2293,10 +2309,15 @@ module Sigfactory
       # : (Registry::Entry, Symbol) -> Array[String]
       def overloads: (Registry::Entry, Symbol) -> Array[String]
 
+      # A loaded collection whose association names inverse_of finds by a
+      # scan (scans), and one id in an Array that no record has gives
+      # [nil]: the scan puts the record it did not find in the Array, and
+      # the count it checks is the Array's.
       # @rbs entry: Registry::Entry
       # @rbs string_id: bool
-      # : (Registry::Entry, bool) -> Array[String]
-      def overloads_of: (Registry::Entry, bool) -> Array[String]
+      # @rbs scans: bool
+      # : (Registry::Entry, bool, ?scans: bool) -> Array[String]
+      def overloads_of: (Registry::Entry, bool, ?scans: bool) -> Array[String]
 
       # The arms that name each key: as keywords, and as one braced Hash.
       # @rbs types: Hash[String, String]

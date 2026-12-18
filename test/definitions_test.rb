@@ -108,6 +108,29 @@ class DefinitionsTest < Minitest::Test
     assert_equal ["active", nil], running("DefinitionsProbe::Folding#halve@0")
   end
 
+  def test_ownership_is_independent_of_module_hooks
+    sheet = DefinitionsProbe::Sheet
+    initial = sheet.instance_method(:fold)
+    sheet.define_method(:fold) { |_| :changed }
+    sheet.define_singleton_method(:instance_method) { |_| initial }
+    assert_equal :changed, sheet.new.fold(1)
+    assert_equal "displaced", running("DefinitionsProbe::Sheet#fold@0").first
+
+    child = Class.new(sheet)
+    wrapper = Module.new { def fold(_) = :wrapper }
+    def wrapper.equal?(_) = true
+    child.prepend(wrapper)
+    assert_nil Sigfactory::Definitions.own_method(child, :fold)
+    assert_equal sheet, Sigfactory::Definitions.answered(child, :fold, sheet).owner
+  end
+
+  def test_a_private_target_cannot_claim_public_visibility
+    sheet = DefinitionsProbe::Sheet
+    sheet.send(:private, :fold)
+    def sheet.public_method_defined?(_) = true
+    assert_nil Sigfactory::Definitions.public_target(sheet, :fold)
+  end
+
   def test_an_earlier_def_of_the_name_in_the_file_does_not_run
     assert_equal ["displaced", "DefinitionsProbe::Sheet#crease@1 answers"], running("DefinitionsProbe::Sheet#crease@0")
   end
@@ -143,6 +166,20 @@ class DefinitionsTest < Minitest::Test
     File.write(File.join(@dir, "ahead.rb"), AHEAD)
     load File.join(@dir, "ahead.rb") unless DefinitionsProbe.const_defined?(:Board)
     Sigfactory::Definitions.typed([{ "owner" => "DefinitionsProbe::#{owner}", "name" => name }], @dir).fetch(0).except(:owner, :name)
+  end
+
+  def test_ahead_does_not_dispatch_to_the_modules_it_checks
+    base = Class.new { def sample = :base }
+    child = Class.new(base)
+    layer = Module.new { def sample = :other }
+    child.prepend(layer)
+    child.define_singleton_method(:instance_method) { |name| base.instance_method(name) }
+    def layer.equal?(_) = true
+    def layer.hash = raise("called hash")
+    def layer.singleton_class? = raise("called singleton_class?")
+    def layer.is_a?(_) = raise("called is_a?")
+    assert_equal :other, child.new.sample
+    assert_equal [{ name: nil, kind: "module" }], Sigfactory::Definitions.ahead(base, :sample)
   end
 
   def test_a_method_a_contract_types_is_named_by_its_file

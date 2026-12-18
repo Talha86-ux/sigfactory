@@ -161,8 +161,8 @@ class SignaturesTest < Minitest::Test
         def id_for_database: () -> untyped
         def id_will_change!: () -> void
         def order_ids: () -> ::Array[::Order::Id]
-        def order_ids=: (::Array[(::Order::Id | ::Integer | ::String)]) -> ::Array[(::Order::Id | ::Integer | ::String)]
-        def orders=: (::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Array[::Order]) -> (::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Array[::Order])
+        def order_ids=: (::Array[(::Order::Id | ::Integer | ::String)]) -> ::Array[::Order]?
+        def orders=: (::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Array[::Order]) -> (::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Array[::Order])?
         def restore_id!: () -> void
       end
     RBS
@@ -194,7 +194,8 @@ class SignaturesTest < Minitest::Test
   end
 
   def test_an_attribute_reads_one_type_and_takes_another
-    assert_includes order, "  def status: () -> (\"pending\" | \"paid\" | \"shipped\")\n"
+    # An enum reads nil for a value the database holds that it does not name.
+    assert_includes order, "  %a{pure} def status: () -> (\"pending\" | \"paid\" | \"shipped\")?\n"
     assert_includes order, "  def status=: ((\"pending\" | \"paid\" | \"shipped\" | :pending | :paid | :shipped)) -> " \
                            "(\"pending\" | \"paid\" | \"shipped\" | :pending | :paid | :shipped)\n"
     assert_includes order, "  %a{pure} def placed_at: () -> ::ActiveSupport::TimeWithZone?\n"
@@ -205,10 +206,10 @@ class SignaturesTest < Minitest::Test
   # The database holds a NOT NULL column to a value once the row is
   # written. A record from new has no row yet, so it is the model with an
   # interface where each such reader can be nil. A column that can be
-  # null reads the same either way and is not in it. One with a default,
-  # such as the status and the total, is in it: the default is what a new
-  # order reads until something assigns, and new takes nil from its
-  # caller.
+  # null reads the same either way and is not in it, and so is an enum's,
+  # which reads nil for a value it does not name. One with a default, such
+  # as the total, is in it: the default is what a new order reads until
+  # something assigns, and new takes nil from its caller.
   def test_a_record_from_new_reads_nil_where_a_saved_one_does_not
     assert_includes order, "  def customer_id: () -> ::Customer::Id\n"
     assert_includes order, <<~RBS
@@ -216,7 +217,6 @@ class SignaturesTest < Minitest::Test
       interface ::Order::_Unsaved
         %a{pure} def id: () -> ::Order::Id?
         %a{pure} def customer_id: () -> ::Customer::Id?
-        %a{pure} def status: () -> ("pending" | "paid" | "shipped")?
         %a{pure} def total: () -> ::Money?
         %a{pure} def created_at: () -> ::ActiveSupport::TimeWithZone?
         %a{pure} def updated_at: () -> ::ActiveSupport::TimeWithZone?

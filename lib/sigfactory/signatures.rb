@@ -76,14 +76,19 @@ module Sigfactory
       ["%s_previously_changed?", "() -> bool"]
     ].freeze #: Array[[String, String]]
 
+    # The type Reflect names for an enum's column, as Active Record names its
+    # class; Signatures loads nothing of Reflect.
+    ENUM_TYPE = "ActiveRecord::Enum::EnumType" #: String
+
     # The methods Rails defines for an association that holds many records.
     # The reader's proxy also extends the association's extension modules.
     # The writer replaces the records with any enumerable of them, so it
     # takes a relation of the target as well: a relation hands each and the
-    # set operations replace runs on to its records.
+    # set operations replace runs on to its records. It replaces them in a
+    # transaction, which gives nil when a callback rolls it back.
     COLLECTION_METHODS = [
       ["%s", "() -> %{reader}"],
-      ["%s=", "(%{proxy} | %{target}::ActiveRecord_Relation | ::Array[%{target}]) -> (%{proxy} | %{target}::ActiveRecord_Relation | ::Array[%{target}])"]
+      ["%s=", "(%{proxy} | %{target}::ActiveRecord_Relation | ::Array[%{target}]) -> (%{proxy} | %{target}::ActiveRecord_Relation | ::Array[%{target}])?"]
     ].freeze #: Array[[String, String]]
 
     DIRECTION = ":asc | :desc | :ASC | :DESC | \"asc\" | \"desc\" | \"ASC\" | \"DESC\"" #: String
@@ -3647,6 +3652,15 @@ module Sigfactory
     #: (String) -> String
     def self.group(type) = type == "untyped" || type.match?(/\A[\w:]+\z/) ? type : "(#{type})"
 
+    # Whether a column can read nil. One that holds no nil can too when
+    # Active Record decodes it as an enum: the decoder gives nil for a
+    # value the database holds that the enum does not name, and no
+    # constraint the facts know keeps such a value out. A write still
+    # takes what the column takes.
+    # @rbs attribute: Facts::Attribute
+    #: (Facts::Attribute) -> bool
+    def self.reads_nil?(attribute) = attribute.null || attribute.type == ENUM_TYPE
+
     # The tag of an arm that takes no column of a model: SQL, Arel's
     # nodes, or several columns at once. A column's tag is larger.
     EXPRESSION_TAG = 1 #: Integer
@@ -3659,7 +3673,7 @@ module Sigfactory
     #: (Facts::Attribute, bool) -> String
     def self.column_read(attribute, each)
       reads = attribute.reads || "untyped"
-      each && attribute.null ? optional(reads) : reads
+      each && reads_nil?(attribute) ? optional(reads) : reads
     end
 
     # The tag of each column name, the same in every model: two names of
@@ -3863,7 +3877,7 @@ module Sigfactory
       facts.models.each do |model|
         own = (facts.namespace(model.name)&.defined_methods || []).reject(&:singleton).to_set(&:name)
         holders = ["::#{model.name}", record_interface(model.name)]
-        typed = model.attributes.select { _1.null && (_1.reads || "untyped") != "untyped" }.map(&:name) +
+        typed = model.attributes.select { reads_nil?(_1) && (_1.reads || "untyped") != "untyped" }.map(&:name) +
                 model.associations.select { !_1.collection && !_1.held && _1.model }.map(&:name)
         (typed - own.to_a).each { |name| holders.each { pure << "#{_1}##{name}" } }
         (unsaved_readers(model) - own.to_a).each { pure << "#{unsaved_interface(model.name)}##{_1}" }
@@ -3961,7 +3975,7 @@ module Sigfactory
     # @rbs model: Facts::Model
     #: (Facts::Model) -> Array[String]
     def self.unsaved_readers(model)
-      held = model.attributes.reject { _1.null || (_1.reads || "untyped") == "untyped" }.map(&:name)
+      held = model.attributes.reject { reads_nil?(_1) || (_1.reads || "untyped") == "untyped" }.map(&:name)
       attributes = (model.attributes + model.virtual_attributes).map(&:name)
       held + model.aliases.select { |name, target| held.include?(target) && !attributes.include?(name) }.keys +
         model.associations.select { _1.held && _1.model }.map(&:name)
@@ -4015,6 +4029,7 @@ module Sigfactory
       # @rbs @proxy: String
       # @rbs @key_reads: String
       # @rbs @string_id: bool
+      # @rbs @scanned: bool
       # @rbs @key_writes: String
       # @rbs @written: Set[[String, bool, String]]
       # @rbs @unsaved: Hash[String, String]
@@ -4040,6 +4055,9 @@ module Sigfactory
                      %w[ActiveModel::Type::Integer ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer ActiveRecord::Type::UnsignedInteger].include?(key.type)
         @key_reads = key&.reads || "untyped" #: String
         @key_writes = key&.writes || "untyped" #: String
+        # The proxy class is the model's, whichever association holds it, so
+        # one association that names inverse_of makes its find scan.
+        @scanned = facts.models.any? { |each| each.associations.any? { _1.collection && _1.inverse_of && _1.model == model.name } } #: bool
         @written = Set.new #: Set[[String, bool, String]]
         # Each reader this signature wrote with no nil, with what it
         # reads before the row is written.
@@ -4306,7 +4324,7 @@ module Sigfactory
           held = columns.include?(attribute.name) && unsaved.include?(attribute.name)
           writes = attribute.writes || "untyped"
           types = {
-            reads: attribute.null ? Signatures.optional(reads) : Signatures.group(reads),
+            reads: Signatures.reads_nil?(attribute) ? Signatures.optional(reads) : Signatures.group(reads),
             writes: attribute.null ? Signatures.optional(writes) : Signatures.group(writes),
             compared: Signatures.optional(writes),
             was: Signatures.optional(reads),
@@ -4317,7 +4335,7 @@ module Sigfactory
             next written unless written && pattern == READER
 
             @unsaved[attribute.name] = Signatures.optional(reads) if held
-            attribute.null && reads != "untyped" ? Signatures.pure(written) : written
+            Signatures.reads_nil?(attribute) && reads != "untyped" ? Signatures.pure(written) : written
           end
         end
       end
@@ -4438,7 +4456,11 @@ module Sigfactory
 
         key_reads = key&.reads || "untyped"
         key_writes = Signatures.group(key&.writes || "untyped")
-        methods + [define(ids, ["() -> ::Array[#{key_reads}]"]), define("#{ids}=", ["(::Array[#{key_writes}]) -> ::Array[#{key_writes}]"])]
+        # The ids writer gives what replace gives the records it found, not
+        # the keys. The checker types `record.ids = keys` as the keys, as
+        # Ruby gives them, so the result is read only by a call such as send.
+        # Like replace, it gives nil when a callback rolls its transaction back.
+        methods + [define(ids, ["() -> ::Array[#{key_reads}]"]), define("#{ids}=", ["(::Array[#{key_writes}]) -> ::Array[#{target}]?"])]
       end
 
       # @rbs pattern: String
@@ -4499,12 +4521,20 @@ module Sigfactory
         owner = owner_of(:proxy)
         [
           define("reload", ["() -> self"], owner: owner),
-          define("replace", ["(::Array[#{@name}] | #{@proxy}) -> self"], owner: owner),
-          define("delete", ["(*(#{record})) -> ::Array[#{@name}]"], owner: owner),
-          define("destroy", ["(*(#{record})) -> ::Array[#{@name}]"], owner: owner),
-          define("<<", ["(*(#{@name} | ::Array[#{@name}])) -> self"], owner: owner),
-          define("push", ["(*(#{@name} | ::Array[#{@name}])) -> self"], owner: owner),
-          define("concat", ["(*(#{@name} | ::Array[#{@name}])) -> self"], owner: owner)
+          # Active Record's replace gives the association's target, an Array,
+          # or, when the records are the ones it holds already, what it was
+          # given, which may be a proxy. It never gives the proxy it is called on.
+        # It runs in a transaction, which gives nil when a callback rolls it back.
+          define("replace", ["(::Array[#{@name}]) -> ::Array[#{@name}]?", "(#{@proxy}) -> (::Array[#{@name}] | #{@proxy})?"], owner: owner),
+          # delete and destroy give nil when they are given no record or a
+          # before_remove callback throws :abort.
+          define("delete", ["(*(#{record})) -> ::Array[#{@name}]?"], owner: owner),
+          define("destroy", ["(*(#{record})) -> ::Array[#{@name}]?"], owner: owner),
+          # On a saved owner, a record that does not save rolls the
+          # transaction back, and the proxy gives nil in place of itself.
+          define("<<", ["(*(#{@name} | ::Array[#{@name}])) -> self?"], owner: owner),
+          define("push", ["(*(#{@name} | ::Array[#{@name}])) -> self?"], owner: owner),
+          define("concat", ["(*(#{@name} | ::Array[#{@name}])) -> self?"], owner: owner)
         ]
       end
 
@@ -4628,15 +4658,21 @@ module Sigfactory
       # @rbs receiver: Symbol
       #: (Registry::Entry, Symbol) -> Array[String]
       def overloads(entry, receiver)
-        return overloads_of(entry, false) if @string_id && receiver == :proxy && %i[key conditions].include?(entry.kind)
+        scans = @scanned && receiver == :proxy && entry.kind == :key
+        return overloads_of(entry, false, scans: scans) if (@string_id && receiver == :proxy && %i[key conditions].include?(entry.kind)) || scans
 
         @overloads[entry] ||= overloads_of(entry, @string_id)
       end
 
+      # A loaded collection whose association names inverse_of finds by a
+      # scan (scans), and one id in an Array that no record has gives
+      # [nil]: the scan puts the record it did not find in the Array, and
+      # the count it checks is the Array's.
       # @rbs entry: Registry::Entry
       # @rbs string_id: bool
-      #: (Registry::Entry, bool) -> Array[String]
-      def overloads_of(entry, string_id)
+      # @rbs scans: bool
+      #: (Registry::Entry, bool, ?scans: bool) -> Array[String]
+      def overloads_of(entry, string_id, scans: false)
         returns = returns(entry.returns)
         written = case entry.kind
         when :conditions
@@ -4667,7 +4703,7 @@ module Sigfactory
         when :key
           key = Signatures.group(@key_writes)
           single = string_id ? "(::Integer | ::String)" : key
-          ["(#{single} id) -> #{returns}", "(::Array[#{key}] ids) -> ::Array[#{@name}]", "(#{key}, #{key}, *#{key}) -> ::Array[#{@name}]"]
+          ["(#{single} id) -> #{returns}", "(::Array[#{key}] ids) -> ::Array[#{@name}#{"?" if scans}]", "(#{key}, #{key}, *#{key}) -> ::Array[#{@name}]"]
         else raise ArgumentError, "no writer for the #{entry.kind} kind"
         end
         names = Signatures.names(@model, entry.kind).map { Signatures.symbol(_1) }.join(" | ")

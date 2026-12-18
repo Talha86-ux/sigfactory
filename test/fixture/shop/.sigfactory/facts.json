@@ -1,10 +1,10 @@
 {
-  "sigfactory": 67,
+  "sigfactory": 68,
   "read_from": "app",
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
-    "digest": "9676263bfbfb5d391d42c51dac06feaf18d801b8c20a7ab094fce47ee259c3ec",
+    "digest": "a68d88aea3d6690d0354f6b667d48411a8d20e1d4c39ee4ae0d22b47a2765b55",
     "patterns": [
       "Gemfile.lock",
       "db/schema.rb",
@@ -57,7 +57,7 @@
       "app/models/gift_coupon.rb": "68182905bb04d294a500c56d1a5f56b5420e93778bf374172ef488ddd9b51941",
       "app/models/line_item.rb": "f85b3bab1a9ac5242f50501d43fbec5f854b4ba1b5b6a0b4cc2a91d9970bfefe",
       "app/models/money.rb": "3a4b439ce3bfeee20211dc22ccc8883eb9131eaf921a314e14a1d7319808de99",
-      "app/models/order.rb": "37871c1f59c79592a3b2b0e80c1ba2c5b55b41be05c3794e7a7acf49b9cadb03",
+      "app/models/order.rb": "478b6c2fb0cf7aa2f31396a4f89d1ee204db5534bb24b7e5cc49b5b35210fc58",
       "app/models/order/printable.rb": "ce36a10ce0a458ce599e7685941eff5803be217f76bc03dd25c7fff947011897",
       "app/models/order_listing.rb": "8064e186ee58843f1be5667b1522c77b4c44a60bed22effdf59ceb9e40275a22",
       "app/models/parcel.rb": "68c6ec15df15a254e4bece5ff685cd8cfafdf7caf912faff110b91a0bd09e2fd",
@@ -2198,6 +2198,7 @@
           "defaulted": false,
           "held": false,
           "collection": false,
+          "inverse_of": false,
           "ids": null,
           "extensions": []
         }
@@ -2339,6 +2340,7 @@
           "defaulted": false,
           "held": false,
           "collection": true,
+          "inverse_of": false,
           "ids": "order_ids",
           "extensions": [
             "Coupon::OrdersAssociationExtension"
@@ -2644,6 +2646,7 @@
           "defaulted": false,
           "held": false,
           "collection": true,
+          "inverse_of": false,
           "ids": "order_ids",
           "extensions": [
             "OrderListing"
@@ -2659,6 +2662,7 @@
           "defaulted": false,
           "held": false,
           "collection": false,
+          "inverse_of": false,
           "ids": null,
           "extensions": []
         },
@@ -2672,6 +2676,7 @@
           "defaulted": false,
           "held": false,
           "collection": true,
+          "inverse_of": false,
           "ids": "line_item_ids",
           "extensions": []
         },
@@ -2685,6 +2690,7 @@
           "defaulted": false,
           "held": false,
           "collection": true,
+          "inverse_of": false,
           "ids": "comment_ids",
           "extensions": []
         }
@@ -2949,6 +2955,7 @@
           "defaulted": false,
           "held": false,
           "collection": true,
+          "inverse_of": false,
           "ids": "order_ids",
           "extensions": [
             "Coupon::OrdersAssociationExtension"
@@ -3189,6 +3196,7 @@
           "defaulted": false,
           "held": true,
           "collection": false,
+          "inverse_of": false,
           "ids": null,
           "extensions": []
         }
@@ -4918,6 +4926,7 @@
           "defaulted": false,
           "held": false,
           "collection": false,
+          "inverse_of": false,
           "ids": null,
           "extensions": []
         },
@@ -4931,6 +4940,7 @@
           "defaulted": false,
           "held": false,
           "collection": false,
+          "inverse_of": false,
           "ids": null,
           "extensions": []
         },
@@ -4944,6 +4954,7 @@
           "defaulted": false,
           "held": false,
           "collection": true,
+          "inverse_of": true,
           "ids": "line_item_ids",
           "extensions": []
         }
@@ -5574,6 +5585,7 @@
           "defaulted": false,
           "held": false,
           "collection": false,
+          "inverse_of": false,
           "ids": null,
           "extensions": []
         }
@@ -5650,6 +5662,7 @@
           "defaulted": false,
           "held": false,
           "collection": true,
+          "inverse_of": false,
           "ids": "scan_ids",
           "extensions": []
         }

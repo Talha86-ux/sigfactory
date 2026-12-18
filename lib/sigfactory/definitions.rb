@@ -120,28 +120,30 @@ module Sigfactory
       match = KEY.match(key) or return ["unsettled", "the nesting names no class or module"]
       owner = constant(match[1].to_s) or return ["unloaded", "the app cannot load #{match[1]}"]
       target = owner
-      target = owner.singleton_class if match[2] || match[3] == "."
+      target = Kernel.instance_method(:singleton_class).bind_call(owner) if match[2] || match[3] == "."
       # This def sits in config.instance_exec. The receiver is the
       # existing configuration, not the module that encloses the def.
       if key == "RSpec::Rails#infer_spec_type_from_file_location!@0"
         config = constant("RSpec")&.instance_variable_get(:@configuration)
         return ["unloaded", "RSpec has no configuration"] unless config
 
-        target = config.singleton_class
+        target = Kernel.instance_method(:singleton_class).bind_call(config)
       end
       active = begin
-        target.instance_method(match[4].to_s.to_sym)
+        Module.instance_method(:instance_method).bind_call(target, match[4].to_s.to_sym)
       rescue NameError
         return ["displaced", "#{match[1]} does not answer the name"]
       end
       at, line = active.source_location
-      unless active.owner == target
-        ancestors = target.ancestors
-        first = ancestors.index(active.owner)
+      same = BasicObject.instance_method(:equal?)
+      unless same.bind_call(active.owner, target)
+        ancestors = Module.instance_method(:ancestors).bind_call(target)
+        first = ancestors.index { |item| same.bind_call(item, active.owner) }
+        position = ancestors.index { |item| same.bind_call(item, target) }
         # Module#name, not the owner's own: a module can define name, and
         # one with none must not put an address into the facts.
         named = Module.instance_method(:name).bind_call(active.owner) || "a module with no name"
-        return ["displaced", "#{named} is prepended and answers first"] if first && first < ancestors.index(target)
+        return ["displaced", "#{named} is prepended and answers first"] if first && position && first < position
 
         return ["unsettled", "#{match[1]} does not define the name itself"]
       end
@@ -194,7 +196,9 @@ module Sigfactory
     # @rbs name: Symbol
     #: (Module, Symbol) -> UnboundMethod?
     def self.public_target(holder, name)
-      holder.instance_method(name) if holder.public_method_defined?(name)
+      Module.instance_method(:public_instance_method).bind_call(holder, name)
+    rescue NameError
+      nil
     end
 
     # The def of the ancestor that the class answers the name with, nil
@@ -208,7 +212,7 @@ module Sigfactory
     def self.answered(holder, name, ancestor)
       return nil unless Module.instance_method(:<=).bind_call(holder, ancestor)
 
-      behind(holder.instance_method(name), ancestor)
+      behind(Module.instance_method(:instance_method).bind_call(holder, name), ancestor)
     rescue NameError
       nil
     end
@@ -303,7 +307,7 @@ module Sigfactory
     # @rbs name: Symbol
     #: (Module, Symbol) -> UnboundMethod?
     def self.own_method(holder, name)
-      behind(holder.instance_method(name), holder)
+      behind(Module.instance_method(:instance_method).bind_call(holder, name), holder)
     rescue NameError
       nil
     end
@@ -314,7 +318,7 @@ module Sigfactory
     # @rbs holder: Module
     #: (UnboundMethod?, Module) -> UnboundMethod?
     def self.behind(found, holder)
-      return found if found.nil? || found.owner.equal?(holder)
+      return found if found.nil? || BasicObject.instance_method(:equal?).bind_call(found.owner, holder)
 
       behind(found.super_method, holder)
     end
@@ -334,21 +338,26 @@ module Sigfactory
     #: (Module, Symbol, ?Module) -> Array[Hash[Symbol, String?]]
     def self.ahead(owner, name, answering = owner)
       below = Module.instance_method(:<=)
+      # The checked modules can define instance_method, equal?, hash
+      # and eql? themselves. Asking those hooks can hide a displacement.
+      lookup = Module.instance_method(:instance_method)
+      same = BasicObject.instance_method(:equal?)
       found = {} #: Hash[Module, true]
+      found.compare_by_identity
       ObjectSpace.each_object(Module) do |holder|
         next unless below.bind_call(holder, owner)
 
         answers = begin
-          holder.instance_method(name).owner
+          lookup.bind_call(holder, name).owner
         rescue NameError
           holder
         end
-        found[answers] = true unless answers.equal?(answering)
+        found[answers] = true unless same.bind_call(answers, answering)
 
       end
       rows = found.keys.map do |answers|
-        kind = if answers.singleton_class? then "singleton"
-               elsif answers.is_a?(Class) then "class"
+        kind = if Module.instance_method(:singleton_class?).bind_call(answers) then "singleton"
+               elsif Class === answers then "class"
                else "module"
                end
         { name: Module.instance_method(:name).bind_call(singleton_of(answers) || answers), kind: kind }
@@ -364,10 +373,10 @@ module Sigfactory
     # @rbs holder: Module
     #: (Module) -> Module?
     def self.singleton_of(holder)
-      return nil unless holder.is_a?(Class) && holder.singleton_class?
+      return nil unless Class === holder && Module.instance_method(:singleton_class?).bind_call(holder)
 
-      object = holder.attached_object
-      object.is_a?(Module) ? object : nil
+      object = Class.instance_method(:attached_object).bind_call(holder)
+      Module === object ? object : nil
     end
 
     # The gem a file belongs to and its path in the gem; for a file of the
@@ -396,9 +405,9 @@ module Sigfactory
     def self.constant(name)
       base = name.delete_suffix("::<<self")
       found = Object.const_get(base)
-      return nil unless found.is_a?(Module)
+      return nil unless Module === found
 
-      base == name ? found : found.singleton_class
+      base == name ? found : Kernel.instance_method(:singleton_class).bind_call(found)
     rescue NameError, LoadError
       nil
     end

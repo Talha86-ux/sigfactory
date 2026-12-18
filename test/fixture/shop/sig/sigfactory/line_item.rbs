@@ -732,7 +732,7 @@ class ::LineItem::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::As
   def left_outer_joins: (*(:order), **untyped nested) -> ::LineItem::ActiveRecord_Relation
                       | (::String sql) -> ::LineItem::ActiveRecord_Relation
   def find: (::Integer id) -> ::LineItem
-          | (::Array[::Integer] ids) -> ::Array[::LineItem]
+          | (::Array[::Integer] ids) -> ::Array[::LineItem?]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::LineItem]
           | () { (::LineItem) -> boolish } -> ::LineItem?
   def any?: (*untyped args) ?{ (untyped) -> untyped } -> untyped
@@ -750,12 +750,13 @@ class ::LineItem::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::As
   def to_a: () ?{ (untyped) -> untyped } -> untyped
   def without: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def reload: () -> self
-  def replace: (::Array[::LineItem] | ::LineItem::ActiveRecord_Associations_CollectionProxy) -> self
-  def delete: (*(::LineItem | ::Integer)) -> ::Array[::LineItem]
-  def destroy: (*(::LineItem | ::Integer)) -> ::Array[::LineItem]
-  def `<<`: (*(::LineItem | ::Array[::LineItem])) -> self
-  def push: (*(::LineItem | ::Array[::LineItem])) -> self
-  def concat: (*(::LineItem | ::Array[::LineItem])) -> self
+  def replace: (::Array[::LineItem]) -> ::Array[::LineItem]?
+             | (::LineItem::ActiveRecord_Associations_CollectionProxy) -> (::Array[::LineItem] | ::LineItem::ActiveRecord_Associations_CollectionProxy)?
+  def delete: (*(::LineItem | ::Integer)) -> ::Array[::LineItem]?
+  def destroy: (*(::LineItem | ::Integer)) -> ::Array[::LineItem]?
+  def `<<`: (*(::LineItem | ::Array[::LineItem])) -> self?
+  def push: (*(::LineItem | ::Array[::LineItem])) -> self?
+  def concat: (*(::LineItem | ::Array[::LineItem])) -> self?
 end
 
 interface ::LineItem::_WhereChain

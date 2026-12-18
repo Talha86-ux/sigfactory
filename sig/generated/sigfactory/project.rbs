@@ -953,9 +953,26 @@ module Sigfactory
     # type parameters of its own returns what each call makes of them, so
     # its text says nothing alone: it is written as returning a type no
     # other overload can, and so disagrees with every other one.
+    # A member that ends in `| ...`, as bigdecimal adds Float#+, keeps the
+    # overloads written before it, and the call reaches those too: reading
+    # the member alone would let the added overload stand for all of them.
+    # So such a member is read as the whole method the definition builder
+    # makes, and where that cannot be read, as an overload that takes
+    # anything and agrees with nothing.
     # @rbs member: untyped
-    # : (untyped) -> Array[Overloads::Overload]
-    def overloads_of: (untyped) -> Array[Overloads::Overload]
+    # @rbs name: untyped
+    # : (untyped, ?untyped) -> Array[Overloads::Overload]
+    def overloads_of: (untyped, ?untyped) -> Array[Overloads::Overload]
+
+    # Every overload of the method a call reached, as the definition builder
+    # joins the declarations of it; nil when the builder cannot say.
+    # @rbs name: untyped
+    # : (untyped) -> Array[untyped]?
+    def method_types_of: (untyped) -> Array[untyped]?
+
+    # @rbs overloads: Array[untyped]
+    # : (Array[untyped]) -> Array[Overloads::Overload]
+    def overload_values: (Array[untyped]) -> Array[Overloads::Overload]
 
     # Whether an overload's type parameters reach what it takes or returns.
     # Signatures tags the arms of a column method with type parameters that

@@ -2026,7 +2026,7 @@ module Sigfactory
         end
         decls = call.respond_to?(:method_decls) ? call.method_decls.to_a : [] #: Array[untyped]
         shape = call_shape(arguments, block)
-        return true if decls.any? { |decl| !Overloads.agree?(overloads_of(decl.method_def.member), shape) }
+        return true if decls.any? { |decl| !Overloads.agree?(overloads_of(decl.method_def.member, decl.method_name), shape) }
       end
       node.children.any? { overload_by_untyped?(_1, typing) }
     end
@@ -2064,10 +2064,45 @@ module Sigfactory
     # type parameters of its own returns what each call makes of them, so
     # its text says nothing alone: it is written as returning a type no
     # other overload can, and so disagrees with every other one.
+    # A member that ends in `| ...`, as bigdecimal adds Float#+, keeps the
+    # overloads written before it, and the call reaches those too: reading
+    # the member alone would let the added overload stand for all of them.
+    # So such a member is read as the whole method the definition builder
+    # makes, and where that cannot be read, as an overload that takes
+    # anything and agrees with nothing.
     # @rbs member: untyped
-    #: (untyped) -> Array[Overloads::Overload]
-    def overloads_of(member)
+    # @rbs name: untyped
+    #: (untyped, ?untyped) -> Array[Overloads::Overload]
+    def overloads_of(member, name = nil)
       overloads = member.respond_to?(:overloads) ? member.overloads.map(&:method_type) : [] #: Array[untyped]
+      if member.respond_to?(:overloading?) && member.overloading?
+        whole = method_types_of(name)
+        return overload_values(overloads) + [Overloads::Overload.new(required: 0, optional: 0, rest: true, required_keywords: [], optional_keywords: [], rest_keywords: true,
+                                                                       block: "optional", returns: "<unread>", any: true)] unless whole
+
+        overloads = whole
+      end
+      overload_values(overloads)
+    end
+
+    # Every overload of the method a call reached, as the definition builder
+    # joins the declarations of it; nil when the builder cannot say.
+    # @rbs name: untyped
+    #: (untyped) -> Array[untyped]?
+    def method_types_of(name)
+      builder = alias_builder or return nil
+      definition =
+        if name.is_a?(::Steep::InstanceMethodName) then builder.build_instance(name.type_name)
+        elsif name.is_a?(::Steep::SingletonMethodName) then builder.build_singleton(name.type_name)
+        end #: untyped
+      definition&.methods&.[](name.method_name)&.defs&.map(&:type)
+    rescue StandardError
+      nil
+    end
+
+    # @rbs overloads: Array[untyped]
+    #: (Array[untyped]) -> Array[Overloads::Overload]
+    def overload_values(overloads)
       overloads.each_with_index.map do |method_type, index|
         function = method_type.type
         returns = generic?(method_type) ? "<generic #{index}>" : expanded_alias(function.return_type).to_s

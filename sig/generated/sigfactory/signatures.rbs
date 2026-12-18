@@ -811,6 +811,21 @@ module Sigfactory
       # : (String, Facts::Method) -> String
       def delegate_link: (String, Facts::Method) -> String
 
+      # The attributes of each subclass of ActiveSupport::CurrentAttributes
+      # of the app's: a reader and a writer that Active Support generates on
+      # the instance and on the class, for CurrentAttributes. A writer the
+      # app defines itself leaves the attribute open: what it hands to
+      # super is its own to say.
+      # : () -> Array[CurrentAttributes::Attribute]
+      def current_attributes: () -> Array[CurrentAttributes::Attribute]
+
+      # Whether the rounds type the reader of an attribute of a subclass
+      # of ActiveSupport::CurrentAttributes (research, CurrentAttributes).
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> bool
+      def current_attribute?: (String, Facts::Method) -> bool
+
       # Whether the class method is one Active Support writes on a subclass
       # of CurrentAttributes for a public instance method the subclass's
       # own files define, which calls that method on the class's instance.

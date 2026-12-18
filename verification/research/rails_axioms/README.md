@@ -24,6 +24,7 @@ These scripts back the journal entry [Which Rails axiom moves a type, and which 
 | `SIGFACTORY_UNSAVED_BODIES=1` | The rounds read the code that runs before a row is written with self a record that may not be saved, as `sigfactory check` does, and a model's own `to_param`, `to_key`, and `to_partial_path` are among that code (`Unsaved::FRAMEWORK_READS`). |
 | `SIGFACTORY_UNSAVED_TO_PARAM=1` | The `_Unsaved` interface of a model with its own `to_param` adds it with nil; the model keeps the type the rounds decided. |
 | `SIGFACTORY_MODULE_VARIABLES=1` | A module's instance variable takes the writes that can land on its hosts' objects, with nil, where one class mixes the module in along one path (`Results.variables`, `hosted`). `gem_run.sh` takes `APP_RUBY` for an app that names another Ruby. |
+| `SIGFACTORY_CURRENT_ATTRIBUTES=1` | The reader of a CurrentAttributes attribute gives every resolved write of it with nil, where no write can come in that the checker does not show (`CurrentAttributes`). |
 | `SIGFACTORY_PERMITTED_PARAMS=1` | The mass assignment methods of a model (`new`, `create`, `update`, `assign_attributes`, ...) take `ActionController::Parameters`. |
 
 ## Steps

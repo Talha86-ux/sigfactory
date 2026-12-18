@@ -1,0 +1,71 @@
+# Generated from lib/sigfactory/current_attributes.rb with RBS::Inline
+
+module Sigfactory
+  # Research, on only with SIGFACTORY_CURRENT_ATTRIBUTES=1: the reader of an
+  # attribute of a subclass of ActiveSupport::CurrentAttributes, from every
+  # write of it in the code sigfactory reads. It is pure: the attributes,
+  # the calls the checker reached, and the names in the checked text in; a
+  # decision for the reader on the instance and on the class out. It knows
+  # no checker, no file, and no Rails.
+  #
+  # Active Support keeps an attribute in the one instance of the class for
+  # the current execution context, which starts empty and is reset before
+  # each request and each job, so a read gives a value some write stored
+  # in that context, or nil. The writes are the calls of the attribute's
+  # writer, on the instance or on the class, which hands it to the
+  # instance. So the reader gives the union of what every such call
+  # passes, with nil. It stands on the condition of the closed world
+  # (Parameters::CLOSED_WORLD): no code outside the files sigfactory checks
+  # writes the attribute. Every way in that the checker does not resolve
+  # keeps the reader untyped: a writer the app defines itself, a call the
+  # checker could not resolve, a name that something may call, a call of
+  # the send family, and `set`, `attributes`, and `attributes=`, which
+  # write attributes by a key that is a value.
+  module CurrentAttributes
+    # One attribute: the class, as the checker names it ("::Current"), the
+    # reader's name, and why every write is not seen, nil when it is.
+    class Attribute < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader open(): String?
+
+      def self.new: (String owner, String name, String? open) -> instance
+                  | (owner: String, name: String, open: String?) -> instance
+
+      def self.members: () -> [ :owner, :name, :open ]
+
+      def members: () -> [ :owner, :name, :open ]
+    end
+
+    # The methods that write attributes by a key that is a value.
+    BY_KEY: Array[String]
+
+    LEFT: String
+
+    # @rbs attributes: Array[Attribute]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs names: Array[Parameters::Name]
+    # @rbs unchecked: Hash[String, String]
+    # : (Array[Attribute], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String]) -> Array[Results::Decision]
+    def self.decide: (Array[Attribute], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String]) -> Array[Results::Decision]
+
+    # @rbs attribute: Attribute
+    # @rbs by_name: Hash[String, Array[Parameters::Call]]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs names: Array[Parameters::Name]
+    # @rbs unchecked: Hash[String, String]
+    # : (Attribute, Hash[String, Array[Parameters::Call]], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String]) -> [String?, String?]
+    def self.reader: (Attribute, Hash[String, Array[Parameters::Call]], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String]) -> [ String?, String? ]
+
+    # The first way a write may come in that the checker does not show.
+    # @rbs attribute: Attribute
+    # @rbs by_name: Hash[String, Array[Parameters::Call]]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs names: Array[Parameters::Name]
+    # @rbs unchecked: Hash[String, String]
+    # : (Attribute, Hash[String, Array[Parameters::Call]], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String]) -> String?
+    def self.opening: (Attribute, Hash[String, Array[Parameters::Call]], Array[Parameters::Call], Array[Parameters::Name], Hash[String, String]) -> String?
+  end
+end

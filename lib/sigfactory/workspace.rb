@@ -1047,6 +1047,16 @@ module Sigfactory
       modules = writer.own_modules
       related = writer.related_classes
       ancestors = writer.ancestor_classes
+      # Research: the readers of the app's CurrentAttributes (CurrentAttributes).
+      current = ENV["SIGFACTORY_CURRENT_ATTRIBUTES"] == "1" ? writer.current_attributes : [] #: Array[CurrentAttributes::Attribute]
+      # A default is a value the reader gives with no write, and the rule
+      # reads none: a class whose file names one keeps its readers open.
+      defaults = checked.select { File.read(File.join(@root, _1), encoding: "UTF-8").match?(/^\s*attribute\b[^\n]*\bdefault:/) }
+      current = current.map do |attribute|
+        short = attribute.owner.delete_prefix("::")
+        place = defaults.find { |path| Outline.of(File.read(File.join(@root, path), encoding: "UTF-8"), hooks: HOOKS).any? { _1.name == short } }
+        place && !attribute.open ? attribute.with(open: "#{place} gives an attribute of #{short} a default") : attribute
+      end
       attributes = checked.flat_map do |path|
         text = File.read(File.join(@root, path), encoding: "UTF-8")
         Outline.attribute_writers(text, hooks: HOOKS)
@@ -1097,7 +1107,8 @@ module Sigfactory
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, in_blocks: in_blocks, readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
-                                   delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written),
+                                   delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written) +
+                   CurrentAttributes.decide(current, reached, names, unchecked),
           variables: variables,
           parameters: Parameters.decide(takers, reached, names, unchecked: unchecked) +
                       (@closed_world ? Parameters.decide_public(writer.own_publics, reached, names, closed_world_unread(checked).merge(unchecked)) : [])
@@ -1189,6 +1200,7 @@ module Sigfactory
       digest << "permitted-params\0" if ENV["SIGFACTORY_PERMITTED_PARAMS"] == "1"
       digest << "unsaved-to-param\0" if ENV["SIGFACTORY_UNSAVED_TO_PARAM"] == "1"
       digest << "module-variables\0" if ENV["SIGFACTORY_MODULE_VARIABLES"] == "1"
+      digest << "current-attributes\0" if ENV["SIGFACTORY_CURRENT_ATTRIBUTES"] == "1"
       digest << JSON.generate(facts.to_h) << "\0"
       own = Dir.glob("**/*.rb", base: File.dirname(__FILE__)).sort.map { File.join(File.dirname(__FILE__), _1) }
       files = [*Declarations.app_files(@root), Init::STEEPFILE, "rbs_collection.lock.yaml", *checked].uniq

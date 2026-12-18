@@ -173,4 +173,18 @@ class ScopeBodiesTest < Minitest::Test
       assert_includes out, "the scope of Customer#grouped_orders is not shown to give a relation that nothing groups (its body ends with `group(:status)`"
     end
   end
+  # A has_many :through whose through association the model does not
+  # have raises on every read, and Active Record cannot say its class:
+  # the booted app still gives its facts, and it groups no model's reads.
+  def test_a_through_association_with_no_through_leaves_the_reads_typed
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      customer = File.read(File.join(dir, "app/models/customer.rb"))
+      Probe.write(dir, "app/models/customer.rb", customer.sub("  has_many :orders,", "  has_many :lost_orders, -> { group(:status) }, through: :nowhere\n  has_many :orders,"))
+      status, _, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, err
+      assert_includes File.read(File.join(dir, "sig/sigfactory/order.rbs")), "def self.minimum: [T1, T2] (:id column) -> ::Order::Id?"
+    end
+  end
 end

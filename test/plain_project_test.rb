@@ -260,6 +260,24 @@ class PlainProjectTest < Minitest::Test
     end
   end
 
+  # `class Lib::Adapter` reopens a class of a library the project does not
+  # read: whether Lib is a class or a module, the text does not say, so no
+  # skeleton is written for it, and the rest is still checked.
+  def test_a_class_inside_a_name_nothing_declares_is_left_out
+    Dir.mktmpdir do |dir|
+      root = gem_in(dir)
+      File.write(File.join(root, "lib/crate/patch.rb"), "class Lib::Adapter\n  def exec(sql) = sql\nend\n\nclass Crate::Shelf::Tray\nend\n")
+      status, _out, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      status, _out, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      refute File.exist?(File.join(root, "sig/sigfactory/lib/adapter.rbs"))
+      assert File.exist?(File.join(root, "sig/sigfactory/crate/shelf/tray.rbs")), "an outer name the text defines keeps it"
+      _, out, = Shop.sigfactory(root, "untyped")
+      assert_includes out, "the text writes Lib::Adapter inside a name that no signature declares"
+    end
+  end
+
   private
 
   def gem_in(dir)

@@ -401,6 +401,20 @@ module Sigfactory
     # : (Facts, Declarations, Array[Outline::Namespace], ?Array[String]) -> Facts
     def self.merge: (Facts, Declarations, Array[Outline::Namespace], ?Array[String]) -> Facts
 
+    # The classes and modules a plain project's text writes inside a name
+    # that neither a signature declares nor the text itself defines, as
+    # `class A::B::C` reopens a library's class where the library is not
+    # read. Ruby needs A::B to exist, but the text does not say whether it
+    # is a class or a module, and a skeleton that names it with no
+    # declaration makes the whole environment fail. So they are left out,
+    # and every name written inside them with them. A booted app answers
+    # this from the facts, which hold what the outside names are.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # : (Facts, Declarations, Array[Outline::Namespace]) -> Set[String]
+    def self.unseated: (Facts, Declarations, Array[Outline::Namespace]) -> Set[String]
+
     # The self type of a module read from source that the app mixes into
     # library classes only, such as one an initializer includes into
     # several Active Storage controllers: the nearest superclass they share

@@ -547,6 +547,8 @@ module Sigfactory
     def self.merge(facts, declared, outlines, routed = [])
       return facts if outlines.empty?
 
+      unseated = unseated(facts, declared, outlines)
+      outlines = outlines.reject { unseated.include?(_1.name) }
       names = Set.new([*facts.namespaces.map(&:name), *facts.models.map(&:name), *outlines.map(&:name)])
       known = ->(name) { names.include?(name) || declared.declared?(name) } #: ^(String) -> bool
       namespaces = facts.namespaces.to_h { [_1.name, _1] }
@@ -578,6 +580,38 @@ module Sigfactory
         end
       end
       facts.with(namespaces: namespaces.values.sort_by(&:name), outside: facts.outside&.map { outside.fetch(_1.namespace.name, _1) })
+    end
+
+    # The classes and modules a plain project's text writes inside a name
+    # that neither a signature declares nor the text itself defines, as
+    # `class A::B::C` reopens a library's class where the library is not
+    # read. Ruby needs A::B to exist, but the text does not say whether it
+    # is a class or a module, and a skeleton that names it with no
+    # declaration makes the whole environment fail. So they are left out,
+    # and every name written inside them with them. A booted app answers
+    # this from the facts, which hold what the outside names are.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    #: (Facts, Declarations, Array[Outline::Namespace]) -> Set[String]
+    def self.unseated(facts, declared, outlines)
+      left = Set.new #: Set[String]
+      return left unless facts.read_from == "text"
+
+      defined = outlines.to_set(&:name)
+      loop do
+        found = defined.reject do |name|
+          parts = name.split("::")
+          (1...parts.size).all? do |size|
+            outer = parts.take(size).join("::")
+            declared.declared?(outer) || (defined.include?(outer) && !left.include?(outer))
+          end
+        end.to_set
+        break if found.subset?(left)
+
+        left |= found
+      end
+      left
     end
 
     # The self type of a module read from source that the app mixes into
@@ -972,6 +1006,10 @@ module Sigfactory
           leave(tops.first.to_s, "library #{library}",
                 "the app leans on #{tops.join(", ")}, which RBS's #{library} library declares, and the Steepfile does not read it",
                 "add library \"#{library}\" to the Steepfile's target; RBS ships its signatures")
+        end
+        Signatures.unseated(facts, declared, outlines).sort.each do |name|
+          leave(name, "skeleton", "the text writes #{name} inside a name that no signature declares and the text does not define, so sigfactory writes no skeleton of it",
+                "declare the outer class or module in a signature file the Steepfile reads")
         end
         anywhere(merged)
         outlined = outlines.to_set(&:name)

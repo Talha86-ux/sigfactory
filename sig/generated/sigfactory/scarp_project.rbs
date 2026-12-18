@@ -12,6 +12,8 @@ module Sigfactory
 
     self.@results_supported: bool
 
+    self.@whole_overloads_supported: bool
+
     @with_results: bool
 
     @files: Hash[String, Hash[String, untyped]]?

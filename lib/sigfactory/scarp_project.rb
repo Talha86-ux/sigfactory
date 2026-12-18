@@ -20,6 +20,7 @@ module Sigfactory
     # @rbs!
     #   self.@available: bool
     #   self.@results_supported: bool
+    #   self.@whole_overloads_supported: bool
 
     # @rbs @trees: Hash[String, [untyped, Hash[untyped, untyped]]]
     # @rbs @files: Hash[String, Hash[String, untyped]]?

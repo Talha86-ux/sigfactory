@@ -52,7 +52,17 @@ Contracts::Conformance.run("strategies", database: :memory, plan: :required) do 
         "create" => told.(bot.create(:sigfactory_crate_alias)), "create_list" => told.(bot.create_list(:sigfactory_crate, 2)),
         "create_pair" => told.(bot.create_pair(:sigfactory_crate)),
         "skip_create" => told.(bot.create(:sigfactory_lazy_crate)), "after_create" => told.(bot.create(:sigfactory_late_crate)),
-        "traited" => told.(bot.create(:sigfactory_crate, :lazy)), "initialize_with" => bot.build(:sigfactory_made_crate).class.name
+        "traited" => told.(bot.create(:sigfactory_crate, :lazy)),
+        # A factory with no trait to name: the form with traits passes only
+        # overrides, as a Hash, and gives what the call without them gives;
+        # a trait it cannot name raises before anything is built.
+        "untraited_overrides" => told.(bot.create(:sigfactory_late_crate, { label: "tin" })),
+        "unregistered_trait" => begin
+          bot.create(:sigfactory_late_crate, :missing).class.name
+        rescue KeyError => e
+          e.class.name
+        end,
+        "initialize_with" => bot.build(:sigfactory_made_crate).class.name
       }
     end
     # The values name each factory by all of its names; one is enough here.

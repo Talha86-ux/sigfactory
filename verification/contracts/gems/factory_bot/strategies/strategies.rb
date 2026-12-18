@@ -146,19 +146,19 @@ module Contracts
         "build" => "SigfactoryCrate new", "build_stubbed" => "SigfactoryCrate stubbed", "create" => "SigfactoryCrate saved",
         "create_list" => "Array:2 saved", "create_pair" => "Array:2 saved",
         "skip_create" => "SigfactoryCrate new", "after_create" => "SigfactoryCrate destroyed", "traited" => "SigfactoryCrate new",
-        "initialize_with" => "String"
+        "untraited_overrides" => "SigfactoryCrate destroyed", "unregistered_trait" => "KeyError", "initialize_with" => "String"
       },
       "told" => {
         "factory_saved" => ["create sigfactory_crate"],
         "factory_saved_traited" => [],
         "factory_called_back" => ["create sigfactory_late_crate"],
-        "factory_called_back_traited" => [],
+        "factory_called_back_traited" => ["create sigfactory_late_crate"],
         "factory_unsaved" => ["build sigfactory_crate", "build sigfactory_late_crate", "build sigfactory_lazy_crate",
                               "build_stubbed sigfactory_crate", "build_stubbed sigfactory_late_crate", "build_stubbed sigfactory_lazy_crate",
                               "create sigfactory_lazy_crate"],
         "factory_unsaved_traited" => ["build sigfactory_crate", "build sigfactory_late_crate", "build sigfactory_lazy_crate",
                                       "build_stubbed sigfactory_crate", "build_stubbed sigfactory_late_crate", "build_stubbed sigfactory_lazy_crate",
-                                      "create sigfactory_crate", "create sigfactory_late_crate", "create sigfactory_lazy_crate"]
+                                      "create sigfactory_crate", "create sigfactory_lazy_crate"]
       }
     }.freeze
 

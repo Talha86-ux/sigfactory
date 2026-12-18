@@ -1198,8 +1198,21 @@ module Sigfactory
     # @rbs klass: untyped
     # @rbs names: Array[String]
     # @rbs root: String
-    # : (untyped, Array[String], String) -> [Hash[String, String], Set[String]]
-    def self.unshown_scopes: (untyped, Array[String], String) -> [ Hash[String, String], Set[String] ]
+    # @rbs dirs: Array[String]
+    # : (untyped, Array[String], String, Array[String]) -> [Hash[String, String], Set[String]]
+    def self.unshown_scopes: (untyped, Array[String], String, Array[String]) -> [ Hash[String, String], Set[String] ]
+
+    # Where the app's files write the scope's body in the class, for a
+    # class Ruby loaded before Reflect could see its scopes defined: the
+    # one `scope :name` call in a body of the class across the files under
+    # the directories the app autoloads from, nil where there is none or
+    # more than one.
+    # @rbs klass: untyped
+    # @rbs name: String
+    # @rbs dirs: Array[String]
+    # @rbs texts: Hash[String, String?]
+    # : (untyped, String, Array[String], Hash[String, String?]) -> [String, Integer]?
+    def self.written_scope_place: (untyped, String, Array[String], Hash[String, String?]) -> [ String, Integer ]?
 
     # Why a body is not shown to give the relation, nil when it is.
     # @rbs reading: ScopeBodies::Reading

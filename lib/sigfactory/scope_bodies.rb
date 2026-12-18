@@ -89,6 +89,30 @@ module Sigfactory
     #: (String) -> Reading
     def self.refused(reason) = Reading.new(scopes: [], reason: reason)
 
+    # The lines a text starts the body of `scope :name` on, in a body of
+    # the class named, as its nesting spells it.
+    # @rbs text: String
+    # @rbs class_name: String
+    # @rbs name: String
+    #: (String, String, String) -> Array[Integer]
+    def self.places(text, class_name, name)
+      lines = [] #: Array[Integer]
+      queue = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
+      while (entry = queue.pop)
+        node, owner = entry
+        if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+          written = node.constant_path.slice
+          owner = written.start_with?("::") || owner.nil? ? written.delete_prefix("::") : "#{owner}::#{written}"
+        elsif node.is_a?(Prism::CallNode) && owner == class_name
+          body = node.arguments&.arguments&.[](1)
+          body = body.block if body.is_a?(Prism::CallNode) && %i[lambda proc].include?(body.name)
+          lines << body.location.start_line if body && body_of?(node, body, name, :scope)
+        end
+        node.compact_child_nodes.each { queue << [_1, owner] }
+      end
+      lines
+    end
+
     # Every lambda, every block of a `lambda`, `proc`, or `default_scope`
     # call, and every call.
     # @rbs node: Prism::Node
@@ -186,9 +210,7 @@ module Sigfactory
       receiver = node.receiver
       if receiver.nil? || receiver.is_a?(Prism::SelfNode)
         return nil if RELATION.include?(name) && !(name == "where" && node.arguments.nil?)
-        # A name the query methods do not hold is another scope of the
-        # model, or a method of its class that the relation hands on.
-        return unknown if RELATION.include?(name) || CHAIN.include?(name) || UNREAD.include?(name) || name.end_with?("=", "!", "?")
+        return unknown unless scope_name?(name)
 
         scopes << name
         return nil
@@ -199,9 +221,23 @@ module Sigfactory
 
         return relation_or_self(receiver.receiver, scopes, unknown)
       end
-      return unknown unless RELATION.include?(name) && !(name == "where" && node.arguments.nil?)
+      return relation_or_self(receiver, scopes, unknown) if RELATION.include?(name) && !(name == "where" && node.arguments.nil?)
+      return unknown unless scope_name?(name)
 
+      # A relation answers a scope of its model as the class does, with the
+      # relation's own conditions around the body.
+      scopes << name
       relation_or_self(receiver, scopes, unknown)
+    end
+
+    # Whether a call of the name may be another scope of the model: a name
+    # the query methods do not hold, which a relation hands on to its
+    # class. Whether it is one, shown to give the relation, is the
+    # caller's to settle.
+    # @rbs name: String
+    #: (String) -> bool
+    def self.scope_name?(name)
+      name.match?(/\A[a-z_]\w*[?!]?\z/) && !(RELATION.include?(name) || CHAIN.include?(name) || UNREAD.include?(name))
     end
 
     # Why a receiver is not self or a relation, nil when it is one.

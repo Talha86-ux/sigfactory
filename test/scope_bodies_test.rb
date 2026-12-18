@@ -22,7 +22,7 @@ class ScopeBodiesTest < Minitest::Test
   end
 
   def test_a_body_that_ends_in_anything_else_is_refused
-    { "-> { 7 }" => "its body ends with `7`", "-> { where(a: 1).first }" => "its body ends with `where(a: 1).first`",
+    { "-> { 7 }" => "its body ends with `7`", "-> { where(a: 1)[0] }" => "its body ends with `where(a: 1)[0]`",
       "-> { select { _1 } }" => "its body ends with `select { _1 }`", "-> { where }" => "its body ends with `where`",
       "-> { Other.where(a: 1) }" => "its body ends with `Other.where(a: 1)`", "-> { return 7 if a; all }" => "its body leaves with `return 7`",
       "-> { where(a: 1)&.order(:id) }" => "its body ends with `where(a: 1)&.order(:id)`",
@@ -34,12 +34,21 @@ class ScopeBodiesTest < Minitest::Test
   def test_a_call_on_self_outside_the_query_methods_leans_on_a_scope
     assert_equal ["fresh"], reading("-> { fresh.where(a: 1) }").scopes
     assert_equal ["newest"], reading("-> { newest }").scopes
+    assert_equal %w[first fresh], reading("-> { where(a: 1).fresh.first }").scopes
   end
 
   def test_the_block_must_be_the_scopes_body_and_alone_on_its_line
     text = "class Item\n  body = -> { all }\n  scope :x, body\n  scope :y, -> { all }; scope :z, -> { 7 }\nend\n"
     assert_match(/not written as the body of `scope :x`/, Sigfactory::ScopeBodies.read(text, 2, "x").reason)
     assert_match(/2 blocks start on line 4/, Sigfactory::ScopeBodies.read(text, 4, "z").reason)
+  end
+
+  def test_the_places_of_a_scope_are_found_in_the_class_named
+    text = "module Shop\n  class Item\n    scope :x, -> { all }\n    scope :y, lambda { all }\n  end\nend\nclass Other\n  scope :x, -> { all }\nend\nclass Shop::Item\n  scope :x, -> { none }\nend\n"
+    assert_equal [3, 11], Sigfactory::ScopeBodies.places(text, "Shop::Item", "x").sort
+    assert_equal [4], Sigfactory::ScopeBodies.places(text, "Shop::Item", "y")
+    assert_equal [8], Sigfactory::ScopeBodies.places(text, "Other", "x")
+    assert_empty Sigfactory::ScopeBodies.places(text, "Item", "x")
   end
 
   # Whatever branches the body ends in, it is shown exactly when every one
@@ -51,7 +60,7 @@ class ScopeBodiesTest < Minitest::Test
       picked = tc.draw(arrays(sampled_from(leaves), min_size: 1, max_size: 4))
       body = picked.drop(1).each_with_index.reduce(picked.first) { |text, (leaf, i)| "(c#{i} ? #{leaf} : #{text})" }
       result = reading("->(c0, c1, c2) { #{body} }")
-      assert_equal picked.all? { shown.include?(_1) }, result.reason.nil?, body
+      assert_equal picked.all? { shown.include?(_1) }, result.reason.nil? && result.scopes.empty?, body
     end
   end
 

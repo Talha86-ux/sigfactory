@@ -1933,7 +1933,7 @@ def self.spec_constants = @spec_constants
       raise ArgumentError, "#{klass.name} has no source file" unless file
 
       enums = enums(klass, untyped)
-      unshown, shown = unshown_scopes(klass, scopes(klass, enums), root)
+      unshown, shown = unshown_scopes(klass, scopes(klass, enums), root, dirs)
       unshown.each { untyped << { subject: "scope #{_1}", reason: _2, fix: nil } }
       untyped.concat(grouping(klass, models, root, shown))
       relation_methods = delegated(klass, dirs, ActiveRecord::Relation)
@@ -2867,17 +2867,28 @@ def self.spec_constants = @spec_constants
     # @rbs klass: untyped
     # @rbs names: Array[String]
     # @rbs root: String
-    #: (untyped, Array[String], String) -> [Hash[String, String], Set[String]]
-    def self.unshown_scopes(klass, names, root)
+    # @rbs dirs: Array[String]
+    #: (untyped, Array[String], String, Array[String]) -> [Hash[String, String], Set[String]]
+    def self.unshown_scopes(klass, names, root, dirs)
       return [{}, Set.new] if names.empty?
 
       require_relative "scope_bodies"
       texts = {} #: Hash[String, String?]
       readings = names.to_h do |name|
-        owner = klass.ancestors.find { SCOPE_BODIES[_1]&.key?(name) }
-        place = owner && SCOPE_BODIES.fetch(owner).fetch(name)
-        next [name, ScopeBodies.refused("sigfactory did not see the scope defined, so it cannot read its body")] unless owner
-        next [name, ScopeBodies.refused("its body is not a block, so its value is whatever the object's call gives")] unless place
+        # Rails defines a scope's method on the class that calls scope, so
+        # the method's owner says whose body the model runs.
+        owner = (klass.method(name).owner if klass.respond_to?(name)) #: untyped
+        definer = (owner.attached_object if owner&.singleton_class?) #: untyped
+        next [name, ScopeBodies.refused("its method is not one that scope defines on a class, so sigfactory cannot read its body")] unless definer.is_a?(Class)
+
+        recorded = SCOPE_BODIES[definer]
+        if recorded&.key?(name)
+          place = recorded.fetch(name)
+          next [name, ScopeBodies.refused("its body is not a block, so its value is whatever the object's call gives")] unless place
+        else
+          place = written_scope_place(definer, name, dirs, texts)
+          next [name, ScopeBodies.refused("sigfactory did not see the scope defined, and the app's files do not write one `scope :#{name}` in #{definer.name}, so it cannot read its body")] unless place
+        end
 
         [name, read_body(place, name, :scope, root, texts)]
       end
@@ -2894,6 +2905,28 @@ def self.spec_constants = @spec_constants
         [name, "#{unshown_reason(reading, shown)}, so sigfactory leaves it untyped"]
       end
       [unshown, shown]
+    end
+
+    # Where the app's files write the scope's body in the class, for a
+    # class Ruby loaded before Reflect could see its scopes defined: the
+    # one `scope :name` call in a body of the class across the files under
+    # the directories the app autoloads from, nil where there is none or
+    # more than one.
+    # @rbs klass: untyped
+    # @rbs name: String
+    # @rbs dirs: Array[String]
+    # @rbs texts: Hash[String, String?]
+    #: (untyped, String, Array[String], Hash[String, String?]) -> [String, Integer]?
+    def self.written_scope_place(klass, name, dirs, texts)
+      return nil unless klass.name
+
+      places = dirs.flat_map { Dir.glob(File.join(_1, "**/*.rb")) }.uniq.flat_map do |file|
+        text = texts.fetch(file) { texts[file] = File.read(file, encoding: "UTF-8") }
+        next [] unless text&.include?(name)
+
+        ScopeBodies.places(text, klass.name, name).map { [file, _1] } #: Array[[String, Integer]]
+      end
+      places.size == 1 ? places.first : nil
     end
 
     # Why a body is not shown to give the relation, nil when it is.

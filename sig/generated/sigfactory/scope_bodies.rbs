@@ -67,6 +67,14 @@ module Sigfactory
     # : (String) -> Reading
     def self.refused: (String) -> Reading
 
+    # The lines a text starts the body of `scope :name` on, in a body of
+    # the class named, as its nesting spells it.
+    # @rbs text: String
+    # @rbs class_name: String
+    # @rbs name: String
+    # : (String, String, String) -> Array[Integer]
+    def self.places: (String, String, String) -> Array[Integer]
+
     # Every lambda, every block of a `lambda`, `proc`, or `default_scope`
     # call, and every call.
     # @rbs node: Prism::Node
@@ -115,6 +123,14 @@ module Sigfactory
     # @rbs scopes: Array[String]
     # : (Prism::CallNode, Array[String]) -> String?
     def self.relation: (Prism::CallNode, Array[String]) -> String?
+
+    # Whether a call of the name may be another scope of the model: a name
+    # the query methods do not hold, which a relation hands on to its
+    # class. Whether it is one, shown to give the relation, is the
+    # caller's to settle.
+    # @rbs name: String
+    # : (String) -> bool
+    def self.scope_name?: (String) -> bool
 
     # Why a receiver is not self or a relation, nil when it is one.
     # @rbs node: Prism::Node?

@@ -67,6 +67,14 @@ class ScopeBodiesTest < Minitest::Test
     assert_match(/2 blocks start on line 4/, Sigfactory::ScopeBodies.read(text, 4, "z").reason)
   end
 
+  # A library's macro builds the name; the line Ruby gives settles which
+  # block is the body.
+  def test_a_scope_whose_name_the_text_builds_is_read_from_its_line
+    text = "module Macro\n  def has(name)\n    scope :\"with_\#{name}\", -> { includes(name) }\n  end\nend\n"
+    assert_equal Sigfactory::ScopeBodies::Reading.new(scopes: [], reason: nil), Sigfactory::ScopeBodies.read(text, 3, "with_body")
+    assert_empty Sigfactory::ScopeBodies.places("class Item\n  scope :\"with_\#{1}\", -> { all }\nend\n", "Item", "with_1")
+  end
+
   def test_the_places_of_a_scope_are_found_in_the_class_named
     text = "module Shop\n  class Item\n    scope :x, -> { all }\n    scope :y, lambda { all }\n  end\nend\nclass Other\n  scope :x, -> { all }\nend\nclass Shop::Item\n  scope :x, -> { none }\nend\n"
     assert_equal [3, 11], Sigfactory::ScopeBodies.places(text, "Shop::Item", "x").sort

@@ -147,7 +147,9 @@ module Sigfactory
         elsif node.is_a?(Prism::CallNode) && owner == class_name
           body = node.arguments&.arguments&.[](1)
           body = body.block if body.is_a?(Prism::CallNode) && %i[lambda proc].include?(body.name)
-          lines << body.location.start_line if body && body_of?(node, body, name, :scope)
+          first = node.arguments&.arguments&.first
+          literal = (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && first.unescaped == name
+          lines << body.location.start_line if body && literal && body_of?(node, body, name, :scope)
         end
         node.compact_child_nodes.each { queue << [_1, owner] }
       end
@@ -182,8 +184,12 @@ module Sigfactory
       arguments = call.arguments&.arguments || []
       return call.block.equal?(body) || given?(arguments.first, body) if kind == :default_scope
 
+      # A name the text builds, as a library's macro does, is taken from
+      # the place Ruby gives, which only this block starts on.
       first = arguments.first
-      (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && first.unescaped == name && given?(arguments[1], body)
+      return false if (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && first.unescaped != name
+
+      !first.nil? && given?(arguments[1], body)
     end
 
     # Whether the argument is the body, or a `lambda` or `proc` call whose

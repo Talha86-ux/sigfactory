@@ -2890,7 +2890,7 @@ def self.spec_constants = @spec_constants
           next [name, ScopeBodies.refused("sigfactory did not see the scope defined, and the app's files do not write one `scope :#{name}` in #{definer.name}, so it cannot read its body")] unless place
         end
 
-        [name, read_body(place, name, :scope, root, texts)]
+        [name, read_body(place, name, :scope, texts)]
       end
       # A scope that calls others on self is a relation once they all are,
       # so the shown ones grow until nothing changes; a cycle stays unshown.
@@ -2980,17 +2980,18 @@ def self.spec_constants = @spec_constants
     end
 
     # The body at a place a proc gives, read as ScopeBodies reads one of
-    # the kind, where the file is the app's.
+    # the kind. A library's file is read as the app's is: a scope that a
+    # library's macro defines, as Active Storage's `with_attached_` ones,
+    # runs the body written there.
     # @rbs place: [String, Integer]
     # @rbs name: String
     # @rbs kind: Symbol
-    # @rbs root: String
     # @rbs texts: Hash[String, String?]
-    #: ([String, Integer], String, Symbol, String, Hash[String, String?]) -> ScopeBodies::Reading
-    def self.read_body(place, name, kind, root, texts)
+    #: ([String, Integer], String, Symbol, Hash[String, String?]) -> ScopeBodies::Reading
+    def self.read_body(place, name, kind, texts)
       file, line = place
-      text = texts.fetch(file) { texts[file] = File.file?(file) && File.realpath(file).start_with?("#{root}/") ? File.read(file, encoding: "UTF-8") : nil }
-      return ScopeBodies.refused("its body is outside the app's files, which sigfactory does not read") unless text
+      text = texts.fetch(file) { texts[file] = File.file?(file) ? File.read(file, encoding: "UTF-8") : nil }
+      return ScopeBodies.refused("the file Ruby gives for its body cannot be read") unless text
 
       ScopeBodies.read(text, line, name, kind)
     end
@@ -3054,7 +3055,7 @@ def self.spec_constants = @spec_constants
         place = body.is_a?(Proc) ? body.source_location : nil
         return "it is not a block, so it gives whatever the object's call gives" unless place
 
-        reason = unshown_reason(read_body([place[0], place[1]], "", :default_scope, root, texts), shown)
+        reason = unshown_reason(read_body([place[0], place[1]], "", :default_scope, texts), shown)
         return reason if reason
       end
       nil
@@ -3078,7 +3079,7 @@ def self.spec_constants = @spec_constants
         return "it is not a block, so it gives whatever the object's call gives" unless place
 
         known = target?(step, klass) ? shown : Set.new
-        reason = unshown_reason(read_body([place[0], place[1]], step.name.to_s, :association, root, texts), known)
+        reason = unshown_reason(read_body([place[0], place[1]], step.name.to_s, :association, texts), known)
         return reason if reason
       end
       nil

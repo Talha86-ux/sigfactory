@@ -1239,14 +1239,15 @@ module Sigfactory
     def self.unshown_reason: (ScopeBodies::Reading, Set[String]) -> String?
 
     # The body at a place a proc gives, read as ScopeBodies reads one of
-    # the kind, where the file is the app's.
+    # the kind. A library's file is read as the app's is: a scope that a
+    # library's macro defines, as Active Storage's `with_attached_` ones,
+    # runs the body written there.
     # @rbs place: [String, Integer]
     # @rbs name: String
     # @rbs kind: Symbol
-    # @rbs root: String
     # @rbs texts: Hash[String, String?]
-    # : ([String, Integer], String, Symbol, String, Hash[String, String?]) -> ScopeBodies::Reading
-    def self.read_body: ([ String, Integer ], String, Symbol, String, Hash[String, String?]) -> ScopeBodies::Reading
+    # : ([String, Integer], String, Symbol, Hash[String, String?]) -> ScopeBodies::Reading
+    def self.read_body: ([ String, Integer ], String, Symbol, Hash[String, String?]) -> ScopeBodies::Reading
 
     # The reads of a relation or a proxy of the model that may be grouped.
     # A grouped relation answers minimum, maximum, count, and size with a

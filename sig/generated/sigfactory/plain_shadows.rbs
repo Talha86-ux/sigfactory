@@ -1,0 +1,27 @@
+# Generated from lib/sigfactory/plain_shadows.rb with RBS::Inline
+
+module Sigfactory
+  # A text-only skeleton cannot rule out a dynamic implementation between
+  # a receiver and the ancestor whose signature the checker selected.
+  class PlainShadows
+    # @rbs texts: Hash[String, String]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # : (Hash[String, String], Receivers::Hierarchy) -> void
+    def initialize: (Hash[String, String], Receivers::Hierarchy) -> void
+
+    # Adjacent table and loop, with ordinary Array#each and freeze.
+    # Only a directly bound, unchanged column can narrow the name set.
+    # @rbs write: Prism::Node
+    # @rbs loop_node: Prism::Node
+    # @rbs bounded: Hash[Integer, Array[String]]
+    # : (Prism::Node, Prism::Node, Hash[Integer, Array[String]]) -> void
+    def table: (Prism::Node, Prism::Node, Hash[Integer, Array[String]]) -> void
+
+    # Hold the whole def, including values written or passed on before
+    # its last expression. Recompute as receiver types change each round.
+    # @rbs rows: Array[Results::Result]
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Results::Result], Array[Parameters::Call]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
+    def affected: (Array[Results::Result], Array[Parameters::Call]) -> [ Hash[[ String, Integer ], String], Set[[ String, Integer ]] ]
+  end
+end

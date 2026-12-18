@@ -18,6 +18,7 @@ require_relative "outline"
 require_relative "reassigned"
 require_relative "parameters"
 require_relative "plain"
+require_relative "plain_shadows"
 require_relative "rake_files"
 require_relative "receivers"
 require_relative "replaced"
@@ -1146,6 +1147,7 @@ module Sigfactory
       reads = checked.flat_map { |path| Outline.variable_reads(File.read(File.join(@root, path), encoding: "UTF-8")).map { |line, written, read| [path, line, written, read] } } #: Array[[String, Integer, String, String]]
       texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
       hierarchy = receivers(texts.values, facts)
+      shadows = PlainShadows.new(texts, hierarchy) if plain?
       code = Assigned::Code.new(texts)
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       replaced = Replaced.writes(code, facts.controllers)
@@ -1163,8 +1165,15 @@ module Sigfactory
         project.reread_signatures(changed)
         results = project.results(typed)
         unfollowed, unfollowed_lines = unfollowed_locals(project, reassigned, typed)
+        observed = project.calls(typed)
+        reasons = {} #: Hash[[String, Integer], String]
+        if shadows
+          reasons, affected = shadows.affected(results, observed)
+          unfollowed_lines.merge(affected)
+          results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
+        end
         assignments = Replaced.applied(project.assignments(typed), replaced).map { unfollowed_lines.include?([_1.path, _1.line]) ? _1.with(type: "untyped") : _1 }
-        reached = project.calls(typed).map do |call|
+        reached = observed.map do |call|
           # An if keeps the block one value; `next call` made the checkers
           # read a break of the block type unsolved.
           if unfollowed_lines.include?([call.path, call.line])
@@ -1192,6 +1201,17 @@ module Sigfactory
           parameters: Parameters.decide(takers, reached, names, unchecked: unchecked) +
                       (@closed_world ? Parameters.decide_public(writer.own_publics, reached, names, closed_world_unread(checked).merge(unchecked)) : [])
         )
+        unless reasons.empty?
+          withheld = {} #: Hash[[String, String, bool], String]
+          results.each do |row|
+            why = reasons[[row.path, row.line]]
+            withheld[[row.owner.to_s, row.name, row.singleton]] = why if why
+          end
+          found = found.with(methods: found.methods.map do |row|
+            why = withheld[[row.owner, row.name, row.singleton]]
+            why ? row.with(type: nil, reason: why, pure: false) : row
+          end)
+        end
         if Results.settled?(decisions, found)
           decisions = decisions.with(variables: Results.explain_concerns(decisions.variables, assignments, concerns))
           break

@@ -1143,8 +1143,23 @@ module Sigfactory
       # what the def it copies returns (Outline.aliases).
       aliases = {} #: Hash[[String, String, bool], String]
       if ENV["SIGFACTORY_OVERRIDES_ALIASES"] == "1"
-        checked.each do |path|
-          Outline.aliases(File.read(File.join(@root, path), encoding: "UTF-8"), hooks: HOOKS).each { |owner, name, singleton, copied| aliases[[owner, name, singleton]] = copied }
+        # One text settles which def an alias copies only where no other
+        # text defines the alias's name or the copied name on the same
+        # owner: the result decided for a name is the union of every def
+        # of it, and which text Ruby loads last is not in the text.
+        texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
+        defined_in = Hash.new { |hash, key| hash[key] = [] } #: Hash[[String, String, bool], Array[String]]
+        texts.each do |path, text|
+          Outline.of(text, hooks: HOOKS).each do |namespace|
+            namespace.defined_methods.each { |method| defined_in[["::#{namespace.name.delete_prefix("::")}", method.name, method.singleton]] |= [path] }
+          end
+        end
+        texts.each_value do |text|
+          Outline.aliases(text, hooks: HOOKS).each do |owner, name, singleton, copied|
+            next if defined_in.fetch([owner, name, singleton], []).size > 1 || defined_in.fetch([owner, copied, singleton], []).size > 1
+
+            aliases[[owner, name, singleton]] = copied
+          end
         end
       end
       in_blocks = checked.flat_map { |path| Outline.block_defs(File.read(File.join(@root, path), encoding: "UTF-8"), once: RUNS_ONCE).map { "#{path}:#{_1}" } }

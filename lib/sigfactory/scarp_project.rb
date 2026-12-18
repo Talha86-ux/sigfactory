@@ -350,6 +350,7 @@ module Sigfactory
         next [] if @templates.key?(path)
 
         root, parents = tree(path)
+        file = with_compound_writes(file, root, parents) if root
         self.class.assignments_from(file, built: built_writes_in(root, parents), inputs: write_inputs(file, root, parents))
       end
     end
@@ -383,11 +384,12 @@ module Sigfactory
         next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
         next [] if @templates.key?(path)
 
+        root, parents = tree(path)
         if ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
-          root, parents = tree(path)
           file = with_index_arguments(file, root, parents) if root
         end
-        self.class.calls_from(file)
+        calls = self.class.calls_from(file)
+        root ? hold_loop_arguments(calls, root, parents) : calls
       end
     end
 
@@ -430,6 +432,56 @@ module Sigfactory
 
     private
 
+    # @rbs n: untyped
+    # @rbs calls: untyped
+    # @rbs bottom: bool
+    #: (untyped, untyped, bool) -> bool
+    def partial_send?(n, calls, bottom)
+      call = %i[block numblock itblock].include?(n.type) ? n.children.first : n
+      return !bottom unless %i[send csend].include?(call.type)
+
+      # Calls with blocks can span either the send or the block.
+      # No matching evidence, or one refused alternative, keeps the hold.
+      entries = [range_of(call), range_of(n)].uniq.flat_map { calls[[_1, call.children[1].to_s]] || [] }
+      return entries.any? { _1["return_type"] == "bot" } if bottom
+
+      entries.empty? || entries.any? { |entry|
+        entry["kind"] != "typed" || !entry["return_type"] || %w[bot untyped].include?(entry["return_type"])
+      }
+    end
+
+    # The write entry of ||= or &&= describes the target, so its flags
+    # can omit a lost branch on the RHS. Match only that write's position.
+    # @rbs file: Hash[String, untyped]
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Hash[String, untyped]
+    def with_compound_writes(file, root, parents)
+      calls = (file["calls"] || []).reject { _1["built"] }.group_by { [range_in(_1), _1["method_name"]] }
+      held = Set.new #: Set[[Integer, Integer, String]]
+      [root, *parents.keys].each do |node|
+        if node.type == :ivasgn
+          if loop_source?(written_value(node, parents[node]), parents)
+            held << [node.location.line, node.location.column, node.children.first.to_s]
+          end
+          next
+        end
+        next unless %i[or_asgn and_asgn].include?(node.type)
+        lhs, rhs = node.children
+        next unless lhs.type == :ivasgn
+
+        joined = %i[begin kwbegin if case case_match and or rescue].include?(rhs.type)
+        risk = partial_exit?(rhs, ->(part) { partial_send?(part, calls, false) }, joined)
+        held << [lhs.location.line, lhs.location.column, lhs.children.first.to_s] if risk
+      end
+      return file if held.empty?
+
+      file.merge("assignments" => (file["assignments"] || []).map do |entry|
+        key = [entry.dig("start", "line"), entry.dig("start", "column"), entry.fetch("name")]
+        held.include?(key) ? entry.merge("untyped_branch" => true) : entry
+      end)
+    end
+
     # Maps each def in the parsed tree to the one-line source of its body's
     # last expression, keyed by [line, name, singleton].
     # A final write is also the result. A lost branch can be marked
@@ -444,6 +496,13 @@ module Sigfactory
       unknown = Set.new #: Set[[Integer, String, bool]]
       return [texts, inputs, unknown] unless root
 
+      partial_writes = Set.new #: Set[[Integer, Integer, String]]
+      (file["locals"] || []).each do |entry|
+        next unless entry["untyped_branch"] || entry["chosen_by_untyped"]
+
+        partial_writes << [entry.dig("start", "line"), entry.dig("start", "column"), entry.fetch("name")]
+      end
+      calls = (file["calls"] || []).reject { _1["built"] }.group_by { [range_in(_1), _1["method_name"]] }
       writes = Set.new #: Set[[Integer, Integer, String]]
       (file["assignments"] || []).each do |entry|
         next unless self.class.exact(entry, entry.fetch("type")) == "untyped"
@@ -457,7 +516,14 @@ module Sigfactory
         body = node.type == :def ? node.children[2] : node.children[3]
         singleton = node.type == :defs || in_sclass?(node, parents)
         key = [node.location.line, name, singleton] #: [Integer, String, bool]
-        texts[key] = body_text_of(body)
+        # Two classes on one line can share a key. Neither body is evidence for the other.
+        texts[key] = texts.key?(key) ? nil : body_text_of(body)
+        unknown << key if partial_result?(body, parents, ->(n, bottom) {
+          if n.type == :lvasgn
+            next partial_writes.include?([n.location.line, n.location.column, n.children.first.to_s])
+          end
+          partial_send?(n, calls, bottom)
+        })
         inputs[key] = unknown_input(body, ->(part) {
           call = %i[send csend].include?(part.type) ? part : part.children.first
           entry = entry_of(file, call)

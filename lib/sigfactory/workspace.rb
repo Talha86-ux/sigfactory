@@ -1092,7 +1092,7 @@ module Sigfactory
     #: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) -> Settled
     def settle(project, facts, declared, outlines, settled: [])
       checked = project.checked_files.select { _1.end_with?(".rb") }
-      key = results_key(facts, checked)
+      key = results_key(facts, checked + project.dependency_signatures)
       writes = written_variables(project.checked_files, facts)
       calls = module_calls(project.checked_files)
       if (kept = decisions(key))
@@ -1258,7 +1258,16 @@ module Sigfactory
         defs.concat(open.map { "#{path}:#{_1.line}" }.uniq)
         open.each { |check| check.lines.each { lines << [path, _1] } }
       end
-      [defs, lines]
+      # A local whose write the checker typed while a part of the value is
+      # untyped carries the smaller type to every read (Reassigned.loose).
+      places = {} #: Hash[String, Set[[Integer, Integer]]]
+      project.local_writes(typed).each { (places[_1.path] ||= Set.new) << [_1.line, _1.column] if _1.loose }
+      places.each do |path, at|
+        held = Reassigned.loose(File.read(File.join(@root, path), encoding: "UTF-8"), at)
+        defs.concat(held.defs.map { "#{path}:#{_1}" })
+        held.lines.each { lines << [path, _1] }
+      end
+      [defs.uniq, lines]
     end
 
     # The variables of the view classes: what the controllers that render
@@ -1327,6 +1336,7 @@ module Sigfactory
       digest << "permitted-params\0" if ENV["SIGFACTORY_PERMITTED_PARAMS"] == "1"
       digest << "unsaved-to-param\0" if ENV["SIGFACTORY_UNSAVED_TO_PARAM"] == "1"
       digest << "module-variables\0" if ENV["SIGFACTORY_MODULE_VARIABLES"] == "1"
+      digest << "literal-exit\0" if ENV["SIGFACTORY_LITERAL_EXIT"] == "1"
       digest << "current-attributes\0" if ENV["SIGFACTORY_CURRENT_ATTRIBUTES"] == "1"
       digest << JSON.generate(facts.to_h) << "\0"
       own = Dir.glob("**/*.rb", base: File.dirname(__FILE__)).sort.map { File.join(File.dirname(__FILE__), _1) }

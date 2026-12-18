@@ -1325,8 +1325,23 @@ module Sigfactory
       # @rbs member: Contracts::Member
       # @rbs method: Facts::Method
       # @rbs answer: Facts::TypedMethod?
-      # : (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?) -> [String, String]?
-      def withheld: (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?) -> [ String, String ]?
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # : (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> [String, String]?
+      def withheld: (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> [ String, String ]?
+
+      # Where something answers a method the member's bodies call on self
+      # ahead of its owner, or the owner's def is not the one the contract
+      # read: the signatures declare the method on the owner, so the type
+      # would read through a def nobody checked. A module ahead counts only
+      # where by: names its own def of the same name, which the contract
+      # read; a module that by: names for another method, as an app that
+      # reopens ActionController::Instrumentation to define
+      # _extract_redirect_to_status there, holds a def nobody read.
+      # @rbs member: Contracts::Member
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # @rbs premises: Array[Contracts::Premise]
+      # : (Contracts::Member, Array[Facts::TypedMethod]?, ?Array[Contracts::Premise]) -> String?
+      def displaced_call: (Contracts::Member, Array[Facts::TypedMethod]?, ?Array[Contracts::Premise]) -> String?
 
       # @rbs name: String
       # @rbs here: String

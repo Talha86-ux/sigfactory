@@ -9,6 +9,7 @@ require "tempfile"
 require "tmpdir"
 require_relative "project"
 require_relative "format_arms"
+require_relative "assigned"
 
 module Sigfactory
   # A project that scarp type checks: a checker that reports what Steep
@@ -26,6 +27,7 @@ module Sigfactory
     # @rbs @trees: Hash[String, [untyped, Hash[untyped, untyped]]]
     # @rbs @files: Hash[String, Hash[String, untyped]]?
     # @rbs @with_results: bool
+    # @rbs @defined_names: Set[Symbol]?
 
     # Tells sigfactory which checker to use whatever is installed: "steep" or
     # "scarp".
@@ -163,6 +165,9 @@ module Sigfactory
           case node
           when "splat" then spread ||= "a splat"
           when "forwarded_args", "forwarded_restarg", "forwarded_kwrestarg" then spread ||= "forwarded arguments"
+          # A hash literal leaves an untyped element out of its type, and
+          # the document does not say whether one is (Project#lossy_hash?).
+          when "hash" then arguments << [node, "untyped"]
           else arguments << [node, argument["type"] || "untyped"]
           end
         end
@@ -225,6 +230,7 @@ module Sigfactory
         root, parents = tree(path)
         texts, inputs, unknown = body_ends_in(file, root, parents)
         rows = self.class.results_from(file, inputs: inputs, unknown: unknown, body_texts: texts, built: built_ends_in(root, parents))
+        rows = with_literal_exits(file, rows, root, parents, unknown) if root && ENV["SIGFACTORY_LITERAL_EXIT"] == "1"
         rows = with_format_arms(file, rows, root, parents) if root && ENV["SIGFACTORY_RESPOND_TO"] == "1"
         next rows unless root && ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
 
@@ -242,6 +248,40 @@ module Sigfactory
             row
           end
         end
+      end
+    end
+
+    # An independent terminal literal survives an earlier overload choice.
+    # @rbs file: Hash[String, untyped]
+    # @rbs rows: Array[Results::Result]
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # @rbs unknown: Set[[Integer, String, bool]]
+    #: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[Integer, String, bool]]) -> Array[Results::Result]
+    def with_literal_exits(file, rows, root, parents, unknown)
+      nodes = [root, *parents.keys].select { _1.type == :def }.group_by { [_1.location.line, _1.children.first.to_s] }
+      rows.each_with_index.map do |row, i|
+        next row unless row.body == "untyped" && !row.built && !row.singleton && row.owner && row.returns.empty?
+        next row if unknown.include?([row.line, row.name, false])
+        entry = file.fetch("results").fetch(i)
+        next row unless entry["chosen_by_untyped"] && !entry["untyped_branch"]
+        definitions = nodes[[row.line, row.name]]
+        next row unless definitions && definitions.one?
+
+        body = definitions.first.children.last
+        next row unless body && body.type == :begin
+
+        pending = [body] #: Array[untyped]
+        pending.each { |node| pending.concat(node.children.grep(::Parser::AST::Node)) }
+        next row if pending.any? { |node| %i[block numblock itblock rescue ensure retry redo break next return yield super zsuper def defs class module sclass].include?(node.type) }
+
+        last = body.children.last
+        next row unless last
+
+        type = { str: "::String", dstr: "::String", int: "::Integer", sym: "::Symbol", float: "::Float" }[last.type]
+        next row unless type && entry["body_type"] == type
+
+        row.with(body: type)
       end
     end
 
@@ -269,9 +309,19 @@ module Sigfactory
         node = defs[[row.line, row.name]]
         next row unless row.body == "untyped" && node
 
-        type = FormatArms.type(node.children.last, ->(key) { calls[key] })
+        type = FormatArms.type(node.children.last, ->(key) { calls[key] }, defined_names)
         type ? row.with(body: type, input: nil) : row
       end
+    end
+
+    # The names a checked Ruby file of the app defines a method under
+    # (Assigned::Code.defined_names), read once a check.
+    #: () -> Set[Symbol]
+    def defined_names
+      @defined_names ||= files_with_results.select { |_, file| file["kind"] == "ruby" }.keys.flat_map do |path|
+        text = @templates[path]&.text || File.read(File.join(@root, path), encoding: "UTF-8")
+        Assigned::Code.defined_names(Prism.parse(text).value)
+      end.to_set
     end
 
     # @rbs paths: Array[String]
@@ -302,7 +352,8 @@ module Sigfactory
 
         (file["locals"] || []).map do |entry|
           Reassigned::LocalWrite.new(path: path, line: entry.dig("start", "line"), column: entry.dig("start", "column"),
-                                     name: entry.fetch("name"), type: self.class.exact(entry, entry.fetch("type")))
+                                     name: entry.fetch("name"), type: self.class.exact(entry, entry.fetch("type")),
+                                     loose: self.class.exact(entry, entry.fetch("type")) != entry.fetch("type"))
         end
       end
     end

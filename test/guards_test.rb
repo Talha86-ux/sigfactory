@@ -137,6 +137,16 @@ class GuardsTest < Minitest::Test
     assert_equal [[], []], notes(files:)
   end
 
+# render stops the request only as Action Controller defines it, by
+# performing; a render the app defines may return having done nothing,
+# and the action then runs with no member, wherever the def is.
+def test_an_app_def_of_a_halting_call_guards_nothing
+  %w[render redirect_to head raise].each do |name|
+    files = { "application.rb" => APPLICATION, "orders.rb" => ORDERS, "lib/quiet.rb" => "module Quiet\n  def #{name}(*) = nil\nend\n" }
+    assert_equal [[], []], notes(files:), name
+  end
+end
+
   def test_a_controller_that_does_not_descend_from_action_controller_is_not_guarded
     files = { "application.rb" => APPLICATION.sub("ActionController::Base", "Devise::SessionsController"), "orders.rb" => ORDERS }
 

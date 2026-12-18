@@ -211,4 +211,25 @@ class ReassignedTest < Minitest::Test
     assert_equal ["::String", "nil"], Sigfactory::Reassigned.members("(::String | nil)")
     assert_equal ["(::String | nil)", "(::Integer | nil)"], Sigfactory::Reassigned.members("(::String | nil) | (::Integer | nil)")
   end
+
+  # A local whose write the checker typed while a part of its value is
+  # untyped counts wherever it is read, and only then.
+  def test_a_loose_write_counts_where_the_local_is_read
+    text = <<~RUBY
+      def kept(item)
+        h = { "v" => 3, "f" => item }
+        send_it(h["f"])
+        h
+      end
+
+      def unread(item)
+        h = { "v" => 3, "f" => item }
+        1
+      end
+    RUBY
+    found = Sigfactory::Reassigned.loose(text, Set[[2, 2], [8, 2]])
+    assert_equal [1], found.defs
+    assert_equal Set[3], found.lines
+    assert_empty Sigfactory::Reassigned.loose(text, Set.new).defs
+  end
 end

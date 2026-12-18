@@ -296,4 +296,13 @@ class AssignedTest < Minitest::Test
     refute stamp.settled?
     assert_equal "a module reads it", stamp.reason
   end
+
+# raise and fail end a path only as Kernel defines them: a def of the
+# name in the app may return, and then the read after it can find nil.
+def test_a_fail_the_app_defines_does_not_end_the_path
+  text = "class Tray\n  def fail = nil\n\n  def initialize(full)\n    if full\n      @x = 1\n    else\n      fail\n    end\n  end\n\n  def value = @x\nend\n"
+  refute Sigfactory::Assigned.variables({ "lib/tray.rb" => text }, [], plain: true).first.settled?
+  kernel = text.sub("  def fail = nil\n\n", "")
+  assert Sigfactory::Assigned.variables({ "lib/tray.rb" => kernel }, [], plain: true).first.settled?
+end
 end

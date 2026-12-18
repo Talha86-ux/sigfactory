@@ -19,10 +19,14 @@ module Sigfactory
     # The call that the respond_to block hands its arms to.
     MIME_RESPONDS = "::ActionController::MimeResponds#respond_to"
 
+    # An arm that ends with raise or fail adds no type only where the app
+    # defines no method of the name (defined), since a def of its own may
+    # be what the call reaches, and it may return.
     # @rbs body: untyped
     # @rbs results: ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?
-    #: (untyped, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?) -> String?
-    def self.type(body, results)
+    # @rbs defined: Enumerable[Symbol]
+    #: (untyped, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?, ?Enumerable[Symbol]) -> String?
+    def self.type(body, results, defined = [])
       last = body
       last = last.children.last while last.is_a?(::Parser::AST::Node) && last.type == :begin
       return nil unless last.is_a?(::Parser::AST::Node) && last.type == :block
@@ -44,7 +48,7 @@ module Sigfactory
       arms = statements.select { names?(_1, format) }
       return nil if arms.empty?
 
-      types = arms.map { arm(_1, format, results) }
+      types = arms.map { arm(_1, format, results, defined) }
       return nil if types.any?(&:nil?)
 
       join(types.flatten.uniq)
@@ -68,14 +72,15 @@ module Sigfactory
     # @rbs node: untyped
     # @rbs format: Symbol
     # @rbs results: ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?
-    #: (untyped, Symbol, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?) -> Array[String]?
-    def self.arm(node, format, results)
+    # @rbs defined: Enumerable[Symbol]
+    #: (untyped, Symbol, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?, Enumerable[Symbol]) -> Array[String]?
+    def self.arm(node, format, results, defined)
       if node.type == :send
         return format_call?(node, format) ? ["nil"] : nil
       end
       return nil unless node.type == :block && format_call?(node.children[0], format) && node.children[1].children.empty?
 
-      value(node.children[2], results)
+      value(node.children[2], results, defined)
     end
 
     # @rbs node: untyped
@@ -97,20 +102,25 @@ module Sigfactory
 
     # @rbs node: untyped
     # @rbs results: ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?
-    #: (untyped, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?) -> Array[String]?
-    def self.value(node, results)
+    # @rbs defined: Enumerable[Symbol]
+    #: (untyped, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?, ?Enumerable[Symbol]) -> Array[String]?
+    def self.value(node, results, defined = [])
       return ["nil"] if node.nil? || node.type == :nil
 
       node = node.children.last while node.type == :begin
-      return [] if node.type == :send && node.children[0].nil? && %i[raise fail].include?(node.children[1])
+      return [] if node.type == :send && node.children[0].nil? && %i[raise fail].include?(node.children[1]) && !defined.include?(node.children[1])
       # A return leaves the def, so its value is one of the def's returns.
       return [] if node.type == :return
       # An assignment gives the value assigned. So does a call written as
       # an assignment (`x.name = v`, `x[k] = v`), whatever the writer returns.
-      return value(node.children.last, results) if %i[lvasgn ivasgn].include?(node.type)
-      return value(node.children.last, results) if %i[send csend].include?(node.type) && node.location.respond_to?(:operator) && node.location.operator&.source == "="
+      return value(node.children.last, results, defined) if %i[lvasgn ivasgn].include?(node.type)
+      if %i[send csend].include?(node.type) && node.location.respond_to?(:operator) && node.location.operator&.source == "="
+        assigned = value(node.children.last, results, defined)
+        # `x&.name = v` gives nil where x is nil, and writes nothing.
+        return node.type == :csend ? assigned&.then { (_1 + ["nil"]).uniq } : assigned
+      end
       if node.type == :if
-        branches = node.children.drop(1).map { value(_1, results) }
+        branches = node.children.drop(1).map { value(_1, results, defined) }
         return branches.any?(&:nil?) ? nil : branches.flatten.uniq
       end
       return ["::String"] if %i[str dstr].include?(node.type)

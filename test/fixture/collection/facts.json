@@ -9632,6 +9632,24 @@
       "gem": "activerecord",
       "version": "8.1.4.1",
       "path": "lib/active_record/core.rb",
+      "key": "ActiveRecord::Core#blank?@0",
+      "digest": "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/core.rb",
+      "key": "ActiveRecord::Core#present?@0",
+      "digest": "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/core.rb",
       "key": "ActiveRecord::Core::ClassMethods#cached_find_by@0",
       "digest": "f66ba30955fb53cf1d88fc981af0b5166f1f923476e8ee8e7b9323ab8f5270a9",
       "state": "active",
@@ -19339,6 +19357,17 @@
     },
     {
       "owner": "ActionController::Redirecting",
+      "name": "_extract_redirect_to_status",
+      "state": "defined",
+      "gem": "actionpack",
+      "path": "lib/action_controller/metal/redirecting.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActionController::Redirecting",
       "name": "redirect_back_or_to",
       "state": "defined",
       "gem": "actionpack",
@@ -19566,6 +19595,28 @@
       "state": "defined",
       "gem": "activemodel",
       "path": "lib/active_model/validations.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActiveRecord::Core",
+      "name": "blank?",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/core.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActiveRecord::Core",
+      "name": "present?",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/core.rb",
       "defined_as": "def",
       "defined_by": null,
       "reads": null,

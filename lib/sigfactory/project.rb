@@ -566,13 +566,37 @@ module Sigfactory
 
     # The library signatures (core, the Steepfile's libraries, and the RBS
     # collection) of each target that reads the signature file, or of every
-    # target when none does: what a signature written there can name.
+    # target when none does: what a signature written there can name. A
+    # signature directory the Steepfile names outside sig/, such as one that
+    # holds a dependency's signatures, is read as a library too: what it
+    # declares is not the project's own claim, and a skeleton that declared
+    # a constant again beside it would make the environment fail.
     # @rbs path: String
     #: (String) -> Array[RBS::EnvironmentLoader]
     def libraries(path)
       readers = @steep.targets.select { _1.possible_signature_file?(Pathname(path)) }
-      (readers.empty? ? @steep.targets : readers).map(&:new_env_loader)
+      external = external_signatures
+      (readers.empty? ? @steep.targets : readers).map do |target|
+        loader = target.new_env_loader
+        external.fetch(target.name.to_s).each { loader.add(path: Pathname(@root).join(_1)) }
+        loader
+      end
     end
+
+    # Enumerate files as the target does. Loading a whole prefix would
+    # pick up the generated skeleton itself for signature ".".
+    #: () -> Hash[String, Array[String]]
+    def external_signatures
+      loader = Steep::Services::FileLoader.new(base_dir: Pathname(@root))
+      @steep.targets.to_h do |target|
+        files = [*target.groups, target].flat_map { loader.each_path_in_patterns(_1.signature_pattern).to_a }
+        paths = files.select { target.possible_signature_file?(_1) }.map(&:to_s).reject { _1.start_with?("sig/") }
+        [target.name.to_s, paths.uniq.sort]
+      end
+    end
+
+    #: () -> Array[String]
+    def dependency_signatures = external_signatures.values.flatten.uniq.sort
 
     # What keeps Steep from reading the RBS collection a target uses, nil
     # when nothing does or no target uses one. Without the collection there
@@ -1473,7 +1497,7 @@ module Sigfactory
         when :splat then spread ||= "a splat"
         when :forwarded_args, :forwarded_restarg, :forwarded_kwrestarg then spread ||= "forwarded arguments"
         else
-          type = type_of(argument, typing)
+          type = read_from_lossy_hash?(argument, typing, parents) ? "untyped" : type_of(argument, typing)
           type = "::String" if type == "untyped" && node.type == :send && node.children.size == 3 && string_index_write?(argument)
           arguments << [argument.type.to_s, type]
         end
@@ -1693,12 +1717,13 @@ module Sigfactory
         next unless name && value
 
         begin
-          type = overload_by_untyped?(node, typing) || untyped_part?(value, typing, parents) ? "untyped" : typing.type_of(node: node).to_s
+          given = typing.type_of(node: node).to_s
+          type = overload_by_untyped?(node, typing) || untyped_part?(value, typing, parents) ? "untyped" : given
         rescue Steep::Typing::UnknownNodeError
           next
         end
         place = node.location.expression
-        found << Reassigned::LocalWrite.new(path: path.to_s, line: place.line, column: place.column, name: name.to_s, type: type)
+        found << Reassigned::LocalWrite.new(path: path.to_s, line: place.line, column: place.column, name: name.to_s, type: type, loose: type != given)
       end
       found
     end
@@ -1992,7 +2017,8 @@ module Sigfactory
 
     # Whether a value the node can end with is untyped. Steep joins the
     # branches of `if x then y end` with untyped y into nil, so the type
-    # of the whole would leave out every value y can be.
+    # of the whole would leave out every value y can be, and the elements
+    # of a hash literal the same way (lossy_hash?).
     # @rbs node: untyped
     # @rbs typing: untyped
     # @rbs parents: Hash[untyped, untyped]
@@ -2012,8 +2038,79 @@ module Sigfactory
               end
       return parts.any? { untyped_part?(_1, typing, parents) } if parts
       return true if untyped_value?(node, typing)
+      return true if read_from_lossy_hash?(node, typing, parents)
 
       node.type == :lvar && lost_branch?(node, typing, parents)
+    end
+
+    # Whether a hash literal holds a key, a value, or a `**` the checker did
+    # not type where its own type names a part it did type. Steep's type of
+    # such a literal joins only the typed ones: `{ "a" => 1, "b" => x }`
+    # with x untyped is `::Hash[::String, ::Integer]`, so every value read
+    # from it would leave out what x can be. Where the joined part is
+    # untyped itself, as the values of `{ a: x }` in
+    # `::Hash[::Symbol, untyped]`, nothing was left out. A literal of
+    # another type, such as a record, is held to every element.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped) -> bool
+    def lossy_hash?(node, typing)
+      key, value = hash_parts(node, typing)
+      node.children.any? do |element|
+        case element.type
+        when :pair
+          (key && untyped_or_unread?(element.children[0], typing)) ||
+            (value && untyped_or_unread?(element.children[1], typing))
+        when :kwsplat then (key || value) && untyped_or_unread?(element.children[0], typing)
+        else false
+        end
+      end
+    end
+
+    # Whether the key and the value of a hash literal's own type are
+    # typed: both false where the literal is `::Hash[untyped, untyped]` or
+    # untyped, both true where it is not a `::Hash` at all.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped) -> [bool, bool]
+    def hash_parts(node, typing)
+      type = typing.type_of(node: node)
+      return [false, false] if type.is_a?(Steep::AST::Types::Any)
+      return [true, true] unless type.is_a?(Steep::AST::Types::Name::Instance) && type.name.to_s == "::Hash" && type.args.size == 2
+
+      key, value = type.args
+      [!key.is_a?(Steep::AST::Types::Any), !value.is_a?(Steep::AST::Types::Any)]
+    rescue Steep::Typing::UnknownNodeError
+      [true, true]
+    end
+
+    # Whether a value is read from a hash literal that left out an untyped
+    # element (lossy_hash?): the literal itself, a local whose last write
+    # is one, or a call on such a value, as `h["b"]` or `h.values`.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, untyped, Hash[untyped, untyped]) -> bool
+    def read_from_lossy_hash?(node, typing, parents)
+      return false unless node.is_a?(::Parser::AST::Node)
+
+      case node.type
+      when :hash then lossy_hash?(node, typing)
+      when :lvar then lost_branch?(node, typing, parents)
+      when :send, :csend then read_from_lossy_hash?(node.children[0], typing, parents)
+      when :begin, :kwbegin then read_from_lossy_hash?(node.children.last, typing, parents)
+      else false
+      end
+    end
+
+    # A node the checker has no type for counts as untyped.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped) -> bool
+    def untyped_or_unread?(node, typing)
+      typing.type_of(node: node).to_s == "untyped"
+    rescue Steep::Typing::UnknownNodeError
+      true
     end
 
     # Steep may drop an untyped branch when it joins two types. A local

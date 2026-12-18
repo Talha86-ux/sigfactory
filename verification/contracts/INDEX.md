@@ -690,7 +690,7 @@ A controller's redirect_to and redirect_back_or_to give the Integer status they 
 - Stands on actionpack: 12 lines of 4 files
 - Stands on rack: 2 lines of 1 file
 - Conformance: runs on the gems that the conformances share
-- Takes for true: no module of the app or a gem defines redirect_to or head ahead of Action Pack's in a controller; the gem withholds the type where the booted app shows one
+- Takes for true: no module of the app or a gem defines redirect_to, head, or _extract_redirect_to_status ahead of Action Pack's in a controller; the gem withholds the type where the booted app shows one
 - Lean model: none
 
 ### controller_renders
@@ -706,6 +706,19 @@ A controller's render gives the String body it set, for an ordinary render: no s
 - Takes for true: the values of plain:, html:, and body: are Strings, and json:, js:, and xml: are values Rails turns into a String
 - Takes for true: no app or gem adds a renderer with ActionController.add_renderer, and no module defines render ahead of Action Pack's in a controller
 - Lean model: none
+
+### rate_limit
+
+rate_limit on a controller: a cache key from the scope, name, and by identity, an increment, and TooManyRequests when the count exceeds to; by: and with: run on the controller.
+
+- Folder: [gems/actionpack/rate_limit](gems/actionpack/rate_limit/)
+- Reads the signatures after: `action_callbacks`
+- Stands on actionpack: 6 lines of 1 file
+- Stands on activesupport: 1 line of 1 file
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: ordinary controller request and cache dispatch
+- Takes for true: no application replacement of rate_limit or rate_limiting
+- Lean model: [RateLimit.lean](gems/actionpack/rate_limit/RateLimit.lean)
 
 ## After the stage `model_keys`
 
@@ -1144,6 +1157,17 @@ blank? and present? of nil, false, and true give the literal that each body is: 
 - Stands on activesupport: 6 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no file of the application defines blank? or present? again on NilClass, FalseClass, or TrueClass
+- Lean model: none
+
+### record_presence
+
+The two Active Record core predicates return opposite literals for every record.
+
+- Folder: [gems/activerecord/record_presence](gems/activerecord/record_presence/)
+- Reads the signatures after: `core_ext`
+- Stands on activerecord: 2 lines of 1 file
+- Conformance: runs on the gems that the conformances share
+- Takes for true: dispatch reaches the reviewed ActiveRecord::Core body with no intervening override
 - Lean model: none
 
 ### transaction

@@ -97,16 +97,16 @@ class ::Tracking::Scan < ::Tracking::Record
   def decrement!: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Tracking::Scan
   def increment: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by) -> ::Tracking::Scan
   def increment!: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Tracking::Scan
-  def save: (**untyped) ?{ (untyped) -> untyped } -> bool
-  def save!: (**untyped) ?{ (untyped) -> untyped } -> true
+  def save: (**untyped) ?{ (untyped) -> untyped } -> bool?
+  def save!: (**untyped) ?{ (untyped) -> untyped } -> true?
   def toggle: (:id | :shipment_id | :place | :scanned_at | ::String attribute) -> ::Tracking::Scan
-  def toggle!: (:id | :shipment_id | :place | :scanned_at | ::String attribute) -> bool
-  def update: (?id: ::Integer, ?shipment_id: ::Integer, ?place: ::String, ?scanned_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?shipment: ::Tracking::Shipment?) -> bool
-            | ({ ?id: ::Integer, ?shipment_id: ::Integer, ?place: ::String, ?scanned_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?shipment: ::Tracking::Shipment? } attributes) -> bool
-            | (::Hash[::String, untyped] attributes) -> bool
-  def update!: (?id: ::Integer, ?shipment_id: ::Integer, ?place: ::String, ?scanned_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?shipment: ::Tracking::Shipment?) -> true
-             | ({ ?id: ::Integer, ?shipment_id: ::Integer, ?place: ::String, ?scanned_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?shipment: ::Tracking::Shipment? } attributes) -> true
-             | (::Hash[::String, untyped] attributes) -> true
+  def toggle!: (:id | :shipment_id | :place | :scanned_at | ::String attribute) -> bool?
+  def update: (?id: ::Integer, ?shipment_id: ::Integer, ?place: ::String, ?scanned_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?shipment: ::Tracking::Shipment?) -> bool?
+            | ({ ?id: ::Integer, ?shipment_id: ::Integer, ?place: ::String, ?scanned_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?shipment: ::Tracking::Shipment? } attributes) -> bool?
+            | (::Hash[::String, untyped] attributes) -> bool?
+  def update!: (?id: ::Integer, ?shipment_id: ::Integer, ?place: ::String, ?scanned_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?shipment: ::Tracking::Shipment?) -> true?
+             | ({ ?id: ::Integer, ?shipment_id: ::Integer, ?place: ::String, ?scanned_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?shipment: ::Tracking::Shipment? } attributes) -> true?
+             | (::Hash[::String, untyped] attributes) -> true?
   def update_column: (:id | :shipment_id | :place | :scanned_at | ::String name, untyped value, ?touch: untyped) -> bool
   def update_columns: (?id: ::Integer, ?shipment_id: ::Integer, ?place: ::String, ?scanned_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?touch: untyped) -> bool
                     | ({ ?id: ::Integer, ?shipment_id: ::Integer, ?place: ::String, ?scanned_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?touch: untyped } attributes) -> bool

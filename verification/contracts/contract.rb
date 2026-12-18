@@ -218,8 +218,14 @@ module Contracts
       # derived on a condition is kept apart from the contract's checked
       # types, and an app that says the sentence does not hold
       # (`Sigfactory.does_not_hold`) takes back only this type.
+      # `calls:` names each method of by: that a body the type stands on
+      # calls on self by its name, as redirect_to calls the private
+      # _extract_redirect_to_status: a class or module of the app that
+      # answers the name ahead of that method's owner changes what the
+      # body gives, and the signatures, which declare the method on the
+      # owner, do not show it, so the gem withholds the type there.
       def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil, answered_by: nil,
-                registry: nil, partial: false, assumes: [])
+                registry: nil, partial: false, assumes: [], calls: [])
         return @gives if method.nil? && type.nil? && by.nil?
 
         form = if answered_by then ANSWERED_METHOD
@@ -263,8 +269,10 @@ module Contracts
         raise ArgumentError, "gives #{method}: a partial type is made by a generator for each value, so partial: goes with generator: and expands:" if partial && (generator.nil? || expands.nil?)
         assumes = Array(assumes)
         raise ArgumentError, "gives #{method}: assumes: is a list of sentences" unless assumes.all? { _1.is_a?(String) && !_1.strip.empty? }
+        calls = Array(calls)
+        raise ArgumentError, "gives #{method}: calls: names methods of by: that its bodies call on self, as Owner#name" unless calls.all? { by.include?(_1) && _1.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*#[^\s#.]+\z/) }
 
-        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands:, answered_by:, registry:, partial:, assumes: }
+        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands:, answered_by:, registry:, partial:, assumes:, calls: }
 
       end
 

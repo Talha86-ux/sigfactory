@@ -23,9 +23,9 @@ class WithheldPersistenceTest < Minitest::Test
 
   def test_a_standing_contract_writes_the_registry_overloads
     text = text(Shop.facts)
-    assert_match(/^  def toggle!: \(:id \| [^\n]*::String attribute\) -> bool\n/, text)
+    assert_match(/^  def toggle!: \(:id \| [^\n]*::String attribute\) -> bool\?\n/, text)
     assert_match(/^  def increment: \([^\n]*::String attribute, \?untyped by\) -> ::Order\n/, text)
-    assert_match(/^  def update!: \(\?id: [^\n]*\) -> true\n/, text)
+    assert_match(/^  def update!: \(\?id: [^\n]*\) -> true\?\n/, text)
   end
 
   def test_another_body_leaves_toggle_untyped_and_says_why
@@ -64,9 +64,9 @@ class WithheldPersistenceTest < Minitest::Test
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
       order = File.read(File.join(dir, "sig/sigfactory/order.rbs"))
       %w[update toggle!].each { assert_includes order, "  def #{_1}: #{UNTYPED}" }
-      assert_match(/^  def update!: \(\?id: [^\n]*\) -> true\n/, order)
+      assert_match(/^  def update!: \(\?id: [^\n]*\) -> true\?\n/, order)
       assert_match(/^  def toggle: \([^\n]*\) -> ::Order\n/, order)
-      assert_includes File.read(File.join(dir, "sig/sigfactory/customer.rbs")), "  def save: (**untyped) ?{ (untyped) -> untyped } -> bool\n"
+      assert_includes File.read(File.join(dir, "sig/sigfactory/customer.rbs")), "  def save: (**untyped) ?{ (untyped) -> untyped } -> bool?\n"
       _, out, = Shop.sigfactory(dir, "untyped")
       lines = out.lines.grep(/\AOrder method (?:save|update|toggle!):/)
       assert_match(/\AOrder method save: sigfactory has a type for it, and here /, lines.grep(/method save:/).first)
@@ -78,6 +78,6 @@ class WithheldPersistenceTest < Minitest::Test
 
   # Without the contract, the registry writes the methods as before.
   def test_with_no_contract_the_registry_types_toggle
-    assert_match(/^  def toggle!: \(:id \| [^\n]*::String attribute\) -> bool\n/, text(Shop.facts, []))
+    assert_match(/^  def toggle!: \(:id \| [^\n]*::String attribute\) -> bool\?\n/, text(Shop.facts, []))
   end
 end

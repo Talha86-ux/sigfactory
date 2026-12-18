@@ -14,6 +14,8 @@ module Sigfactory
 
     self.@with_fixes_supported: bool
 
+    @defined_names: Set[Symbol]?
+
     @with_results: bool
 
     @files: Hash[String, Hash[String, untyped]]?
@@ -102,6 +104,15 @@ module Sigfactory
     # : (?Array[String]) -> Array[Results::Result]
     def results: (?Array[String]) -> Array[Results::Result]
 
+    # An independent terminal literal survives an earlier overload choice.
+    # @rbs file: Hash[String, untyped]
+    # @rbs rows: Array[Results::Result]
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # @rbs unknown: Set[[Integer, String, bool]]
+    # : (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[Integer, String, bool]]) -> Array[Results::Result]
+    def with_literal_exits: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[ Integer, String, bool ]]) -> Array[Results::Result]
+
     # A research rule, on only with SIGFACTORY_RESPOND_TO=1: a def that
     # ends with a respond_to block takes the union of its arms
     # (FormatArms). It stands on no shipped contract yet.
@@ -111,6 +122,11 @@ module Sigfactory
     # @rbs parents: Hash[untyped, untyped]
     # : (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped]) -> Array[Results::Result]
     def with_format_arms: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped]) -> Array[Results::Result]
+
+    # The names a checked Ruby file of the app defines a method under
+    # (Assigned::Code.defined_names), read once a check.
+    # : () -> Set[Symbol]
+    def defined_names: () -> Set[Symbol]
 
     # @rbs paths: Array[String]
     # : (?Array[String]) -> Array[Results::Assignment]

@@ -116,6 +116,13 @@ module Sigfactory
     # : (?Array[String]) -> Array[Results::Assignment]
     def assignments: (?Array[String]) -> Array[Results::Assignment]
 
+    # The writes of locals, from the document's `locals`, which a scarp
+    # that does not report them leaves out: Reassigned then keeps every
+    # such local's def untyped.
+    # @rbs paths: Array[String]
+    # : (?Array[String]) -> Array[Reassigned::LocalWrite]
+    def local_writes: (?Array[String]) -> Array[Reassigned::LocalWrite]
+
     # @rbs paths: Array[String]
     # : (?Array[String]) -> Array[Parameters::Call]
     def calls: (?Array[String]) -> Array[Parameters::Call]

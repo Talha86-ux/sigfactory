@@ -400,6 +400,15 @@ module Sigfactory
     # : (?Array[String]) -> Array[Results::Assignment]
     def assignments: (?Array[String]) -> Array[Results::Assignment]
 
+    # Every write to a local variable Steep type checked in the given files,
+    # or in every file the Steepfile checks, with the type of the written
+    # value, untyped where an untyped part made it. Reassigned reads them to
+    # say when the checker's type of a local holds past a write in a block
+    # or a loop. Reuses the typing from an earlier check.
+    # @rbs paths: Array[String]
+    # : (?Array[String]) -> Array[Reassigned::LocalWrite]
+    def local_writes: (?Array[String]) -> Array[Reassigned::LocalWrite]
+
     # Every call Steep type checked in the given files, or in every file the
     # Steepfile checks, with the methods it reached and the type of each
     # argument. Reuses the typing from an earlier check.
@@ -781,6 +790,10 @@ module Sigfactory
     # @rbs built: bool
     # : (String, untyped, String, untyped, Hash[untyped, untyped], String?, String?, bool, Array[Results::Assignment], ?built: bool) -> void
     def record_assignment: (String, untyped, String, untyped, Hash[untyped, untyped], String?, String?, bool, Array[Results::Assignment], ?built: bool) -> void
+
+    # @rbs path: Pathname
+    # : (Pathname) -> Array[Reassigned::LocalWrite]
+    def source_local_writes: (Pathname) -> Array[Reassigned::LocalWrite]
 
     # @rbs path: Pathname
     # : (Pathname) -> Array[[Diagnostic, (Call | Read)?]]

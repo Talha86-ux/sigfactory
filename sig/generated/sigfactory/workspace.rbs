@@ -480,6 +480,17 @@ module Sigfactory
     # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) -> Settled
     def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]]) -> Settled
 
+    # The defs that read a local the checker does not follow, as
+    # "path:line", and the lines around its reads, by path: each local of
+    # Reassigned's, but those whose writes the checker typed at the type of
+    # the first one, in a def it reports nothing in. The diagnostics are
+    # asked for only in the files that hold such a local.
+    # @rbs project: Project | ScarpProject
+    # @rbs reassigned: Hash[String, Reassigned::Found]
+    # @rbs typed: Array[String]
+    # : (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String]) -> [Array[String], Set[[String, Integer]]]
+    def unfollowed_locals: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String]) -> [ Array[String], Set[[ String, Integer ]] ]
+
     # The variables of the view classes: what the controllers that render
     # a template wrote before each render. A controller hands its
     # variables to its view through view_assigns, and the view sets them

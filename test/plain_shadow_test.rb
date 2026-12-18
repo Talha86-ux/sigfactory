@@ -1,0 +1,102 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class PlainShadowTest < Minitest::Test
+  def test_dynamic_alias_does_not_inherit_equality
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      File.write(File.join(root, "probe.gemspec"), "Gem::Specification.new { |s| s.name = 'probe' }")
+      File.write(File.join(root, "lib/probe.rb"), <<~'APP')
+        module Nodes
+          OPS = [%i[equals = ==]].freeze
+          OPS.each do |(name, op, other)|
+            define_method(name) { |rhs| Node.new }
+            alias_method other, name if other
+          end
+          def helper = "known"
+          def forwarded = helper
+          def ends_with(value)
+            Node.new == value
+          end
+        end
+        class Node
+          include Nodes
+        end
+        class Child < Node
+          def compare(value)
+            self == value
+          end
+          def unrelated
+            "safe"
+          end
+        end
+        class Literal
+          define_method(:==) { |rhs| self }
+          def product(value)
+            self == value
+          end
+          def size_text
+            "retained"
+          end
+        end
+        class Hidden
+          def result(x)
+            self == x
+          end
+        end
+        Hidden.class_eval do
+          define_method(:==) { |x| "changed" }
+        end
+        class Aliased
+          def alias_result(x)
+            self != x
+          end
+        end
+        AliasHost = Aliased
+        AliasHost.class_eval do
+          define_method(:!=) { |x| "changed" }
+        end
+        class Indirect
+          def name_text
+            to_s
+          end
+        end
+        target = Indirect
+        target.module_eval do
+          define_method(:to_s) { 42 }
+        end
+        class Outside
+          def compare(value)
+            Child.new == value
+          end
+          def ordinary(value)
+            self == value
+          end
+        end
+      APP
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
+      assert_equal 3, methods.count { %w[result name_text alias_result].include?(_1["name"]) }
+      assert_equal 3, methods.count { %w[ends_with compare].include?(_1["name"]) }
+      methods.each do |row|
+        case row["name"]
+        when "ends_with", "compare"
+          assert_nil row["type"], row.inspect
+          assert_includes row["reason"], "alias_method"
+        when "product", "result", "name_text", "alias_result"
+          assert_nil row["type"]
+          assert_includes row["reason"], "define_method"
+        when "size_text" then assert_equal "::String", row["type"]
+        when "forwarded" then assert_equal "::String", row["type"]
+        when "ordinary" then assert_equal "bool", row["type"]
+        when "unrelated" then assert_equal "::String", row["type"]
+        end
+      end
+    end
+  end
+end

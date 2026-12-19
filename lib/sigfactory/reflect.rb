@@ -1843,10 +1843,18 @@ def self.spec_constants = @spec_constants
       { asked: asked, loaded: can, read: can.select { read.include?(_1) } }
     end
 
+    # @rbs!
+    #   self.@resolved: Hash[String, String]?
+
+    # The real path of a file, nil where there is none. A path that
+    # resolves is kept for the rest of the process: the methods of every
+    # model and gem name the same few files, and asking the file system
+    # again for each took a tenth of a boot's reading.
     # @rbs path: String
     #: (String) -> String?
     def self.real(path)
-      File.realpath(path)
+      resolved = (@resolved ||= {}) #: Hash[String, String]
+      resolved[path] ||= File.realpath(path)
     rescue SystemCallError
       nil
     end

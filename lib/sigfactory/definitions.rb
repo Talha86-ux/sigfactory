@@ -74,8 +74,10 @@ module Sigfactory
       return [nil, lacking[0], lacking[1]] unless file && source
       return value(key, file, source, root) if VALUES.key?(key)
 
-      listed = Bodies.of(source).find { _1.key == key } or return [nil, "unwritten", "the file has no such def"]
-      digest = listed.digest or return [nil, "unread", listed.reason]
+      listed = Bodies.digest(source, key) or return [nil, "unwritten", "the file has no such def"]
+      digest, reason = listed
+      return [nil, "unread", reason] unless digest
+
       state, detail = running(key, file, source, root)
       [digest, state, detail]
     end
@@ -149,7 +151,7 @@ module Sigfactory
       end
       return ["displaced", "defined again in #{place(at, root)}"] unless at && real(at) == file
 
-      found = Bodies.around(source, line)
+      found = Bodies.around(source, line, digests: false)
       return ["displaced", "defined again by something that is not a def of the name"] unless found && found.key.sub(/@\d+\z/, "") == key.sub(/@\d+\z/, "")
       return ["displaced", "#{found.key} answers"] unless found.key == key
 
@@ -262,10 +264,13 @@ module Sigfactory
       return ["unread", nil] unless full && line && File.file?(full)
 
       source = File.read(full)
-      result = Prism.parse(source)
+      # Many typed methods are written in one file of a gem, and a parse
+      # of it for each took most of the time this method took.
+      parsed = (@parsed ||= {}) #: Hash[String, Prism::ParseResult]
+      result = parsed[source] ||= Prism.parse(source)
       return ["def", nil] if def_at?(result.value, line, name)
 
-      inside = Bodies.around(source, line)
+      inside = Bodies.around(source, line, digests: false)
       return ["generated", inside.key] if inside
 
       found = statement_at(result.value, line) or return ["unread", nil]
@@ -431,10 +436,18 @@ module Sigfactory
       nil
     end
 
+    # @rbs!
+    #   self.@resolved: Hash[String, String]?
+    #   self.@parsed: Hash[String, Prism::ParseResult]?
+
+    # The real path of a file, nil where there is none, kept for the rest
+    # of the process where it resolves: each answer asks it of the folder
+    # of every gem in the bundle.
     # @rbs path: String
     #: (String) -> String?
     def self.real(path)
-      File.realpath(path)
+      resolved = (@resolved ||= {}) #: Hash[String, String]
+      resolved[path] ||= File.realpath(path)
     rescue SystemCallError
       nil
     end

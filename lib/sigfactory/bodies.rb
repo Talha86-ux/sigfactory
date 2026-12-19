@@ -31,6 +31,16 @@ module Sigfactory
 
     # @rbs!
     #   self.@read: Hash[String, Array[Method]]?
+    #   self.@placed: Hash[String, Placed]?
+    #   self.@digests: Hash[[String, String], [String?, String?]]?
+
+    # The defs of a text with no digest, with the node of each def by
+    # its key and the encoding the digest reads them in.
+    Placed = Data.define(
+      :defs, #: Array[Method]
+      :nodes, #: Hash[String, Prism::DefNode]
+      :encoding #: Encoding
+    )
 
     # Every def of a source, in the order it is written. A text is read
     # once: a caller asks for the same file once a marker.
@@ -46,42 +56,94 @@ module Sigfactory
       end
     end
 
+    # Every def of a source, as of gives them, with no digest and no
+    # reason: the key and the lines alone. A digest of every def of a
+    # large file of a gem took most of the time a boot spent on the
+    # premises, where a few defs of the file are asked about.
+    # @rbs source: String
+    #: (String) -> Array[Method]
+    def self.places(source) = placed(source).defs
+
+    # The digest of the def with the key, as of gives it, and the reason
+    # where it has none. nil when the source has no such def.
+    # @rbs source: String
+    # @rbs key: String
+    #: (String, String) -> [String?, String?]?
+    def self.digest(source, key)
+      found = placed(source)
+      node = found.nodes[key] or return nil
+
+      digests = (@digests ||= {}) #: Hash[[String, String], [String?, String?]]
+      digests[[Digest::SHA256.hexdigest(source), key]] ||= begin
+        [TreeDigest.of(node, found.encoding), nil]
+      rescue TreeDigest::Unknown => e
+        [nil, e.message]
+      end
+    end
+
+    # @rbs source: String
+    #: (String) -> Placed
+    def self.placed(source)
+      placed = (@placed ||= {}) #: Hash[String, Placed]
+      placed[Digest::SHA256.hexdigest(source)] ||= begin
+        result = Prism.parse(source)
+        found = [] #: Array[Method]
+        nodes = {} #: Hash[String, Prism::DefNode]
+        gather(result.value, [], result.source.encoding, found, {}, nodes)
+        Placed.new(defs: found, nodes:, encoding: result.source.encoding)
+      end
+    end
+
+    # Each def of the node, digested, or with no digest and its node kept
+    # by its key where the caller gives nodes.
     # @rbs node: Prism::Node
     # @rbs nesting: Array[String]
     # @rbs encoding: Encoding
     # @rbs found: Array[Method]
-    #: (Prism::Node, Array[String], Encoding, Array[Method]) -> void
-    def self.gather(node, nesting, encoding, found)
+    # @rbs counts: Hash[String, Integer]
+    # @rbs nodes: Hash[String, Prism::DefNode]?
+    #: (Prism::Node, Array[String], Encoding, Array[Method], ?Hash[String, Integer], ?Hash[String, Prism::DefNode]?) -> void
+    def self.gather(node, nesting, encoding, found, counts = {}, nodes = nil)
       case node
       when Prism::ClassNode, Prism::ModuleNode
         inner = nesting + [node.constant_path.slice]
-        return node.compact_child_nodes.each { gather(_1, inner, encoding, found) }
+        return node.compact_child_nodes.each { gather(_1, inner, encoding, found, counts, nodes) }
       when Prism::SingletonClassNode
         inner = nesting + ["<<#{node.expression.slice}"]
-        return node.compact_child_nodes.each { gather(_1, inner, encoding, found) }
+        return node.compact_child_nodes.each { gather(_1, inner, encoding, found, counts, nodes) }
       when Prism::DefNode
         base = "#{nesting.join('::')}#{node.receiver ? '.' : '#'}#{node.name}"
-        index = found.count { _1.key.sub(/@\d+\z/, "") == base }
+        # Counted as the defs of the name go by: a count of the found ones
+        # for each def grew with the square of a file's defs.
+        index = counts.fetch(base, 0)
+        counts[base] = index + 1
+        key = "#{base}@#{index}"
         location = node.location
         digest = nil #: String?
         reason = nil #: String?
-        begin
-          digest = TreeDigest.of(node, encoding)
-        rescue TreeDigest::Unknown => e
-          reason = e.message
+        if nodes
+          nodes[key] = node
+        else
+          begin
+            digest = TreeDigest.of(node, encoding)
+          rescue TreeDigest::Unknown => e
+            reason = e.message
+          end
         end
-        found << Method.new(key: "#{base}@#{index}", digest:, first: location.start_line, last: location.end_line,
+        found << Method.new(key:, digest:, first: location.start_line, last: location.end_line,
                             range: location.start_offset...location.end_offset, reason:)
       end
-      node.compact_child_nodes.each { gather(_1, nesting, encoding, found) }
+      node.compact_child_nodes.each { gather(_1, nesting, encoding, found, counts, nodes) }
     end
 
     # The innermost def around a 1-based line, or nil in a class body.
+    # Without digests, the def has neither digest nor reason.
     # @rbs source: String
     # @rbs line: Integer
-    #: (String, Integer) -> Method?
-    def self.around(source, line)
-      of(source).select { (_1.first.._1.last).cover?(line) }.min_by { _1.last - _1.first }
+    # @rbs digests: bool
+    #: (String, Integer, ?digests: bool) -> Method?
+    def self.around(source, line, digests: true)
+      (digests ? of(source) : places(source)).select { (_1.first.._1.last).cover?(line) }.min_by { _1.last - _1.first }
     end
 
     # The digest of the one lambda of a text that starts on a 1-based

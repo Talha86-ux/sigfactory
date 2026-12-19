@@ -113,6 +113,7 @@ class ::Coupon < ::ApplicationRecord
                        | (::Hash[::String, untyped] attributes) -> void
   def decrement: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> ::Coupon
   def decrement!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> ::Coupon
+  def destroy!: () -> (::Coupon | true)
   def increment: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> ::Coupon
   def increment!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> ::Coupon
   def save: (**untyped) ?{ (untyped) -> untyped } -> bool?

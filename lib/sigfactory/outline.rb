@@ -549,6 +549,69 @@ module Sigfactory
       found.uniq.sort
     end
 
+    # Any class: what Outline.prepended gives where the text may prepend a
+    # module to a class it does not name.
+    ANY_CLASS = "*"
+
+    # The last names of the classes and modules the text may prepend a
+    # module to: one whose class body calls prepend with no receiver, on
+    # self, or on its singleton class, including in `class << self`, a
+    # module whose own body does, and one the text calls prepend, an
+    # `_eval` or `_exec` method, or `send` and its kin on. A prepend with
+    # another receiver, as `base.prepend(M)` in an `included` hook, or
+    # with none in a def or a block of a module, as a concern's
+    # `included do prepend M end`, reaches whichever class runs it, so
+    # the text gives ANY_CLASS, and so does a send of `prepend` to
+    # another receiver. An alias in such a class copies the method that
+    # Ruby finds first, which may be the prepended module's, so its own
+    # def does not settle what it returns. A last name stands for every
+    # class of that name.
+    # @rbs text: String
+    #: (String) -> Array[String]
+    def self.prepended(text)
+      return [] unless text.include?("prepend") || text.match?(/_eval|_exec|send/)
+
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      last = ->(node) { node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode) ? node.slice.split("::").last : nil }
+      sends = %i[send public_send __send__]
+      found = [] #: Array[String]
+      # Each node with the class or module body it is in, whether that is
+      # a module, and whether a def or a block lies between them.
+      queue = [[result.value, nil, false, false]] #: Array[[Prism::Node, String?, bool, bool]]
+      while (entry = queue.pop)
+        node, body_of, in_module, nested = entry
+        inner_body = body_of #: String?
+        inner_module = in_module #: bool
+        inner_nested = nested #: bool
+        case node
+        when Prism::ClassNode, Prism::ModuleNode
+          inner_body = node.constant_path.slice.split("::").last.to_s
+          inner_module = node.is_a?(Prism::ModuleNode)
+          inner_nested = false
+        when Prism::DefNode, Prism::BlockNode, Prism::LambdaNode then inner_nested = true
+        when Prism::CallNode
+          receiver = node.receiver
+          own = receiver.nil? || receiver.is_a?(Prism::SelfNode) ||
+                (receiver.is_a?(Prism::CallNode) && receiver.name == :singleton_class && (receiver.receiver.nil? || receiver.receiver.is_a?(Prism::SelfNode)))
+          named = last.(receiver)
+          sent = sends.include?(node.name) && (first = node.arguments&.arguments&.first) &&
+                 (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && first.unescaped == "prepend"
+          if node.name == :prepend || sent
+            found << (if named then named
+                      elsif own && body_of && !(in_module && nested) then body_of
+                      else ANY_CLASS
+                      end)
+          elsif named && (node.name.end_with?("_eval", "_exec") || sends.include?(node.name))
+            found << named
+          end
+        end
+        node.compact_child_nodes.each { queue << [_1, inner_body, inner_module, inner_nested] }
+      end
+      found.uniq.sort
+    end
+
     # The modules a statement at the top of the text mixes into a class or
     # module named as a constant, as `Shop::Order.include Shop::Export`
     # does: each as the name the receiver is written with, `include` or
@@ -803,7 +866,18 @@ module Sigfactory
       result = Prism.parse(text)
       return [] unless result.success?
 
-      Reader.new(hooks, path).read(result.value, matchers: matchers)
+      spaces = Reader.new(hooks, path).read(result.value, matchers: matchers)
+      return spaces unless spaces.any? { |space| space.defined_methods.any?(&:attribute_writer) }
+
+      # A define_method, or a def in a block the outline does not read, can
+      # put another method in the writer's place when the code runs, and
+      # only the booted app could say which one stands.
+      unsure = unsettled(text, hooks: hooks).filter_map { |_, owner, what, _| owner if owner && what.start_with?("method") }
+      spaces.map do |space|
+        next space unless unsure.include?(space.name.delete_prefix("::"))
+
+        space.with(defined_methods: space.defined_methods.map { _1.attribute_writer ? _1.with(attribute_writer: false) : _1 })
+      end
     end
 
     # Writers have no Ruby assignment for the checker to report.
@@ -1309,7 +1383,10 @@ module Sigfactory
       # @rbs origin: Object
       #: (Builder, bool, String, String, Array[Facts::Parameter], Object) -> void
       def put(builder, singleton, name, visibility, parameters, origin)
-        builder.defined[[singleton, name]] = Facts::Method.new(name: name, singleton: singleton, visibility: visibility, parameters: parameters)
+        # attr_writer and attr_accessor make Ruby's own writer, and an alias
+        # copies it; a def of the name takes its place, with another origin.
+        writer = origin.is_a?(Array) && origin[0] == :writer && !singleton
+        builder.defined[[singleton, name]] = Facts::Method.new(name: name, singleton: singleton, visibility: visibility, attribute_writer: writer, parameters: parameters)
         builder.origins[[singleton, name]] = origin
       end
 

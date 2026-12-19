@@ -99,4 +99,43 @@ class PlainShadowTest < Minitest::Test
       end
     end
   end
+
+  # `Base.kind(:label)` makes `Base.shown` return 42, so the class method
+  # stays untyped; Other has no path to Kinds and keeps its types.
+  def test_singleton_class_definition_reaches_class_methods
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      File.write(File.join(root, "probe.gemspec"), "Gem::Specification.new { |s| s.name = 'probe' }")
+      File.write(File.join(root, "lib/probe.rb"), <<~'APP')
+        module Kinds
+          def kind(name)
+            singleton_class.define_method(name) { 42 }
+          end
+        end
+        class Base
+          extend Kinds
+          def self.label = "base"
+          def self.shown = label
+        end
+        class Other
+          def plain = "o"
+          def uses = Other.new.plain
+          def self.made = "m"
+          def self.calls = made
+        end
+      APP
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
+      types = methods.to_h { [[_1["owner"], _1["singleton"], _1["name"]], _1["type"]] }
+      shown = methods.find { _1["name"] == "shown" }
+      assert_nil shown["type"]
+      assert_includes shown["reason"], "singleton(::Base)#label"
+      assert_equal "::String", types.fetch(["::Other", false, "uses"])
+      assert_equal "::String", types.fetch(["::Other", true, "calls"])
+    end
+  end
 end

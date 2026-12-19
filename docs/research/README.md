@@ -8,6 +8,7 @@ We track how [the goals](../goals.md) translate into application signatures and 
 
 - [December](2026-12/) · [17 — When can we trust the result of `params.permit`?](2026-12/17.md)
 - [December](2026-12/) · [18 — Which overrides can their own body type?](2026-12/18.md)
+- [December](2026-12/) · [19 — How should derived library signatures rest on each other?](2026-12/19.md)
 
 ## How to add an entry
 

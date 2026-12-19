@@ -994,11 +994,11 @@ first, last, and take on a model, its relation, and its collection: one record o
 
 ### record_persistence
 
-save, update, update!, assign_attributes, update_columns, update_column, increment, decrement, toggle, and their ! forms on a record: the arguments the registry builds from the model, and the result the body gives.
+save, update, update!, assign_attributes, update_columns, update_column, increment, decrement, toggle, their ! forms, and destroy! on a record: the arguments the registry builds from the model, and the result the body gives.
 
 - Folder: [gems/activerecord/record_persistence](gems/activerecord/record_persistence/)
 - Reads the signatures after: `record_finders`
-- Stands on activerecord: 26 lines of 5 files
+- Stands on activerecord: 33 lines of 6 files
 - Stands on activemodel: 2 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!

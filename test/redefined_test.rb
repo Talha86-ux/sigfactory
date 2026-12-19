@@ -247,6 +247,16 @@ class RedefinedTest < Minitest::Test
     assert_includes places(added).keys, [PATH, 2]
   end
 
+  # A local that only ever holds a literal holds no module.
+  def test_a_definer_on_a_literal_local_defines_nothing
+    held = "class Box\n  def x = 1\n  def named(name)\n    a = [1]\n    a.public_send(name, \"s\")\n    a = \"t\"\n    a.define_method(:x) { 2 }\n  end\nend\n"
+    assert_empty places(held)
+    rewritten = "class Box\n  def x = 1\n  def named(name, k)\n    a = [1]\n    a = k\n    a.public_send(name, \"s\")\n  end\nend\n"
+    assert_includes places(rewritten).keys, [PATH, 2]
+    shadowed = "class Box\n  def x = 1\n  def named(name, ks)\n    a = [1]\n    ks.each { |a| a.public_send(name, \"s\") }\n  end\nend\n"
+    assert_includes places(shadowed).keys, [PATH, 2]
+  end
+
   def test_another_name_or_owner_keeps_the_def
     KEPT.each do |label, text|
       assert_empty places(text), label

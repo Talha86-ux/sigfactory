@@ -10,11 +10,10 @@ on:
       - "**.md"
       - "docs/**"
       - "verification/**"
+  # No paths-ignore here: main requires a check of this workflow, and a pull
+  # request that skips the workflow would wait for it forever. The changes
+  # job leaves the tests out instead.
   pull_request:
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - "verification/**"
   # Every night, and in a pull request or a release, CI tests each Ruby that
   # sigfactory supports. A push to main tests the newest alone.
   schedule:
@@ -41,12 +40,41 @@ concurrency:
 
 # Actions are pinned to a commit. A tag can be moved to another commit.
 jobs:
+  # Says whether the tests run. On a pull request, GitHub checks out the
+  # merge with the base, so the diff to the first parent is the change. A
+  # rename counts as both of its paths. Every other event runs the tests.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      tests: ${{ steps.paths.outputs.tests }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          tests=true
+          if [ "$EVENT" = pull_request ]; then
+            paths=$(git diff --name-only --no-renames HEAD^1 HEAD)
+            printf '%s\n' "$paths"
+            if ! grep -qvE '^(docs|verification)/|\.md$' <<< "$paths"; then
+              tests=false
+            fi
+          fi
+          echo "tests=$tests" >> "$GITHUB_OUTPUT"
+
   # The fixture tests boot test/fixture/shop with its own bundle, so it is
   # installed first, and SIGFACTORY_FIXTURE=required fails a test that
   # would skip without it. The shop has no RBS collection, and this job
   # installs none: the tests that need one skip here and run in the
   # collection job.
   test:
+    needs: changes
+    if: needs.changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -80,6 +108,8 @@ jobs:
   # that would skip without it. Only the files that may read the collection
   # run here (test/collection_readers.rb); the test job runs the rest the same.
   collection:
+    needs: changes
+    if: needs.changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -112,6 +142,8 @@ jobs:
   # The generated signatures match the comments in lib/, and lib/ checks
   # against them.
   types:
+    needs: changes
+    if: needs.changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -139,6 +171,8 @@ jobs:
         shell: bash
 
   scarp:
+    needs: changes
+    if: needs.changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -150,3 +184,16 @@ jobs:
           bundler-cache: true
       - run: bundle exec rbs-inline --output=sig/generated lib
       - run: bundle exec scarp check --severity-level=hint
+
+  # The one check that main requires. It reports on every pull request, also
+  # when the tests do not run. GitHub takes a skipped check as passed, so
+  # this job always runs and fails when a job before it failed.
+  passed:
+    name: CI passed
+    if: always()
+    needs: [changes, test, collection, types, scarp]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail when a job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

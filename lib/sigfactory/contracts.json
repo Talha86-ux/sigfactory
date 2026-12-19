@@ -8158,6 +8158,115 @@
       "routed_tests": []
     },
     {
+      "name": "activerecord/record_persistence: %{model}#destroy!",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#destroy!@0",
+          "bodies": [
+            "54f91c7a936992726d2f7da848ce7eb48668294a6055c9806038d4dc383f5076"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions#destroy@0",
+          "bodies": [
+            "eb42eae4301a897c2be5b14b18e3178eae2861f435c8cb906f9c4d5dac70e64b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/callbacks.rb",
+          "key": "ActiveRecord::Callbacks#destroy@0",
+          "bodies": [
+            "ad71c77653abc9da7035a0c5f5c2011573c2af6a5da8bec49593337e6fa7cc30"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#destroy@0",
+          "bodies": [
+            "6c843d46b6c9c65e9640486bf0674aa51404bc35e1348496a6a73d8fd1891b22"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#freeze@0",
+          "bodies": [
+            "151be76717c9ff6a5bba7dd1d358b39ebb211d336193ebe7153e04a37f4f18d6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions#with_transaction_returning_status@0",
+          "bodies": [
+            "09c8b93cb09c11f8d5f0af60e2db47ce19dbbb0b9fad0e3beecdef98c7ad0919",
+            "f4482a3e1a42de97aa05d0f5dd1ebfd942da670630382825288fbc8cac75c81f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}",
+          "name": "destroy!",
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "shape": "()",
+          "type": "() -> (::%{model} | true)",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Persistence",
+          "by": [
+            "ActiveRecord::Persistence#destroy!",
+            "ActiveRecord::Transactions#destroy",
+            "ActiveRecord::Callbacks#destroy",
+            "ActiveRecord::Persistence#destroy",
+            "ActiveRecord::Core#freeze",
+            "ActiveRecord::Transactions#with_transaction_returning_status"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": []
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "activerecord/record_persistence: %{model}#increment",
       "premises": [
         {
@@ -9154,7 +9263,8 @@
             "ActiveRecord::Core#blank?"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],
@@ -9206,7 +9316,8 @@
             "ActiveRecord::Core#present?"
           ],
           "registry": null,
-          "partial": false
+          "partial": false,
+          "calls": []
         }
       ],
       "guards": [],

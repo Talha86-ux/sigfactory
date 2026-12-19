@@ -866,7 +866,18 @@ module Sigfactory
       result = Prism.parse(text)
       return [] unless result.success?
 
-      Reader.new(hooks, path).read(result.value, matchers: matchers)
+      spaces = Reader.new(hooks, path).read(result.value, matchers: matchers)
+      return spaces unless spaces.any? { |space| space.defined_methods.any?(&:attribute_writer) }
+
+      # A define_method, or a def in a block the outline does not read, can
+      # put another method in the writer's place when the code runs, and
+      # only the booted app could say which one stands.
+      unsure = unsettled(text, hooks: hooks).filter_map { |_, owner, what, _| owner if owner && what.start_with?("method") }
+      spaces.map do |space|
+        next space unless unsure.include?(space.name.delete_prefix("::"))
+
+        space.with(defined_methods: space.defined_methods.map { _1.attribute_writer ? _1.with(attribute_writer: false) : _1 })
+      end
     end
 
     # Writers have no Ruby assignment for the checker to report.
@@ -1406,7 +1417,10 @@ module Sigfactory
       # @rbs origin: Object
       #: (Builder, bool, String, String, Array[Facts::Parameter], Object) -> void
       def put(builder, singleton, name, visibility, parameters, origin)
-        builder.defined[[singleton, name]] = Facts::Method.new(name: name, singleton: singleton, visibility: visibility, parameters: parameters)
+        # attr_writer and attr_accessor make Ruby's own writer, and an alias
+        # copies it; a def of the name takes its place, with another origin.
+        writer = origin.is_a?(Array) && origin[0] == :writer && !singleton
+        builder.defined[[singleton, name]] = Facts::Method.new(name: name, singleton: singleton, visibility: visibility, attribute_writer: writer, parameters: parameters)
         builder.origins[[singleton, name]] = origin
       end
 

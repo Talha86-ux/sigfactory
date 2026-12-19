@@ -8,6 +8,7 @@ require "open3"
 require "rbconfig"
 require_relative "assigned"
 require_relative "baseline"
+require_relative "collection_flow"
 require_relative "contracts"
 require_relative "declarations"
 require_relative "facts"
@@ -528,8 +529,10 @@ module Sigfactory
       empty = [] #: Array[String]
       extra = facts.route_extensions.empty? ? empty : facts.inputs.files.keys.select { _1.end_with?(".rb") && facts.inputs.autoloaded?(_1) } - facts.unloaded
       mixed = [] #: Array[[String, String, Outline::Reference]]
+      prepended = [] #: Array[String]
       found = (checked | extra).sort.flat_map do |path|
         text = File.read(File.join(@root, path), encoding: "UTF-8")
+        prepended.concat(Outline.prepended(text))
         tags.concat(Outline.tags(text)) if checking.include?(path)
         if checking.include?(path) && text.include?("configure")
           program = Prism.parse(text).value
@@ -573,6 +576,14 @@ module Sigfactory
       end
       included = included.reject(&:type) if derived
       found = mixed_at_top(found, mixed) unless mixed.empty?
+      # A module prepended to a class comes before its attribute writer,
+      # and before the one an alias copies (Outline.prepended), in any file.
+      unless prepended.empty?
+        found = found.map do |space|
+          kept = prepended.include?(Outline::ANY_CLASS) || prepended.include?(space.name.split("::").last.to_s) ? space.defined_methods.map { _1.attribute_writer ? _1.with(attribute_writer: false) : _1 } : space.defined_methods
+          space.with(defined_methods: kept)
+        end
+      end
       # A test library's module joins every group where no file chose
       # another framework for it.
       tested = facts.test_modules.reject { others.include?(Specs::FRAMEWORKS.fetch(_1, :none)) }.map { Specs::Included.new(path: _1, type: nil) }
@@ -779,7 +790,7 @@ module Sigfactory
         if outline.kind == "module"
           modules << outline.name
         else
-          (stated[outline.name] ||= []) << outline.superclass&.then { root.(Signatures.resolve(_1, known)) }
+          (stated[outline.name] ||= []) << Signatures.parent_of(outline, known)&.then { root.(_1) }
         end
         mixins[outline.name] = (mixins.fetch(outline.name, []) | (outline.includes + outline.extends).map { Signatures.resolve(_1, known) })
       end
@@ -949,7 +960,7 @@ module Sigfactory
     def tag_builder(names)
       Outline::Namespace.new(
         name: TAG_BUILDER, kind: "class", superclass: nil, includes: [], extends: [], constants: [], private_constants: [], record: nil, ran: [], tests: nil,
-        defined_methods: names.map { Facts::Method.new(name: _1, singleton: false, visibility: "public", parameters: TAG_PARAMETERS) }
+        defined_methods: names.map { Facts::Method.new(name: _1, singleton: false, visibility: "public", attribute_writer: false, parameters: TAG_PARAMETERS) }
       )
     end
 
@@ -1177,6 +1188,7 @@ module Sigfactory
       hierarchy = receivers(texts.values, facts)
       shadows = PlainShadows.new(texts, hierarchy) if plain?
       code = Assigned::Code.new(texts)
+      collections = CollectionFlow.new(code)
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       replaced = Replaced.writes(code, facts.controllers)
       decisions = Results::NONE
@@ -1201,7 +1213,11 @@ module Sigfactory
         if rounds.zero? && ENV["SIGFACTORY_OVERRIDES_ALIASES"] == "1"
           methods = methods.map { |method| (library = method.library) ? method.with(bounds: project.declared_bounds(library, method.name, method.singleton)) : method }
         end
+        results = results.map do |row|
+          collections.defs.include?([row.path, row.line]) ? row.with(body: "untyped", input: "mutable array") : row
+        end
         unfollowed, unfollowed_lines = unfollowed_locals(project, reassigned, typed, literal_exits)
+        unfollowed_lines.merge(collections.lines)
         observed = project.calls(typed)
         reasons = {} #: Hash[[String, Integer], String]
         if shadows
@@ -1219,6 +1235,7 @@ module Sigfactory
             call
           end
         end
+        reached = reached.map { collections.arguments(_1) }
         unchecked = Parameters.words(project.failed.keys.select { checked.include?(_1) }.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] })
         rounds += 1
         written = assignments.map { [_1.owner.to_s, _1.name] }.uniq #: Array[[String, String]]
@@ -1366,7 +1383,7 @@ module Sigfactory
     # `ENV["SIGFACTORY_..."]` of lib to this list, so a new switch cannot
     # leave a kept decision of the other setting in place.
     KEYED_SWITCHES = %w[
-      SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FOREIGN_IVARS
+      SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FOREIGN_IVARS
       SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LAST_STATEMENT SIGFACTORY_LITERAL_EXIT SIGFACTORY_MODULE_VARIABLES SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RESPOND_TO SIGFACTORY_TEST_SELF
       SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM

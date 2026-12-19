@@ -237,6 +237,7 @@ class ::Order < ::ApplicationRecord
                        | (::Hash[::String, untyped] attributes) -> void
   def decrement: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute, ?untyped by) -> ::Order
   def decrement!: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, ?touch: untyped) -> ::Order
+  def destroy!: () -> (::Order | true)
   def increment: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute, ?untyped by) -> ::Order
   def increment!: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, ?touch: untyped) -> ::Order
   def save: (**untyped) ?{ (untyped) -> untyped } -> bool?

@@ -1159,7 +1159,7 @@ module Sigfactory
         prepended = texts.each_value.flat_map { Outline.prepended(_1) }.to_set
         texts.each_value do |text|
           Outline.aliases(text, hooks: HOOKS).each do |owner, name, singleton, copied|
-            next if prepended.include?(owner.split("::").last.to_s)
+            next if prepended.include?(Outline::ANY_CLASS) || prepended.include?(owner.split("::").last.to_s)
             next if defined_in.fetch([owner, name, singleton], []).size > 1 || defined_in.fetch([owner, copied, singleton], []).size > 1
 
             aliases[[owner, name, singleton]] = copied

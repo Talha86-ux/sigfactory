@@ -78,6 +78,9 @@ class AliasFilesTest < Minitest::Test
       assert_nil boxes.fetch("breadth")["type"], boxes.fetch("breadth").inspect
       assert_equal "::Integer", decided(root, "1", owner: "::Tray").fetch("breadth")["type"]
       assert_nil decided(root, "1", owner: "::Crate").fetch("breadth")["type"]
+      # A hook can prepend to any class that includes its module.
+      File.write(File.join(root, "lib/hook.rb"), "module Hook\n  def self.included(base) = base.prepend(Marked)\nend\n")
+      assert_nil decided(root, "1", owner: "::Tray").fetch("breadth")["type"]
     end
   end
 

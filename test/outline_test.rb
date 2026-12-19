@@ -619,8 +619,17 @@ class OutlineTest < Minitest::Test
       Sent.send(:prepend, Marked)
     RUBY
     assert_equal %w[Lonely Opened Outside Own Sent Single], Sigfactory::Outline.prepended(text)
-    assert_empty Sigfactory::Outline.prepended("class Plain\n  include Marked\nend\n")
-  end
+  assert_empty Sigfactory::Outline.prepended("class Plain\n  include Marked\nend\n")
+  assert_equal %w[Plated], Sigfactory::Outline.prepended("module Plated\n  prepend Marked\nend\n")
+  # A hook prepends to whichever class includes the module.
+  [
+    "module Hooked\n  def self.included(base) = base.prepend(Marked)\nend\n",
+    "module Hooked\n  included do\n    prepend Marked\n  end\nend\n",
+    "module Hooked\n  def self.included(base)\n    base.send(:prepend, Marked)\n  end\nend\n",
+    "prepend Marked\n"
+  ].each { assert_equal [Sigfactory::Outline::ANY_CLASS], Sigfactory::Outline.prepended(_1), _1 }
+  assert_empty Sigfactory::Outline.prepended("class Box\n  def call(other) = other.send(:width)\nend\n")
+end
 
   # A class is mixed where its statement names a superclass, a body or a
   # def of it calls include, extend, or prepend on self, another class

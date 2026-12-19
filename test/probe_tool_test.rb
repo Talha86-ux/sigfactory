@@ -16,7 +16,9 @@ class ProbeToolTest < Minitest::Test
   end
 
   def test_a_type_that_misses_the_value_is_a_hole
-    out, status = probe(%(class Q\n  def initialize = @h = { "a" => 1 }\n  def table = @h\n  def get = @h["b"]\nend\n), %(q = Q.new; q.table["b"] = "s"; q.get))
+    # The write comes from outside the text, which body inference takes as
+    # a closed world, so the type stays a hole a probe must report.
+    out, status = probe(%(class Q\n  def initialize = @h = { "a" => 1 }\n  def get = @h["b"]\nend\n), %(q = Q.new; q.instance_variable_get(:@h)["b"] = "s"; q.get))
     refute status.success?, out
     assert_match(/^HOLE    steep inline: ::Integer \| nil  \(run time: "s"\)$/, out)
   end

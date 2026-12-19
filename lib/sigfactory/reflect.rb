@@ -877,7 +877,7 @@ def self.spec_constants = @spec_constants
       "factory_called_back_traited" => %w[model names strategy],
       "migration_statements" => %w[statement],
       "migration_tables" => %w[definition table],
-      "plain_renderers" => [] #: Array[String]
+      "plain_renders" => [] #: Array[String]
     }.freeze #: Hash[String, Array[String]]
 
     # The keys the first overload of a controller's render takes, as the
@@ -1007,9 +1007,13 @@ def self.spec_constants = @spec_constants
       # contract types the render whose keys are RENDER_KEYS, so it holds
       # where no renderer is added under one of them. The base classes are
       # named first, since a gem adds its renderer in their load hooks.
+      # A render of a template gives what the template's compiled method
+      # ends with, made a String where it is Action View's buffer
+      # (Template#render), so it holds also where every template a render
+      # can reach ends with the buffer (PlainTemplates).
       # The value is a gate: one empty value where it holds, none where it
       # does not.
-      "plain_renderers" => lambda do
+      "plain_renders" => lambda do
         next [] unless Object.const_defined?(:ActionController)
 
         controller = Object.const_get(:ActionController) #: untyped
@@ -1017,7 +1021,7 @@ def self.spec_constants = @spec_constants
 
         %i[Base API].each { controller.const_get(_1) if controller.const_defined?(_1) }
         added = controller.const_get(:Renderers).const_get(:RENDERERS).map(&:to_s) #: Array[String]
-        (added & RENDER_KEYS).empty? ? [{}] : [] #: Array[Hash[String, String]]
+        (added & RENDER_KEYS).empty? && PlainTemplates.hold? ? [{}] : [] #: Array[Hash[String, String]]
       rescue NameError
         [] #: Array[Hash[String, String]]
       end
@@ -1031,6 +1035,96 @@ def self.spec_constants = @spec_constants
       !klass.abstract_class? && klass.table_exists?
     rescue StandardError
       false
+    end
+
+    # Whether every template a controller's render can reach ends its
+    # compiled method with Action View's buffer, which Template#render
+    # makes a String: each file under each view path of every controller
+    # class the app holds has a handler of Action View's own that ends
+    # with the buffer (ERB, Builder, Raw), and its compiled Ruby holds no
+    # `return` outside a def or a lambda, which would end the method with
+    # another value, and no write of the buffer or of a variable by a name
+    # it does not spell. A view path that is no folder of files holds
+    # templates nobody can list, so it does not hold there.
+    module PlainTemplates
+      # The handlers whose compiled method ends with the buffer, by the
+      # extension Action View registers each under.
+      HANDLERS = { "erb" => "ERB", "builder" => "Builder", "raw" => "Raw" }.freeze #: Hash[String, String]
+      # Calls that may write the buffer, or run code the text does not
+      # spell, so a template that names one is not read as ending with it.
+      UNSPELLED = %w[output_buffer= instance_variable_set eval instance_eval instance_exec class_eval module_eval binding send public_send __send__ define_method].freeze #: Array[String]
+
+      #: () -> bool
+      def self.hold?
+        return false unless defined?(ActionView::Template) && defined?(ActionView::Resolver::PathParser) && defined?(ActionView::FileSystemResolver)
+
+        parser = ActionView::Resolver::PathParser.new
+        base = Object.const_get(:ActionController).const_get(:Base) #: untyped
+        resolver_class = Object.const_get(:ActionView).const_get(:FileSystemResolver) #: untyped
+        controllers = [base, *base.descendants] #: Array[untyped]
+        resolvers = controllers.flat_map { _1.view_paths.to_a }.uniq
+        resolvers.all? do |resolver|
+          next false unless resolver.is_a?(resolver_class)
+
+          root = resolver.path.to_s
+          Dir.glob("**/*", base: root).all? do |inside|
+            file = File.join(root, inside)
+            next true unless File.file?(file)
+
+            parsed = parser.parse(inside)
+            handler_name = parsed.details.handler
+            handler_name.nil? || plain?(file, parsed, handler_name)
+          end
+        end
+      rescue StandardError, ScriptError
+        false
+      end
+
+      # @rbs file: String
+      # @rbs parsed: untyped
+      # @rbs handler_name: Symbol
+      #: (String, untyped, Symbol) -> bool
+      def self.plain?(file, parsed, handler_name)
+        owner = HANDLERS[handler_name.to_s] or return false
+        handler = ActionView::Template.handler_for_extension(handler_name)
+        handlers = Object.const_get(:ActionView).const_get(:Template).const_get(:Handlers) #: untyped
+        return false unless handler.instance_of?(handlers.const_get(owner))
+        # ERB compiles through the engine its class attribute names.
+        return false if owner == "ERB" && !handler.class.erb_implementation.equal?(handlers.const_get(:ERB).const_get(:Erubi))
+
+        source = File.binread(file).force_encoding(Encoding::UTF_8)
+        return false unless source.valid_encoding?
+
+        template = ActionView::Template.new(source.dup, file, handler, locals: [], format: parsed.details.format, variant: parsed.details.variant, virtual_path: parsed.path.virtual)
+        # The compiled Ruby is the body of a method (Template#compile), so
+        # it is read as one: a `yield` there is no error.
+        tree = Ripper.sexp("def __template\n#{handler.call(template, source.dup)}\nend")
+        body = tree&.dig(1, 0, 3)
+        !body.nil? && ends_with_buffer?(body)
+      end
+
+      # Whether a Ripper tree holds none of what may end the method with
+      # another value. A def and a lambda are methods and blocks of their
+      # own, where a `return` ends only them.
+      # @rbs node: untyped
+      #: (untyped) -> bool
+      def self.ends_with_buffer?(node)
+        return true unless node.is_a?(Array)
+
+        case node.first
+        when :def, :defs, :lambda then return true
+        when :return, :return0 then return false
+        when :var_field
+          target = node[1]
+          return false if target.is_a?(Array) && ((target.first == :@ivar && target[1] == "@output_buffer") || (target.first == :@ident && target[1] == "output_buffer"))
+        when :field
+          name = node[3]
+          return false if name.is_a?(Array) && name[1] == "output_buffer"
+        when :@ident
+          return false if UNSPELLED.include?(node[1])
+        end
+        node.all? { ends_with_buffer?(_1) }
+      end
     end
 
     # The fixture sets of an app, as `fixtures :all` names them, each with

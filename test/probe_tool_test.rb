@@ -121,9 +121,12 @@ def test_a_shop_case_reads_the_rounds_of_a_copy
   Shop.require!(self)
   Dir.mktmpdir do |dir|
     shop = %(SHOP = { "write" => { "app/models/probe_box.rb" => "class ProbeBox\n  def get = 1\nend\n" } }.freeze\n)
-    File.write(File.join(dir, "shop_cases.rb"), shop + %(CASES = [["held", nil, "1", "ProbeBox#get"], ["missed", nil, "'s'", "ProbeBox#get"], ["none", nil, "1", "ProbeBox#nothing"]].freeze\n))
+    File.write(File.join(dir, "shop_cases.rb"), shop + %(CASES = [["held", nil, "1", "ProbeBox#get"], ["missed", nil, "'s'", "ProbeBox#get"], ["none", nil, "1", "ProbeBox#nothing"], ["ancestor", nil, "Instance[%w[Integer Comparable Object]]", "ProbeBox#get"], ["stranger", nil, "Instance[%w[ProbeBox Object]]", "ProbeBox#get"]].freeze\n))
     out, = Open3.capture2e(RbConfig.ruby, PROBE, "--checker", "steep", dir)
     assert_match(/^ok      steep held: ::Integer/, out)
+    # An app's value is written as its ancestors, read by name.
+    assert_match(/^ok      steep ancestor: ::Integer  \(run time: #<Integer>\)/, out)
+    assert_match(/^HOLE    steep stranger: ::Integer  \(run time: #<ProbeBox>\)/, out)
     assert_match(/^HOLE    steep missed: ::Integer  \(run time: "s"\)/, out)
     assert_match(/^error   steep none: .*no row ProbeBox#nothing/, out)
   end

@@ -665,22 +665,22 @@ module Sigfactory
     # build any class from their data.
     REVIVERS = %w[Marshal Oj Ox].to_set.freeze #: Set[String]
 
-    # YAML and JSON build only plain data through these calls, unless a
-    # keyword below names classes to build.
+    # YAML builds only plain data through these calls, unless a keyword
+    # below names classes to build. JSON revives only a class that defines
+    # json_create, a hook below, so it is not listed.
     PLAIN_LOADS = {
       "YAML" => %i[load safe_load load_file safe_load_file dump safe_dump dump_stream parse parse_file],
-      "Psych" => %i[load safe_load load_file safe_load_file dump safe_dump dump_stream parse parse_file],
-      "JSON" => %i[parse parse! generate pretty_generate dump]
+      "Psych" => %i[load safe_load load_file safe_load_file dump safe_dump dump_stream parse parse_file]
     }.freeze #: Hash[String, Array[Symbol]]
 
-    # The keywords that let YAML or JSON build a class of the app.
-    BUILDING = %i[permitted_classes create_additions object_class array_class].to_set.freeze #: Set[Symbol]
+    # The keyword that lets YAML build a class of the app.
+    BUILDING = %i[permitted_classes].to_set.freeze #: Set[Symbol]
 
     # The hooks a loader calls on the object it revives; a class that
     # defines one is revived somewhere, possibly outside the texts.
     REVIVE_HOOKS = %i[init_with marshal_load _load revive yaml_initialize json_create].to_set.freeze #: Set[Symbol]
 
-    # Whether the node may revive an object. A call on YAML, Psych, or JSON
+    # Whether the node may revive an object. A call on YAML or Psych
     # in PLAIN_LOADS with no keyword in BUILDING marks its receiver quiet;
     # any other reference to them, as `coder: YAML`, may hand them data
     # that names a class. A name of a loader as a value may reach one by

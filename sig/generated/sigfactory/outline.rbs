@@ -297,18 +297,19 @@ module Sigfactory
     # build any class from their data.
     REVIVERS: Set[String]
 
-    # YAML and JSON build only plain data through these calls, unless a
-    # keyword below names classes to build.
+    # YAML builds only plain data through these calls, unless a keyword
+    # below names classes to build. JSON revives only a class that defines
+    # json_create, a hook below, so it is not listed.
     PLAIN_LOADS: Hash[String, Array[Symbol]]
 
-    # The keywords that let YAML or JSON build a class of the app.
+    # The keyword that lets YAML build a class of the app.
     BUILDING: Set[Symbol]
 
     # The hooks a loader calls on the object it revives; a class that
     # defines one is revived somewhere, possibly outside the texts.
     REVIVE_HOOKS: Set[Symbol]
 
-    # Whether the node may revive an object. A call on YAML, Psych, or JSON
+    # Whether the node may revive an object. A call on YAML or Psych
     # in PLAIN_LOADS with no keyword in BUILDING marks its receiver quiet;
     # any other reference to them, as `coder: YAML`, may hand them data
     # that names a class. A name of a loader as a value may reach one by

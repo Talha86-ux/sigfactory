@@ -559,11 +559,20 @@ module Sigfactory
       # Calls with blocks can span either the send or the block.
       # No matching evidence, or one refused alternative, keeps the hold.
       entries = [range_of(call), range_of(n)].uniq.flat_map { calls[[_1, call.children[1].to_s]] || [] }
-      return entries.any? { _1["return_type"] == "bot" } if bottom
+      # Kernel#raise never returns, so its bot hides no value (RAISING).
+      return entries.any? { _1["return_type"] == "bot" && !raising_entry?(_1) } if bottom
 
       entries.empty? || entries.any? { |entry|
         entry["kind"] != "typed" || !entry["return_type"] || %w[bot untyped].include?(entry["return_type"])
       }
+    end
+
+    # Whether a call entry reached only Kernel#raise or fail (Project::RAISING).
+    # @rbs entry: Hash[String, untyped]
+    #: (Hash[String, untyped]) -> bool
+    def raising_entry?(entry)
+      decls = entry.fetch("method_decls", nil) || [] #: Array[String]
+      !decls.empty? && decls.all? { Project::RAISING.include?(_1) }
     end
 
     # The write entry of ||= or &&= describes the target, so its flags

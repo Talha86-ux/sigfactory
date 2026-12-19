@@ -716,6 +716,11 @@ module Sigfactory
     # : (Pathname) -> Array[Results::Result]
     def source_results: (Pathname) -> Array[Results::Result]
 
+    # The methods whose bot says the call never returns: Kernel#raise and
+    # its alias fail raise in every case, so nothing after one runs and it
+    # gives no value. Other bot calls, such as loop, can end and give one.
+    RAISING: Array[String]
+
     # The kinds of call Steep's typing records, as Parameters names them.
     CALL_KINDS: Hash[String, String]
 
@@ -915,6 +920,13 @@ module Sigfactory
     # @rbs typing: untyped
     # : (untyped, untyped) -> String
     def type_of: (untyped, untyped) -> String
+
+    # Whether the checker reached only Kernel#raise or fail with the call
+    # (RAISING), which never returns.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # : (untyped, untyped) -> bool
+    def raising?: (untyped, untyped) -> bool
 
     # Start at each exit and follow only local reads supplying its value.
     # Pool writes across branches and shadowing. Rebinding can cost precision,

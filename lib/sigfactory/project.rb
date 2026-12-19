@@ -1405,7 +1405,7 @@ module Sigfactory
           body_node = node.type == :def ? node.children[2] : node.children[3]
           body = body_node ? body_type(body_node, typing, parents) : "nil"
           body = "::String" if body == "untyped" && string_index_write?(body_node)
-          body = "untyped" if partial_result?(body_node, parents, ->(n, bottom) { bottom ? type_of(n, typing) == "bot" : partial_call?(n, typing) })
+          body = "untyped" if partial_result?(body_node, parents, ->(n, bottom) { bottom ? type_of(n, typing) == "bot" && !raising?(n, typing) : partial_call?(n, typing) })
           input = if body == "untyped"
                     unknown_input(body_node, ->(part) {
                       call = %i[send csend].include?(part.type) ? part : part.children.first
@@ -1427,6 +1427,11 @@ module Sigfactory
       end
       entries.sort_by(&:first).map(&:last)
     end
+
+    # The methods whose bot says the call never returns: Kernel#raise and
+    # its alias fail raise in every case, so nothing after one runs and it
+    # gives no value. Other bot calls, such as loop, can end and give one.
+    RAISING = %w[::Kernel#raise ::Kernel#fail].freeze #: Array[String]
 
     # The kinds of call Steep's typing records, as Parameters names them.
     CALL_KINDS = {
@@ -2016,6 +2021,21 @@ module Sigfactory
       typing.type_of(node: node).to_s
     rescue Steep::Typing::UnknownNodeError
       "untyped"
+    end
+
+    # Whether the checker reached only Kernel#raise or fail with the call
+    # (RAISING), which never returns.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped) -> bool
+    def raising?(node, typing)
+      return false unless %i[send csend].include?(node.type)
+
+      call = typing.call_of(node: node)
+      decls = call.respond_to?(:method_decls) ? call.method_decls.map { _1.method_name.to_s }.uniq : [] #: Array[String]
+      !decls.empty? && decls.all? { RAISING.include?(_1) }
+    rescue Steep::Typing::UnknownNodeError
+      false
     end
 
     # Start at each exit and follow only local reads supplying its value.

@@ -205,12 +205,15 @@ module Sigfactory
         other = Set.new #: Set[Symbol]
         reads = [] #: Array[Prism::LocalVariableReadNode]
         open = false
+        again = false
+        openers = [] #: Array[Integer]
         inner = [node.parameters, node.body].compact #: Array[Prism::Node]
         inner.each do |each|
           case each
           when Prism::DefNode then next
           when Prism::BlockNode, Prism::LambdaNode, Prism::BlockArgumentNode then open = true
-          when Prism::CallNode then open = true if %i[binding eval local_variable_set].include?(each.name)
+          when Prism::CallNode then openers << each.location.start_offset if opens_locals?(each)
+          when Prism::WhileNode, Prism::UntilNode, Prism::ForNode, Prism::RetryNode, Prism::RedoNode then again = true
           when Prism::LocalVariableReadNode then reads << each
           when Prism::LocalVariableWriteNode
             value = each.value
@@ -225,14 +228,33 @@ module Sigfactory
           end
           inner.concat(each.compact_child_nodes)
         end
-        next if open
+        # A call that may rewrite the locals does so only once it runs, so a
+        # read before it (its own receiver included) still holds the literal,
+        # unless a loop or a retry can run that read again after the call.
+        next if open || (again && !openers.empty?)
 
+        last = openers.min
         only = held - other
-        reads.each { found << _1.location.start_offset if only.include?(_1.name) }
+        reads.each { found << _1.location.start_offset if only.include?(_1.name) && (last.nil? || _1.location.start_offset <= last) }
       end
       found
     end
 
+    # A call that can reach the def's binding, or one whose name the text does
+    # not give (so it may be such a call), can rewrite any of its locals.
+    OPENERS = %i[binding eval local_variable_set] + EVALS #: Array[Symbol]
+    
+    #: (Prism::CallNode) -> bool
+    def opens_locals?(call)
+      return true if OPENERS.include?(call.name)
+      return false unless (SENDS + REFLECTS).include?(call.name)
+    
+      name = call.arguments&.arguments&.first
+      return true unless name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
+    
+      OPENERS.include?(name.unescaped.to_sym) || SENDS.include?(name.unescaped.to_sym)
+    end
+    
     # A relative constant in a nested scope may resolve outside that
     # namespace. Keep its selector for every host until lookup is known.
     # @rbs receiver: Prism::Node?

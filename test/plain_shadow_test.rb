@@ -195,7 +195,8 @@ class PlainShadowTest < Minitest::Test
   # computed name on it defines nothing; a block the def passes may hand
   # its binding to code that writes the local, so there it may.
   def test_a_send_on_a_local_that_holds_a_literal_defines_nothing
-    [["", "::String"], ["    run { }\n", nil], ["    method(:to_s)\n", "::String"]].each do |extra, expected|
+    [["", "::String"], ["    run { }\n", nil], ["    method(:to_s)\n", "::String"],
+     ["    b = 1\n    b.public_send(which, \"a = Plain\")\n", nil], ["    while false do end\n", nil]].each do |extra, expected|
       Dir.mktmpdir do |root|
         FileUtils.mkdir_p(File.join(root, "lib"))
         File.write(File.join(root, "probe.gemspec"), "Gem::Specification.new { |s| s.name = 'probe' }")

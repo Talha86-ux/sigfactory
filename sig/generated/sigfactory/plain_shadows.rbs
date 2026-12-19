@@ -56,6 +56,13 @@ module Sigfactory
     # : (Prism::Node) -> Set[Integer]
     def literal_reads: (Prism::Node) -> Set[Integer]
 
+    # A call that can reach the def's binding, or one whose name the text does
+    # not give (so it may be such a call), can rewrite any of its locals.
+    OPENERS: Array[Symbol]
+
+    # : (Prism::CallNode) -> bool
+    def opens_locals?: (Prism::CallNode) -> bool
+
     # A relative constant in a nested scope may resolve outside that
     # namespace. Keep its selector for every host until lookup is known.
     # @rbs receiver: Prism::Node?

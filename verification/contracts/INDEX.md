@@ -1298,7 +1298,7 @@ A class with the mocking methods returns the same instance proxy on each success
 - Stands on mocha: 1 line of 1 file
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: the library still builds its own instance proxy and no other gem overwrites the variable
-- Lean model: none
+- Lean model: [AnyInstance.lean](gems/mocha/any_instance/AnyInstance.lean)
 
 ### column_writes
 

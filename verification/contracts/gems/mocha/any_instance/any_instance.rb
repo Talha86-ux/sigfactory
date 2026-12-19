@@ -21,6 +21,14 @@ module Contracts
       page.observed(proxy: "Mocha::ClassMethods::AnyInstance", repeated: true, separate: true)
     end
 
+    # Lean decides what the conformance saw against the model of the kept
+    # proxy.
+    def self.certify(lean, report, _signatures)
+      seen = report.fetch("observations")
+      lean.decide "agrees", lean.string(seen.fetch("proxy")), seen.fetch("repeated").to_s, seen.fetch("separate").to_s,
+        about: "any_instance gave the library's proxy, the same one on a second call, and another one on another class."
+    end
+
     def self.examples(probe, _report)
       probe.with(ruby: "class Parcel\nend\n", rbs: "module Mocha\n  module ClassMethods\n    class AnyInstance\n    end\n  end\nend\nclass Parcel\n  def self.any_instance: #{TYPE}\nend\n")
       probe.accepts "Parcel.any_instance", as: "::Mocha::ClassMethods::AnyInstance"

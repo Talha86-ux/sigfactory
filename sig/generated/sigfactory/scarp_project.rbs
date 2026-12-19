@@ -16,6 +16,8 @@ module Sigfactory
 
     @defined_names: Set[Symbol]?
 
+    @checked_key: String?
+
     @with_results: bool
 
     @files: Hash[String, Hash[String, untyped]]?
@@ -270,20 +272,35 @@ module Sigfactory
 
     # Runs scarp on the app and returns each file of its document by path.
     # The document goes through a file: with every call it is large, and a
-    # file needs no reader while scarp writes.
+    # file needs no reader while scarp writes. A round asks for results,
+    # diagnostics, and results again with nothing written between, and each
+    # run of scarp took seconds on a large app, so a run whose inputs are
+    # the ones of the last run gives that run's document again. A document
+    # with results holds the diagnostics too.
     # @rbs results: bool
     # : (?results: bool) -> Hash[String, Hash[String, untyped]]
     def check: (?results: bool) -> Hash[String, Hash[String, untyped]]
 
+    # The Ruby files scarp is to read other than they are on disk, and a
+    # digest of everything a run reads that a run of sigfactory can change:
+    # each checked text as the checker reads it, and each signature file.
+    # : () -> [Hash[String, String], String]
+    def checked_inputs: () -> [ Hash[String, String], String ]
+
+    # Every signature file of the targets, sigfactory's own included.
+    # : () -> Array[String]
+    def signature_files: () -> Array[String]
+
     # Yields the folder scarp checks: the app's root, or, when the checker
-    # is to read some Ruby files other than they are on disk, a folder in
-    # its place that links to everything in the root but those files, which
-    # it holds as the checker is to read them. scarp reads files from disk
-    # only, and reports them by their paths from the folder, which are the
-    # same in both.
+    # is to read some Ruby files other than they are on disk (`changed`), a
+    # folder in its place that links to everything in the root but those
+    # files, which it holds as the checker is to read them. scarp reads
+    # files from disk only, and reports them by their paths from the
+    # folder, which are the same in both.
+    # @rbs changed: Hash[String, String]
     # @rbs &block: (String) -> [String, String, Process::Status]
-    # : () { (String) -> [String, String, Process::Status] } -> [String, String, Process::Status]
-    def in_checked_root: () { (String) -> [ String, String, Process::Status ] } -> [ String, String, Process::Status ]
+    # : (Hash[String, String]) { (String) -> [String, String, Process::Status] } -> [String, String, Process::Status]
+    def in_checked_root: (Hash[String, String]) { (String) -> [ String, String, Process::Status ] } -> [ String, String, Process::Status ]
 
     # @rbs path: String
     # : (String) -> Array[String]

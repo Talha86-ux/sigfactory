@@ -293,6 +293,32 @@ module Sigfactory
     # : (Prism::Node, ?Set[Integer]) -> Array[[String?, Integer]]
     def self.variable_sets_in: (Prism::Node, ?Set[Integer]) -> Array[[ String?, Integer ]]
 
+    # The libraries that revive objects from data. Marshal, Oj, and Ox
+    # build any class from their data.
+    REVIVERS: Set[String]
+
+    # YAML builds only plain data through these calls, unless a keyword
+    # below names classes to build. JSON revives only a class that defines
+    # json_create, a hook below, so it is not listed.
+    PLAIN_LOADS: Hash[String, Array[Symbol]]
+
+    # The keyword that lets YAML build a class of the app.
+    BUILDING: Set[Symbol]
+
+    # The hooks a loader calls on the object it revives; a class that
+    # defines one is revived somewhere, possibly outside the texts.
+    REVIVE_HOOKS: Set[Symbol]
+
+    # Whether the node may revive an object. A call on YAML or Psych
+    # in PLAIN_LOADS with no keyword in BUILDING marks its receiver quiet;
+    # any other reference to them, as `coder: YAML`, may hand them data
+    # that names a class. A name of a loader as a value may reach one by
+    # const_get.
+    # @rbs node: Prism::Node
+    # @rbs quiet: Set[Prism::Node]
+    # : (Prism::Node, Set[Prism::Node]) -> bool
+    def self.revives?: (Prism::Node, Set[Prism::Node]) -> bool
+
     # Each instance variable a tree writes, with its line.
     # @rbs tree: Prism::Node
     # : (Prism::Node) -> Array[[String?, Integer]]

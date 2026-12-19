@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "facts"
 require_relative "receivers"
+require_relative "closed_world"
 
 module Sigfactory
   # Decides, for each instance variable that a class of the app writes in
@@ -854,7 +855,7 @@ module Sigfactory
           return verdict(nil, nil, "allocate can bypass initialize") if @code.bypass?(@owner)
           return verdict(nil, nil, "a loader or reflection in the program can build or fill the object without initialize") unless @code.built_by_new?(@owner)
 
-          flow = Flow.new(self, @owner, @name, halts: false)
+          flow = Flow.new(self, @owner, @name, halts: false, inline: Set[constructor.node], at: @code.find(@owner, :initialize)&.first)
           if reader?
             # A descendant can expose the reader without running this initializer.
             unless @code.family(@owner).all? { @code.find(_1, :initialize)&.last == constructor }
@@ -928,6 +929,46 @@ module Sigfactory
 
       #: () -> bool
       def reader? = @code.reader?(@owner, @name)
+
+      # Whether a def of the class's family or ancestors, a module, a
+      # generated reader, or a fetch by name may read the variable.
+      #: () -> bool
+      def read_anywhere?
+        return true if reader? || fetched? || module_read?
+
+        (@code.family(@owner) + @code.chain(@owner)).uniq.any? do |klass|
+          @code.classes[klass]&.defs&.each_value&.any? { |found| Code.reads(found.node).any? { _1.name == @name } }
+        end
+      end
+
+      #: () -> bool
+      def module_read? = @code.module_reads.include?(@name)
+
+      # Each def a call on self of the name may reach from an object of the
+      # class or of a class the texts derive from it.
+      #: (String, Symbol) -> Array[[String, Def]]
+      def reached(klass, name) = @code.family(klass).filter_map { @code.find(_1, name) }.uniq { _1.last.node }
+
+      # The def of the name above the class, where super goes.
+      #: (String, Symbol) -> [String, Def]?
+      def above(klass, name)
+        parent = @code.chain(klass)[1] or return nil
+        @code.find(parent, name)
+      end
+
+      # The name of the def whose body holds the node, read from the
+      # family's defs.
+      #: (Prism::Node) -> Symbol?
+      def enclosing(node)
+        offset = node.location.start_offset
+        (@code.family(@owner) + @code.chain(@owner)).uniq.each do |klass|
+          @code.classes[klass]&.defs&.each do |name, found|
+            location = found.node.location
+            return name if location.start_offset <= offset && offset < location.end_offset
+          end
+        end
+        nil
+      end
 
       # Whether some text can fetch the value without a read the flow sees.
       #: () -> bool
@@ -1047,11 +1088,20 @@ module Sigfactory
       # @rbs @name: Symbol
       # @rbs @halts: bool
       # @rbs @probes: Set[Integer]
+      # @rbs @inline: Set[Prism::DefNode]?
+      # @rbs @at: String
 
-      #: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer]) -> void
-      def initialize(verdict, klass, name, halts:, probes: Set.new)
+      # With inline, the flow follows every call on self that runs while the
+      # variable is unset into each def it may reach, and counts that def's
+      # reads at the state of the call: the constructor settles the variable
+      # only when nothing it runs before the write reads it. `at` is the
+      # class whose body holds the def the flow reads, where super starts.
+      #: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?) -> void
+      def initialize(verdict, klass, name, halts:, probes: Set.new, inline: nil, at: nil)
         @verdict = verdict
         @klass = klass
+        @inline = inline
+        @at = at || klass
         @name = name
         @halts = halts
         @early_return = false
@@ -1141,8 +1191,16 @@ module Sigfactory
         when Prism::BlockNode, Prism::LambdaNode
           step(node.body, state)
           state
-        when Prism::SelfNode, Prism::SuperNode, Prism::ForwardingSuperNode, Prism::YieldNode
+        when Prism::SuperNode, Prism::ForwardingSuperNode
           @unsettled << node.location if !state && @verdict.reader?
+          after = node.compact_child_nodes.inject(state) { |at, child| step(child, at) }
+          inline_super(node, after)
+          after
+        when Prism::SelfNode, Prism::YieldNode
+          @unsettled << node.location if !state && @verdict.reader?
+          # Self handed on before the write lets any def that reads the
+          # variable run on it.
+          @unsettled << node.location if !state && @inline && node.is_a?(Prism::SelfNode) && @verdict.read_anywhere?
           node.compact_child_nodes.inject(state) { |at, child| step(child, at) }
         when Prism::DefNode then state
         when Prism::CallNode then call(node, state)
@@ -1159,7 +1217,8 @@ module Sigfactory
 
       #: (Prism::CallNode, state) -> state
       def call(node, state)
-        at = step(node.receiver, state)
+        # A call on self is the call's own business below, not self handed on.
+        at = node.receiver.is_a?(Prism::SelfNode) ? state : step(node.receiver, state)
         at = step(node.arguments, at)
         block = node.block
         step(block, at) if block
@@ -1172,9 +1231,54 @@ module Sigfactory
 
         # A helper can call the reader before the first write.
         @unsettled << node.location if !at && @verdict.reader?
+        inline_call(node) if !at && @inline
         key = @verdict.target(@klass, node.name) or return at
         @verdict.called(key, at == true)
         at == true || @verdict.writes?(@klass, node.name, @halts) ? true : at
+      end
+
+      # The calls on self that reach a method by a name the text does not
+      # give, hand out a callable of one, run a string, or fetch the variable
+      # itself. Each is read as reaching every def of the class.
+      DYNAMIC = [*ClosedWorld::SENDS, *ClosedWorld::METHOD_OBJECTS, *ClosedWorld::STRING_EVALS,
+                 :instance_variable_get, :binding, :method_missing].to_set.freeze #: Set[Symbol]
+
+      # Counts the reads of each def a call on self may reach while the
+      # variable is unset, at that state. A block handed over by a variable
+      # to a call that runs it with the object as self can be any code.
+      #: (Prism::CallNode) -> void
+      def inline_call(node)
+        inline = @inline or return
+        handed = node.block.is_a?(Prism::BlockArgumentNode) && ClosedWorld::BODIES.include?(node.name)
+        if DYNAMIC.include?(node.name) || handed
+          @unsettled << node.location if @verdict.read_anywhere?
+          return
+        end
+
+        reached = @verdict.reached(@klass, node.name)
+        @unsettled << node.location if reached.empty? && @verdict.module_read?
+        reached.each { |klass, found| inline_def(klass, found.node, inline) }
+      end
+
+      # super in the constructor, or in a def the constructor runs, reaches
+      # the def of the same name above the class that holds it.
+      #: (Prism::Node, state) -> void
+      def inline_super(node, state)
+        inline = @inline or return
+        return unless state == false
+
+        method = @verdict.enclosing(node) or return
+        above = @verdict.above(@at, method) or return
+        inline_def(above.first, above.last.node, inline)
+      end
+
+      #: (String, Prism::DefNode, Set[Prism::DefNode]) -> void
+      def inline_def(klass, found, inline)
+        return unless inline.add?(found)
+
+        flow = Flow.new(@verdict, @klass, @name, halts: false, inline:, at: klass)
+        flow.run(found.body, false)
+        @unsettled.concat(flow.unsettled)
       end
     end
   end

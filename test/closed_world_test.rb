@@ -21,16 +21,42 @@ class ClosedWorldTest < Minitest::Test
     assert_instance_of Sigfactory::PlainShadows, Sigfactory::ClosedWorld.shadowed_calls(texts, hierarchy)
   end
 
-def test_instance_variable_set_defined_another_way_counts_as_a_redefinition
-  own = "class Box\n  def reset = instance_variable_set(:@x, 1)\nend\n"
-  ["def instance_variable_set(n, v) = nil", "define_method(:instance_variable_set) { |n, v| }", "alias_method :instance_variable_set, :fwd", "send(:define_method, name) { }"].each do |line|
-    texts = { "lib/box.rb" => own, "lib/crate.rb" => "class Crate\n  def fwd(n, v) = nil\n  #{line}\nend\n" }
+  def test_instance_variable_set_defined_another_way_counts_as_a_redefinition
+    own = "class Box\n  def reset = instance_variable_set(:@x, 1)\nend\n"
+    ["def instance_variable_set(n, v) = nil", "define_method(:instance_variable_set) { |n, v| }", "alias_method :instance_variable_set, :fwd", "send(:define_method, name) { }"].each do |line|
+      texts = { "lib/box.rb" => own, "lib/crate.rb" => "class Crate\n  def fwd(n, v) = nil\n  #{line}\nend\n" }
 
-    assert Sigfactory::ClosedWorld.may_define?(texts, "instance_variable_set"), line
-    names, = Sigfactory::Workspace.variable_sets(texts)
-    assert_includes names.keys, "@x", line
+      assert Sigfactory::ClosedWorld.may_define?(texts, "instance_variable_set"), line
+      names, = Sigfactory::Workspace.variable_sets(texts)
+      assert_includes names.keys, "@x", line
+    end
+    refute Sigfactory::ClosedWorld.may_define?({ "lib/box.rb" => own }, "instance_variable_set")
   end
-  refute Sigfactory::ClosedWorld.may_define?({ "lib/box.rb" => own }, "instance_variable_set")
+
+# What a class body mixes in, Reflect reads at boot. A mixin that runs
+# later, in a def or a block that is not run at boot, may put any name
+# ahead of a library method, and so may a send there that may be a mixer.
+def test_a_mixin_that_may_run_after_the_boot_may_answer_ahead_of_a_library_method
+  late = ->(body) { Sigfactory::ClosedWorld.late_mixins({ "app/a.rb" => body }) }
+  ["class A\n  def hook = self.class.include(Extra)\nend\n",
+   "class A\n  def hook(c) = c.prepend(Extra)\nend\n",
+   "class A\n  def hook = extend(Extra)\nend\n",
+   "class A\n  def hook(m) = self.class.send(:include, m)\nend\n",
+   "class A\n  def hook(n, m) = self.class.send(n, m)\nend\n",
+   "class A\n  def hook = self.class.method(:include).call(Extra)\nend\n",
+   "later { A.include(Extra) }\n",
+   "Rails.application.config.to_prepare do\n  queue.later { A.include(Extra) }\nend\n"].each do |body|
+    refute_empty late.(body), body
+    assert Sigfactory::ClosedWorld.may_answer_ahead?({ "app/a.rb" => body }, "redirect_to"), body
+  end
+  ["class A\n  include Extra\n  prepend(some_module)\n  extend self\nend\n",
+   "Rails.application.config.to_prepare do\n  A.include(Extra)\n  A.class_eval { prepend Extra }\n  [A, B].each { _1.include(Extra) }\nend\n",
+   "module Search\n  def self.[](*cols) = Module.new { extend Concern\n include Extra }\nend\n",
+   "class A\n  def show = send(name)\nend\n"].each do |body|
+    assert_empty late.(body), body
+    refute Sigfactory::ClosedWorld.may_answer_ahead?({ "app/a.rb" => body }, "redirect_to"), body
+  end
+  assert Sigfactory::ClosedWorld.may_answer_ahead?({ "app/a.rb" => "class A\n  def redirect_to(*) = nil\nend\n" }, "redirect_to")
 end
 
   def test_the_rules_read_one_list_of_each_kind_of_runner

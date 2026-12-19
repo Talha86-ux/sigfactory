@@ -1,6 +1,6 @@
 ---
 name: sigfactory-soundness-hunt
-description: Hunt for soundness holes in sigfactory, where the type it writes does not hold a value the code gives at run time, and keep each one as a case in test/probes. Use to work the review queue of merged changes, to attack a typing rule's premises, or to add or run bin/probe cases.
+description: Hunt for soundness holes in sigfactory, where the type it writes does not hold a value the code gives at run time, and keep each one as a case in test/probes. Use to work through the queue of merged changes labelled review: soundness, after a change that types a new shape has merged or before it merges, when you attack a typing rule's premises, or when you add or run bin/probe cases.
 ---
 
 # Hunt for soundness holes and keep them as probes
@@ -24,16 +24,21 @@ sigfactory's rule is that a type is exact or `untyped`, never close. A hole is a
 
 A union with `nil` is sound when the run gives `nil`. Read the value before you call a row a hole.
 
-## 0. Take a change
+## 0. Take the next change, and keep going
 
-The queue of this skill is `review`: merged pull requests whose new types still wait for a check after merge (the label `review: soundness`, which `bin/review-pending` lists). Take one so no other agent checks the same change:
+A change that types a new shape merges on green CI and carries `review: soundness` until someone has hunted it. Work through that queue one change at a time with `bin/queue`, so two agents never review the same change:
 
 ~~~sh
-bin/queue review next             # the oldest merged change nobody holds
-bin/queue review claim NUMBER     # hold it
+ruby bin/queue soundness next --claim --as NAME   # exits 3 when nothing is free
 ~~~
 
-The head of `bin/queue` gives the options. With the queue empty, hunt on main itself: take a family of `test/probes/` and attack the rules it reaches.
+Then run steps 1 to 5 on that change. The hold lasts 60 minutes; run `ruby bin/queue soundness claim NUMBER --as NAME` again to extend it. When the hunt ends, with each hole reported and kept as a case:
+
+~~~sh
+ruby bin/queue soundness done NUMBER --as NAME --note "No new hole; cases in test/probes/KIND/."
+~~~
+
+`done` takes the label off. Leave it on while a hole the change made is not fixed: hand the change back with `ruby bin/queue soundness release NUMBER --as NAME --note "..."`, naming the hole. Then take the next change. When `next` finds nothing free, hunt main as a whole (step 2 on the rules that merged last) and look at the queue again.
 
 ## 1. Read the change
 
@@ -94,13 +99,6 @@ Every counterexample becomes a case in `test/probes/`, also one that main still 
 ## 5. Report
 
 Tell the author of the rule, with each hole: the case name and file, the source, the type sigfactory wrote, and the value the run gave. A hole found after a change merged is fixed forward on main by the author of that change, and the case in `test/probes/` shows when it is gone.
-
-## 6. End the hold and take the next one
-
-- No new hole: `bin/queue review done NUMBER`, which takes the label off, with a note of what you attacked and the branch of new cases.
-- A new hole: keep the label, so a release waits for the fix, and end your hold with a note that names the cases. The author fixes forward; check the fix as a new item when it merges.
-
-Then go back to step 0 and take the next item. Stop when the queue is empty and the hunt on main finds nothing new in a family you chose, or when you cannot go on: then give the item back with a note on where you stopped.
 
 ## Traps
 

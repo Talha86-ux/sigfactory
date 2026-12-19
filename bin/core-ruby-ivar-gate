@@ -2,7 +2,8 @@
 # frozen_string_literal: true
 
 # Research wrapper invoked via SIGFACTORY_CORE_CHECKER=bin/core-ruby-ivar-gate
-# when SIGFACTORY_CORE_IVAR=1 is set. Reads a JSON file of `{ "files": { path => text } }`,
+# when SIGFACTORY_CORE_IVAR=1 is set. Reads a JSON file of
+# `{ "files": { path => text }, "hypotheses": [...], "rails_generated": [...] }`,
 # builds a Core Ruby plan, and runs the proved Lean checker (CoreRubyCheck.lean)
 # via bin/lean-run. Not shipped in the gem.
 
@@ -12,12 +13,41 @@ require_relative "../verification/semantics/ivar_checker"
 path = ARGV[0] or abort "usage: bin/core-ruby-ivar-gate FILES.json"
 payload = JSON.parse(File.read(path, encoding: "UTF-8"))
 files = payload.fetch("files")
-combined = files.keys.sort.map { |k| files[k] }.join("\n")
+hypotheses = Array(payload["hypotheses"]).map(&:to_s)
+rails_generated = Array(payload["rails_generated"]).map(&:to_s)
+raw_site_types = payload["site_types"].is_a?(Hash) ? payload["site_types"] : {}
 
-translator = Sigfactory::Semantics::Translator.new
+sorted_paths = files.keys.sort
+line_offset = 0
+offsets = {}
+sorted_paths.each do |file_path|
+  offsets[file_path] = line_offset
+  line_offset += files[file_path].count("\n") + 1
+end
+combined = sorted_paths.map { |k| files[k] }.join("\n")
+
+mapped_site_types = {}
+raw_site_types.each do |site_key, ty|
+  next unless site_key.is_a?(String) && ty.is_a?(String)
+
+  parts = site_key.rpartition(":")
+  ivar_name = parts[2]
+  file_and_line = parts[0].rpartition(":")
+  file_path = file_and_line[0]
+  line_num = file_and_line[2].to_i
+  next unless offsets.key?(file_path) && line_num > 0
+
+  mapped_site_types["#{offsets[file_path] + line_num}:#{ivar_name}"] = [site_key, ty]
+end
+
+translator = Sigfactory::Semantics::Translator.new(
+  hypotheses: hypotheses,
+  rails_generated: rails_generated,
+  site_types: mapped_site_types
+)
 checker = Sigfactory::Semantics::IvarChecker.new
 program = translator.translate(combined)
-plan = checker.build_plan(program)
+plan = checker.build_plan(program, hypotheses: hypotheses)
 if plan["queries"].empty?
   puts JSON.generate({ "rule" => "ivar", "results" => [] })
   exit 0

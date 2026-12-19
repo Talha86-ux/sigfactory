@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- A controller method that hands the controller to other code no longer reads a guarded reader without nil. Passing `self` as a value, `tap`, `itself`, `instance_exec` and the like, or calling a method that signs out on any receiver, can sign the user out before a later read, as Devise's `sign_out` does from a service object.
 - `sigfactory facts` no longer fails on an app with a has_many :through whose through association the model does not have. Reading which associations may group a model's records asked Active Record for that association's class, which raises NoMethodError there. Such an association raises on every read, so it groups no model's records.
 - Body inference leaves a result untyped where the checker dropped an untyped member from a union, as a branch that returns an untyped value beside one it typed. The union the checker printed claimed less than the method returns.
 - A named scope whose body ends with `where` called with only a splat or a keyword splat, such as `where(*conditions)` or `where(**{})`, is untyped, with the reason: with nothing to pass, `where` gives a WhereChain, not the relation. The facts are read again (format 72).

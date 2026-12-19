@@ -952,6 +952,11 @@ module Sigfactory
     # : (untyped, Hash[untyped, untyped]) -> bool
     def loop_source?: (untyped, Hash[untyped, untyped]) -> bool
 
+    # A bare break supplies nil even when the call normally returns self.
+    # Nested blocks and loops establish their own jump targets.
+    # : (Array[untyped], bool) -> bool
+    def escaping_break?: (Array[untyped], bool) -> bool
+
     # A reported result can omit a refused call, a bottom call which
     # returns by break, or a member of a literal. Walk value positions,
     # not predicates or discarded statements.

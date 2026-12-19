@@ -1,0 +1,55 @@
+# Generated from lib/sigfactory/call_shapes.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the defs whose one exit is a call written in a
+  # shape whose result a shipped contract settles, out. Each comes with the
+  # line of the call the shape starts on, whose receiver the checker must
+  # type as Parameters. It knows Prism and nothing of Steep, files, or Rails.
+  #
+  # Two shapes return Parameters whatever the request holds:
+  # - `require(:key).permit(...)`: among the classes a parameter value can
+  #   be, only Parameters answers permit, and permit builds a new one.
+  # - `expect(key: [:a, :b])`: with one key and a flat list of names,
+  #   permit_hash keeps the key only when its value is Parameters, and expect
+  #   returns the one value it required.
+  # require with an array, expect with several keys, and expect with an
+  # array of hashes or a nested hash return other things, and stay untyped.
+  module CallShapes
+    # @rbs line: Integer -- the line of the def
+    # @rbs call: Integer -- the line of the require or expect call
+    # @rbs name: String -- require or expect
+    class Found < Data
+      attr_reader line(): untyped
+
+      attr_reader call(): untyped
+
+      attr_reader name(): untyped
+
+      def self.new: (untyped line, untyped call, untyped name) -> instance
+                  | (line: untyped, call: untyped, name: untyped) -> instance
+
+      def self.members: () -> [ :line, :call, :name ]
+
+      def members: () -> [ :line, :call, :name ]
+    end
+
+    # @rbs text: String
+    # : (String) -> Array[Found]
+    def self.scan: (String) -> Array[Found]
+
+    # The one value a def ends with, through statements alone: nil when a
+    # return, a rescue, or an ensure gives it another way out.
+    # @rbs fn: Prism::DefNode
+    # : (Prism::DefNode) -> Prism::Node?
+    def self.exit_of: (Prism::DefNode) -> Prism::Node?
+
+    # The require or expect call that starts a shape, or nil.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Prism::CallNode?
+    def self.shaped: (Prism::Node?) -> Prism::CallNode?
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Prism::Node?
+    def self.one_argument: (Prism::CallNode) -> Prism::Node?
+  end
+end

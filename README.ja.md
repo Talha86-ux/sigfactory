@@ -1,7 +1,7 @@
 # sigfactory
 
-[![Rename share of free names](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-rename.json)](https://meganemura.github.io/sigfactory/)
-[![False check lines](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-false-lines.json)](https://meganemura.github.io/sigfactory/)
+[![Methods with a type](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-typed-methods.json)](https://meganemura.github.io/sigfactory/)
+[![False findings](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-false-lines.json)](https://meganemura.github.io/sigfactory/)
 [![Lean theorems](https://img.shields.io/endpoint?url=https://meganemura.github.io/sigfactory/badge-theorems.json)](https://meganemura.github.io/sigfactory/)
 
 バッジと[ダッシュボード](https://meganemura.github.io/sigfactory/)の数値は、コミットを固定した[対象アプリ](docs/goals.md#target-applications)で定期的に計測した結果です。

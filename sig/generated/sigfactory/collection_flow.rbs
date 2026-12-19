@@ -39,6 +39,12 @@ module Sigfactory
     # not give.
     ANY_VARIABLE: String
 
+    # The calls that run a block or a string with their receiver as self.
+    EVALS: Array[Symbol]
+
+    # The calls that make a method public or protected by its name.
+    VISIBILITY: Array[Symbol]
+
     # In named, every method: a send or a method object by a name the
     # text does not give.
     ANY_NAME: String

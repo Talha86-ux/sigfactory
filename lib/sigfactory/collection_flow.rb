@@ -44,6 +44,12 @@ module Sigfactory
     # not give.
     ANY_VARIABLE = "@*" #: String
 
+    # The calls that run a block or a string with their receiver as self.
+    EVALS = %i[instance_eval instance_exec class_eval class_exec module_eval module_exec].freeze #: Array[Symbol]
+
+    # The calls that make a method public or protected by its name.
+    VISIBILITY = %i[public protected public_class_method public_constant module_function].freeze #: Array[Symbol]
+
     # In named, every method: a send or a method object by a name the
     # text does not give.
     ANY_NAME = "*" #: String
@@ -63,9 +69,27 @@ module Sigfactory
           case node
           when Prism::SymbolNode, Prism::StringNode then found << node.unescaped
           when Prism::CallNode
+            # A block or a string run with another object as self calls
+            # its private methods, and a visibility call by names the text
+            # does not give may make any of them public.
+            arguments = node.arguments&.arguments || []
+            called = node.name
+            # A send by a literal name is the call it names.
+            if SENDS.include?(called) && (first = arguments.first) && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
+              called = first.unescaped.to_sym
+              arguments = arguments.drop(1)
+            end
+            if EVALS.include?(called) && (node.block || !arguments.empty?)
+              found << ANY_NAME
+              next
+            end
+            if VISIBILITY.include?(called)
+              found << ANY_NAME unless arguments.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) || _1.is_a?(Prism::DefNode) }
+              next
+            end
             next unless SENDS.include?(node.name) || REFLECTS.first(3).include?(node.name) || %i[instance_method public_instance_method].include?(node.name)
 
-            first = node.arguments&.arguments&.first
+            first = arguments.first
             found << ANY_NAME unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
           end
         end

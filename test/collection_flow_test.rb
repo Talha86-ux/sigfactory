@@ -405,4 +405,25 @@ class CollectionFlowTest < Minitest::Test
       assert_nil type.("::Kept")
     end
   end
+  def test_a_private_reader_reached_through_a_block_or_made_public
+    [
+      "class Poke\n  def run(q) = q.instance_eval { table }[\"b\"] = \"s\"\nend\n",
+      "class Poke\n  def run(q) = q.class.send(:public, *q.class.private_instance_methods(false))\nend\n",
+      "class Q\n  public(*private_instance_methods(false))\nend\n"
+    ].each do |poke|
+      Dir.mktmpdir do |root|
+        FileUtils.mkdir_p(File.join(root, "lib"))
+        File.write(File.join(root, "sample.gemspec"), "Gem::Specification.new { |s| s.name = 'sample' }")
+        File.write(File.join(root, "lib/sample.rb"), "class Q\n  def initialize = @h = { \"a\" => 1 }\n  def get = @h[\"b\"]\n  private def table = @h\nend\n")
+        File.write(File.join(root, "lib/poke.rb"), poke)
+        status, _, err = Shop.sigfactory(root, "init")
+        assert_equal 0, status, err
+        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+        status, _, err = Shop.sigfactory(root, "rbs")
+        assert_equal 0, status, err
+        methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
+        assert_nil methods.find { _1["owner"] == "::Q" && _1["name"] == "get" }.fetch("type"), poke
+      end
+    end
+  end
 end

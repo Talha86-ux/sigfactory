@@ -57,11 +57,12 @@ module Sigfactory
     # @rbs files: Hash[String, String]
     # @rbs controllers: Array[Facts::Controller]
     # @rbs plain: bool
-    #: (Hash[String, String], Array[Facts::Controller], ?plain: bool) -> Array[Variable]
-    def self.variables(files, controllers, plain: false)
+    # @rbs models: Array[String]
+    #: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String]) -> Array[Variable]
+    def self.variables(files, controllers, plain: false, models: [])
       code = Code.new(files)
       code.classes.keys.sort.flat_map do |owner|
-        code.written(owner).sort.map { |name| Verdict.new(code, controllers, owner, name).variable(plain) }
+        code.written(owner).sort.map { |name| Verdict.new(code, controllers, owner, name).variable(plain, models.to_set) }
       end
     end
 
@@ -310,6 +311,13 @@ module Sigfactory
       #: (String, String) -> bool
       def descends?(name, owner) = chain(name).include?(owner)
 
+      # Whether the class is a model the facts name, or the texts write
+      # it under ActiveRecord::Base, as a plain project's text gives it.
+      #: (String, Set[String]) -> bool
+      def record?(owner, models)
+        chain(owner).any? { |name| models.include?(name.delete_prefix("::")) || name == "::ActiveRecord::Base" }
+      end
+
       # The class and the classes above it that the texts define, nearest
       # first, up to the first that the texts do not define.
       #: (String, ?Array[String]) -> Array[String]
@@ -512,9 +520,11 @@ module Sigfactory
 
       # A plain gem can have callers outside the checked files. Only its
       # constructor can establish a value for all those callers.
-      #: (bool) -> Variable
-      def variable(plain)
-        constructor = @code.find(@owner, :initialize)&.last
+      # Active Record builds a record it reads from the database with
+      # allocate and init_with, so initialize does not run for that record.
+      #: (bool, ?Set[String]) -> Variable
+      def variable(plain, models = Set.new)
+        constructor = @code.find(@owner, :initialize)&.last unless @code.record?(@owner, models)
         if constructor && Code.writes(constructor.node).include?(@name)
           flow = Flow.new(self, @owner, @name, halts: false)
           after = flow.run(constructor.node.body, false)

@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- An instance variable that a model's `initialize` writes keeps nil in its type. Active Record builds a record it reads from the database without calling `initialize`, so `User.first.cache` read nil where `@cache` was typed as written.
 
 - `sigfactory facts` no longer fails on an app with a has_many :through whose through association the model does not have. Reading which associations may group a model's records asked Active Record for that association's class, which raises NoMethodError there. Such an association raises on every read, so it groups no model's records.
 - Body inference leaves a result untyped where the checker dropped an untyped member from a union, as a branch that returns an untyped value beside one it typed. The union the checker printed claimed less than the method returns.

@@ -1336,7 +1336,7 @@ The helper a test of Action View tests: a direct subclass of ActionView::TestCas
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: the test does not set helper_class itself, and calls `tests` with a constant written in its body or not at all
 - Takes for true: no file of the application defines the methods below again
-- Lean model: none
+- Lean model: [HelperTests.lean](gems/actionview/helper_tests/HelperTests.lean)
 
 ### memoized_helpers
 

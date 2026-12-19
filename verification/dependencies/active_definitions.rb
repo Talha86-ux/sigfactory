@@ -140,7 +140,11 @@ module ActiveDefinitions
       gem, path = place(file, roots)
       found = gem && MethodDigests.around(File.read(file), line)
       key = found && "#{gem} #{path} #{found.key}"
-      return displaced unless key && reached[key] == found.digest && lock.dig(key, "reviewed")&.key?(found.digest)
+      # The def around the source line must be this method itself: a
+      # define_method in a reviewed def of another name makes a method
+      # whose body no review read.
+      return displaced unless key && found.key.sub(/@\d+\z/, "") == "#{method.owner.name}##{method.name}"
+      return displaced unless reached[key] == found.digest && lock.dig(key, "reviewed")&.key?(found.digest)
 
       method = method.super_method
     end

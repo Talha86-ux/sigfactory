@@ -119,6 +119,23 @@ class ActiveDefinitionsTest < Minitest::Test
     assert_equal "displaced", ActiveDefinitions.finding(fold, reviewed, @roots, reached.merge(ahead => "c" * 64)).state
   end
 
+  # define_method in a reviewed def of another name makes a method whose
+  # body no review read, though its source line sits in the reviewed def.
+  def test_a_prepended_method_made_inside_a_reviewed_def_of_another_name_displaces
+    quiet = "lib/paper_trial/quiet.rb"
+    text = "module PaperTrial\n  module Quiet\n    def self.install(mod)\n      mod.define_method(:fold) { |*| :other }\n    end\n  end\n  Quiet.install(Quiet)\n  Sheet.prepend(Quiet)\nend\n"
+    File.write(File.join(@root, quiet), text)
+    load File.join(@root, quiet)
+    fold = "paper #{PATH} PaperTrial::Sheet#fold@0"
+    install = MethodDigests.methods(text).first
+    ahead = "paper #{quiet} #{install.key}"
+    reached = { fold => @lock.fetch(fold).fetch("reviewed").keys.first, ahead => install.digest }
+    reviewed = @lock.merge(ahead => { "markers" => ["a line"], "reviewed" => { install.digest => "paper-1.0.0" } })
+    finding = ActiveDefinitions.finding(fold, reviewed, @roots, reached)
+    assert_equal "displaced", finding.state
+    assert_match(/PaperTrial::Quiet is prepended and answers first, at .*quiet\.rb:4/, finding.detail)
+  end
+
   def test_an_installed_body_that_is_not_on_the_list_is_unlisted
     key = "paper #{PATH} PaperTrial::Sheet#fold@0"
     finding = ActiveDefinitions.finding(key, @lock.merge(key => { "markers" => ["a line"], "reviewed" => { "a" * 64 => "paper-0.9.0" } }), @roots)

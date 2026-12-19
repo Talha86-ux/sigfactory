@@ -63,11 +63,13 @@ class SemanticsTranslatorTest < Minitest::Test
     [
       'b.instance_variable_set(:@x, "s")',
       'b.send(:instance_variable_set, :@x, "s")',
+      ':send.to_proc.call(b, :instance_variable_set, :@x, "s")',
       'b.instance_eval { @x = "s" }',
       'eval("@x = \'s\'")',
       'Box.define_method(:bad) { @x = "s" }',
       'Box.prepend(Mod)',
-      'Box.const_set(:X, 1)'
+      'Box.const_set(:X, 1)',
+      'module R; refine Box do; def bad; @x = "s"; end; end; end'
     ].each do |snippet|
       source = <<~RUBY
         class Box
@@ -83,6 +85,26 @@ class SemanticsTranslatorTest < Minitest::Test
       assert res.untyped?, "Expected havoc refusal for: #{snippet}"
       refute_empty res.havocs
     end
+  end
+
+  def test_subclass_write_widens_union
+    source = <<~RUBY
+      class Box
+        def initialize
+          @x = 1
+        end
+      end
+      class Sub < Box
+        def bad
+          @x = "s"
+        end
+      end
+    RUBY
+
+    results = Sigfactory::Semantics::IvarChecker.new.check_source(source)
+    res = results.fetch(["Box", "@x"])
+    refute res.untyped?
+    assert_equal [:int, :str], res.types
   end
 
   def test_unhandled_prism_node_maps_to_havoc

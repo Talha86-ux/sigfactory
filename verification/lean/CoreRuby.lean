@@ -3,9 +3,10 @@ Core Ruby operational semantics with havoc, and soundness of the instance
 variable type rule.
 
 Responsibility: define one small first-order core language for Ruby with an
-explicit `havoc` construct for dynamic or untranslated operations, and prove
-that the instance-variable union type rule is sound under expression-typing
-hypotheses (such as Steep's answers in Γ).
+explicit `havoc` construct for dynamic or untranslated operations, real method
+dispatch over class method tables, and a soundness proof for the
+instance-variable union type rule under expression-typing hypotheses (such as
+Steep's answers in Γ).
 
 Boundary: this file does not model Steep's type inference, Prism parsing, or
 Rails callbacks. Expression types are supplied as a hypothesis parameter,
@@ -105,6 +106,18 @@ def State.writeIvar (s : State) (oid : ObjId) (x : IvarName) (v : Val) : State :
       else
         s.heap id }
 
+/-- Look up a method body in a program's static class definitions. -/
+def Program.lookupMethod (p : Program) (c : ClassId) (m : MethodName) : Option Expr :=
+  match p.classes.find? (fun cls => cls.name == c) with
+  | some cls => (cls.methods.find? (fun md => md.name == m)).map MethodDef.body
+  | none => none
+
+/-- A state's method table is consistent with the program when every method
+body it holds comes from `p.classes`. -/
+def State.methodsFrom (p : Program) (s : State) : Prop :=
+  ∀ c m body, s.methods c m = some body →
+    ∃ cls ∈ p.classes, ∃ md ∈ cls.methods, md.body = body
+
 mutual
   /-- Does an expression contain any `havoc`? -/
   def Expr.hasHavoc : Expr → Bool
@@ -115,10 +128,14 @@ mutual
     | .branch c t e => c.hasHavoc || t.hasHavoc || e.hasHavoc
     | .loop c b => c.hasHavoc || b.hasHavoc
     | .call recv _ args blk =>
-        (match recv with | some r => r.hasHavoc | none => false) ||
+        Expr.optHasHavoc recv ||
         Expr.listHasHavoc args ||
-        (match blk with | some b => b.hasHavoc | none => false)
+        Expr.optHasHavoc blk
     | .havoc _ => true
+
+  def Expr.optHasHavoc : Option Expr → Bool
+    | some e => e.hasHavoc
+    | none => false
 
   def Expr.listHasHavoc : List Expr → Bool
     | [] => false
@@ -141,10 +158,14 @@ mutual
     | .branch c t e => c.writesTo x ++ t.writesTo x ++ e.writesTo x
     | .loop c b => c.writesTo x ++ b.writesTo x
     | .call recv _ args blk =>
-        (match recv with | some r => r.writesTo x | none => []) ++
+        Expr.optWritesTo x recv ++
         Expr.listWritesTo x args ++
-        (match blk with | some b => b.writesTo x | none => [])
+        Expr.optWritesTo x blk
     | .havoc _ => []
+
+  def Expr.optWritesTo (x : IvarName) : Option Expr → List Expr
+    | some e => e.writesTo x
+    | none => []
 
   def Expr.listWritesTo (x : IvarName) : List Expr → List Expr
     | [] => []
@@ -189,8 +210,8 @@ theorem mapOption_mem {α β : Type} {f : α → Option β} {xs : List α} {ys :
 
 /-- The instance-variable type rule:
 If the program contains any `havoc`, return `none` (`untyped`).
-Otherwise, collect the types of every write to `@x` using the expression-type
-hypothesis `exprTy`, and include `Ty.nil` for unset reads. -/
+Otherwise, collect the types of every write to `@x` across the program using
+the expression-type hypothesis `exprTy`, and include `Ty.nil` for unset reads. -/
 def inferIvarType (exprTy : Expr → Option Ty) (p : Program) (x : IvarName) : Option (List Ty) :=
   if p.hasHavoc then
     none
@@ -199,47 +220,80 @@ def inferIvarType (exprTy : Expr → Option Ty) (p : Program) (x : IvarName) : O
     | some ts => some (Ty.nil :: ts)
     | none => none
 
-/-- State invariant: every object of class `c` in `s.heap` has `@x` in `ts`. -/
-def IvarInv (c : ClassId) (x : IvarName) (ts : List Ty) (s : State) : Prop :=
-  ∀ oid o, s.heap oid = some o → o.klass = c → (o.ivars x).inUnion ts
+/-- State invariant: every object of class `c` in `s.heap` has `@x` in `ts`,
+and the runtime method table only contains method bodies from `p.classes`. -/
+def IvarInv (p : Program) (c : ClassId) (x : IvarName) (ts : List Ty) (s : State) : Prop :=
+  (∀ oid o, s.heap oid = some o → o.klass = c → (o.ivars x).inUnion ts) ∧
+  s.methodsFrom p
 
-/-- Big-step operational semantics of Core Ruby.
-`exprTy` is the typing hypothesis Γ (e.g. from Steep); `lit` produces a value
-matching its type, and `havoc` can transition to ANY state and ANY value. -/
-inductive Eval (p : Program) : ObjId → Expr → State → State → Val → Prop where
-  | lit {self t s v} :
-      v.hasTy t →
-      Eval p self (.lit t) s s v
-  | ivarRead {self x s o} :
-      s.heap self = some o →
-      Eval p self (.ivarRead x) s s (o.ivars x)
-  | ivarWrite {self x rhs s1 s2 v} :
-      Eval p self rhs s1 s2 v →
-      Eval p self (.ivarWrite x rhs) s1 (s2.writeIvar self x v) v
-  | seq {self e1 e2 s1 s2 s3 v1 v2} :
-      Eval p self e1 s1 s2 v1 →
-      Eval p self e2 s2 s3 v2 →
-      Eval p self (.seq e1 e2) s1 s3 v2
-  | branchTrue {self c t e s1 s2 s3 vc vt} :
-      Eval p self c s1 s2 vc →
-      Eval p self t s2 s3 vt →
-      Eval p self (.branch c t e) s1 s3 vt
-  | branchFalse {self c t e s1 s2 s3 vc ve} :
-      Eval p self c s1 s2 vc →
-      Eval p self e s2 s3 ve →
-      Eval p self (.branch c t e) s1 s3 ve
-  | loopDone {self c b s1 s2 vc} :
-      Eval p self c s1 s2 vc →
-      Eval p self (.loop c b) s1 s2 .nil
-  | loopStep {self c b s1 s2 s3 s4 vc vb v} :
-      Eval p self c s1 s2 vc →
-      Eval p self b s2 s3 vb →
-      Eval p self (.loop c b) s3 s4 v →
-      Eval p self (.loop c b) s1 s4 v
-  | callNoOp {self m s v} :
-      Eval p self (.call none m [] none) s s v
-  | havoc {self reason s1 s2 v} :
-      Eval p self (.havoc reason) s1 s2 v
+mutual
+  /-- Big-step operational semantics of Core Ruby with real method dispatch.
+  `callSelf` dispatches a receiverless call on `self`; `callRecv` evaluates the
+  receiver to an object `Val.obj rid rklass`, evaluates arguments and optional
+  block, looks up the method body in `s.methods rklass m`, and runs the body
+  with `rid` as `self`. `havoc` can transition to ANY state and ANY value. -/
+  inductive Eval (p : Program) : ObjId → Expr → State → State → Val → Prop where
+    | lit {self t s v} :
+        v.hasTy t →
+        Eval p self (.lit t) s s v
+    | ivarRead {self x s o} :
+        s.heap self = some o →
+        Eval p self (.ivarRead x) s s (o.ivars x)
+    | ivarWrite {self x rhs s1 s2 v} :
+        Eval p self rhs s1 s2 v →
+        Eval p self (.ivarWrite x rhs) s1 (s2.writeIvar self x v) v
+    | seq {self e1 e2 s1 s2 s3 v1 v2} :
+        Eval p self e1 s1 s2 v1 →
+        Eval p self e2 s2 s3 v2 →
+        Eval p self (.seq e1 e2) s1 s3 v2
+    | branchTrue {self c t e s1 s2 s3 vc vt} :
+        Eval p self c s1 s2 vc →
+        Eval p self t s2 s3 vt →
+        Eval p self (.branch c t e) s1 s3 vt
+    | branchFalse {self c t e s1 s2 s3 vc ve} :
+        Eval p self c s1 s2 vc →
+        Eval p self e s2 s3 ve →
+        Eval p self (.branch c t e) s1 s3 ve
+    | loopDone {self c b s1 s2 vc} :
+        Eval p self c s1 s2 vc →
+        Eval p self (.loop c b) s1 s2 .nil
+    | loopStep {self c b s1 s2 s3 s4 vc vb v} :
+        Eval p self c s1 s2 vc →
+        Eval p self b s2 s3 vb →
+        Eval p self (.loop c b) s3 s4 v →
+        Eval p self (.loop c b) s1 s4 v
+    | callRecv {self recv m args blk s1 s2 s3 s4 s5 rid rklass vs vb body v} :
+        Eval p self recv s1 s2 (.obj rid rklass) →
+        EvalList p self args s2 s3 vs →
+        EvalOpt p self blk s3 s4 vb →
+        s4.methods rklass m = some body →
+        Eval p rid body s4 s5 v →
+        Eval p self (.call (some recv) m args blk) s1 s5 v
+    | callSelf {self m args blk s1 s2 s3 s4 o vs vb body v} :
+        EvalList p self args s1 s2 vs →
+        EvalOpt p self blk s2 s3 vb →
+        s3.heap self = some o →
+        s3.methods o.klass m = some body →
+        Eval p self body s3 s4 v →
+        Eval p self (.call none m args blk) s1 s4 v
+    | havoc {self reason s1 s2 v} :
+        Eval p self (.havoc reason) s1 s2 v
+
+  inductive EvalList (p : Program) : ObjId → List Expr → State → State → List Val → Prop where
+    | nil {self s} :
+        EvalList p self [] s s []
+    | cons {self e es s1 s2 s3 v vs} :
+        Eval p self e s1 s2 v →
+        EvalList p self es s2 s3 vs →
+        EvalList p self (e :: es) s1 s3 (v :: vs)
+
+  inductive EvalOpt (p : Program) : ObjId → Option Expr → State → State → Val → Prop where
+    | none {self s} :
+        EvalOpt p self none s s .nil
+    | some {self e s1 s2 v} :
+        Eval p self e s1 s2 v →
+        EvalOpt p self (some e) s1 s2 v
+end
 
 /-- Hypothesis Γ: `exprTy` is sound for `Eval` on `p`. -/
 def ExprTySound (p : Program) (exprTy : Expr → Option Ty) : Prop :=
@@ -248,12 +302,13 @@ def ExprTySound (p : Program) (exprTy : Expr → Option Ty) : Prop :=
     exprTy e = some t →
     v.hasTy t
 
-/-- Writing a value in `ts` to `@x` preserves `IvarInv c x ts`. -/
-theorem writeIvar_preserves_inv {c : ClassId} {x : IvarName} {ts : List Ty}
+/-- Writing a value in `ts` to `@x` preserves `IvarInv p c x ts`. -/
+theorem writeIvar_preserves_inv {p : Program} {c : ClassId} {x : IvarName} {ts : List Ty}
     {s : State} {oid : ObjId} {y : IvarName} {v : Val}
-    (hinv : IvarInv c x ts s)
+    (hinv : IvarInv p c x ts s)
     (hv : y = x → v.inUnion ts) :
-    IvarInv c x ts (s.writeIvar oid y v) := by
+    IvarInv p c x ts (s.writeIvar oid y v) := by
+  refine ⟨?_, hinv.2⟩
   intro id o ho hklass
   simp only [State.writeIvar] at ho
   by_cases hid : id = oid
@@ -270,68 +325,147 @@ theorem writeIvar_preserves_inv {c : ClassId} {x : IvarName} {ts : List Ty}
         exact hv rfl
       · have hneq : ¬ (x = y) := hyx
         simp only [hneq, ↓reduceIte]
-        exact hinv id o0 hso hklass
+        exact hinv.1 id o0 hso hklass
   · simp only [hid, ↓reduceIte] at ho
-    exact hinv id o ho hklass
+    exact hinv.1 id o ho hklass
 
-/-- Any havoc-free expression whose writes to `@x` all have types in `ts`
-preserves `IvarInv c x ts`. -/
-theorem eval_preserves_inv {p : Program} {exprTy : Expr → Option Ty}
-    (hGamma : ExprTySound p exprTy)
-    {c : ClassId} {x : IvarName} {ts : List Ty}
-    {self : ObjId} {e : Expr} {s1 s2 : State} {v : Val}
-    (heval : Eval p self e s1 s2 v)
-    (hnoHavoc : e.hasHavoc = false)
-    (hwrites : ∀ rhs ∈ e.writesTo x, ∃ t ∈ ts, exprTy rhs = some t)
-    (hinv : IvarInv c x ts s1) :
-    IvarInv c x ts s2 := by
-  induction heval with
-  | lit _ => exact hinv
-  | ivarRead _ => exact hinv
-  | @ivarWrite y rhs s1' s2' v' hevalRhs ih =>
-    have hnoRhs : rhs.hasHavoc = false := hnoHavoc
-    have hwritesRhs : ∀ r ∈ rhs.writesTo x, ∃ t ∈ ts, exprTy r = some t := by
-      intro r hr
-      apply hwrites r
-      simp only [Expr.writesTo]
-      by_cases hyx : (y == x) = true
-      · simp [hyx, hr]
-      · simp [hyx, hr]
-    have hinv2 := ih hnoRhs hwritesRhs hinv
-    apply writeIvar_preserves_inv hinv2
-    intro hyx
-    subst hyx
-    have hmem : rhs ∈ (Expr.ivarWrite y rhs).writesTo y := by
-      simp [Expr.writesTo]
-    obtain ⟨t, ht, hty⟩ := hwrites rhs hmem
-    exact ⟨t, ht, hGamma _ rhs s1' s2' v' t hevalRhs hty⟩
-  | seq _ _ ih1 ih2 =>
-    simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
-    exact ih2 hnoHavoc.2 (fun r hr => hwrites r (List.mem_append_right _ hr))
-      (ih1 hnoHavoc.1 (fun r hr => hwrites r (List.mem_append_left _ hr)) hinv)
-  | branchTrue _ _ ihc iht =>
-    simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
-    have hinv2 := ihc hnoHavoc.1.1 (fun r hr => hwrites r (by simp [Expr.writesTo, hr])) hinv
-    exact iht hnoHavoc.1.2 (fun r hr => hwrites r (by simp [Expr.writesTo, hr])) hinv2
-  | branchFalse _ _ ihc ihe =>
-    simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
-    have hinv2 := ihc hnoHavoc.1.1 (fun r hr => hwrites r (by simp [Expr.writesTo, hr])) hinv
-    exact ihe hnoHavoc.2 (fun r hr => hwrites r (by simp [Expr.writesTo, hr])) hinv2
-  | loopDone _ ihc =>
-    simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
-    exact ihc hnoHavoc.1 (fun r hr => hwrites r (List.mem_append_left _ hr)) hinv
-  | loopStep _ _ _ ihc ihb ihl =>
-    simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
-    have hinv2 := ihc hnoHavoc.1 (fun r hr => hwrites r (List.mem_append_left _ hr)) hinv
-    have hinv3 := ihb hnoHavoc.2 (fun r hr => hwrites r (List.mem_append_right _ hr)) hinv2
-    exact ihl (by simp [Expr.hasHavoc, hnoHavoc.1, hnoHavoc.2]) hwrites hinv3
-  | callNoOp => exact hinv
-  | havoc => simp [Expr.hasHavoc] at hnoHavoc
+/-- Program-level hypotheses for a havoc-free program whose writes to `@x` all
+have types in `ts`. -/
+def ProgGood (p : Program) (exprTy : Expr → Option Ty) (x : IvarName) (ts : List Ty) : Prop :=
+  (∀ cls ∈ p.classes, ∀ md ∈ cls.methods,
+    md.body.hasHavoc = false ∧
+    ∀ rhs ∈ md.body.writesTo x, ∃ t ∈ ts, exprTy rhs = some t)
+
+mutual
+  /-- Mutual soundness proof: any havoc-free expression (including method calls
+  that dispatch to bodies in `p.classes`) preserves `IvarInv p c x ts`. -/
+  theorem eval_preserves_inv {p : Program} {exprTy : Expr → Option Ty}
+      (hGamma : ExprTySound p exprTy)
+      {c : ClassId} {x : IvarName} {ts : List Ty}
+      (hprog : ProgGood p exprTy x ts)
+      {self : ObjId} {e : Expr} {s1 s2 : State} {v : Val}
+      (heval : Eval p self e s1 s2 v)
+      (hnoHavoc : e.hasHavoc = false)
+      (hwrites : ∀ rhs ∈ e.writesTo x, ∃ t ∈ ts, exprTy rhs = some t)
+      (hinv : IvarInv p c x ts s1) :
+      IvarInv p c x ts s2 := by
+    match heval with
+    | .lit _ => exact hinv
+    | .ivarRead _ => exact hinv
+    | .ivarWrite (x := y) (rhs := rhs) hevalRhs =>
+      have hnoRhs : rhs.hasHavoc = false := hnoHavoc
+      have hwritesRhs : ∀ r ∈ rhs.writesTo x, ∃ t ∈ ts, exprTy r = some t := by
+        intro r hr
+        apply hwrites r
+        simp only [Expr.writesTo]
+        by_cases hyx : (y == x) = true
+        · simp [hyx, hr]
+        · simp [hyx, hr]
+      have hinv2 := eval_preserves_inv hGamma hprog hevalRhs hnoRhs hwritesRhs hinv
+      apply writeIvar_preserves_inv hinv2
+      intro hyx
+      subst hyx
+      have hmem : rhs ∈ (Expr.ivarWrite y rhs).writesTo y := by
+        simp [Expr.writesTo]
+      obtain ⟨t, ht, hty⟩ := hwrites rhs hmem
+      exact ⟨t, ht, hGamma _ rhs _ _ _ t hevalRhs hty⟩
+    | .seq h1 h2 =>
+      simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
+      have hinv2 := eval_preserves_inv hGamma hprog h1 hnoHavoc.1
+        (fun r hr => hwrites r (List.mem_append_left _ hr)) hinv
+      exact eval_preserves_inv hGamma hprog h2 hnoHavoc.2
+        (fun r hr => hwrites r (List.mem_append_right _ hr)) hinv2
+    | .branchTrue hc ht =>
+      simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
+      have hinv2 := eval_preserves_inv hGamma hprog hc hnoHavoc.1.1
+        (fun r hr => hwrites r (by simp [Expr.writesTo, hr])) hinv
+      exact eval_preserves_inv hGamma hprog ht hnoHavoc.1.2
+        (fun r hr => hwrites r (by simp [Expr.writesTo, hr])) hinv2
+    | .branchFalse hc he =>
+      simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
+      have hinv2 := eval_preserves_inv hGamma hprog hc hnoHavoc.1.1
+        (fun r hr => hwrites r (by simp [Expr.writesTo, hr])) hinv
+      exact eval_preserves_inv hGamma hprog he hnoHavoc.2
+        (fun r hr => hwrites r (by simp [Expr.writesTo, hr])) hinv2
+    | .loopDone hc =>
+      simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
+      exact eval_preserves_inv hGamma hprog hc hnoHavoc.1
+        (fun r hr => hwrites r (List.mem_append_left _ hr)) hinv
+    | .loopStep hc hb hl =>
+      simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
+      have hinv2 := eval_preserves_inv hGamma hprog hc hnoHavoc.1
+        (fun r hr => hwrites r (List.mem_append_left _ hr)) hinv
+      have hinv3 := eval_preserves_inv hGamma hprog hb hnoHavoc.2
+        (fun r hr => hwrites r (List.mem_append_right _ hr)) hinv2
+      exact eval_preserves_inv hGamma hprog hl
+        (by simp [Expr.hasHavoc, hnoHavoc.1, hnoHavoc.2]) hwrites hinv3
+    | .callRecv hrecv hargs hblk hmeth hbody =>
+      unfold Expr.hasHavoc at hnoHavoc
+      simp only [Bool.or_eq_false_iff] at hnoHavoc
+      have hinv2 := eval_preserves_inv hGamma hprog hrecv hnoHavoc.1.1
+        (fun r hr => hwrites r (by unfold Expr.writesTo Expr.optWritesTo; simp [hr])) hinv
+      have hinv3 := evalList_preserves_inv hGamma hprog hargs hnoHavoc.1.2
+        (fun r hr => hwrites r (by unfold Expr.writesTo; simp [hr])) hinv2
+      have hinv4 := evalOpt_preserves_inv hGamma hprog hblk hnoHavoc.2
+        (fun r hr => hwrites r (by unfold Expr.writesTo; simp [hr])) hinv3
+      obtain ⟨cls, hcls, md, hmd, hmdBody⟩ := hinv4.2 _ _ _ hmeth
+      obtain ⟨hbodyNoHavoc, hbodyWrites⟩ := hprog cls hcls md hmd
+      rw [hmdBody] at hbodyNoHavoc hbodyWrites
+      exact eval_preserves_inv hGamma hprog hbody hbodyNoHavoc hbodyWrites hinv4
+    | .callSelf hargs hblk _ hmeth hbody =>
+      unfold Expr.hasHavoc at hnoHavoc
+      simp only [Expr.optHasHavoc, Bool.false_or, Bool.or_eq_false_iff] at hnoHavoc
+      have hinv2 := evalList_preserves_inv hGamma hprog hargs hnoHavoc.1
+        (fun r hr => hwrites r (by unfold Expr.writesTo; simp [hr])) hinv
+      have hinv3 := evalOpt_preserves_inv hGamma hprog hblk hnoHavoc.2
+        (fun r hr => hwrites r (by unfold Expr.writesTo; simp [hr])) hinv2
+      obtain ⟨cls, hcls, md, hmd, hmdBody⟩ := hinv3.2 _ _ _ hmeth
+      obtain ⟨hbodyNoHavoc, hbodyWrites⟩ := hprog cls hcls md hmd
+      rw [hmdBody] at hbodyNoHavoc hbodyWrites
+      exact eval_preserves_inv hGamma hprog hbody hbodyNoHavoc hbodyWrites hinv3
+    | .havoc => simp [Expr.hasHavoc] at hnoHavoc
+  termination_by structural heval
+
+  theorem evalList_preserves_inv {p : Program} {exprTy : Expr → Option Ty}
+      (hGamma : ExprTySound p exprTy)
+      {c : ClassId} {x : IvarName} {ts : List Ty}
+      (hprog : ProgGood p exprTy x ts)
+      {self : ObjId} {es : List Expr} {s1 s2 : State} {vs : List Val}
+      (heval : EvalList p self es s1 s2 vs)
+      (hnoHavoc : Expr.listHasHavoc es = false)
+      (hwrites : ∀ rhs ∈ Expr.listWritesTo x es, ∃ t ∈ ts, exprTy rhs = some t)
+      (hinv : IvarInv p c x ts s1) :
+      IvarInv p c x ts s2 := by
+    match heval with
+    | .nil => exact hinv
+    | .cons h1 h2 =>
+      simp only [Expr.listHasHavoc, Bool.or_eq_false_iff] at hnoHavoc
+      have hinv2 := eval_preserves_inv hGamma hprog h1 hnoHavoc.1
+        (fun r hr => hwrites r (List.mem_append_left _ hr)) hinv
+      exact evalList_preserves_inv hGamma hprog h2 hnoHavoc.2
+        (fun r hr => hwrites r (List.mem_append_right _ hr)) hinv2
+  termination_by structural heval
+
+  theorem evalOpt_preserves_inv {p : Program} {exprTy : Expr → Option Ty}
+      (hGamma : ExprTySound p exprTy)
+      {c : ClassId} {x : IvarName} {ts : List Ty}
+      (hprog : ProgGood p exprTy x ts)
+      {self : ObjId} {oe : Option Expr} {s1 s2 : State} {v : Val}
+      (heval : EvalOpt p self oe s1 s2 v)
+      (hnoHavoc : Expr.optHasHavoc oe = false)
+      (hwrites : ∀ rhs ∈ Expr.optWritesTo x oe, ∃ t ∈ ts, exprTy rhs = some t)
+      (hinv : IvarInv p c x ts s1) :
+      IvarInv p c x ts s2 := by
+    match heval with
+    | .none => exact hinv
+    | .some h => exact eval_preserves_inv hGamma hprog h hnoHavoc hwrites hinv
+  termination_by structural heval
+end
 
 /-- Soundness of `inferIvarType`:
 If `inferIvarType exprTy p x = some ts`, then under the expression-typing
 hypothesis Γ (`ExprTySound p exprTy`), every top-level expression in `p`
-preserves `IvarInv c x ts`. -/
+(including arbitrary method dispatches) preserves `IvarInv p c x ts`. -/
 theorem inferIvarType_sound {p : Program} {exprTy : Expr → Option Ty}
     (hGamma : ExprTySound p exprTy)
     {c : ClassId} {x : IvarName} {ts : List Ty}
@@ -339,8 +473,8 @@ theorem inferIvarType_sound {p : Program} {exprTy : Expr → Option Ty}
     {e : Expr} (he : e ∈ p.topLevel)
     {self : ObjId} {s1 s2 : State} {v : Val}
     (heval : Eval p self e s1 s2 v)
-    (hinv : IvarInv c x ts s1) :
-    IvarInv c x ts s2 := by
+    (hinv : IvarInv p c x ts s1) :
+    IvarInv p c x ts s2 := by
   simp only [inferIvarType] at hinfer
   cases hhavoc : p.hasHavoc with
   | true => simp [hhavoc] at hinfer
@@ -351,12 +485,27 @@ theorem inferIvarType_sound {p : Program} {exprTy : Expr → Option Ty}
     | some wts =>
       simp [hmap] at hinfer
       subst hinfer
+      simp only [Program.hasHavoc, Bool.or_eq_false_iff, List.any_eq_false] at hhavoc
       have hnoHavoc : e.hasHavoc = false := by
-        simp only [Program.hasHavoc, Bool.or_eq_false_iff, List.any_eq_false] at hhavoc
         have := hhavoc.2 e he
         cases h : e.hasHavoc with
         | false => rfl
         | true => simp [h] at this
+      have hprog : ProgGood p exprTy x (Ty.nil :: wts) := by
+        intro cls hcls md hmd
+        constructor
+        · have h1 := hhavoc.1 cls hcls
+          simp only [List.any_eq_true, not_exists, not_and] at h1
+          have h2 := h1 md hmd
+          cases h : md.body.hasHavoc with
+          | false => rfl
+          | true => exact absurd h h2
+        · intro rhs hrhs
+          have hmemProg : rhs ∈ p.writesTo x := by
+            simp only [Program.writesTo, List.mem_append, List.mem_flatMap]
+            exact Or.inl ⟨cls, hcls, md, hmd, hrhs⟩
+          obtain ⟨t, ht, hty⟩ := mapOption_mem hmap rhs hmemProg
+          exact ⟨t, List.Mem.tail _ ht, hty⟩
       have hwrites : ∀ rhs ∈ e.writesTo x, ∃ t ∈ (Ty.nil :: wts), exprTy rhs = some t := by
         intro rhs hrhs
         have hmemProg : rhs ∈ p.writesTo x := by
@@ -364,7 +513,7 @@ theorem inferIvarType_sound {p : Program} {exprTy : Expr → Option Ty}
           exact Or.inr ⟨e, he, hrhs⟩
         obtain ⟨t, ht, hty⟩ := mapOption_mem hmap rhs hmemProg
         exact ⟨t, List.Mem.tail _ ht, hty⟩
-      exact eval_preserves_inv hGamma heval hnoHavoc hwrites hinv
+      exact eval_preserves_inv hGamma hprog heval hnoHavoc hwrites hinv
 
 /-- Havoc always forces `inferIvarType` to return `none` (`untyped`). -/
 theorem havoc_refuses (exprTy : Expr → Option Ty) (p : Program) (x : IvarName)
@@ -384,10 +533,10 @@ theorem havoc_can_break :
       heap := fun id => if id = 0 then some { klass := "Box", ivars := fun _ => .str "s" } else none
       methods := fun _ _ => none
     }
-    IvarInv "Box" "@x" [.int] s1 ∧
+    IvarInv p "Box" "@x" [.int] s1 ∧
     Eval p 0 (.havoc "instance_variable_set") s1 s2 .nil ∧
-    ¬ IvarInv "Box" "@x" [.int] s2 := by
-  refine ⟨?_, Eval.havoc, ?_⟩
+    ¬ IvarInv p "Box" "@x" [.int] s2 := by
+  refine ⟨⟨?_, ?_⟩, Eval.havoc, ?_⟩
   · intro oid o ho hklass
     by_cases h0 : oid = 0
     · subst h0
@@ -395,8 +544,9 @@ theorem havoc_can_break :
       subst ho
       exact ⟨.int, List.Mem.head _, trivial⟩
     · simp [h0] at ho
+  · intro c m body h; cases h
   · intro hinv
-    have h := hinv 0 { klass := "Box", ivars := fun _ => .str "s" } (by simp) rfl
+    have h := hinv.1 0 { klass := "Box", ivars := fun _ => .str "s" } (by simp) rfl
     rcases h with ⟨t, ht, hty⟩
     cases ht with
     | head => cases hty

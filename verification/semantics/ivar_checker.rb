@@ -3,8 +3,9 @@
 # Core Ruby instance-variable type checker matching verification/lean/CoreRuby.lean.
 #
 # Responsibility: given translated Core Ruby programs, decide whether each
-# instance variable @x can be typed as the union of its write RHS types or
-# must be left untyped due to havoc or unknown RHS types.
+# instance variable @x can be typed as the union of its write RHS types across
+# the entire program (matching Program.writesTo in CoreRuby.lean) or must be
+# left untyped due to havoc or unknown RHS types.
 #
 # Boundary: does not invoke Steep; literal types are inferred directly and
 # non-literal RHS expressions are treated as unknown unless an external
@@ -25,25 +26,31 @@ module Sigfactory
         @expr_oracle = expr_oracle
       end
 
-      # Check a single Ruby source string (or multiple files concatenated via
-      # translate) and return a Hash of [klass, ivar_name] => IvarResult.
+      # Check a single Ruby source string and return a Hash of
+      # [klass, ivar_name] => IvarResult.
       def check_source(source)
         program = Translator.new.translate(source)
         check_program(program)
       end
 
       def check_program(program)
+        # Program-wide writes, aligned with Program.writesTo in CoreRuby.lean:
+        # writes in subclasses, modules, refine blocks, or top-level all count.
+        all_writes = Hash.new { |h, k| h[k] = [] }
+        program.classes.each do |klass|
+          klass.methods.each { |m| collect_writes(m.body, all_writes) }
+          klass.body_exprs.each { |e| collect_writes(e, all_writes) }
+        end
+        program.top_level.each { |e| collect_writes(e, all_writes) }
+
         results = {}
         program.classes.each do |klass|
-          writes_by_name = Hash.new { |h, k| h[k] = [] }
-          klass.methods.each do |m|
-            collect_writes(m.body, writes_by_name)
-          end
-          klass.body_exprs.each do |e|
-            collect_writes(e, writes_by_name)
-          end
+          own_names = Hash.new { |h, k| h[k] = [] }
+          klass.methods.each { |m| collect_writes(m.body, own_names) }
+          klass.body_exprs.each { |e| collect_writes(e, own_names) }
 
-          writes_by_name.each do |ivar_name, rhss|
+          own_names.each_key do |ivar_name|
+            rhss = all_writes[ivar_name]
             if !program.havocs.empty?
               results[[klass.name, ivar_name]] = IvarResult.new(
                 klass: klass.name,

@@ -36,11 +36,11 @@ module Sigfactory
         instance_variable_set remove_instance_variable
         eval instance_eval instance_exec class_eval class_exec module_eval module_exec
         define_method define_singleton_method alias_method undef_method remove_method
-        include extend prepend
+        include extend prepend refine using import_methods
         const_set remove_const
         attr attr_writer attr_accessor
         method public_method instance_method public_instance_method singleton_method
-        bind bind_call binding
+        to_proc bind bind_call binding
         allocate singleton_class
         class_variable_set
         load require_relative

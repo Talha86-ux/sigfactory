@@ -194,8 +194,20 @@ class RedefinedTest < Minitest::Test
 
   # A local that only ever holds a literal holds no module.
   def test_a_definer_on_a_literal_local_defines_nothing
-    held = "class Box\n  def x = 1\n  def named(name)\n    a = [1]\n    a.public_send(name, \"s\")\n    a = \"t\"\n    a.define_method(:x) { 2 }\n  end\nend\n"
+    held = "class Box\n  def x = 1\n  def named(name)\n    a = [1]\n    a.public_send(name, \"s\")\n    a = \"t\"\n    a.attr_reader(:x)\n  end\nend\n"
     assert_empty places(held)
+    # A block, a binding, or a send that may reach one lets code elsewhere
+    # set the local.
+    [
+      "    run { 1 }\n",
+      "    run(&:to_s)\n",
+      "    binding.local_variable_set(:a, Box)\n",
+      "    send(name)\n",
+      "    instance_eval(name)\n"
+    ].each do |exposed|
+      text = "class Box\n  def x = 1\n  def named(name)\n    a = [1]\n#{exposed}    a.public_send(name, \"s\")\n  end\nend\n"
+      assert_includes places(text).keys, [PATH, 2], exposed
+    end
     rewritten = "class Box\n  def x = 1\n  def named(name, k)\n    a = [1]\n    a = k\n    a.public_send(name, \"s\")\n  end\nend\n"
     assert_includes places(rewritten).keys, [PATH, 2]
     shadowed = "class Box\n  def x = 1\n  def named(name, ks)\n    a = [1]\n    ks.each { |a| a.public_send(name, \"s\") }\n  end\nend\n"

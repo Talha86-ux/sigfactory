@@ -204,6 +204,18 @@ module Sigfactory
       # : (Prism::CallNode) -> [Symbol, Array[Prism::Node]]
       def sent: (Prism::CallNode) -> [ Symbol, Array[Prism::Node] ]
 
+      # Calls that run code or return a binding with the def's locals: a
+      # binding, an eval of a string or a block, a local's write by name,
+      # and a send or a method object whose name may be one of them, since
+      # `send` reaches the private Kernel#binding. public_send does not.
+      EXPOSERS: Array[Symbol]
+
+      # Whether a call may hand out the def's binding, so code elsewhere may
+      # set its locals.
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> bool
+      def exposes_binding?: (Prism::CallNode) -> bool
+
       # The literals that are never a module: a definer called on one is
       # the object's own method, which it does not have.
       LITERALS: Array[singleton(Prism::Node)]

@@ -451,6 +451,27 @@ module Sigfactory
         [first.unescaped.to_sym, given.drop(1)]
       end
 
+      # Calls that run code or return a binding with the def's locals: a
+      # binding, an eval of a string or a block, a local's write by name,
+      # and a send or a method object whose name may be one of them, since
+      # `send` reaches the private Kernel#binding. public_send does not.
+      EXPOSERS = %i[binding eval local_variable_set instance_eval instance_exec class_eval module_eval class_exec module_exec].freeze #: Array[Symbol]
+
+      # Whether a call may hand out the def's binding, so code elsewhere may
+      # set its locals.
+      # @rbs node: Prism::CallNode
+      #: (Prism::CallNode) -> bool
+      def exposes_binding?(node)
+        name = node.name
+        return true if EXPOSERS.include?(name)
+        return false unless %i[send __send__ method instance_method public_method singleton_method].include?(name)
+
+        first = node.arguments&.arguments&.first
+        return true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+
+        [*EXPOSERS, :send, :__send__, :method, :instance_method].include?(first.unescaped.to_sym)
+      end
+
       # The literals that are never a module: a definer called on one is
       # the object's own method, which it does not have.
       LITERALS = [
@@ -474,8 +495,11 @@ module Sigfactory
         nodes.each do |each|
           case each
           when Prism::DefNode then next
+          when Prism::BlockNode, Prism::LambdaNode, Prism::BlockArgumentNode
+            # A block carries the def's binding, whose locals its callee may set.
+            return Set.new
           when Prism::CallNode
-            return Set.new if %i[binding eval local_variable_set].include?(each.name)
+            return Set.new if exposes_binding?(each)
           when Prism::LocalVariableWriteNode
             value = each.value
             LITERALS.any? { value.is_a?(_1) } ? held << each.name : other << each.name

@@ -575,6 +575,9 @@ module Sigfactory
       # : (Prism::CallNode) -> void
       def inline_call: (Prism::CallNode) -> void
 
+      # Kernel's methods that hand self to no block and do not return it.
+      NEITHER_YIELD_NOR_RETURN_SELF: Set[Symbol]
+
       # super in the constructor, or in a def the constructor runs, reaches
       # the def of the same name above the class that holds it.
       # : (Prism::Node, state) -> void

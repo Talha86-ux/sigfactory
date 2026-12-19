@@ -1257,9 +1257,20 @@ module Sigfactory
         end
 
         reached = @verdict.reached(@klass, node.name)
+        # A method the texts do not define may yield self or return it, as
+        # tap, then, and itself do, and the read comes first through it.
+        # Only the methods of Kernel known to do neither keep the variable.
+        unresolved = reached.empty? && !NEITHER_YIELD_NOR_RETURN_SELF.include?(node.name)
+        @unsettled << node.location if unresolved && @verdict.read_anywhere?
         @unsettled << node.location if reached.empty? && @verdict.module_read?
         reached.each { |klass, found| inline_def(klass, found.node, inline) }
       end
+
+      # Kernel's methods that hand self to no block and do not return it.
+      NEITHER_YIELD_NOR_RETURN_SELF = %i[
+        raise fail puts print warn format sprintf Integer Float String Array Hash Rational Complex
+        require require_relative rand srand sleep lambda proc loop block_given? caller abort exit at_exit
+      ].to_set.freeze #: Set[Symbol]
 
       # super in the constructor, or in a def the constructor runs, reaches
       # the def of the same name above the class that holds it.

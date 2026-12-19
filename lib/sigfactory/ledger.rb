@@ -187,6 +187,7 @@ module Sigfactory
       types = methods.transform_values(&:type).merge(variables.transform_values(&:type), parameters.transform_values(&:type))
       reasons = methods.transform_values(&:reason).merge(variables.transform_values(&:reason), parameters.transform_values(&:reason))
       kinds.each_key do |id|
+        hypotheses.fetch(id, []).each { assumed[id] << _1 } if types[id]
         assumed[id] << UNTRACED if types[id] && !traced.include?(id)
         reading[id] = reading[id].select { kinds.key?(_1) && _1 != id }.to_set
       end

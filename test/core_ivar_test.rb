@@ -78,6 +78,44 @@ class CoreIvarTest < Minitest::Test
       Sigfactory::CoreIvar.members("nil | ::Array[::Integer | ::String]")
   end
 
+  def test_hypotheses_recorded_in_used_hypotheses_and_ledger_assumes
+    prev_checker = ENV["SIGFACTORY_CORE_CHECKER"]
+    prev_hyps = ENV["SIGFACTORY_CORE_HYPOTHESES"]
+    ENV["SIGFACTORY_CORE_HYPOTHESES"] = "H_lib_ivar_frame, H_rails_generated"
+    assert_equal %w[H_lib_ivar_frame H_rails_generated], Sigfactory::CoreIvar.hypotheses
+
+    Tempfile.create(["fake-checker-hyps", ".rb"]) do |f|
+      row = JSON.generate({
+        "results" => [{
+          "klass" => "Box",
+          "ivar" => "@x",
+          "types" => ["int"],
+          "provenance" => { "hypotheses" => ["H_lib_ivar_frame"] }
+        }]
+      })
+      f.write("#!/usr/bin/env ruby\nputs #{row.inspect}\n")
+      f.close
+      File.chmod(0o755, f.path)
+      ENV["SIGFACTORY_CORE_CHECKER"] = f.path
+
+      vars = [Sigfactory::Results::Variable.new(owner: "::Box", name: "@x", type: "::Integer", reason: nil)]
+      used = {}
+      out = Sigfactory::CoreIvar.gate(vars, { "box.rb" => "class Box; def initialize; @x = 1; end; end" }, used_hypotheses: used)
+      assert_equal "::Integer", out.first.type
+      assert_nil out.first.reason
+      assert_equal ["hypothesis:H_lib_ivar_frame"], used["v:::Box@x"]
+
+      require "sigfactory/ledger"
+      decisions = Sigfactory::Results::Decisions.new(methods: [], variables: out, parameters: [])
+      rows = Sigfactory::Ledger.rows(decisions: decisions, results: [], calls: [], assignments: [], texts: {}, hypotheses: used)
+      vrow = rows.find { |r| r.id == "v:::Box@x" }
+      assert_includes vrow.assumes, "hypothesis:H_lib_ivar_frame"
+    end
+  ensure
+    ENV["SIGFACTORY_CORE_CHECKER"] = prev_checker
+    ENV["SIGFACTORY_CORE_HYPOTHESES"] = prev_hyps
+  end
+
   private
 
   def gate(type, reason: nil)

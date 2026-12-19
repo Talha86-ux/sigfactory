@@ -1316,6 +1316,7 @@ module Sigfactory
       seen = nil #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]?
       touched = [] #: Array[String]
       rounds = 0
+      core_hypotheses = {} #: Hash[String, Array[String]]
       bounded = false
       project.returning_nil(true)
       # A file whose target the switch did not reach answers nothing, so
@@ -1404,7 +1405,16 @@ module Sigfactory
         end
         if Results.settled?(decisions, found)
           decisions = decisions.with(variables: Results.explain_concerns(decisions.variables, assignments, concerns))
-          decisions = decisions.with(variables: CoreIvar.gate(decisions.variables, texts)) if ENV["SIGFACTORY_CORE_IVAR"] == "1"
+          if ENV["SIGFACTORY_CORE_IVAR"] == "1"
+            decisions = decisions.with(
+              variables: CoreIvar.gate(
+                decisions.variables,
+                texts,
+                rails_generated: CoreIvar.rails_generated(facts),
+                used_hypotheses: core_hypotheses
+              )
+            )
+          end
           break
         end
 
@@ -1419,7 +1429,7 @@ module Sigfactory
         decisions = found
       end
       write_decisions(key, decisions)
-      write_ledger(decisions, seen, texts, readers, delegations, aliases) if seen && ENV["SIGFACTORY_LEDGER"] == "1"
+      write_ledger(decisions, seen, texts, readers, delegations, aliases, core_hypotheses) if seen && ENV["SIGFACTORY_LEDGER"] == "1"
       Settled.new(decisions: decisions, rounds: rounds, touched: touched.sort, bounded: bounded)
     ensure
       project.returning_nil(false)
@@ -1527,7 +1537,7 @@ module Sigfactory
     STATIC_HYPOTHESIS = "H_static" #: String
 
     KEYED_SWITCHES = %w[
-      SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_IVAR SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FOREIGN_IVARS
+      SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_IVAR SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FOREIGN_IVARS
       SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MODULE_VARIABLES SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RESPOND_TO SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_TEST_SELF
       SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM
@@ -1700,14 +1710,16 @@ module Sigfactory
     # @rbs readers: Hash[[String, String], String]
     # @rbs delegations: Array[Results::Delegation]
     # @rbs aliases: Hash[[String, String, bool], String]
-    #: (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String]) -> void
-    def write_ledger(decisions, seen, texts, readers, delegations, aliases)
+    # @rbs core_hypotheses: Hash[String, Array[String]]
+    #: (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String], ?Hash[String, Array[String]]) -> void
+    def write_ledger(decisions, seen, texts, readers, delegations, aliases, core_hypotheses = {})
       hypotheses = Hash.new { |hash, key| hash[key] = [] } #: Hash[String, Array[String]]
       @contracts.each do |contract|
         contract.typed.each do |member|
           hypotheses["::#{member.owner.delete_prefix("::")}##{member.name}"] |= ["contract:#{contract.name}", *contract.assumed.map { "assumed:#{_1}" }]
         end
       end
+      core_hypotheses.each { |key, hyps| hypotheses[key] |= hyps }
       results, calls, assignments = seen
       rows = Ledger.rows(decisions:, results:, calls:, assignments:, texts:, readers:, delegations:, aliases:, hypotheses:)
       File.write(File.join(@root, LEDGER), Ledger.tsv(rows))

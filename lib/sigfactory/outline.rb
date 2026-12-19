@@ -483,8 +483,13 @@ module Sigfactory
       end
     end
 
+    # Classes that turn a string into code that runs, as an eval does.
+    STRING_RUNNERS = %w[InstructionSequence ERB Erubi RubyVM].freeze #: Array[String]
+
     # The last segment of each constant a text writes, by assignment or by
-    # const_set, or nil for a const_set whose name the text does not give.
+    # const_set, or nil where the text may write a constant it does not
+    # name: a computed const_set, a string that runs as code, or a file
+    # named at run time.
     # A class a constant write names may be another class's object.
     # @rbs text: String
     #: (String) -> Array[String?]
@@ -503,8 +508,21 @@ module Sigfactory
           found << node.target.name&.to_s
         when Prism::ConstantTargetNode then found << node.name.to_s
         when Prism::ConstantPathTargetNode then found << node.name&.to_s
+        when Prism::ConstantReadNode, Prism::ConstantPathNode
+          # A compiler that runs a string (an instruction sequence, an ERB
+          # template) may write any constant, as an eval does.
+          found << nil if STRING_RUNNERS.include?(node.name.to_s)
         when Prism::CallNode
-          if %i[const_set send public_send __send__].include?(node.name)
+          if %i[load require require_relative autoload].include?(node.name) && node.receiver.nil?
+            # A file named at run time is code the text does not hold.
+            arguments = node.arguments&.arguments || []
+            found << nil unless arguments.all? { |argument| argument.is_a?(Prism::SymbolNode) || argument.is_a?(Prism::StringNode) }
+          elsif node.name == :const_get
+            # const_get reaches a string runner without naming it as a constant.
+            first = node.arguments&.arguments&.first
+            name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
+            found << nil if name.nil? || STRING_RUNNERS.any? { |runner| name.split("::").include?(runner) }
+          elsif %i[const_set send public_send __send__].include?(node.name)
             first = node.arguments&.arguments&.first
             name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
             if node.name == :const_set

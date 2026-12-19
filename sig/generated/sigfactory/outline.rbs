@@ -262,8 +262,13 @@ module Sigfactory
     # : (Prism::Node) -> Array[[String, String, Integer, Integer]]
     def self.own_variable_sets_in: (Prism::Node) -> Array[[ String, String, Integer, Integer ]]
 
+    # Classes that turn a string into code that runs, as an eval does.
+    STRING_RUNNERS: Array[String]
+
     # The last segment of each constant a text writes, by assignment or by
-    # const_set, or nil for a const_set whose name the text does not give.
+    # const_set, or nil where the text may write a constant it does not
+    # name: a computed const_set, a string that runs as code, or a file
+    # named at run time.
     # A class a constant write names may be another class's object.
     # @rbs text: String
     # : (String) -> Array[String?]

@@ -29,10 +29,26 @@ module Dashboard
   DAY = 24 * 60 * 60
 
   # One chart: where its number is in a target's KPIs, and how to say it.
-  Chart = Data.define(:id, :title, :note, :value, :format, :goal, :shared)
+  # `parts` splits the latest value into a count for each part, drawn as a
+  # list of bars under the chart.
+  Chart = Data.define(:id, :title, :note, :value, :format, :goal, :shared, :parts)
 
-  def self.chart(id, title, note, value:, format: :count, goal: nil, shared: false) =
-    Chart.new(id:, title:, note:, value:, format:, goal:, shared:)
+  def self.chart(id, title, note, value:, format: :count, goal: nil, shared: false, parts: nil) =
+    Chart.new(id:, title:, note:, value:, format:, goal:, shared:, parts:)
+
+  # Where the counts of the parts are in the KPIs, the heading of the list,
+  # and how to name a part.
+  Parts = Data.define(:group, :key, :heading, :name)
+
+  # A part of verification/ as a reader knows it: a gem by its name.
+  def self.part_name(part)
+    case part
+    when "lean" then "Rules of the pipeline"
+    when "contracts/shapes" then "Rules on Ruby's own shapes"
+    when "contracts/shared" then "Definitions the contracts share"
+    else part.delete_prefix("contracts/gems/")
+    end
+  end
 
   # The value of a group's key, or nil with the reason the KPIs give.
   def self.at(group, key)
@@ -91,9 +107,11 @@ module Dashboard
     ]],
     ["Evidence", "What the types stand on. These numbers are the same for every target.", [
       chart("trust-shipped", "Shipped contracts", "Types of library methods that the gem ships, each checked against the library's code.",
-            shared: true, value: at("trust", "shipped_contracts")),
+            shared: true, value: at("trust", "shipped_contracts"),
+            parts: Parts.new(group: "trust", key: "shipped_contracts_by_gem", heading: "By gem", name: :itself.to_proc)),
       chart("trust-theorems", "Lean theorems", "Theorems that prove the rules the contracts stand on. The count of sorry and axioms stays at 0.",
-            shared: true, value: at("trust", "lean_theorems"))
+            shared: true, value: at("trust", "lean_theorems"),
+            parts: Parts.new(group: "trust", key: "lean_theorems_by_part", heading: "By gem or rule", name: method(:part_name)))
     ]]
   ].freeze
 
@@ -259,7 +277,7 @@ module Dashboard
     lines = lines(runs, targets, chart)
     "<figure id=\"#{chart.id}\"><figcaption><strong>#{h(chart.title)}</strong>" \
       "<span class=\"what\">#{h(chart.note)}</span></figcaption>" \
-      "#{svg(runs, targets, chart, lines)}#{latest(targets, chart, lines)}</figure>"
+      "#{svg(runs, targets, chart, lines)}#{latest(targets, chart, lines)}#{parts(runs, targets, chart)}</figure>"
   end
 
   WIDTH = 480
@@ -369,6 +387,28 @@ module Dashboard
       "<tr><th scope=\"row\">#{swatch(targets, target)}#{h(NAMES.fetch(target, target))}</th>#{cell}</tr>"
     end
     "<table><thead><tr><th></th><th class=\"num\">latest</th><th class=\"num\">in a day</th></tr></thead><tbody>#{rows.join}</tbody></table>"
+  end
+
+  # The latest value split into its parts, largest first, a bar for each.
+  # The parts come from the newest run that wrote them. Runs before the
+  # split was kept wrote only the total, so until one does there is no list.
+  def self.parts(runs, targets, chart)
+    return "" unless chart.parts
+
+    found, run = runs.reverse_each.lazy.filter_map do |each|
+      split = targets.filter_map { each.targets.dig(_1, "kpi", chart.parts.group, chart.parts.key) }.first
+      [split, each] if split
+    end.first
+    return "" unless found
+
+    top = found.values.max.to_f
+    rows = found.sort_by { |part, count| [-count, part] }.map do |part, count|
+      name = chart.parts.name.call(part)
+      "<tr title=\"#{h("#{name}: #{count}")}\"><th scope=\"row\">#{h(name)}</th>" \
+        "<td class=\"bar\"><span style=\"width: #{(count / top * 100).round(1)}%\"></span></td><td class=\"num\">#{count}</td></tr>"
+    end
+    "<details class=\"parts\" open><summary>#{h(chart.parts.heading)} <span class=\"dim\">(#{h(day(run.at))})</span></summary>" \
+      "<table><tbody>#{rows.join}</tbody></table></details>"
   end
 
   def self.link(point, target, text)
@@ -520,6 +560,11 @@ module Dashboard
     .tile .why { text-align: right; }
     .big { font-size: 1.8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
     .big a { text-decoration: none; }
+    .parts { margin-top: 8px; }
+    .parts summary { font-size: 0.9rem; }
+    .parts th[scope=row] { width: 40%; }
+    td.bar { width: 50%; vertical-align: middle; }
+    td.bar span { display: block; height: 10px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--text-secondary); }
   CSS
 end
 

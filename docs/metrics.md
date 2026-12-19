@@ -103,7 +103,9 @@ What the gem and `verification/` stand on, read from the sigfactory commit the r
 | --- | --- |
 | `shipped_contracts` | The contracts in `lib/sigfactory/contracts.json` |
 | `contracts` | The contract folders `verification/contracts/INDEX.md` lists |
+| `shipped_contracts_by_gem` | The shipped contracts of each gem, by the gem their name starts with |
 | `lean_models`, `lean_theorems`, `lean_sorry`, `lean_axioms` | As [the daily metrics](../verification/metrics/README.md) count them |
+| `lean_theorems_by_part` | The Lean theorems of each part of `verification/`: `lean` (the rules of the pipeline), `contracts/gems/<gem>`, `contracts/shapes` (the rules on Ruby's own shapes), and `contracts/shared` |
 | `premises` | The counts of `verification/metrics/premises.ratchet.json`, which may only go down |
 
 ## H. Speed (`speed`)
@@ -123,7 +125,7 @@ The page draws at most ten charts, chosen to say what sigfactory gives an app, w
 - Types: the share of the app's own methods with a type, the share of its instance variables with a type, and the calls on an untyped receiver (`types`).
 - Truth of the check: the false findings and the share of places with a verdict, on the app and its tests together (`everything_on`).
 - Reach: the share of Ruby files the checker reads (`read`).
-- Evidence: the shipped contracts and the Lean theorems (`trust`), which are the same for every target.
+- Evidence: the shipped contracts and the Lean theorems (`trust`), which are the same for every target, each with the latest count split by gem or by part.
 - Rename (goal 2): the two renamable shares of free names, folded under the charts.
 
 The first chart of the types and of the check are also big numbers at the top.

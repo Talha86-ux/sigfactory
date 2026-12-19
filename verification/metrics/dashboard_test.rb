@@ -79,6 +79,21 @@ class DashboardTest < Minitest::Test
     end
   end
 
+  def test_the_evidence_splits_into_parts_from_the_newest_run_that_has_them
+    split = { "lean_theorems" => 12, "lean_theorems_by_part" => { "lean" => 3, "contracts/gems/activerecord" => 9 },
+              "shipped_contracts" => 4, "shipped_contracts_by_gem" => { "devise" => 1, "activerecord" => 3 } }
+    page = Dashboard.page(Dashboard.runs(history + line("2026-12-16T0100Z-ddddddd", "parcels" => { "status" => 0, "kpi" => { "trust" => split } }) +
+                                         line("2026-12-16T0900Z-eeeeeee", "parcels" => { "status" => 0, "kpi" => kpi(50) })))
+    theorems = page[page.index('id="trust-theorems"')..]
+    contracts = page[page.index('id="trust-shipped"')...page.index('id="trust-theorems"')]
+
+    assert_includes theorems, "By gem or rule <span class=\"dim\">(12-16 01:00 UTC)</span>"
+    assert_operator theorems.index(">activerecord<"), :<, theorems.index(">Rules of the pipeline<"), "the largest part comes first"
+    assert_includes theorems, %(<span style="width: 33.3%"></span></td><td class="num">3</td>)
+    assert_includes contracts, %(title="devise: 1")
+    refute_includes Dashboard.page(Dashboard.runs(history)), "By gem", "a run that wrote only the total shows no list"
+  end
+
   def test_no_run_yet_is_a_page_that_says_so
     assert_includes Dashboard.page([]), "No run has written KPIs yet."
   end

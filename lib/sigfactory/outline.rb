@@ -552,6 +552,7 @@ module Sigfactory
 
     MIXERS = %i[include extend prepend].freeze #: Array[Symbol]
     TRANSPLANTS = %i[instance_method public_instance_method].freeze #: Array[Symbol]
+    HOOKED = %i[append_features prepend_features extend_object].freeze #: Array[Symbol]
 
     # The modules whose methods may run on an object of a class no static
     # mixin names, each as written, or nil when the text does not give the
@@ -591,10 +592,18 @@ module Sigfactory
             modules.(args, line)
           elsif TRANSPLANTS.include?(node.name)
             found << [receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode) ? written(receiver) : nil, line]
+          elsif HOOKED.include?(node.name)
+            # The hooks that include, prepend, and extend call mix in their
+            # receiver; import_methods copies its arguments into a refinement.
+            found << [receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode) ? written(receiver) : nil, line]
+          elsif node.name == :import_methods
+            modules.(args, line)
           elsif node.name == :unbind
             found << [nil, line]
           elsif %i[send public_send __send__].include?(node.name)
-            if name.nil? || MIXERS.include?(name)
+            if HOOKED.include?(name)
+              found << [receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode) ? written(receiver) : nil, line]
+            elsif name.nil? || MIXERS.include?(name) || name == :import_methods
               modules.(args.drop(1), line)
             elsif TRANSPLANTS.include?(name) || name == :unbind
               found << [nil, line]

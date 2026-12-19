@@ -77,6 +77,10 @@ class VariableSetTest < Minitest::Test
       ["M.instance_method(:w).bind_call(box)", nil],
       ["box.singleton_class.include(M)", nil],
       ["M.instance_method(:w).bind(box).call", nil],
+      ["M.send(:append_features, Box)", nil],
+      ["M.send(:extend_object, box)", nil],
+      ["M.send(:prepend_features, Box)", nil],
+      ["Module.new { refine(Box) { import_methods M } }", nil],
       ["box.size", "::Integer"]
     ].each do |call, expected|
       Dir.mktmpdir do |root|
@@ -107,6 +111,44 @@ class VariableSetTest < Minitest::Test
         decisions = JSON.parse(File.read(File.join(root, ".sigfactory/results.json")))
         v = decisions.fetch("methods").find { _1["owner"] == "::Box" && _1["name"] == "v" }
         expected ? assert_equal(expected, v["type"], [call, v].inspect) : assert_nil(v["type"], [call, v].inspect)
+      end
+    end
+  end
+  # A module a class mixes in writes on the class's objects, so the class's
+  # variable takes the module's writes, through a module the module mixes
+  # in too.
+  def test_a_class_takes_the_writes_of_the_modules_it_mixes_in
+    [
+      ["include N", "::Integer | ::String"],
+      ["include M", "::Integer | ::String"],
+      ["", "::Integer"]
+    ].each do |mixin, expected|
+      Dir.mktmpdir do |root|
+        FileUtils.mkdir_p(File.join(root, "lib"))
+        File.write(File.join(root, "probe.gemspec"), "Gem::Specification.new { |s| s.name = 'probe' }")
+        File.write(File.join(root, "lib/probe.rb"), <<~APP)
+          module N
+            def w = @x = "s"
+          end
+
+          module M
+            include N
+          end
+
+          class Box
+            #{mixin}
+            def initialize = @x = 1
+            def v = @x
+          end
+        APP
+        status, _, err = Shop.sigfactory(root, "init")
+        assert_equal 0, status, err
+        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+        status, _, err = Shop.sigfactory(root, "rbs")
+        assert_equal 0, status, err
+        decisions = JSON.parse(File.read(File.join(root, ".sigfactory/results.json")))
+        v = decisions.fetch("methods").find { _1["owner"] == "::Box" && _1["name"] == "v" }
+        assert_equal expected, v["type"], [mixin, v].inspect
       end
     end
   end

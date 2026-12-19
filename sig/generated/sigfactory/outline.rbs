@@ -267,6 +267,8 @@ module Sigfactory
 
     TRANSPLANTS: Array[Symbol]
 
+    HOOKED: Array[Symbol]
+
     # The modules whose methods may run on an object of a class no static
     # mixin names, each as written, or nil when the text does not give the
     # module, with its line: an include, extend, or prepend on another

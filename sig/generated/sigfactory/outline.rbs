@@ -262,6 +262,14 @@ module Sigfactory
     # : (Prism::Node) -> Array[[String, String, Integer, Integer]]
     def self.own_variable_sets_in: (Prism::Node) -> Array[[ String, String, Integer, Integer ]]
 
+    # The methods whose new name may write a constant the text does not
+    # name, or run code that may.
+    ALIASED_RUNNERS: Array[String]
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.literal_name: (Prism::Node?) -> String?
+
     # Classes that turn a string into code that runs, as an eval does.
     STRING_RUNNERS: Array[String]
 

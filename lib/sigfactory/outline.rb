@@ -483,6 +483,18 @@ module Sigfactory
       end
     end
 
+    # The methods whose new name may write a constant the text does not
+    # name, or run code that may.
+    ALIASED_RUNNERS = %w[const_set send public_send __send__ eval class_eval module_eval instance_eval instance_exec class_exec module_exec
+                         const_get load require require_relative autoload method instance_method public_method public_instance_method
+                         singleton_method define_method alias_method].freeze #: Array[String]
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> String?
+    def self.literal_name(node)
+      node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped : nil
+    end
+
     # Classes that turn a string into code that runs, as an eval does.
     STRING_RUNNERS = %w[InstructionSequence ERB Erubi RubyVM].freeze #: Array[String]
 
@@ -508,6 +520,11 @@ module Sigfactory
           found << node.target.name&.to_s
         when Prism::ConstantTargetNode then found << node.name.to_s
         when Prism::ConstantPathTargetNode then found << node.name&.to_s
+        when Prism::AliasMethodNode
+          # A new name for a runner calls it where the text does not name it.
+          old = node.old_name
+          name = old.is_a?(Prism::SymbolNode) ? old.unescaped : nil
+          found << nil if name.nil? || ALIASED_RUNNERS.include?(name)
         when Prism::ConstantReadNode, Prism::ConstantPathNode
           # A compiler that runs a string (an instruction sequence, an ERB
           # template) may write any constant, as an eval does.
@@ -522,6 +539,11 @@ module Sigfactory
             first = node.arguments&.arguments&.first
             name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
             found << nil if name.nil? || STRING_RUNNERS.any? { |runner| name.split("::").include?(runner) }
+          elsif node.name == :alias_method || (%i[send public_send __send__].include?(node.name) && literal_name(node.arguments&.arguments&.first) == "alias_method")
+            arguments = node.arguments&.arguments || []
+            arguments = arguments.drop(1) unless node.name == :alias_method
+            name = literal_name(arguments[1])
+            found << nil if name.nil? || ALIASED_RUNNERS.include?(name)
           elsif %i[const_set send public_send __send__].include?(node.name)
             first = node.arguments&.arguments&.first
             name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil

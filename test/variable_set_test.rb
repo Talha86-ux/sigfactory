@@ -116,6 +116,10 @@ class VariableSetTest < Minitest::Test
       "require \"erb\"\nERB.new(\"<% Object.const_set(:Box, Crate) %>\").result\nclass Box\n  def reset = instance_variable_set(:@x, \"s\")\nend\n",
       "Object.const_get(\"RubyVM::InstructionSequence\").compile(\"Box = Crate\").eval\nclass Box\n  def reset = instance_variable_set(:@x, \"s\")\nend\n",
       "name = \"probe/box\"\nrequire name\nclass Box\n  def reset = instance_variable_set(:@x, \"s\")\nend\n",
+      "module Kernel\n  alias ev eval\nend\nev(\"Box = Crate\")\nclass Box\n  def reset = instance_variable_set(:@x, \"s\")\nend\n",
+      "module Kernel\n  alias_method :ev, :eval\nend\nev(\"Box = Crate\")\nclass Box\n  def reset = instance_variable_set(:@x, \"s\")\nend\n",
+      "class Module\n  alias cs const_set\nend\nObject.cs(:Box, Crate)\nclass Box\n  def reset = instance_variable_set(:@x, \"s\")\nend\n",
+      "Module.send(:alias_method, :cs, :const_set)\nObject.cs(:Box, Crate)\nclass Box\n  def reset = instance_variable_set(:@x, \"s\")\nend\n",
       "module Other\n  class Crate\n    def reset = instance_variable_set(:@x, \"s\")\n  end\nend\n",
       "class Box\n  def initialize(c) = @c = c\n  def instance_variable_set(*) = @c.instance_variable_set(*)\n  def reset = instance_variable_set(:@x, \"s\")\nend\n"
     ].each do |extra|

@@ -19,6 +19,15 @@ module Contracts
       page.add("module ::ActiveRecord::Core\n  def present?: () -> true\n  def blank?: () -> false\nend\n")
     end
 
+    # RecordPresence.lean holds what the two calls gave to the literal
+    # bodies, and the written returns to the literal types.
+    def self.certify(lean, report, signatures)
+      gave = report.fetch("observations").fetch("gave")
+      written = %w[present? blank?].map { signatures.returns("ActiveRecord::Core", _1).to_s }
+      lean.decide "agrees", lean.list(gave.map { _1 == true ? "true" : "false" }), lean.list(written.map { lean.string(_1) }),
+        about: "present? gave true and blank? false, as the written signatures say."
+    end
+
     def self.examples(probe, _report)
       probe.accepts "record.present?", record: "::ActiveRecord::Core", as: "true"
       probe.accepts "record.blank?", record: "::ActiveRecord::Core", as: "false"

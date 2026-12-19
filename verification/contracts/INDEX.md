@@ -1179,7 +1179,7 @@ The two Active Record core predicates return opposite literals for every record.
 - Stands on activerecord: 2 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: dispatch reaches the reviewed ActiveRecord::Core body with no intervening override
-- Lean model: none
+- Lean model: [RecordPresence.lean](gems/activerecord/record_presence/RecordPresence.lean)
 
 ### transaction
 

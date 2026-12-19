@@ -8,6 +8,7 @@ require "open3"
 require "rbconfig"
 require_relative "assigned"
 require_relative "baseline"
+require_relative "collection_flow"
 require_relative "contracts"
 require_relative "declarations"
 require_relative "facts"
@@ -1159,6 +1160,7 @@ module Sigfactory
       hierarchy = receivers(texts.values, facts)
       shadows = PlainShadows.new(texts, hierarchy) if plain?
       code = Assigned::Code.new(texts)
+      collections = CollectionFlow.new(code)
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       replaced = Replaced.writes(code, facts.controllers)
       decisions = Results::NONE
@@ -1175,7 +1177,11 @@ module Sigfactory
         project.reread_signatures(changed)
         literal_exits = Set.new #: Set[String]
         results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits) : project.results(typed)
+        results = results.map do |row|
+          collections.defs.include?([row.path, row.line]) ? row.with(body: "untyped", input: "mutable array") : row
+        end
         unfollowed, unfollowed_lines = unfollowed_locals(project, reassigned, typed, literal_exits)
+        unfollowed_lines.merge(collections.lines)
         observed = project.calls(typed)
         reasons = {} #: Hash[[String, Integer], String]
         if shadows
@@ -1193,6 +1199,7 @@ module Sigfactory
             call
           end
         end
+        reached = reached.map { collections.arguments(_1) }
         unchecked = Parameters.words(project.failed.keys.select { checked.include?(_1) }.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] })
         rounds += 1
         written = assignments.map { [_1.owner.to_s, _1.name] }.uniq #: Array[[String, String]]

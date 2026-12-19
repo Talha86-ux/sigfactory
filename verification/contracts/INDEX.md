@@ -426,7 +426,7 @@ A class that includes the integration runner answers requests and reads through 
 - Stands on actionpack: 4 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: a class that includes the runner does not intercept the forwarded names before it
-- Lean model: none
+- Lean model: [IntegrationReaders.lean](gems/actionpack/integration_readers/IntegrationReaders.lean)
 
 ### cookies
 

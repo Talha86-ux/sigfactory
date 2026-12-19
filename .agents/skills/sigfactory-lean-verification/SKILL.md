@@ -114,7 +114,7 @@ The machine of a gem user has no Lean. A proof helps that user only when it hold
 - **A contract that only observes is never certified by the pipeline.** A `write` that calls `page.observed` and adds nothing leaves the run unwritten, so `certificate` skips it and its `certify` runs only in its certificate test. Read a type the gem ships from `gives` there, not from `signatures`, which hold only what `write` added.
 - **Strings bring a classical axiom.** `String` equality and `String.toList` depend on `Classical.choice`. State the theorem for every application over a type variable (`{N : Type} [DecidableEq N]`) or `List Char`, and let only the checker of one run read Strings. `#print axioms` each theorem.
 - **Some String functions stop `decide`.** With `String.toLower`, `toUpper`, or `splitOn` in the computed side, a refused certificate prints that evaluation got stuck instead of "is false", and the test that holds a refusal fails. Map `Char.toLower` over `toList` and write the recursion over the list.
-- **`given` and `show` are keywords** in the Lean the repository pins: name a variable otherwise.
+- **`given`, `show`, `scoped`, `instance`, and `prefix` are keywords** in the Lean the repository pins: name a variable or a def otherwise.
 - **Take the last arrow of a method type** when reading its return in Ruby (`type[/.*-> (.+)\z/, 1]`): a block type has an arrow of its own before it.
 - **Change `gives` in a test without a mock library.** The bundle has no `minitest/mock`. Define the singleton method on the contract in the test and remove it in an `ensure`, so the inherited one answers again.
 

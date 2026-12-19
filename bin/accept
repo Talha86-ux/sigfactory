@@ -1,0 +1,66 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Runs tests and rewrites the expected literal of each assert_equal that
+# failed to the value the code gave, for a change that moves many expected
+# texts at once, such as a type that widens in every signature that names
+# it, or a count that a merge moved. It is a research tool for this
+# repository and ships in no gem. It only writes: read `git diff` before
+# committing, since each rewritten literal is a claim a person must check.
+#
+#   bin/accept test/shop_test.rb [more files]   run them and rewrite
+#   bin/accept                                  every test, as bin/test runs them
+#   bin/accept --rounds 1 ...                   one run (default 5)
+#
+# A failed assertion ends its test, so a later one in the same test is
+# reached only on the next run: after a run that rewrote something, the
+# files it rewrote run again, until a run rewrites nothing or the rounds
+# are spent. test/accept.rb records the edits; an expected value that is
+# not a plain string, a heredoc, or an integer is listed and left.
+
+require "json"
+require "tmpdir"
+
+ROOT = File.expand_path("..", __dir__)
+rounds = 5
+if (at = ARGV.index("--rounds"))
+  rounds = Integer(ARGV[at + 1])
+  ARGV.slice!(at, 2)
+end
+relative = ->(path) { path.delete_prefix("#{ROOT}/") }
+
+# Writes one run's edits and gives the files it changed.
+def apply(rows, relative)
+  edits, skipped = rows.partition { _1.key?("start") }
+  # The same literal can fail more than once, as in a loop over cases; when
+  # the runs gave it different values no one text is right, so it is left.
+  conflicts = edits.group_by { [_1["path"], _1["start"]] }.select { |_, group| group.map { _1["text"] }.uniq.size > 1 }
+  edits = edits.uniq { [_1["path"], _1["start"]] }.reject { conflicts.key?([_1["path"], _1["start"]]) }
+  edits.group_by { _1["path"] }.each do |path, group|
+    source = File.binread(path)
+    group.sort_by { -_1["start"] }.each { source[_1["start"]...(_1["end"])] = _1["text"].b }
+    File.binwrite(path, source)
+  end
+  puts "", "bin/accept: rewrote #{edits.size} expected #{edits.size == 1 ? "literal" : "literals"} in #{edits.map { _1["path"] }.uniq.size} files"
+  conflicts.each_key { |path, start| puts "  left #{relative.(path)} at byte #{start}: the runs gave it different values" }
+  skipped.uniq { [_1["path"], _1["line"]] }.each { puts "  left #{relative.(_1["path"])}:#{_1["line"]}: the expected value is #{_1["skipped"]}, not a literal" }
+  edits.map { _1["path"] }.uniq
+end
+
+files = ARGV
+changed = []
+rounds.times do
+  record = File.join(Dir.mktmpdir("accept"), "edits.jsonl")
+  File.write(record, "")
+  system({ "SIGFACTORY_ACCEPT" => record }, RbConfig.ruby, File.join(ROOT, "bin/test"), *files)
+  rewritten = apply(File.readlines(record).map { JSON.parse(_1) }, relative)
+  break if rewritten.empty?
+
+  changed |= rewritten
+  # Only a test file the run rewrote can hold an assertion it did not reach.
+  files = rewritten
+end
+return if changed.empty?
+
+puts "", "Read the diff before committing:"
+system("git", "-C", ROOT, "diff", "--stat", "--", *changed)

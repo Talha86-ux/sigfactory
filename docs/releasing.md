@@ -6,11 +6,13 @@ Nobody pushes a `v*` tag or runs `gem push` by hand.
 
 ## Cut a release
 
-1. Write one commit that sets `VERSION` in `lib/sigfactory/version.rb` to the new version and renames `## [Unreleased]` in `CHANGELOG.md` to `## [<version>]`.
+1. Write one commit that sets `VERSION` in `lib/sigfactory/version.rb` to the new version and runs `bin/changelog release <version>`.
+   The script moves the entries of `changelog/unreleased/` and what `CHANGELOG.md` holds under `## [Unreleased]` into a new `## [<version>]` section, and deletes the entry files.
+   Commit `CHANGELOG.md` and the deleted files together.
 2. Push the commit to `main`.
 3. The push to `main` starts the Release workflow.
    The `check` job reads the version and stops with nothing to do when the tag `v<version>` exists.
-   Otherwise it reads the `## [<version>]` section of `CHANGELOG.md`, and fails when that section is missing or empty, before anything is published.
+   Otherwise it reads the `## [<version>]` section of `CHANGELOG.md`, and fails when that section is missing or empty, or when an entry is left in `changelog/unreleased/`, before anything is published.
    The `test` job then runs `.github/workflows/ci.yml` on the commit.
 4. Approve the `release` environment when the `publish` job asks for it.
    The job builds the gem and pushes it to RubyGems with trusted publishing.

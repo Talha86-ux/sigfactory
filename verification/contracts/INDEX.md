@@ -1470,7 +1470,7 @@ Rails includes its matchers in every group and the registered module for its typ
 - Takes for true: the group does not replace its described class or helper class and runs the controller setup before it calls a route
 - Takes for true: the adapter still calls define_assertion_delegators on inclusion and the delegator includes the same assertion module
 - Takes for true: the application does not replace RSpec's configuration or change the module filters after the helper loads
-- Lean model: none
+- Lean model: [SpecGroups.lean](gems/rspec-rails/spec_groups/SpecGroups.lean)
 
 ### store_fields
 

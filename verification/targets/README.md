@@ -64,6 +64,12 @@ It also runs `renamable.rb` on a clone with the gem’s signatures, with tydy at
 A failed run has no counts, only its status and the end of its log.
 Every document also holds `stages`, the seconds of each step of the run in order (`stages.tsv` in the output folder: the preparing in `run.sh`, then each step of `pipeline/run.sh`, a conformance and a certificate each its own step; then each step of the job after run.sh, such as `job: gem_app`, `job: rename`, `job: renamable`, and `job: unresolved`), and `conformances_reused`, how many conformances gave back a kept result in place of running.
 Last, it checks the copy with both `types_from_bodies` and `check_templates` on (`full_check.rb`) and holds `full_check`: its status and its lines and places. The job reads the target's ledger of graded check lines from the targets branch (`ledger/<target>.jsonl`, `ledger.rb`) to give each place its verdict. The key reads the message without the order of a union's members and the numbers of fresh type variables, which the checker can print another way when other code changed; `ledger.rb rekey` keys a ledger again after the key changes.
+
+From the results of that check, `slots.rb` writes `own/slots/slots.json` and `slots.tsv`: the type slots of the app (each method's result, parameter, and instance variable), how many are typed, and the untyped ones counted by cause, with how many slots each cause alone keeps untyped. A cause is a rule the reason names, or the library method whose untyped result the slot lost its type to; the links between slots come from the reasons' text, so the counts are an estimate, and the file says so. Run it by hand on any `results.json`:
+
+```sh
+ruby verification/targets/slots.rb app/.sigfactory/results.json /tmp/slots
+```
 It also holds `kpi`, the numbers [docs/metrics.md](../../docs/metrics.md) defines, and `keep_runs.rb` copies them into the target's row of `index.json`.
 A main run also adds one line to `kpi.jsonl` on the branch, which is never trimmed: the run, the sigfactory commit, and each target's status and KPIs. Each target's measure keeps its document alone, so the run's line is written again from every document the run holds. The pages workflow draws the dashboard from it.
 The job keeps the conformance results (`dependencies/conformance_cache.rb`) in a folder that each run restores and saves with `actions/cache`, and removes the ones no run gave back in seven days.
@@ -212,6 +218,23 @@ A variable not written in `initialize` gets `nil` in its type.
 `report.json` holds the lines that came and went by kind with five lines each, the top ten reasons a result stayed untyped, and, for each controller variable whose type holds nil, each read and whether it runs after a `before_action` that writes the variable on every path that goes on.
 `--report <output folder>` writes `report.json` again from a finished run.
 A run takes about a minute on a target with 800 methods.
+
+## Split the typed methods by the hypotheses they stand on
+
+`gamma_split.rb` says which typed methods of an app stand on the booted app's facts and the core and standard library signatures alone, and which stand on a hypothesis about a library: a sentence a shipped contract assumes, as `sigfactory assumed` prints it.
+
+```sh
+ruby verification/targets/gamma_split.rb <app> /tmp/gamma/codetriage [--measure gem|own] [--each]
+```
+
+The app is a copy as `own_results.rb` takes it, with `Sigfactory.types_from_bodies = true`.
+The script writes `sigfactory rbs` again in two copies: one as the app is, and one whose `config/sigfactory.rb` withdraws every shipped hypothesis with `Sigfactory.does_not_hold`, which is what an app that says none of them holds gets.
+A method typed in both is unconditional; one typed only in the first is conditional.
+`--measure gem` (the default) counts the methods the gem's rounds type; `--measure own` adds what `own_results.rb` types on top in each copy.
+`--each` also withdraws each hypothesis the app lists alone, and gives each conditional method its Γ: the hypotheses whose withdrawal takes its type away. A method typed on either of two hypotheses has an empty Γ there, and `by_gamma_size` counts it under 0.
+`split.json` holds the counts, `typed_only_withdrawn` (a type that stands only with hypotheses withdrawn, which should never happen), and the methods of each kind.
+A contract that assumes no sentence stands on reviewed bodies alone and is not withdrawn.
+The two copies take about 30 seconds on CodeTriage with `--measure gem`; `--each` writes one more copy per hypothesis the app lists.
 
 ## Hold a plain gem's types from bodies to its hand-written types
 

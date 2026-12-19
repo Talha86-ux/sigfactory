@@ -1,5 +1,5 @@
 {
-  "sigfactory": 72,
+  "sigfactory": 73,
   "read_from": "app",
   "ruby": "4.0",
   "rails": "8.1.4.1",
@@ -2200,6 +2200,7 @@
           "collection": false,
           "inverse_of": false,
           "polymorphic": true,
+          "disable_joins": false,
           "ids": null,
           "extensions": []
         }
@@ -2343,6 +2344,7 @@
           "collection": true,
           "inverse_of": false,
           "polymorphic": false,
+          "disable_joins": false,
           "ids": "order_ids",
           "extensions": [
             "Coupon::OrdersAssociationExtension"
@@ -2650,6 +2652,7 @@
           "collection": true,
           "inverse_of": false,
           "polymorphic": false,
+          "disable_joins": false,
           "ids": "order_ids",
           "extensions": [
             "OrderListing"
@@ -2667,6 +2670,7 @@
           "collection": false,
           "inverse_of": false,
           "polymorphic": false,
+          "disable_joins": false,
           "ids": null,
           "extensions": []
         },
@@ -2682,6 +2686,7 @@
           "collection": true,
           "inverse_of": false,
           "polymorphic": false,
+          "disable_joins": false,
           "ids": "line_item_ids",
           "extensions": []
         },
@@ -2697,6 +2702,7 @@
           "collection": true,
           "inverse_of": false,
           "polymorphic": false,
+          "disable_joins": false,
           "ids": "comment_ids",
           "extensions": []
         }
@@ -2963,6 +2969,7 @@
           "collection": true,
           "inverse_of": false,
           "polymorphic": false,
+          "disable_joins": false,
           "ids": "order_ids",
           "extensions": [
             "Coupon::OrdersAssociationExtension"
@@ -3205,6 +3212,7 @@
           "collection": false,
           "inverse_of": false,
           "polymorphic": false,
+          "disable_joins": false,
           "ids": null,
           "extensions": []
         }
@@ -4936,6 +4944,7 @@
           "collection": false,
           "inverse_of": false,
           "polymorphic": false,
+          "disable_joins": false,
           "ids": null,
           "extensions": []
         },
@@ -4951,6 +4960,7 @@
           "collection": false,
           "inverse_of": false,
           "polymorphic": false,
+          "disable_joins": false,
           "ids": null,
           "extensions": []
         },
@@ -4966,6 +4976,7 @@
           "collection": true,
           "inverse_of": true,
           "polymorphic": false,
+          "disable_joins": false,
           "ids": "line_item_ids",
           "extensions": []
         }
@@ -5598,6 +5609,7 @@
           "collection": false,
           "inverse_of": false,
           "polymorphic": false,
+          "disable_joins": false,
           "ids": null,
           "extensions": []
         }
@@ -5676,6 +5688,7 @@
           "collection": true,
           "inverse_of": false,
           "polymorphic": false,
+          "disable_joins": false,
           "ids": "scan_ids",
           "extensions": []
         }

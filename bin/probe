@@ -20,7 +20,9 @@
 # A case is [name, source, expression], [name, source, expression, target],
 # or [name, source, expression, owner, method].
 # The source is the text of lib/probe.rb, or a Hash of paths under lib/ to
-# texts. The target is "Owner#method" (the return type) or "Owner@ivar"; it
+# texts; a path under sig/ is the project's own signature file instead.
+# The target is "Owner#method" (the return type), "Owner.method" (a
+# singleton method's), or "Owner@ivar"; it
 # defaults to "Q#get", as the gate's cases write it. The expression runs in
 # a fresh Ruby after the source is loaded, and its value is checked against
 # the type with RBS's own run-time type check, the one sigtap uses, so a
@@ -58,7 +60,7 @@ module ProbeTool
       # both set CASES do not overwrite each other.
       holder = Module.new
       begin
-        holder.module_eval(File.read(file), file)
+        evaluate(holder, File.read(file), file)
       rescue StandardError, ScriptError => e
         skipped << "#{file}: #{e.class}: #{e.message.lines.first.to_s.strip[0, 80]}"
         next []
@@ -80,6 +82,18 @@ module ProbeTool
     end
   end
 
+  # A string evaluated in a module sees the locals around the call, so a
+  # case file that sets a local named like one of the reader's (a lambda m,
+  # a file) would overwrite it; these names are the only ones it sees.
+  def evaluate(__probe_holder, __probe_text, __probe_path)
+    __probe_holder.module_eval(__probe_text, __probe_path)
+  end
+
+  # The text of this script, so a row decided by another version of it is
+  # never read: a version that reads cases another way gives other rows
+  # for the same case, and a shared cache holds rows of every version the
+  # roles run.
+  VERDICTS = Digest::SHA256.file(__FILE__).hexdigest
   CACHE = ENV["SIGFACTORY_PROBE_CACHE"] || File.join(Dir.home, ".cache/sigfactory/probe")
 
   # What a cached row stands on: the trees of the code that writes the
@@ -111,7 +125,7 @@ module ProbeTool
   def cached(kase, checker, sigfactory:, commit:, config:, env:)
     return run(kase, checker, sigfactory: sigfactory, config: config, env: env) unless commit
 
-    key = Digest::SHA256.hexdigest(JSON.generate([commit, kase.source, kase.expression, kase.target, checker, config, env.sort]))
+    key = Digest::SHA256.hexdigest(JSON.generate([VERDICTS, commit, kase.source, kase.expression, kase.target, checker, config, env.sort]))
     path = File.join(CACHE, "#{key}.json")
     KEYS_LOCK.synchronize { KEYS[key] }.synchronize do
       if File.exist?(path)
@@ -134,7 +148,7 @@ module ProbeTool
       FileUtils.mkdir_p(File.join(root, "lib"))
       File.write(File.join(root, "probe.gemspec"), %(Gem::Specification.new { |s| s.name = "probe" }\n))
       sources.each do |path, text|
-        full = File.join(root, "lib", path)
+        full = path.start_with?("sig/") ? File.join(root, path) : File.join(root, "lib", path)
         FileUtils.mkdir_p(File.dirname(full))
         File.write(full, text)
       end
@@ -146,7 +160,7 @@ module ProbeTool
       out, status = sigfactory_run(root, sigfactory, command_env, "rbs")
       return Row.new(name: kase.name, checker: checker, verdict: "error", detail: out.lines.last.to_s.strip) unless status.success?
 
-      row = verdict(kase, checker, root, sources.keys)
+      row = verdict(kase, checker, root, sources.keys.reject { _1.start_with?("sig/") })
       row.detail ||= reason(root, kase.target) if row.verdict == "untyped"
       row
     end
@@ -169,10 +183,15 @@ module ProbeTool
   # Why a target stayed untyped, as the rounds recorded it, so an untyped
   # row says what kept the type away without a second run.
   def reason(root, target)
-    owner, separator, member = target.partition(/[#@]/)
+    owner, separator, member = target.partition(/[#@.]/)
     owner = "::#{owner.delete_prefix("::")}"
     results = JSON.parse(File.read(File.join(root, ".sigfactory/results.json")))
-    rows = separator == "#" ? results["methods"].select { _1["name"] == member && !_1["singleton"] } : results["variables"].select { _1["name"] == "@#{member}" }
+    rows =
+      if separator == "@"
+        results["variables"].select { _1["name"] == "@#{member}" }
+      else
+        results["methods"].select { _1["name"] == member && _1["singleton"] == (separator == ".") }
+      end
     rows.find { _1["owner"] == owner }&.fetch("reason")
   rescue StandardError
     nil
@@ -202,14 +221,15 @@ module ProbeTool
     loader.add(path: Pathname(File.join(root, "sig")))
     env = RBS::Environment.from_loader(loader).resolve_type_names
     builder = RBS::DefinitionBuilder.new(env: env)
-    owner, separator, member = input["target"].partition(/[#@]/)
+    owner, separator, member = input["target"].partition(/[#@.]/)
     type_name = RBS::TypeName.parse(owner.start_with?("::") ? owner : "::#{owner}")
     unless env.class_decls.key?(type_name)
-  return emit("error", detail: "no class #{type_name} in the signatures; name the target as the 4th field or with -t")
-end
-definition = builder.build_instance(type_name)
+      return emit("error", detail: "no class #{type_name} in the signatures; name the target as the 4th field or with -t")
+    end
+
+    definition = separator == "." ? builder.build_singleton(type_name) : builder.build_instance(type_name)
     types =
-      if separator == "#"
+      if separator != "@"
         method = definition.methods[member.to_sym] or return emit("error", detail: "no method #{input["target"]} in the signatures")
         method.method_types.map { _1.type.return_type }
       else
@@ -251,7 +271,7 @@ parser = OptionParser.new do |o|
   o.banner = "usage: bin/probe [options] CASES.rb... | bin/probe -e SOURCE -x EXPRESSION"
   o.on("-e SOURCE", "the text of lib/probe.rb") { options[:source] = _1 }
   o.on("-x EXPRESSION", "the run-time expression") { options[:expression] = _1 }
-  o.on("-t TARGET", "Owner#method or Owner@ivar (default Q#get)") { options[:target] = _1 }
+  o.on("-t TARGET", "Owner#method, Owner.method, or Owner@ivar (default Q#get)") { options[:target] = _1 }
   o.on("--checker LIST", "steep,scarp (default both)") { options[:checkers] = _1.split(",") }
   o.on("--sigfactory DIR", "the checkout to run (default this one)") { options[:sigfactory] = File.expand_path(_1) }
   o.on("--ref REF", "a git ref of this repository to run instead") { options[:sigfactory] = ProbeTool.checkout(_1) }
@@ -261,11 +281,24 @@ parser = OptionParser.new do |o|
 o.on("--holes", "print only HOLE and error rows") { options[:holes_only] = true }
 o.on("--base REF", "run the cases on REF too and print only the verdicts that changed") { options[:base] = ProbeTool.checkout(_1) }
 end
-# A folder stands for every cases file under it, as the gate keeps them.
-files = parser.parse(ARGV).flat_map { File.directory?(_1) ? Dir[File.join(_1, "**/*cases*.rb")].sort : [_1] }
+skipped = []
+# A folder stands for every cases file under it, as the gate keeps them,
+# but for the ones its .probeignore lists (paths or globs from the folder),
+# such as files of another form that a converted copy stands in for.
+files = parser.parse(ARGV).flat_map do |arg|
+  next [arg] unless File.directory?(arg)
+
+  found = Dir[File.join(arg, "**/*cases*.rb")].sort
+  list = File.join(arg, ".probeignore")
+  next found unless File.exist?(list)
+
+  globs = File.readlines(list, chomp: true).reject { _1.strip.empty? || _1.start_with?("#") }
+  ignored, kept = found.partition { |file| globs.any? { File.fnmatch?(_1, file.delete_prefix("#{arg.chomp("/")}/"), File::FNM_PATHNAME) } }
+  skipped << "#{ignored.size} files listed in #{list}" unless ignored.empty?
+  kept
+end
 abort parser.banner if files.empty? && !(options[:source] && options[:expression])
 
-skipped = []
 cases = ProbeTool.cases_from(files, options[:source], options[:expression], options[:target], skipped: skipped)
 skipped.each { warn "bin/probe: skipped #{_1}" }
 abort "bin/probe: no cases" if cases.empty?

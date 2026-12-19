@@ -130,6 +130,18 @@ module Contracts
       nil
     end
 
+    # Lean runs the conformance's statements on its model of the table and
+    # decides the count each gave. A count that is not an Integer is no
+    # count of the model.
+    def self.certify(lean, report, _signatures)
+      seen = report.fetch("observations").fetch("counts").map do |name, count|
+        raise "#{name} is no statement of the model" unless SEEN.fetch(:counts).key?(name.to_sym)
+        raise "#{name} gave #{count.inspect}, which is no count" unless count.is_a?(Integer) && count >= 0
+        lean.tuple(lean.tag(name), count)
+      end
+      lean.decide "agrees", lean.list(seen), about: "Each statement gave the count of rows it changed on the model's table, and 0 for none."
+    end
+
     def self.examples(_probe, _report) = nil
   end
 end

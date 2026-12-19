@@ -26,4 +26,12 @@ Where a premise does not hold, or the app holds another method under the name, t
 - The sqlite3 gem's `SQLite3::Database#changes` gives an Integer: its C code returns `INT2NUM(sqlite3_changes(...))`. The conformance sees it.
 - A model's relation class, its collection class, and its own object answer `update_all` and `delete_all` with Active Record's own defs. The gem withholds the type where the app holds another.
 
-The contract has no Lean model: the type it gives is one class, which the conformance sees on each receiver and each path of `perform_query`.
+The type it gives is one class, which the conformance sees on each receiver and each path of `perform_query`.
+
+## What Lean proves
+
+`RowCounts.lean` models a table as a list of rows and a relation as a condition on a row, or none.
+
+- `counts_are_naturals` and `none_gives_zero`: for every app, each count is a natural number, and a relation made with none gives 0 and leaves the table.
+- `update_counts_the_matches` and `delete_counts_the_matches`: update_all gives the number of rows the condition holds of, and delete_all that number with those rows gone.
+- `agrees_sound`: the checker that `certify` asks about one run holds the count of each statement the conformance ran to the count the model gives when it runs the same statements on its table.

@@ -1015,7 +1015,7 @@ update_all and delete_all on a model's relation and its own object, and update_a
 - Conformance: runs on the gems that the conformances share
 - Takes for true: SQLite3::Database#changes gives an Integer, as the sqlite3 gem's C code makes it
 - Takes for true: a model's relation class, its collection class, and its own object answer update_all and delete_all with Active Record's own defs; the gem withholds the type where the app holds another
-- Lean model: none
+- Lean model: [RowCounts.lean](gems/activerecord/row_counts/RowCounts.lean)
 
 ## After the stage `model_sheets`
 

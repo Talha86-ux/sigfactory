@@ -21,11 +21,13 @@ require_relative "reassigned"
 require_relative "parameters"
 require_relative "plain"
 require_relative "plain_shadows"
+require_relative "closed_world"
 require_relative "redefined"
 require_relative "rake_files"
 require_relative "receivers"
 require_relative "replaced"
 require_relative "spec_constants"
+require_relative "core_ivar"
 require_relative "results"
 require_relative "signatures"
 require_relative "view_variables"
@@ -1274,14 +1276,18 @@ module Sigfactory
       reads = checked.flat_map { |path| Outline.variable_reads(File.read(File.join(@root, path), encoding: "UTF-8")).map { |line, written, read| [path, line, written, read] } } #: Array[[String, Integer, String, String]]
       texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
       hierarchy = receivers(texts.values, facts)
-      shadows = PlainShadows.new(texts, hierarchy) if plain?
+      shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
       # A def whose name the texts define again on its owner is not
       # evidence of what a call returns: Ruby keeps the last definition.
-      redefined = Redefined.places(texts)
+      redefined = ClosedWorld.replaceable_defs(texts)
       sets = Workspace.variable_sets(texts)
       mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
       code = Assigned::Code.new(texts)
-      collections = CollectionFlow.new(code)
+      # A variable an attribute reader hands out, or one the texts read by
+      # reflection, may hold a collection that code outside changes.
+      exposed = { CollectionFlow::ANY_OWNER => CollectionFlow.reflected(texts.values) } #: Hash[String, Set[String]]
+      readers.each { |(owner, _), variable| (exposed[code.modules.key?(owner) ? CollectionFlow::ANY_OWNER : owner] ||= Set.new) << variable }
+      collections = CollectionFlow.new(code, exposed, related, CollectionFlow.named(texts.values), CollectionFlow.held_hashes(texts.values).last)
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       shapes = call_shapes(texts, facts)
       replaced = Replaced.writes(code, facts.controllers)
@@ -1370,6 +1376,7 @@ module Sigfactory
         end
         if Results.settled?(decisions, found)
           decisions = decisions.with(variables: Results.explain_concerns(decisions.variables, assignments, concerns))
+          decisions = decisions.with(variables: CoreIvar.gate(decisions.variables, texts)) if ENV["SIGFACTORY_CORE_IVAR"] == "1"
           break
         end
 
@@ -1486,7 +1493,7 @@ module Sigfactory
     # `ENV["SIGFACTORY_..."]` of lib to this list, so a new switch cannot
     # leave a kept decision of the other setting in place.
     KEYED_SWITCHES = %w[
-      SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FOREIGN_IVARS
+      SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_IVAR SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FOREIGN_IVARS
       SIGFACTORY_HELPER_RENDERS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LAST_STATEMENT SIGFACTORY_LITERAL_EXIT SIGFACTORY_MODULE_VARIABLES SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_TEST_SELF
       SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM

@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "closed_world"
 require "set"
 
 module Sigfactory
@@ -20,13 +21,11 @@ module Sigfactory
 
     # The calls whose block runs with the receiver as self, or whose string
     # runs as code there.
-    EVALS = %i[class_eval module_eval class_exec module_exec instance_eval instance_exec].freeze #: Array[Symbol]
+    EVALS = ClosedWorld::BODIES #: Array[Symbol]
 
-    # The calls that call the method their first argument names.
-    SENDS = %i[send public_send __send__].freeze #: Array[Symbol]
+    SENDS = ClosedWorld::SENDS #: Array[Symbol]
 
-    # The calls that hand out a method as an object, to be called later.
-    REFLECTS = %i[method instance_method public_method public_instance_method singleton_method].freeze #: Array[Symbol]
+    REFLECTS = ClosedWorld::METHOD_OBJECTS #: Array[Symbol]
 
     # A text that names none of these defines nothing PlainShadows reads.
     MENTIONS = Regexp.union(*(DEFINERS + EVALS + SENDS + REFLECTS + %i[eval new]).map(&:to_s)) #: Regexp

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require "digest"
 require "json"
 require "fileutils"
 require "open3"
@@ -27,6 +28,7 @@ module Sigfactory
     # @rbs @trees: Hash[String, [untyped, Hash[untyped, untyped]]]
     # @rbs @files: Hash[String, Hash[String, untyped]]?
     # @rbs @with_results: bool
+    # @rbs @checked_key: String?
     # @rbs @defined_names: Set[Symbol]?
 
     # Tells sigfactory which checker to use whatever is installed: "steep" or
@@ -753,17 +755,25 @@ module Sigfactory
 
     # Runs scarp on the app and returns each file of its document by path.
     # The document goes through a file: with every call it is large, and a
-    # file needs no reader while scarp writes.
+    # file needs no reader while scarp writes. A round asks for results,
+    # diagnostics, and results again with nothing written between, and each
+    # run of scarp took seconds on a large app, so a run whose inputs are
+    # the ones of the last run gives that run's document again. A document
+    # with results holds the diagnostics too.
     # @rbs results: bool
     #: (?results: bool) -> Hash[String, Hash[String, untyped]]
     def check(results: false)
+      changed, key = checked_inputs
+      files = @files
+      return files if files && key == @checked_key && (@with_results || !results)
+
       @trees = {} #: Hash[String, [untyped, Hash[untyped, untyped]]]
       args = ["check", "--format=json", "--calls"]
       args << "--results" if results
       args << "--with-fixes" if self.class.with_fixes_supported?
       document = Tempfile.create(["sigfactory", ".json"]) do |output|
         output.close
-        _, err, status = in_checked_root { |dir| Open3.capture3(Scarp.command_env, Scarp.executable, *args, "--output=#{output.path}", chdir: dir) }
+        _, err, status = in_checked_root(changed) { |dir| Open3.capture3(Scarp.command_env, Scarp.executable, *args, "--output=#{output.path}", chdir: dir) }
         unless [0, 1].include?(status.exitstatus)
           # scarp names a duplicated declaration in its own words; Steep's
           # loader names the libraries, as the Steep project says them.
@@ -775,23 +785,22 @@ module Sigfactory
         JSON.parse(File.read(output.path, encoding: "UTF-8"))
       end
       @with_results = results
+      @checked_key = key
       @files = document.fetch("files").to_h { [_1.fetch("path"), _1] } #: Hash[String, Hash[String, untyped]]
     end
 
-    # Yields the folder scarp checks: the app's root, or, when the checker
-    # is to read some Ruby files other than they are on disk, a folder in
-    # its place that links to everything in the root but those files, which
-    # it holds as the checker is to read them. scarp reads files from disk
-    # only, and reports them by their paths from the folder, which are the
-    # same in both.
-    # @rbs &block: (String) -> [String, String, Process::Status]
-    #: () { (String) -> [String, String, Process::Status] } -> [String, String, Process::Status]
-    def in_checked_root(&block)
+    # The Ruby files scarp is to read other than they are on disk, and a
+    # digest of everything a run reads that a run of sigfactory can change:
+    # each checked text as the checker reads it, and each signature file.
+    #: () -> [Hash[String, String], String]
+    def checked_inputs
+      digest = Digest::SHA256.new
       changed = {} #: Hash[String, String]
-      Dir.glob(["**/*.rb", *RakeFiles::PATTERNS], base: @root).each do |file|
+      Dir.glob(["**/*.rb", *RakeFiles::PATTERNS], base: @root).sort.each do |file|
         next unless @steep.targets.any? { _1.possible_source_file?(Pathname(file)) }
 
         text = source(file)
+        digest << file << "\0" << text << "\0"
         changed[file] = text unless text == File.read(File.join(@root, file), encoding: "UTF-8")
       end
       # A template is a file of its own for the checker, at a path no file
@@ -802,6 +811,28 @@ module Sigfactory
       # scarp reads the Steepfile of its folder, so the libraries the
       # project reads beyond the ones the file names go there.
       changed["Steepfile"] = @steepfile unless @steepfile == File.read(File.join(@root, "Steepfile"), encoding: "UTF-8")
+      changed.sort.each { |path, text| digest << path << "\0" << text << "\0" }
+      signature_files.each { digest << _1 << "\0" << File.binread(File.join(@root, _1)) << "\0" }
+      [changed, digest.hexdigest]
+    end
+
+    # Every signature file of the targets, sigfactory's own included.
+    #: () -> Array[String]
+    def signature_files
+      loader = Steep::Services::FileLoader.new(base_dir: Pathname(@root))
+      @steep.targets.flat_map { |target| [*target.groups, target].flat_map { loader.each_path_in_patterns(_1.signature_pattern).to_a } }.map(&:to_s).uniq.sort
+    end
+
+    # Yields the folder scarp checks: the app's root, or, when the checker
+    # is to read some Ruby files other than they are on disk (`changed`), a
+    # folder in its place that links to everything in the root but those
+    # files, which it holds as the checker is to read them. scarp reads
+    # files from disk only, and reports them by their paths from the
+    # folder, which are the same in both.
+    # @rbs changed: Hash[String, String]
+    # @rbs &block: (String) -> [String, String, Process::Status]
+    #: (Hash[String, String]) { (String) -> [String, String, Process::Status] } -> [String, String, Process::Status]
+    def in_checked_root(changed, &block)
       return yield @root if changed.empty?
 
       Dir.mktmpdir("sigfactory-scarp") do |dir|

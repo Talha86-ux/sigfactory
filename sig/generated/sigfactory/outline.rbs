@@ -553,20 +553,36 @@ module Sigfactory
     # something that may define a name again where the text does not
     # settle it. A let's block calls the other methods of the example, and
     # in a group inside it those resolve through that group first, so what
-    # opens a group opens every group around it too. A module included in
-    # a group answers behind the group's own lets, so it opens only the
-    # groups around it, and so do the modules a group's metadata mixes in.
+    # opens a group opens every group around it too. The modules a group's
+    # metadata mixes in answer behind the group's own lets, so they open
+    # only the groups around it.
     # @rbs tree: Prism::Node
     # @rbs path: String
     # : (Prism::Node, String) -> Hash[String, String]
     def self.opened_groups: (Prism::Node, String) -> Hash[String, String]
 
+    # The hooks of a group's class, which run their block on each example
+    # with no argument or with `:each` or `:example`.
+    GROUP_HOOKS: Array[String]
+
+    # The calls of a group's class that make an example of their block.
+    EXAMPLE_CALLS: Array[String]
+
+    # Whether a statement of a group's body is one whose effect on the
+    # group's methods the text settles: a class, module, constant, or
+    # local, a def, alias, or undef (which the outline reads), an example,
+    # a hook that runs on each example, a memoized helper, or `each` over
+    # examples alone. Any other statement, such as `include` or `extend`,
+    # whose module's hook may call let, is not read.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.read_in_group?: (Prism::Node) -> bool
+
     # What a statement of a group's body holds that may define a name the
     # text does not settle: whether it reaches the group itself or only
-    # the groups around it, its line, and what it is. A def, alias, or
-    # undef written as the statement is read, and so is a memoized helper
-    # (but not what its block holds), and `extend` there gives the class
-    # methods, not the example's.
+    # the groups around it, its line, and what it is. Only the statements
+    # the text settles are read (read_in_group?), and then what their
+    # blocks and bodies hold.
     # @rbs node: Prism::Node
     # : (Prism::Node) -> [Symbol, Integer, String]?
     def self.opener: (Prism::Node) -> [ Symbol, Integer, String ]?

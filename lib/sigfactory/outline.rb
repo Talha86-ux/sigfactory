@@ -1314,9 +1314,9 @@ module Sigfactory
     # something that may define a name again where the text does not
     # settle it. A let's block calls the other methods of the example, and
     # in a group inside it those resolve through that group first, so what
-    # opens a group opens every group around it too. A module included in
-    # a group answers behind the group's own lets, so it opens only the
-    # groups around it, and so do the modules a group's metadata mixes in.
+    # opens a group opens every group around it too. The modules a group's
+    # metadata mixes in answer behind the group's own lets, so they open
+    # only the groups around it.
     # @rbs tree: Prism::Node
     # @rbs path: String
     #: (Prism::Node, String) -> Hash[String, String]
@@ -1347,18 +1347,57 @@ module Sigfactory
       opened
     end
 
+    # The hooks of a group's class, which run their block on each example
+    # with no argument or with `:each` or `:example`.
+    GROUP_HOOKS = %w[before after around prepend_before append_before prepend_after append_after background].freeze #: Array[String]
+
+    # The calls of a group's class that make an example of their block.
+    EXAMPLE_CALLS = (Specs::INSTANCE_BLOCKS.keys - GROUP_HOOKS - Specs::LETS).freeze #: Array[String]
+
+    # Whether a statement of a group's body is one whose effect on the
+    # group's methods the text settles: a class, module, constant, or
+    # local, a def, alias, or undef (which the outline reads), an example,
+    # a hook that runs on each example, a memoized helper, or `each` over
+    # examples alone. Any other statement, such as `include` or `extend`,
+    # whose module's hook may call let, is not read.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.read_in_group?(node)
+      case node
+      when Prism::ClassNode, Prism::ModuleNode, Prism::ConstantWriteNode, Prism::ConstantOrWriteNode,
+           Prism::LocalVariableWriteNode, Prism::MultiWriteNode, Prism::DefNode, Prism::AliasMethodNode, Prism::UndefNode
+        true
+      when Prism::CallNode
+        name = node.name.to_s
+        if node.receiver.nil? && Specs::INSTANCE_BLOCKS.key?(name)
+          return true unless GROUP_HOOKS.include?(name)
+
+          arguments = node.arguments&.arguments || []
+          first = arguments.first
+          arguments.empty? || (arguments.one? && first.is_a?(Prism::SymbolNode) && %w[each example].include?(first.unescaped))
+        elsif name == "each" && (block = node.block).is_a?(Prism::BlockNode)
+          body = block.body
+          body.is_a?(Prism::StatementsNode) &&
+            body.body.all? { _1.is_a?(Prism::CallNode) && _1.receiver.nil? && EXAMPLE_CALLS.include?(_1.name.to_s) }
+        else
+          false
+        end
+      else
+        false
+      end
+    end
+
     # What a statement of a group's body holds that may define a name the
     # text does not settle: whether it reaches the group itself or only
-    # the groups around it, its line, and what it is. A def, alias, or
-    # undef written as the statement is read, and so is a memoized helper
-    # (but not what its block holds), and `extend` there gives the class
-    # methods, not the example's.
+    # the groups around it, its line, and what it is. Only the statements
+    # the text settles are read (read_in_group?), and then what their
+    # blocks and bodies hold.
     # @rbs node: Prism::Node
     #: (Prism::Node) -> [Symbol, Integer, String]?
     def self.opener(node)
-      if node.is_a?(Prism::CallNode) && node.receiver.nil?
-        return [:around, node.location.start_line, "`include`"] if node.name == :include
-        return nil if node.name == :extend
+      unless read_in_group?(node)
+        what = node.is_a?(Prism::CallNode) ? "`#{node.name}`" : "a statement"
+        return [:self, node.location.start_line, "#{what}, which sigfactory does not read in a group,"]
       end
       parts = case node
               when Prism::DefNode then node.body ? [node.body] : []

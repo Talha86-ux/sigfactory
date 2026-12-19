@@ -328,17 +328,31 @@ class SpecsTest < Minitest::Test
         end
       end
     RUBY
-    shared = "`include_context` at line 7 may define a name of the example again"
-    tagged = "a group inside it takes metadata at line 13, which may mix modules into that group"
+    unread = ->(call, line) { "`#{call}`, which sigfactory does not read in a group, at line #{line} may define a name of the example again" }
     found = Sigfactory::Outline.lets(text, path: PATH).map { |_, name, line, why| [name, line, why] }
     assert_equal [
-      ["x", 2, tagged], ["y", 3, tagged], ["z", 6, shared],
-      ["w", 10, nil],
+      ["x", 2, unread.("include", 4)], ["y", 3, unread.("include", 4)], ["z", 6, unread.("include_context", 7)],
+      ["w", 10, unread.("include", 11)],
       ["v", 14, nil],
-      ["x", 18, "`prepend` at line 19 may define a name of the example again"],
-      ["x", 23, "`it_behaves_like` at line 24 may define a name of the example again"],
-      ["x", 30, nil], ["u", 35, nil]
+      ["x", 18, unread.("prepend", 19)],
+      ["x", 23, unread.("it_behaves_like", 24)],
+      ["x", 30, unread.("extend", 31)], ["u", 35, nil]
     ], found
+    loops = <<~RUBY
+      RSpec.describe Order do
+        let(:x) { 1 }
+        before(:each) { x }
+        %w[a b].each do |name|
+          it { x }
+        end
+      end
+      RSpec.describe Customer do
+        let(:x) { 1 }
+        before(:all) { 1 }
+      end
+    RUBY
+    found = Sigfactory::Outline.lets(loops, path: PATH).map { |_, name, line, why| [name, line, why] }
+    assert_equal [["x", 2, nil], ["x", 9, unread.("before", 10)]], found
     refute Sigfactory::Outline.prepends_to_groups?("RSpec.configure { |config| config.include Helpers }")
     assert Sigfactory::Outline.prepends_to_groups?("RSpec.configure { |config| config.prepend Helpers }")
   end

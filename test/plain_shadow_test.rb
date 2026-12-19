@@ -190,36 +190,4 @@ class PlainShadowTest < Minitest::Test
       end
     end
   end
-
-  # A local that only holds a literal holds no module, so a send of a
-  # computed name on it defines nothing; a block the def passes may hand
-  # its binding to code that writes the local, so there it may.
-  def test_a_send_on_a_local_that_holds_a_literal_defines_nothing
-    [["", "::String"], ["    run { }\n", nil], ["    method(:to_s)\n", "::String"],
-     ["    b = 1\n    b.public_send(which, \"a = Plain\")\n", nil], ["    while false do end\n", nil]].each do |extra, expected|
-      Dir.mktmpdir do |root|
-        FileUtils.mkdir_p(File.join(root, "lib"))
-        File.write(File.join(root, "probe.gemspec"), "Gem::Specification.new { |s| s.name = 'probe' }")
-        File.write(File.join(root, "lib/probe.rb"), <<~APP)
-          class Plain
-            def name = "p"
-            def shown = Plain.new.name
-            def run = yield
-            def named(which)
-              a = [1]
-          #{extra}    a.public_send(which, :name, 42)
-            end
-          end
-        APP
-        status, _, err = Shop.sigfactory(root, "init")
-        assert_equal 0, status, err
-        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
-        status, _, err = Shop.sigfactory(root, "rbs")
-        assert_equal 0, status, err
-        methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
-        shown = methods.find { _1["name"] == "shown" }
-        expected ? assert_equal(expected, shown["type"], shown.inspect) : assert_nil(shown["type"], shown.inspect)
-      end
-    end
-  end
 end

@@ -57,6 +57,13 @@ jobs:
         env:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
+          # An entry left in changelog/unreleased/ would be missing from
+          # these notes and appear under the next version instead.
+          left=$(find changelog/unreleased -name '*.md')
+          if [ -n "$left" ]; then
+            printf 'Run bin/changelog release %s first. Entries left:\n%s\n' "${TAG#v}" "$left" >&2
+            exit 1
+          fi
           awk -v v="${TAG#v}" 'index($0, "## [" v "]") == 1 {in_version=1; next} /^## /{in_version=0} in_version' CHANGELOG.md > notes.md
           if ! grep -q '[^[:space:]]' notes.md; then
             echo "CHANGELOG.md has no section for ${TAG#v}" >&2

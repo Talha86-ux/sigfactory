@@ -312,7 +312,7 @@ A controller reads params, a raw value with [], and a scalar or selected fields 
 
 - Folder: [gems/actionpack/strong_parameters](gems/actionpack/strong_parameters/)
 - Reads the signatures after: `numeric_parsers`
-- Stands on actionpack: 14 lines of 3 files
+- Stands on actionpack: 10 lines of 3 files
 - Stands on activesupport: 2 lines of 1 file
 - Stands on rack-test: 1 line of 1 file
 - Conformance: runs on the gems that the conformances share

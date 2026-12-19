@@ -8,6 +8,7 @@ require "open3"
 require "rbconfig"
 require_relative "assigned"
 require_relative "baseline"
+require_relative "call_shapes"
 require_relative "collection_flow"
 require_relative "contracts"
 require_relative "declarations"
@@ -1265,6 +1266,7 @@ module Sigfactory
       code = Assigned::Code.new(texts)
       collections = CollectionFlow.new(code)
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
+      shapes = call_shapes(texts, facts)
       replaced = Replaced.writes(code, facts.controllers)
       decisions = Results::NONE
       touched = [] #: Array[String]
@@ -1294,6 +1296,7 @@ module Sigfactory
         unfollowed, unfollowed_lines = unfollowed_locals(project, reassigned, typed, literal_exits)
         unfollowed_lines.merge(collections.lines)
         observed = project.calls(typed)
+        results = shaped(results, shapes, observed) unless shapes.empty?
         reasons = redefined.dup
         results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 } unless reasons.empty?
         if shadows
@@ -1463,7 +1466,7 @@ module Sigfactory
     # `ENV["SIGFACTORY_..."]` of lib to this list, so a new switch cannot
     # leave a kept decision of the other setting in place.
     KEYED_SWITCHES = %w[
-      SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FOREIGN_IVARS
+      SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FOREIGN_IVARS
       SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LAST_STATEMENT SIGFACTORY_LITERAL_EXIT SIGFACTORY_MODULE_VARIABLES SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RESPOND_TO SIGFACTORY_TEST_SELF
       SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM
@@ -1476,6 +1479,51 @@ module Sigfactory
     # app's own signature files, the Steepfile and the collection's lock,
     # which say what the library signatures declare, every checked file,
     # and sigfactory's own code.
+    # The member a contract types whose standing lets the call shapes of
+    # CallShapes give their type: permit's result is what both shapes end in.
+    SHAPED_MEMBER = ["ActionController::Parameters", "permit"].freeze #: [String, String]
+    SHAPED_TYPE = "::ActionController::Parameters"
+
+    # The defs of the checked files whose one exit is a call shape, keyed by
+    # path and line, where SIGFACTORY_CALL_SHAPES=1 and a shipped contract
+    # that types permit stands in the app.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> Hash[[String, Integer], CallShapes::Found]
+    def call_shapes(texts, facts)
+      return {} unless ENV["SIGFACTORY_CALL_SHAPES"] == "1"
+
+      typing = @contracts.select { |contract| contract.typed.any? { [_1.owner, _1.name] == SHAPED_MEMBER } }
+      return {} unless Contracts.standing(typing, facts.bodies).any?(&:stands?)
+
+      found = {} #: Hash[[String, Integer], CallShapes::Found]
+      texts.each do |path, text|
+        next unless path.end_with?(".rb")
+
+        CallShapes.scan(text).each { found[[path, _1.line]] = _1 }
+      end
+      found
+    end
+
+    # A body the checker left untyped takes the shape's type where every
+    # call the checker saw at the shape's start has a Parameters receiver.
+    # @rbs results: Array[Results::Result]
+    # @rbs shapes: Hash[[String, Integer], CallShapes::Found]
+    # @rbs calls: Array[Parameters::Call]
+    #: (Array[Results::Result], Hash[[String, Integer], CallShapes::Found], Array[Parameters::Call]) -> Array[Results::Result]
+    def shaped(results, shapes, calls)
+      starts = calls.group_by { [_1.path, _1.line, _1.name] }
+      results.map do |result|
+        found = shapes.fetch([result.path, result.line], nil)
+        next result unless found && result.body == "untyped" && result.returns.empty?
+
+        seen = starts.fetch([result.path, found.call, found.name], [])
+        next result unless !seen.empty? && seen.all? { _1.receiver_type == SHAPED_TYPE }
+
+        result.with(body: SHAPED_TYPE, input: nil)
+      end
+    end
+
     # @rbs facts: Facts
     # @rbs checked: Array[String]
     #: (Facts, Array[String]) -> String

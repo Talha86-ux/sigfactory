@@ -241,6 +241,38 @@ class AssignedTest < Minitest::Test
     assert_equal ["@count", "@label"], variables.select(&:settled?).map(&:name)
   end
 
+  # Active Record makes a record it reads with allocate and init_with, so
+  # `User.first.cache` is nil even though initialize writes @cache.
+  def test_initialize_does_not_settle_a_record_that_active_record_loads
+    text = <<~RUBY
+      class ApplicationRecord < ActiveRecord::Base
+      end
+      class User < ApplicationRecord
+        def initialize(*)
+          super
+          @cache = {}
+        end
+        def cache = @cache
+      end
+      class Tag
+        def initialize = @cache = {}
+        def cache = @cache
+      end
+    RUBY
+    [{}, { models: ["User"] }].each do |models|
+      found = Sigfactory::Assigned.variables({ "app/models/user.rb" => text }, [], **models)
+      refute found.find { _1.owner == "::User" }.settled?
+      assert found.find { _1.owner == "::Tag" }.settled?
+    end
+    found = Sigfactory::Assigned.variables({ "app/models/user.rb" => text.sub(" < ApplicationRecord", "") }, [], models: ["User"])
+    refute found.find { _1.owner == "::User" }.settled?
+    # A gem's abstract class the texts do not define, and a class of the
+    # app between it and the model.
+    layered = "class Layer < Gem::Record\n  def initialize(*)\n    super\n    @cache = {}\n  end\n  def cache = @cache\nend\nclass User < Layer\nend\n"
+    found = Sigfactory::Assigned.variables({ "app/models/user.rb" => layered }, [], models: ["User"])
+    refute found.find { _1.owner == "::Layer" }.settled?
+  end
+
   # `@stops ||= []` reads an unset @stops only to write over it.
   def test_initialize_settles_a_read_and_so_does_a_first_read_by_or_assignment
     found = verdicts

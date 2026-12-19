@@ -10,6 +10,12 @@
 # tmp/test-times.json, and the next run deals the slow ones out first, so
 # the processes end together.
 #
+# With --shard=I/N, the run is one of N that each run their part of the
+# tests, as CI's jobs do on machines of their own: the tests are dealt out
+# to the processes of all N runs, and this one, the I-th from 0, runs its
+# processes' hands. Every run deals the same hands, so the N parts cover
+# every test once.
+#
 # With --collection, only the files that may read the installed RBS
 # collection run (test/collection_readers.rb), as CI's collection job does.
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__), File.expand_path("../test", __dir__)
@@ -19,6 +25,8 @@ TIMES = File.expand_path("../tmp/test-times.json", __dir__)
 files, options = ARGV.partition { _1.end_with?(".rb") }
 share = options.find { _1.start_with?("--share=") }
 options.delete(share)
+shard = options.find { _1.start_with?("--shard=") }
+options.delete(shard)
 collection = !options.delete("--collection").nil?
 
 if files.empty? && !share
@@ -28,15 +36,21 @@ if files.empty? && !share
   require "rbconfig"
 
   count = Integer(ENV.fetch("SIGFACTORY_TEST_PROCESSES", Etc.nprocessors))
+  part, parts_count = shard ? shard.delete_prefix("--shard=").split("/").map { Integer(_1) } : [0, 1]
+  raise ArgumentError, "#{shard}: I must be from 0 to N - 1" unless (0...parts_count).cover?(part)
+
   runs = count.times.map do |index|
-    Thread.new { Open3.capture2e(RbConfig.ruby, __FILE__, "--share=#{index}/#{count}", *(collection ? ["--collection"] : []), *options) }
+    Thread.new { Open3.capture2e(RbConfig.ruby, __FILE__, "--share=#{part * count + index}/#{parts_count * count}", *(collection ? ["--collection"] : []), *options) }
   end
   passed = runs.map(&:value).map do |output, status|
     print output
     status.success?
   end
   parts = Dir["#{TIMES}.*"]
-  File.write(TIMES, JSON.pretty_generate(parts.map { JSON.parse(File.read(_1)) }.reduce({}, :merge).sort.to_h)) if passed.all?
+  # A part's times are added to the ones the file keeps: it took only its
+  # own tests.
+  earlier = shard && File.file?(TIMES) ? JSON.parse(File.read(TIMES)) : {}
+  File.write(TIMES, JSON.pretty_generate(parts.map { JSON.parse(File.read(_1)) }.reduce(earlier, :merge).sort.to_h)) if passed.all?
   FileUtils.rm_f(parts)
   exit passed.all?
 end

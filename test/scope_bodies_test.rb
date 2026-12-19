@@ -124,8 +124,8 @@ class ScopeBodiesTest < Minitest::Test
       signature = File.read(File.join(dir, "sig/sigfactory/coupon.rbs"))
       assert_includes signature, "def self.seven: (*untyped, **untyped) -> untyped"
       assert_includes signature, "def self.after_seven: (*untyped, **untyped) -> untyped"
-      assert_includes signature, "def self.coded: (*untyped, **untyped) -> ::Coupon::ActiveRecord_Relation"
-      assert_includes signature, "def self.paid: (*untyped, **untyped) -> ::Coupon::ActiveRecord_Relation"
+      assert_includes signature, "def self.coded: (*untyped, **untyped) -> (::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)"
+      assert_includes signature, "def self.paid: (*untyped, **untyped) -> (::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)"
       assert_includes signature, "def self.by_status: (*untyped, **untyped) -> untyped"
       # Rails answers this one with a WhereChain.
       assert_includes signature, "def self.probe: (*untyped, **untyped) -> untyped"
@@ -147,9 +147,10 @@ class ScopeBodiesTest < Minitest::Test
   end
 
   # The booted shop: a default scope that groups leaves the reads a group
-  # changes untyped on the model, its relation, and its proxy, and an
-  # association's scope that groups leaves them untyped on the proxy of
-  # the association's model alone.
+  # changes untyped on the model, its relation, its association relation,
+  # and its proxy, and an association's scope that groups leaves them
+  # untyped on the proxy and the association relation of the
+  # association's model alone.
   def test_the_booted_app_leaves_a_grouped_read_untyped
     Shop.require!(self)
     Dir.mktmpdir do |dir|
@@ -162,9 +163,9 @@ class ScopeBodiesTest < Minitest::Test
       assert_equal 0, status, err
       untyped = "minimum: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped"
       coupon = File.read(File.join(dir, "sig/sigfactory/coupon.rbs"))
-      assert_equal 3, coupon.scan(untyped).size, coupon
+      assert_equal 4, coupon.scan(untyped).size, coupon
       order = File.read(File.join(dir, "sig/sigfactory/order.rbs"))
-      assert_equal 1, order.scan(untyped).size
+      assert_equal 2, order.scan(untyped).size
       assert_includes order, "def self.minimum: [T1, T2] (:id column) -> ::Order::Id?"
 
       status, out, err = Shop.sigfactory(dir, "untyped")

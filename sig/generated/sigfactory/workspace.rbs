@@ -460,9 +460,12 @@ module Sigfactory
     # class, and a call whose name the text does not give leaves every
     # variable untyped (Outline.variable_sets).
     # @rbs variables: Array[Results::Variable]
-    # @rbs sets: [Hash[String, String], String?]
-    # : (Array[Results::Variable], [Hash[String, String], String?]) -> Array[Results::Variable]
-    def self.set_writes: (Array[Results::Variable], [ Hash[String, String], String? ]) -> Array[Results::Variable]
+    # A call on self in a class's def (Outline.own_variable_sets) reaches
+    # the class and the classes that share its objects (related) alone.
+    # @rbs sets: [Hash[String, String], String?, Hash[[String, String], String]]
+    # @rbs related: Hash[String, Array[String]]
+    # : (Array[Results::Variable], [Hash[String, String], String?, Hash[[String, String], String]], ?Hash[String, Array[String]]) -> Array[Results::Variable]
+    def self.set_writes: (Array[Results::Variable], [ Hash[String, String], String?, Hash[[ String, String ], String] ], ?Hash[String, Array[String]]) -> Array[Results::Variable]
 
     # A module's def that a text mixes in where no static mixin says so
     # (Outline.dynamic_mixins) writes its variables on an object of any
@@ -478,8 +481,8 @@ module Sigfactory
     # Each variable the texts write by instance_variable_set, with the first
     # place, and the first place of a call that may write any variable.
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> [Hash[String, String], String?]
-    def self.variable_sets: (Hash[String, String]) -> [ Hash[String, String], String? ]
+    # : (Hash[String, String]) -> [Hash[String, String], String?, Hash[[String, String], String]]
+    def self.variable_sets: (Hash[String, String]) -> [ Hash[String, String], String?, Hash[[ String, String ], String] ]
 
     # Research, for the closed-world rule: each word of the app's files
     # whose calls the rounds do not weigh (templates, and code files the

@@ -87,13 +87,15 @@ module Contracts
         by: [*DELEGATE, "ActiveRecord::Scoping::Named::ClassMethods#all", *BY.fetch(method)], expands: "models", answered_by: "ActiveRecord::Querying"
     end
 
-    # in_batches on a model's relation, and on the model, yields each
-    # batch as a relation of the model's relation class and returns nil;
-    # without a block it returns a BatchEnumerator, which takes delete_all
-    # and the rest on each batch. A collection yields its batches as the
-    # model's association relation, a class sigfactory does not write, so
-    # its block takes untyped. The gem alone gets the type: the sheets of
-    # the pipeline name no relation class to yield.
+    # in_batches on a model's relation yields each batch as a relation of
+    # the model's relation class and returns nil; without a block it
+    # returns a BatchEnumerator, which takes delete_all and the rest on
+    # each batch. On the model it batches `all`, which under an
+    # association's scoping is the association relation, so its block
+    # takes either. A collection yields its batches as the model's
+    # association relation, whose readers no contract has read, so its
+    # block takes untyped. The gem alone gets the type: the sheets of the
+    # pipeline name no relation class to yield.
     IN_BATCHES_OPTIONS = "?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, " \
                          "?order: untyped, ?use_ranges: bool?"
     def self.in_batches(batch) = "(#{IN_BATCHES_OPTIONS}) { (#{batch}) -> void } -> nil | (#{IN_BATCHES_OPTIONS}) -> ::ActiveRecord::Batches::BatchEnumerator"
@@ -102,7 +104,7 @@ module Contracts
     gives "%{model}::ActiveRecord_Relation#in_batches", IN_BATCHES, by: BATCHES, expands: "models", answered_by: "ActiveRecord::Batches"
     gives "%{model}::ActiveRecord_Associations_CollectionProxy#in_batches", in_batches("untyped"), by: BATCHES, expands: "models",
       answered_by: "ActiveRecord::Batches"
-    gives "%{model}::<<self#in_batches", IN_BATCHES, defined_by: "delegate(*QUERYING_METHODS, to: :all)", shape: SHAPE,
+    gives "%{model}::<<self#in_batches", in_batches("(::%{model}::ActiveRecord_Relation | ::%{model}::ActiveRecord_AssociationRelation)"), defined_by: "delegate(*QUERYING_METHODS, to: :all)", shape: SHAPE,
       by: [*DELEGATE, "ActiveRecord::Scoping::Named::ClassMethods#all", *BATCHES], expands: "models", answered_by: "ActiveRecord::Querying"
 
     def self.write(page)

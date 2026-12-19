@@ -1153,8 +1153,13 @@ end
   QUERYING = "lib/active_record/querying.rb"
   BATCH_PROBE = <<~RUBY
     class BatchProbe
-      def through_relation = Order.where(status: "paid").find_each { |order| order.totl }
       def through_class = Order.find_each { |order| order.totl }
+
+      # The class gives its relation or, inside an association's scoping,
+      # its association relation, which the contract does not type.
+      def through_relation(relation)
+        relation.find_each { |order| order.totl }
+      end
     end
   RUBY
 
@@ -1191,6 +1196,7 @@ end
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       Probe.write(dir, "app/services/batch_probe.rb", BATCH_PROBE)
+      Probe.write(dir, "sig/batch_probe.rbs", "class BatchProbe\n  def through_relation: (::Order::ActiveRecord_Relation relation) -> untyped\nend\n")
       declared = Sigfactory::Declarations.read(dir, [])
       facts = Sigfactory::Workspace.new(dir, contracts: [batch_contract(dir)]).fresh_facts(declared, libraries: false)
       assert_includes facts.expansions.fetch("models"), { "model" => "Order" }
@@ -1209,7 +1215,7 @@ end
       assert_includes order, "  def find_each: (**untyped) { (::Order) -> void } -> nil\n"
       assert_includes order, "  def self.find_each: (**untyped) { (::Order) -> void } -> nil\n"
       _, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/batch_probe.rb", contracts: contracts)
-      assert_equal %w[2 3], out.scan(/batch_probe\.rb:(\d+):\d+: \[error\] Type `::Order` does not have method `totl`/).flatten, out
+      assert_equal %w[2 7], out.scan(/batch_probe\.rb:(\d+):\d+: \[error\] Type `::Order` does not have method `totl`/).flatten, out
 
       # The same contract checked on another body of the ancestor's def.
       unchecked = [batch_contract(dir, shapes:, defined_by: object.defined_by, bodies: ["0" * 64])]

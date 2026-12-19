@@ -55,10 +55,10 @@ class SkeletonTest < Minitest::Test
     RUBY
   end
 
-  # Active Record hands a relation and an association proxy any method the
-  # model answers and they do not define, such as a concern's class method.
+  # Active Record hands a relation, an association relation, and an
+  # association proxy any method the model answers and they do not define, such as a concern's class method.
   def test_a_relation_answers_the_models_own_class_methods
-    assert_equal ["app/probe.rb:5:29: [error] Type `::Coupon::ActiveRecord_Relation` does not have method `label_prefixes`"], check(<<~RUBY)
+    assert_equal ["app/probe.rb:5:29: [error] Type `(::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)` does not have method `label_prefixes`"], check(<<~RUBY)
       Coupon.where(code: "SPRING").label_prefix
       Customer.where(name: "aki").label_prefix
       Coupon.where(code: "SPRING").label_prefixes
@@ -71,8 +71,8 @@ class SkeletonTest < Minitest::Test
   def test_a_relations_copy_of_a_class_method_is_marked_as_forwarding_to_it
     rbs = File.read(File.join(Shop::DIR, "sig/sigfactory/coupon.rbs"))
     assert_includes rbs, "class ::Coupon::ActiveRecord_Relation"
-    assert_equal 2, rbs.scan("%a{forwards_to: ::Labelled::ClassMethods#label_prefix} def label_prefix: ").size
-    assert_equal 2, rbs.scan("%a{forwards_to: ::Coupon.issuing} def issuing: ").size
+    assert_equal 3, rbs.scan("%a{forwards_to: ::Labelled::ClassMethods#label_prefix} def label_prefix: ").size
+    assert_equal 3, rbs.scan("%a{forwards_to: ::Coupon.issuing} def issuing: ").size
     assert_includes rbs, "  def issuing=: (untyped obj)", "a writer has no mark: RBS spells it, the rule of the mark does not"
     unshipped = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, []).values.join
     refute_includes unshipped, "forwards_to"

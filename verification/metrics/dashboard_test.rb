@@ -14,56 +14,103 @@ class DashboardTest < Minitest::Test
 
   def line(run, targets) = "#{JSON.generate("run" => run, "sigfactory" => "a" * 40, "targets" => targets)}\n"
 
-  def kpi(share, false_lines: nil)
+  def kpi(typed, share: 0.4, false_lines: nil)
     { "version" => 1, "rename" => { "share_of_free" => share },
-      "check" => { "false" => false_lines, "reasons" => false_lines ? {} : { "false" => "no ledger of graded check lines exists yet" } },
+      "types" => { "methods" => 100, "methods_typed" => typed },
+      "everything_on" => { "check_false" => false_lines,
+                           "reasons" => false_lines ? {} : { "check_false" => "no ledger of graded check lines exists yet" } },
       "trust" => { "lean_theorems" => 12, "lean_sorry" => 0, "lean_axioms" => 0 } }
   end
 
   def history
-    line("2026-12-14T0100Z-aaaaaaa", "parcels" => { "status" => 0, "kpi" => kpi(0.4) }, "crates" => { "status" => 0, "kpi" => kpi(0.5) }) +
-      line("2026-12-15T0100Z-bbbbbbb", "parcels" => { "status" => 0, "kpi" => kpi(0.45) }, "crates" => { "status" => 0, "kpi" => kpi(0.5) }) +
-      line("2026-12-15T0900Z-ccccccc", "parcels" => { "status" => 0, "kpi" => kpi(0.5) }, "crates" => { "status" => 1, "kpi" => nil })
+    line("2026-12-14T0100Z-aaaaaaa", "parcels" => { "status" => 0, "kpi" => kpi(40) }, "crates" => { "status" => 0, "kpi" => kpi(50) }) +
+      line("2026-12-15T0100Z-bbbbbbb", "parcels" => { "status" => 0, "kpi" => kpi(45) }, "crates" => { "status" => 0, "kpi" => kpi(50) }) +
+      line("2026-12-15T0900Z-ccccccc", "parcels" => { "status" => 0, "kpi" => kpi(50) }, "crates" => { "status" => 1, "kpi" => nil })
   end
 
-  def test_the_latest_value_with_its_changes_and_the_goal_line
+  def chart(page, title) = page[page.index("<strong>#{title}</strong>")..][0, 6000]
+
+  def test_the_latest_value_with_its_change_over_a_day
+    found = chart(Dashboard.page(Dashboard.runs(history)), "Methods with a type")
+
+    assert_includes found, %(runs/2026-12-15T0900Z-ccccccc/parcels.json">50%</a>)
+    assert_includes found, "+10 pt</td>"
+  end
+
+  def test_a_share_shows_the_counts_it_is_made_of
     page = Dashboard.page(Dashboard.runs(history))
+    found = chart(page, "Methods with a type")
 
-    assert_includes page, %(runs/2026-12-15T0900Z-ccccccc/parcels.json">50%</a>)
-    assert_includes page, "+5 pt</td>"
-    assert_includes page, "+10 pt</td>"
-    assert_includes page, "goal 90%"
+    assert_includes found, %(<th class="num">count</th>)
+    assert_includes found, %(parcels.json">50%</a></td><td class="num">50 of 100</td>)
+    assert_includes found, "parcels: 50% (50 of 100)", "the hover says the counts too"
+    assert_includes page[0, page.index('id="types-methods"')], %(<span class="dim">50 of 100</span>), "and the tile at the top"
+    refute_includes page[page.index(%(id="check-false"))..][0, 3000], %(<th class="num">count</th>), "a count has no column of counts"
   end
 
-  def test_everything_on_is_a_goal_beside_the_usual_share
-    on = kpi(0.4).merge("everything_on" => { "share_of_free" => 0.55 })
-    page = Dashboard.page(Dashboard.runs(line("2026-12-16T0100Z-ddddddd", "parcels" => { "status" => 0, "kpi" => on })))
-    chart = page[page.index("Goal 2 with everything on")..][0, 1500]
-
-    assert_includes chart, ">55%</a>"
-    assert_includes Dashboard.page(Dashboard.runs(history)), "the run wrote no everything_on.share_of_free"
-  end
-
-  def test_a_failed_run_is_a_mark_and_a_missing_number_says_why
+  def test_a_failed_run_keeps_the_value_of_the_run_before
     page = Dashboard.page(Dashboard.runs(history))
+    found = chart(page, "Methods with a type")
 
-    assert_includes page, "failed: the run failed (exit 1)"
-    assert_includes page, "crates, 2026-12-15T0900Z-ccccccc: the run failed (exit 1)"
-    assert_includes page, "not measured: no ledger of graded check lines exists yet"
-    refute_match(/false check lines.*>0</m, page[page.index("Goal 1: false check lines")..][0, 400])
+    assert_includes page, "The latest run failed on crates."
+    assert_includes found, %(runs/2026-12-15T0100Z-bbbbbbb/crates.json">50%</a> <span class="dim">(12-15 01:00 UTC)</span>)
+    assert_includes found, "crates: failed"
+    assert_includes page, %(<td class="bad">failed 1</td>)
+  end
+
+  def test_a_missing_number_says_why
+    assert_includes chart(Dashboard.page(Dashboard.runs(history)), "False findings"),
+                    "not measured: no ledger of graded check lines exists yet"
+  end
+
+  def test_the_rename_goal_stays_folded_with_its_goal_line
+    page = Dashboard.page(Dashboard.runs(history))
+    kept = page[page.index("<details")..]
+
+    assert_includes kept, "Rename (goal 2)"
+    assert_includes kept, "goal 90%"
+    assert_includes kept, %(parcels.json">40%</a>)
+  end
+
+  def test_at_most_ten_charts
+    assert_operator Dashboard::SECTIONS.sum { _1.last.size } + Dashboard::KEPT.last.size, :<=, 10
   end
 
   def test_the_badges_take_the_first_target_that_has_the_number
     Dir.mktmpdir do |dir|
       Dashboard.build(history, dir)
-      rename = JSON.parse(File.read("#{dir}/badge-rename.json"))
+      typed = JSON.parse(File.read("#{dir}/badge-typed-methods.json"))
       false_lines = JSON.parse(File.read("#{dir}/badge-false-lines.json"))
 
-      assert_equal "50%", rename["message"]
-      assert_equal "orange", rename["color"]
+      assert_equal "50%", typed["message"]
       assert_equal "not measured", false_lines["message"]
+      assert_equal "40%", JSON.parse(File.read("#{dir}/badge-rename.json"))["message"]
       assert_equal "12", JSON.parse(File.read("#{dir}/badge-theorems.json"))["message"]
       assert File.file?("#{dir}/index.html")
+    end
+  end
+
+  def test_the_evidence_splits_into_parts_from_the_newest_run_that_has_them
+    split = { "lean_theorems" => 12, "lean_theorems_by_part" => { "lean" => 3, "contracts/gems/activerecord" => 9 },
+              "shipped_contracts" => 4, "shipped_contracts_by_gem" => { "devise" => 1, "activerecord" => 3 } }
+    page = Dashboard.page(Dashboard.runs(history + line("2026-12-16T0100Z-ddddddd", "parcels" => { "status" => 0, "kpi" => { "trust" => split } }) +
+                                         line("2026-12-16T0900Z-eeeeeee", "parcels" => { "status" => 0, "kpi" => kpi(50) })))
+    theorems = page[page.index('id="trust-theorems"')..]
+    contracts = page[page.index('id="trust-shipped"')...page.index('id="trust-theorems"')]
+
+    assert_includes theorems, "By gem or rule <span class=\"dim\">(12-16 01:00 UTC)</span>"
+    assert_operator theorems.index(">activerecord<"), :<, theorems.index(">Rules of the pipeline<"), "the largest part comes first"
+    assert_includes theorems, %(<span style="width: 33.3%"></span></td><td class="num">3</td>)
+    assert_includes contracts, %(title="devise: 1")
+    refute_includes Dashboard.page(Dashboard.runs(history)), "By gem", "a run that wrote only the total shows no list"
+  end
+
+  def test_the_page_ends_with_the_related_projects
+    [Dashboard.page([]), Dashboard.page(Dashboard.runs(history))].each do |page|
+      related = page[page.index('id="related"')..]
+
+      assert_includes related, %(<a href="https://github.com/meganemura/tydy">tydy</a>: )
+      refute_includes related, "<section", "nothing comes after it"
     end
   end
 
@@ -73,7 +120,7 @@ class DashboardTest < Minitest::Test
 
   def test_text_from_a_line_is_escaped
     page = Dashboard.page(Dashboard.runs(line("2026-12-15T0100Z-aaaaaaa", "p" => { "status" => 0, "kpi" => {
-      "check" => { "false" => nil, "reasons" => { "false" => "<b>" } } } })))
+      "everything_on" => { "check_false" => nil, "reasons" => { "check_false" => "<b>" } } } })))
 
     assert_includes page, "&lt;b&gt;"
     refute_includes page, "<b>"

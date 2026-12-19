@@ -4,11 +4,13 @@
 # the targets branch in, one static page and the README's badges out.
 #   ruby verification/metrics/dashboard.rb <kpi.jsonl> <folder>
 # It reads nothing else and runs nothing, so the page is the same for the
-# same file. The page is one column, for a phone first: one line chart per
-# KPI, one line per target, the latest value of each target with its change
-# from the run before and from a day before, and the reason where a number
-# is missing. A failed run is a mark on the axis, never a zero. The charts
-# are inline SVG, so the page loads nothing from anywhere else.
+# same file. The page draws a few charts that say what sigfactory gives an
+# app, one line per target, each with the last value a run gave and its
+# change over a day. The rename goal stays on the page, folded, and every
+# other number stays in kpi.jsonl. A failed run is not drawn: the line goes
+# on from the run before, and the health table says which runs failed. The
+# charts are inline SVG with no script, so the page loads nothing from
+# anywhere else.
 
 require "json"
 require "time"
@@ -16,6 +18,9 @@ require "fileutils"
 
 module Dashboard
   REPOSITORY = "https://github.com/meganemura/sigfactory"
+  # The roadmap is prose the owner edits, kept as HTML beside the docs, so
+  # one page shows where the project is going and what it measures now.
+  ROADMAP = File.read(File.expand_path("../../docs/roadmap.html", __dir__))
   # Each target keeps its color on every chart, in the order of
   # docs/goals.md, so a color names one app wherever it is.
   TARGETS = %w[codetriage lobsters writebook campfire].freeze
@@ -24,10 +29,26 @@ module Dashboard
   DAY = 24 * 60 * 60
 
   # One chart: where its number is in a target's KPIs, and how to say it.
-  Chart = Data.define(:id, :title, :label, :value, :format, :goal, :shared)
+  # `parts` splits the latest value into a count for each part, drawn as a
+  # list of bars under the chart.
+  Chart = Data.define(:id, :title, :note, :value, :format, :goal, :shared, :parts)
 
-  def self.chart(id, title, label, value:, format: :count, goal: nil, shared: false) =
-    Chart.new(id:, title:, label:, value:, format:, goal:, shared:)
+  def self.chart(id, title, note, value:, format: :count, goal: nil, shared: false, parts: nil) =
+    Chart.new(id:, title:, note:, value:, format:, goal:, shared:, parts:)
+
+  # Where the counts of the parts are in the KPIs, the heading of the list,
+  # and how to name a part.
+  Parts = Data.define(:group, :key, :heading, :name)
+
+  # A part of verification/ as a reader knows it: a gem by its name.
+  def self.part_name(part)
+    case part
+    when "lean" then "Rules of the pipeline"
+    when "contracts/shapes" then "Rules on Ruby's own shapes"
+    when "contracts/shared" then "Definitions the contracts share"
+    else part.delete_prefix("contracts/gems/")
+    end
+  end
 
   # The value of a group's key, or nil with the reason the KPIs give.
   def self.at(group, key)
@@ -38,99 +59,71 @@ module Dashboard
     end
   end
 
-  def self.part(group, whole, key)
-    lambda do |kpi|
-      found = kpi[group] || {}
-      value = found.dig(whole, key)
-      [value, value.nil? ? found.dig("reasons", whole) || "the run wrote no #{group}.#{whole}.#{key}" : nil]
-    end
-  end
-
   def self.ratio(group, part, whole)
     lambda do |kpi|
       found = kpi[group] || {}
       a = found[part]
       b = found[whole]
-      next [a.to_f / b, nil] if a && b&.positive?
+      # The counts go with the share, so a reader sees how many it is of.
+      next [a.to_f / b, nil, [a, b]] if a && b&.positive?
 
       [nil, found.dig("reasons", a.nil? ? part : whole) || "the run wrote no #{group}.#{part}"]
     end
   end
 
-  def self.graded(group = "check")
+  # The share of places with a verdict. A request for a type is a verdict.
+  def self.graded(group = "check", places: "places", ungraded: "ungraded")
     lambda do |kpi|
       found = kpi[group] || {}
       # The verdicts count places, which a repeated finding has several of.
-      lines = found["places"]
-      ungraded = found["ungraded"]
-      next [(lines - ungraded).to_f / lines, nil] if lines&.positive? && ungraded
+      all = found[places]
+      open = found[ungraded]
+      next [(all - open).to_f / all, nil] if all&.positive? && open
 
-      [nil, found.dig("reasons", "false") || found.dig("reasons", "lines")]
+      [nil, found.dig("reasons", ungraded) || found.dig("reasons", places) || "the run wrote no #{group}.#{places}"]
     end
   end
 
-  def self.lean_gaps
-    lambda do |kpi|
-      found = kpi["trust"] || {}
-      sorry = found["lean_sorry"]
-      axioms = found["lean_axioms"]
-      sorry && axioms ? [sorry + axioms, nil] : [nil, found.dig("reasons", "all") || "the run wrote no Lean counts"]
-    end
-  end
-
+  # The charts that say what sigfactory gives an app, a section for each
+  # kind of work. Each number is one docs/metrics.md defines; the page adds
+  # none of its own.
   SECTIONS = [
-    ["The goals", "ゴール", [
-      chart("goal-rename", "Goal 2: renamable share of free names", "外から決まらない名前のうち rename できる割合", format: :share, goal: 0.9, value: at("rename", "share_of_free")),
-      chart("goal-rename-all-on", "Goal 2 with everything on: types from bodies, templates, and tests", "型の推論・テンプレート・テストを全部入れたときの rename できる割合", format: :share, goal: 0.9, value: at("everything_on", "share_of_free")),
-      chart("goal-false", "Goal 1: false check lines", "うその指摘の行数", goal: 0, value: at("check", "false")),
-      chart("goal-graded", "Goal 1: share of check lines graded", "指摘のうち本物かうそかを決めた割合", format: :share, value: graded)
+    ["Types", "What sigfactory types in the app's own code, with types from bodies on.", [
+      chart("types-methods", "Methods with a type", "The app's own methods whose type sigfactory writes, as a share of all of them.",
+            format: :share, value: ratio("types", "methods_typed", "methods")),
+      chart("types-ivars", "Instance variables with a type", "The app's instance variables whose type sigfactory writes, as a share of all of them.",
+            format: :share, value: ratio("types", "ivars_typed", "ivars")),
+      chart("types-untyped-calls", "Calls on an untyped receiver", "Calls in the checked code that the checker cannot check, because the receiver has no type. Lower is better.",
+            value: at("types", "untyped_calls"))
     ]],
-    ["Rename", "rename", [
-      chart("rename-all", "Renamable share of all methods", "全メソッドのうち rename できる割合", format: :share, value: at("rename", "share_of_all")),
-      chart("rename-free", "Free names renamable", "rename できる自由な名前の数", value: at("rename", "free_renamable"))
+    ["Truth of the check", "What `sigfactory check` prints on the app and its tests, with templates and tests read. Each place gets a verdict by hand.", [
+      chart("check-false", "False findings", "Places where the check reports a fault that the code does not have. The goal is 0.",
+            goal: 0, value: at("everything_on", "check_false")),
+      chart("check-graded", "Findings with a verdict", "The share of places that have a verdict. The count of false findings is complete only where this is 100%.",
+            format: :share, value: graded("everything_on", places: "check_places", ungraded: "check_ungraded"))
     ]],
-    ["Check lines", "check の行", [
-      chart("check-off", "Check lines, every switch off", "スイッチを全部切ったときの行数", value: at("check", "switches_off")),
-      chart("check-bodies", "Check lines, types from bodies on", "本文から型をつけたときの行数", value: at("check", "types_from_bodies")),
-      chart("check-all", "Check lines, every switch on", "スイッチを全部入れたときの行数", value: at("check", "lines"))
+    ["Reach", "How much of the app the checker reads.", [
+      chart("read-ruby", "Ruby files the checker reads", "The app's .rb and .rake files that the checker types, as a share of all of them.",
+            format: :share, value: ratio("read", "ruby_files_read", "ruby_files"))
     ]],
-    # The tests stand apart from the app's lines until they are graded,
-    # so the goals do not move with lines no one has read.
-    ["Check lines in tests", "テストの check の行", [
-      chart("tests-all", "Check lines in tests, every switch on", "テストも検査したときのテストの行数", value: at("check_tests", "lines")),
-      chart("tests-false", "False check lines in tests", "テストのうその指摘の行数", value: at("check_tests", "false")),
-      chart("tests-graded", "Share of check lines in tests graded", "テストの指摘のうち本物かうそかを決めた割合", format: :share, value: graded("check_tests"))
-    ]],
-    ["Types", "型", [
-      chart("types-methods", "Own methods typed", "型がついた自分のメソッド", value: at("types", "methods_typed")),
-      chart("types-ivars", "Instance variables typed", "型がついたインスタンス変数", value: at("types", "ivars_typed")),
-      chart("types-untyped", "Untyped calls", "型のない呼び出し", value: at("types", "untyped_calls")),
-      chart("hand-lines", "Hand-written signature lines", "手で書いたシグネチャの行数", value: at("hand_written", "signature_lines"))
-    ]],
-    ["What blocks rename", "rename を止めるもの", [
-      chart("refused", "Refused methods", "断られたメソッド", value: at("refusals", "refused")),
-      chart("refused-no-type", "Refused: no type", "断り: 型がない", value: part("refusals", "by_group", "no_type")),
-      chart("refused-unchecked", "Refused: a file the checker did not read", "断り: 読まれないファイル", value: part("refusals", "by_group", "unchecked")),
-      chart("freed-unread", "Freed if unread files went away", "読まれないファイルが無くなれば通る数", value: part("refusals", "freed_if_one_kind_went_away", "unread file")),
-      chart("freed-no-type", "Freed if missing types went away", "型が無いのが無くなれば通る数", value: part("refusals", "freed_if_one_kind_went_away", "no type"))
-    ]],
-    ["What the checker reads", "検査器が読むもの", [
-      chart("read-ruby", "Share of Ruby files read", "読まれる Ruby ファイルの割合", format: :share, value: ratio("read", "ruby_files_read", "ruby_files")),
-      chart("read-templates", "Templates compiled", "コンパイルされたテンプレート", value: at("read", "templates_compiled"))
-    ]],
-    ["Trust", "契約の裏づけ", [
-      chart("trust-shipped", "Shipped contracts", "gem に入った契約", shared: true, value: at("trust", "shipped_contracts")),
-      chart("trust-contracts", "Contracts in verification/", "verification/ の契約", shared: true, value: at("trust", "contracts")),
-      chart("trust-theorems", "Lean theorems", "Lean の定理", shared: true, value: at("trust", "lean_theorems")),
-      chart("trust-gaps", "Lean sorry and axioms", "Lean の sorry と axiom", goal: 0, shared: true, value: lean_gaps),
-      chart("trust-markers", "Bare markers", "メソッド名のない印", shared: true, value: part("trust", "premises", "marker"))
-    ]],
-    ["Speed", "速さ", [
-      chart("speed-job", "Seconds of the measure job", "計測ジョブの秒数", format: :seconds, value: at("speed", "job_seconds")),
-      chart("speed-stages", "Seconds of the steps, summed", "段の秒数の合計", format: :seconds, value: at("speed", "stage_seconds")),
-      chart("speed-check", "Seconds of sigfactory check", "sigfactory check の秒数", format: :seconds, value: at("speed", "check_seconds"))
+    ["Evidence", "What the types stand on. These numbers are the same for every target.", [
+      chart("trust-shipped", "Shipped contracts", "Types of library methods that the gem ships, each checked against the library's code.",
+            shared: true, value: at("trust", "shipped_contracts"),
+            parts: Parts.new(group: "trust", key: "shipped_contracts_by_gem", heading: "By gem", name: :itself.to_proc)),
+      chart("trust-theorems", "Lean theorems", "Theorems that prove the rules the contracts stand on. The count of sorry and axioms stays at 0.",
+            shared: true, value: at("trust", "lean_theorems"),
+            parts: Parts.new(group: "trust", key: "lean_theorems_by_part", heading: "By gem or rule", name: method(:part_name)))
     ]]
   ].freeze
+
+  # The rename goal (goal 2 of docs/goals.md). Its numbers stay on the page,
+  # folded under the charts above.
+  KEPT = ["Rename (goal 2)", "The share of names not fixed from outside that tydy renames with sigfactory's signatures alone.", [
+    chart("goal-rename", "Renamable share of free names", "With the app's code only.",
+          format: :share, goal: 0.9, value: at("rename", "share_of_free")),
+    chart("goal-rename-all-on", "Renamable share of free names, everything on", "With types from bodies, templates, and tests.",
+          format: :share, goal: 0.9, value: at("everything_on", "share_of_free"))
+  ]].freeze
 
   # A run of one line of kpi.jsonl.
   Run = Data.define(:name, :at, :sigfactory, :targets)
@@ -151,8 +144,11 @@ module Dashboard
   end
 
   # The points of one series: each run with the value, or the reason it
-  # has none, and whether the run failed.
-  Point = Data.define(:run, :value, :reason, :failed)
+  # has none, and whether the run failed. `counts` is the part and the
+  # whole of a share.
+  Point = Data.define(:run, :value, :reason, :failed, :counts) do
+    def initialize(run:, value:, reason:, failed:, counts: nil) = super
+  end
 
   def self.series(runs, chart, target)
     runs.filter_map do |run|
@@ -160,19 +156,36 @@ module Dashboard
       failed = !row["status"].to_i.zero?
       next Point.new(run:, value: nil, reason: "the run failed (exit #{row['status']})", failed: true) if failed
 
-      value, reason = chart.value.call(row["kpi"] || {})
-      Point.new(run:, value:, reason: value.nil? ? reason : nil, failed: false)
+      value, reason, counts = chart.value.call(row["kpi"] || {})
+      Point.new(run:, value:, reason: value.nil? ? reason : nil, failed: false, counts:)
     end
   end
 
   # The numbers that are the same for every target, from the first target
-  # of each run that has them.
+  # of each run that has them. They are read from the sigfactory commit, so
+  # a run that failed on the app still has them. A run where no target has
+  # them is left out.
   def self.shared_series(runs, chart, targets)
     runs.filter_map do |run|
       found = targets.filter_map { (row = run.targets[_1]) && row["kpi"] && chart.value.call(row["kpi"]) }
       value, = found.find { !_1.first.nil? }
-      Point.new(run:, value:, reason: value.nil? ? found.first&.last || "no target of the run has it" : nil, failed: false)
+      next if value.nil?
+
+      Point.new(run:, value:, reason: nil, failed: false)
     end
+  end
+
+  def self.lines(runs, targets, chart)
+    return { "sigfactory" => shared_series(runs, chart, targets) } if chart.shared
+
+    targets.to_h { [_1, series(runs, chart, _1)] }
+  end
+
+  # The value to show for a line: the last one a run gave. A failed run
+  # gives none, so it does not hide the run before it. A run that did not
+  # fail but has no number does, since the number is gone for a reason.
+  def self.current(points)
+    points.reverse.find { !_1.failed }
   end
 
   def self.build(text, folder)
@@ -188,7 +201,8 @@ module Dashboard
     body = if last.nil?
              "<p>No run has written KPIs yet.</p>"
            else
-             [summary(last), hero(runs, targets), SECTIONS.map { section(runs, targets, *_1) }.join, health(runs, targets)].join
+             [summary(last, targets), legend(targets), hero(runs, targets),
+              SECTIONS.map { section(runs, targets, *_1) }.join, kept(runs, targets), health(runs, targets)].join
            end
     <<~HTML
       <!DOCTYPE html>
@@ -196,140 +210,241 @@ module Dashboard
       <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>sigfactory KPIs</title>
+      <title>sigfactory: roadmap and KPIs</title>
       <style>#{STYLE}</style>
       </head>
       <body>
       <main class="viz-root">
-      <h1>sigfactory KPIs</h1>
-      <p class="note">The numbers of each scheduled run of the Targets workflow on main, as <a href="#{REPOSITORY}/blob/main/docs/metrics.md">docs/metrics.md</a> defines them. A missing number says why; it is never a zero.</p>
-      <p class="note" lang="ja">Targets の定期 run ごとの数値です。測っていない値は 0 ではなく、理由を出しています。</p>
-      #{legend(targets)}
+      <h1>sigfactory</h1>
+      <p><a href="#{REPOSITORY}">#{REPOSITORY.delete_prefix("https://")}</a></p>
+      #{ROADMAP}
+      <h2 id="kpis">KPIs</h2>
+      <p class="note">sigfactory writes RBS for a Rails app from the booted app. These charts show how much of each target app it types, whether its check tells the truth, and what the types stand on. The numbers come from the scheduled runs of the Targets workflow on main, as <a href="#{REPOSITORY}/blob/main/docs/metrics.md">docs/metrics.md</a> defines them. A missing number shows its reason. It is never shown as 0.</p>
       #{body}
+      #{related}
       </main>
       </body>
       </html>
     HTML
   end
 
-  def self.summary(run)
-    commit = run.sigfactory.to_s
-    "<p class=\"note\">Latest run <a href=\"#{REPOSITORY}/tree/targets/runs/#{h(run.name)}\">#{h(run.name)}</a>, " \
-      "sigfactory <a href=\"#{REPOSITORY}/commit/#{h(commit)}\">#{h(commit[0, 7])}</a>.</p>"
+  # The projects that work with sigfactory, each with what it does and how
+  # it meets sigfactory. Only public repositories go here, since the page is
+  # public.
+  RELATED = [
+    ["tydy", "https://github.com/meganemura/tydy",
+     "Refactors Ruby code and RBS signatures together, where the types prove that the change is safe. The rename goal measures what it can rename with sigfactory's signatures."],
+    ["scarp", "https://github.com/meganemura/scarp",
+     "A Ruby type checker in Rust that reports what Steep 2.1.0 reports. sigfactory uses it in place of Steep where it is installed."],
+    ["sigtap", "https://github.com/meganemura/sigtap",
+     "Checks real calls against a project's RBS signatures while the code runs. It runs the target apps' tests against the types sigfactory derives."],
+    ["typegap", "https://github.com/meganemura/typegap",
+     "Finds where a Ruby project's RBS types and its code disagree, with the type-aware rules of typescript-eslint on the types Steep infers."],
+    ["sigmold", "https://github.com/meganemura/sigmold",
+     "Shapes a Ruby class first in RBS signatures and tests, then checks the code poured into it."],
+    ["rbs-lean", "https://github.com/meganemura/rbs-lean",
+     "A Lean 4 checker for RBS types. It proves when one record type can replace another, and gives a counterexample when it cannot."],
+    ["hegel-ruby", "https://github.com/meganemura/hegel-ruby",
+     "Property-based testing for Ruby (the hegeltest gem). sigfactory's property tests use it."]
+  ].freeze
+
+  def self.related
+    items = RELATED.map { |name, url, what| "<li><a href=\"#{h(url)}\">#{h(name)}</a>: #{h(what)}</li>" }
+    "<section id=\"related\"><h2>Related projects</h2><ul class=\"related\">#{items.join}</ul></section>"
   end
 
-  # The two goals as big numbers, one line per target.
+  def self.summary(run, targets)
+    commit = run.sigfactory.to_s
+    failed = targets.select { (row = run.targets[_1]) && !row["status"].to_i.zero? }
+    warning = if failed.empty? then ""
+              else
+                " <strong class=\"bad\">The latest run failed on #{h(failed.map { NAMES.fetch(_1, _1) }.join(', '))}.</strong> " \
+                  "Their values are from the last run that did not fail."
+              end
+    "<p class=\"note\">Latest run <a href=\"#{REPOSITORY}/tree/targets/runs/#{h(run.name)}\">#{h(day(run.at))}</a>, " \
+      "sigfactory <a href=\"#{REPOSITORY}/commit/#{h(commit)}\">#{h(commit[0, 7])}</a>.#{warning}</p>"
+  end
+
+  # The first chart of the first two sections as big numbers, a tile per
+  # target.
   def self.hero(runs, targets)
-    SECTIONS.first.last.first(2).map do |chart|
+    tiles = SECTIONS.first(2).map { _1.last.first }.map do |chart|
       rows = targets.map do |target|
-        point = series(runs, chart, target).last
+        point = current(series(runs, chart, target))
         number = if point.nil? then "<span class=\"dim\">–</span>"
-                 elsif point.value.nil? then "<span class=\"why\">#{point.failed ? 'failed' : 'not measured'}: #{h(point.reason)}</span>"
-                 else "<span class=\"big\">#{link(point, target, say(point.value, chart.format))}</span>"
+                 elsif point.value.nil? then "<span class=\"why\">not measured: #{h(point.reason)}</span>"
+                 else
+                   counts = point.counts ? " <span class=\"dim\">#{h(point.counts.join(' of '))}</span>" : ""
+                   "<span>#{counts} <span class=\"big\">#{link(point, target, say(point.value, chart.format))}</span></span>"
                  end
-        "<div class=\"tile\"><span class=\"name\"><span class=\"swatch s#{slot(targets, target)}\"></span>" \
-          "#{h(NAMES.fetch(target, target))}</span>#{number}</div>"
+        "<div class=\"tile\"><span class=\"name\">#{swatch(targets, target)}#{h(NAMES.fetch(target, target))}</span>#{number}</div>"
       end
-      "<div class=\"hero\"><strong>#{h(chart.title)}</strong> <span class=\"dim\">(goal #{h(say(chart.goal, chart.format))})</span>" \
-        "<span class=\"ja\" lang=\"ja\">#{h(chart.label)}</span>#{rows.join}</div>"
-    end.join
+      goal = chart.goal.nil? ? "" : " <span class=\"dim\">(goal #{h(say(chart.goal, chart.format))})</span>"
+      "<div class=\"hero\"><a class=\"plain\" href=\"##{chart.id}\"><strong>#{h(chart.title)}</strong></a>#{goal}#{rows.join}</div>"
+    end
+    "<div class=\"heroes\">#{tiles.join}</div>"
   end
 
   def self.legend(targets)
-    items = targets.map { "<li><span class=\"swatch s#{slot(targets, _1)}\"></span>#{h(NAMES.fetch(_1, _1))}</li>" }
+    items = targets.map { "<li>#{swatch(targets, _1)}#{h(NAMES.fetch(_1, _1))}</li>" }
     "<ul class=\"legend\">#{items.join}</ul>"
   end
 
-  def self.slot(targets, target) = targets.index(target) + 1
+  def self.slot(targets, target) = target == "sigfactory" ? 0 : targets.index(target) + 1
 
-  def self.section(runs, targets, title, label, charts)
-    "<section><h2>#{h(title)}</h2><p class=\"ja\" lang=\"ja\">#{h(label)}</p>#{charts.map { figure(runs, targets, _1) }.join}</section>"
+  def self.swatch(targets, target) = "<span class=\"swatch s#{slot(targets, target)}\"></span>"
+
+  def self.section(runs, targets, title, note, charts)
+    "<section><h2>#{h(title)}</h2><p class=\"note\">#{code(note)}</p>" \
+      "<div class=\"charts\">#{charts.map { figure(runs, targets, _1) }.join}</div></section>"
+  end
+
+  def self.kept(runs, targets)
+    title, note, charts = KEPT
+    "<details class=\"fold\"><summary><h2>#{h(title)}</h2></summary><p class=\"note\">#{h(note)}</p>" \
+      "<div class=\"charts\">#{charts.map { figure(runs, targets, _1) }.join}</div></details>"
   end
 
   def self.figure(runs, targets, chart)
-    lines = if chart.shared
-              { "sigfactory" => shared_series(runs, chart, targets) }
-            else
-              targets.to_h { [_1, series(runs, chart, _1)] }
-            end
+    lines = lines(runs, targets, chart)
     "<figure id=\"#{chart.id}\"><figcaption><strong>#{h(chart.title)}</strong>" \
-      "<span class=\"ja\" lang=\"ja\">#{h(chart.label)}</span></figcaption>" \
-      "#{svg(runs, targets, chart, lines)}#{latest(runs, chart, lines)}</figure>"
+      "<span class=\"what\">#{h(chart.note)}</span></figcaption>" \
+      "#{svg(runs, targets, chart, lines)}#{latest(targets, chart, lines)}#{parts(runs, targets, chart)}</figure>"
   end
 
-  WIDTH = 420
-  HEIGHT = 240
-  LEFT = 60
-  RIGHT = 16
-  TOP = 16
-  BOTTOM = 36
+  WIDTH = 480
+  HEIGHT = 200
+  LEFT = 52
+  RIGHT = 12
+  TOP = 12
+  BOTTOM = 28
 
   def self.svg(runs, targets, chart, lines)
     values = lines.values.flatten.filter_map(&:value)
     return "<p class=\"empty\">#{h(reason_of(lines) || 'No value yet.')}</p>" if values.empty?
 
     top = chart.format == :share ? 1.0 : nice([values.max, chart.goal || 0].max)
-    first = runs.first.at
-    span = [runs.last.at - first, 1].max
+    drawn = lines.values.flatten.reject(&:failed).map(&:run).uniq.sort_by(&:at)
+    first = drawn.first.at
+    span = [drawn.last.at - first, 1].max
     x = ->(time) { LEFT + ((time - first) / span * (WIDTH - LEFT - RIGHT)) }
     y = ->(value) { TOP + ((1 - (value.to_f / top)) * (HEIGHT - TOP - BOTTOM)) }
-    base = HEIGHT - BOTTOM
     parts = []
-    [0, top / 2.0, top].each do |tick|
+    [0, 0.25, 0.5, 0.75, 1].each do |share|
+      tick = top * share
       parts << "<line class=\"grid\" x1=\"#{LEFT}\" x2=\"#{WIDTH - RIGHT}\" y1=\"#{y.(tick).round(1)}\" y2=\"#{y.(tick).round(1)}\"/>"
+      next unless [0, 0.5, 1].include?(share)
+
       parts << "<text class=\"axis\" x=\"#{LEFT - 6}\" y=\"#{(y.(tick) + 4).round(1)}\" text-anchor=\"end\">#{h(say(tick, chart.format))}</text>"
     end
-    parts << "<text class=\"axis\" x=\"#{LEFT}\" y=\"#{HEIGHT - 10}\">#{h(day(runs.first.at))}</text>"
-    parts << "<text class=\"axis\" x=\"#{WIDTH - RIGHT}\" y=\"#{HEIGHT - 10}\" text-anchor=\"end\">#{h(day(runs.last.at))}</text>"
+    parts.concat(days(first, drawn.last.at, x))
     if chart.goal
       gy = y.(chart.goal).round(1)
       parts << "<line class=\"goal\" x1=\"#{LEFT}\" x2=\"#{WIDTH - RIGHT}\" y1=\"#{gy}\" y2=\"#{gy}\"/>"
-      parts << "<text class=\"axis\" x=\"#{WIDTH - RIGHT}\" y=\"#{(gy - 6).round(1)}\" text-anchor=\"end\">goal #{h(say(chart.goal, chart.format))}</text>"
+      parts << "<text class=\"axis\" x=\"#{WIDTH - RIGHT}\" y=\"#{(gy + (gy < TOP + 14 ? 14 : -5)).round(1)}\" text-anchor=\"end\">goal #{h(say(chart.goal, chart.format))}</text>"
     end
+    parts.concat(hover(drawn, lines, chart, x))
     lines.each do |target, points|
-      klass = target == "sigfactory" ? "s0" : "s#{slot(targets, target)}"
-      points.chunk_while { |a, b| !a.value.nil? && !b.value.nil? }.each do |run|
-        drawn = run.reject { _1.value.nil? }
-        next if drawn.size < 2
+      klass = "s#{slot(targets, target)}"
+      # A failed run is skipped, so the line goes on; a run with no number
+      # breaks it.
+      points.reject(&:failed).chunk_while { |a, b| !a.value.nil? && !b.value.nil? }.each do |run|
+        shown = run.reject { _1.value.nil? }
+        next if shown.size < 2
 
-        path = drawn.map { "#{x.(_1.run.at).round(1)},#{y.(_1.value).round(1)}" }.join(" ")
+        path = shown.map { "#{x.(_1.run.at).round(1)},#{y.(_1.value).round(1)}" }.join(" ")
         parts << "<polyline class=\"line #{klass}\" points=\"#{path}\"/>"
       end
-      points.each do |point|
-        px = x.(point.run.at).round(1)
-        name = NAMES.fetch(target, target)
-        if point.failed
-          parts << "<g class=\"failed #{klass}\"><title>#{h("#{name}, #{point.run.name}: #{point.reason}")}</title>" \
-                   "<path d=\"M#{px - 5},#{base - 5} l10,10 m0,-10 l-10,10\"/></g>"
-        elsif point.value
-          parts << "<circle class=\"dot #{klass}\" cx=\"#{px}\" cy=\"#{y.(point.value).round(1)}\" r=\"4\">" \
-                   "<title>#{h("#{name}, #{point.run.name}: #{say(point.value, chart.format)}")}</title></circle>"
-        end
-      end
+      point = current(points)
+      next unless point&.value
+
+      parts << "<circle class=\"dot #{klass}\" cx=\"#{x.(point.run.at).round(1)}\" cy=\"#{y.(point.value).round(1)}\" r=\"4\"/>"
     end
     "<svg viewBox=\"0 0 #{WIDTH} #{HEIGHT}\" role=\"img\" aria-label=\"#{h(chart.title)}\">#{parts.join}</svg>"
   end
 
+  # A label and a faint line at each midnight UTC, at most seven labels.
+  def self.days(first, last, x)
+    start = Time.utc(first.utc.year, first.utc.month, first.utc.day) + DAY
+    marks = (0..).lazy.map { start + (_1 * DAY) }.take_while { _1 <= last }.to_a
+    every = (marks.size / 7.0).ceil.clamp(1, nil)
+    marks.each_with_index.flat_map do |mark, index|
+      mx = x.(mark).round(1)
+      tick = "<line class=\"day\" x1=\"#{mx}\" x2=\"#{mx}\" y1=\"#{TOP}\" y2=\"#{HEIGHT - BOTTOM}\"/>"
+      next [tick] unless (index % every).zero?
+
+      [tick, "<text class=\"axis\" x=\"#{mx}\" y=\"#{HEIGHT - 8}\" text-anchor=\"middle\">#{h(mark.strftime('%m-%d'))}</text>"]
+    end
+  end
+
+  # One band per run, as wide as the space to its neighbors. Hovering it
+  # shows a line at the run and the value of each target there.
+  def self.hover(drawn, lines, chart, x)
+    xs = drawn.map { x.(_1.at) }
+    drawn.each_with_index.map do |run, index|
+      left = index.zero? ? LEFT : (xs[index - 1] + xs[index]) / 2
+      right = index == drawn.size - 1 ? WIDTH - RIGHT : (xs[index] + xs[index + 1]) / 2
+      said = lines.map do |target, points|
+        point = points.find { _1.run == run }
+        value = if point.nil? then "–"
+                elsif point.failed then "failed"
+                elsif point.value.nil? then "not measured"
+                else said(point, chart.format)
+                end
+        "#{NAMES.fetch(target, target)}: #{value}"
+      end
+      "<g class=\"run\"><title>#{h(([day(run.at)] + said).join("\n"))}</title>" \
+        "<rect x=\"#{left.round(1)}\" y=\"#{TOP}\" width=\"#{[right - left, 1].max.round(1)}\" height=\"#{HEIGHT - TOP - BOTTOM}\"/>" \
+        "<line x1=\"#{xs[index].round(1)}\" x2=\"#{xs[index].round(1)}\" y1=\"#{TOP}\" y2=\"#{HEIGHT - BOTTOM}\"/></g>"
+    end
+  end
+
   def self.reason_of(lines) = lines.values.flatten.reverse.find(&:reason)&.reason
 
-  # The latest value of each line, with its change from the run before and
-  # from a day before, or the reason it has none.
-  def self.latest(runs, chart, lines)
+  # The value of each line now, with its change over the last day, or the
+  # reason it has none. A value older than the newest one in the chart says
+  # its time, since the runs after it failed on that target.
+  def self.latest(targets, chart, lines)
+    newest = lines.values.filter_map { current(_1)&.run&.at }.max
+    # A share has a column for the counts it is made of.
+    counted = lines.values.any? { current(_1)&.counts }
     rows = lines.filter_map do |target, points|
-      point = points.last or next
-      name = NAMES.fetch(target, target)
+      point = current(points) or next
       cell = if point.value.nil?
-               "<td colspan=\"3\" class=\"why\">#{point.failed ? 'failed' : 'not measured'}: #{h(point.reason)}</td>"
+               "<td colspan=\"#{counted ? 3 : 2}\" class=\"why\">not measured: #{h(point.reason)}</td>"
              else
-               before = points[0...-1].reverse.find(&:value)
-               day = points.reverse.find { _1.run.at <= point.run.at - DAY && _1.value }
-               "<td class=\"num\">#{link(point, target, say(point.value, chart.format))}</td>" \
-                 "<td class=\"num\">#{change(point, before, chart.format)}</td><td class=\"num\">#{change(point, day, chart.format)}</td>"
+               day = points.reverse.find { !_1.failed && _1.run.at <= point.run.at - DAY && _1.value }
+               old = point.run.at == newest ? "" : " <span class=\"dim\">(#{h(day(point.run.at))})</span>"
+               count = counted ? "<td class=\"num\">#{h(point.counts&.join(' of '))}</td>" : ""
+               "<td class=\"num\">#{link(point, target, say(point.value, chart.format))}#{old}</td>#{count}" \
+                 "<td class=\"num\">#{change(point, day, chart.format)}</td>"
              end
-      "<tr><th scope=\"row\"><span class=\"swatch #{target == 'sigfactory' ? 's0' : "s#{slot(targets(runs), target)}"}\"></span>" \
-        "#{h(name)}</th>#{cell}</tr>"
+      "<tr><th scope=\"row\">#{swatch(targets, target)}#{h(NAMES.fetch(target, target))}</th>#{cell}</tr>"
     end
-    "<table><thead><tr><th></th><th>latest</th><th>vs last run</th><th>vs a day before</th></tr></thead><tbody>#{rows.join}</tbody></table>"
+    count = counted ? "<th class=\"num\">count</th>" : ""
+    "<table><thead><tr><th></th><th class=\"num\">latest</th>#{count}<th class=\"num\">in a day</th></tr></thead><tbody>#{rows.join}</tbody></table>"
+  end
+
+  # The latest value split into its parts, largest first, a bar for each.
+  # The parts come from the newest run that wrote them. Runs before the
+  # split was kept wrote only the total, so until one does there is no list.
+  def self.parts(runs, targets, chart)
+    return "" unless chart.parts
+
+    found, run = runs.reverse_each.lazy.filter_map do |each|
+      split = targets.filter_map { each.targets.dig(_1, "kpi", chart.parts.group, chart.parts.key) }.first
+      [split, each] if split
+    end.first
+    return "" unless found
+
+    top = found.values.max.to_f
+    rows = found.sort_by { |part, count| [-count, part] }.map do |part, count|
+      name = chart.parts.name.call(part)
+      "<tr title=\"#{h("#{name}: #{count}")}\"><th scope=\"row\">#{h(name)}</th>" \
+        "<td class=\"bar\"><span style=\"width: #{(count / top * 100).round(1)}%\"></span></td><td class=\"num\">#{count}</td></tr>"
+    end
+    "<details class=\"parts\" open><summary>#{h(chart.parts.heading)} <span class=\"dim\">(#{h(day(run.at))})</span></summary>" \
+      "<table><tbody>#{rows.join}</tbody></table></details>"
   end
 
   def self.link(point, target, text)
@@ -359,29 +474,35 @@ module Dashboard
       end
       "<tr><th scope=\"row\" title=\"#{h(run.name)}\">#{h(run.at.utc.strftime("%m-%d %H:%M"))} #{h(run.name[-7, 7])}</th>#{cells.join}</tr>"
     end
-    "<section><h2>Health</h2><p class=\"ja\" lang=\"ja\">run ごとの成否(新しい順。時刻は UTC、failed のあとは終了コード)</p>" \
-      "<div class=\"wide\"><table><thead><tr><th>run</th>#{head}</tr></thead><tbody>#{rows.join}</tbody></table></div></section>"
+    "<details class=\"fold\"><summary><h2>Health</h2></summary><p class=\"note\">Each run, newest first. Times are UTC, and a failed run shows its exit status.</p>" \
+      "<div class=\"wide\"><table><thead><tr><th>run</th>#{head}</tr></thead><tbody>#{rows.join}</tbody></table></div></details>"
   end
 
-  # The README's badges: the latest value of the first target that has it.
+  # The README's badges: the last value the first target that has it gave.
+  # The rename badge is no longer in the README, and stays for links to it.
   def self.badges(runs)
     targets = targets(runs)
-    last = runs.last
-    rename = find(last, targets, at("rename", "share_of_free"))
-    false_lines = find(last, targets, at("check", "false"))
-    theorems = find(last, targets, at("trust", "lean_theorems"))
+    typed = find(runs, targets, ratio("types", "methods_typed", "methods"))
+    false_lines = find(runs, targets, at("everything_on", "check_false"))
+    rename = find(runs, targets, at("rename", "share_of_free"))
+    theorems = find(runs, targets, at("trust", "lean_theorems"), shared: true)
     {
+      "badge-typed-methods.json" => badge("methods with a type", typed && say(typed, :share), "blue"),
+      "badge-false-lines.json" => badge("false findings", false_lines&.to_s, false_lines&.zero? ? "brightgreen" : "orange"),
       "badge-rename.json" => badge("rename (free names)", rename && say(rename, :share), rename && rename >= 0.9 ? "brightgreen" : "orange"),
-      "badge-false-lines.json" => badge("false check lines", false_lines&.to_s, false_lines&.zero? ? "brightgreen" : "orange"),
       "badge-theorems.json" => badge("Lean theorems", theorems&.to_s, "blue")
     }
   end
 
-  def self.find(run, targets, value)
-    return nil unless run
-
-    target = targets.find { (row = run.targets[_1]) && row["status"].to_i.zero? && !value.call(row["kpi"] || {}).first.nil? }
-    target && value.call(run.targets[target]["kpi"]).first
+  # The value of the first target that has it, in the last run that did
+  # not fail for that target.
+  def self.find(runs, targets, value, shared: false)
+    targets.each do |target|
+      run = runs.reverse.find { (row = _1.targets[target]) && (shared || row["status"].to_i.zero?) }
+      found = run && value.call(run.targets[target]["kpi"] || {}).first
+      return found unless found.nil?
+    end
+    nil
   end
 
   def self.badge(label, message, color)
@@ -404,6 +525,8 @@ module Dashboard
     end
   end
 
+  def self.said(point, format) = point.counts ? "#{say(point.value, format)} (#{point.counts.join(' of ')})" : say(point.value, format)
+
   def self.trim(number) = number.round(1).then { _1 == _1.round ? _1.round.to_s : _1.to_s }
 
   def self.day(time) = time.utc.strftime("%m-%d %H:%M UTC")
@@ -412,55 +535,76 @@ module Dashboard
 
   def self.h(text) = text.to_s.gsub(/[&<>"']/, ESCAPES)
 
+  # Text in backticks as code, the rest escaped.
+  def self.code(text) = h(text).gsub(/`([^`]+)`/, '<code>\1</code>')
+
   # Slots 1 to 4 of a validated categorical palette, a step for each mode.
   STYLE = <<~CSS
-    .viz-root { color-scheme: light; --surface-1: #ffffff; --text-primary: #191919; --text-secondary: #666666; --grid: #e4e4e4;
+    .viz-root { color-scheme: light; --surface-1: #ffffff; --text-primary: #191919; --text-secondary: #666666; --grid: #ececec;
       --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --bad: #c62828; }
     @media (prefers-color-scheme: dark) { .viz-root { color-scheme: dark; --surface-1: #191919; --text-primary: #efefef;
-      --text-secondary: #9c9c9c; --grid: #333333; --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --bad: #ef6c6c; } }
+      --text-secondary: #9c9c9c; --grid: #2c2c2c; --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --bad: #ef6c6c; } }
     html, body { margin: 0; }
     body { background: var(--surface-1, #fff); }
-    .viz-root { background: var(--surface-1); color: var(--text-primary); max-width: 720px; margin: 0 auto; padding: 16px;
-      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .viz-root { background: var(--surface-1); color: var(--text-primary); max-width: 1040px; margin: 0 auto; padding: 16px;
+      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
     h1 { font-size: 1.6rem; margin: 0 0 8px; }
-    h2 { font-size: 1.3rem; margin: 32px 0 0; }
+    h2 { font-size: 1.25rem; margin: 0; }
+    section, details.fold { margin-top: 32px; }
     a { color: inherit; }
-    .note, .ja, .dim, .axis { color: var(--text-secondary); }
-    .ja { display: block; font-size: 0.9rem; margin: 0; }
-    figure { margin: 20px 0 28px; }
+    a.plain { text-decoration: none; }
+    code { font-size: 0.9em; }
+    .note, .dim, .axis, .what { color: var(--text-secondary); }
+    .note { margin: 4px 0 0; }
+    .charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: 8px 32px; }
+    figure { margin: 16px 0 8px; min-width: 0; }
     figcaption strong { display: block; }
-    svg { display: block; width: 100%; height: auto; margin-top: 8px; }
+    .what { display: block; font-size: 0.85rem; min-height: 2.6em; }
+    svg { display: block; width: 100%; height: auto; margin-top: 6px; }
     .grid { stroke: var(--grid); stroke-width: 1; }
+    .day { stroke: var(--grid); stroke-width: 1; stroke-dasharray: 2 3; }
     .goal { stroke: var(--text-secondary); stroke-width: 1.5; stroke-dasharray: 6 4; }
-    .axis { font-size: 15px; fill: var(--text-secondary); }
-    .line { fill: none; stroke-width: 2; }
+    .axis { font-size: 14px; fill: var(--text-secondary); }
+    .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
     .dot { stroke: var(--surface-1); stroke-width: 2; }
-    .failed path { fill: none; stroke-width: 2.5; }
+    .run rect { fill: transparent; }
+    .run line { stroke: var(--text-secondary); stroke-width: 1; visibility: hidden; }
+    .run:hover line { visibility: visible; }
     .line.s0 { stroke: var(--text-primary); } .dot.s0 { fill: var(--text-primary); } .swatch.s0 { background: var(--text-primary); }
-    .line.s1, .failed.s1 path { stroke: var(--s1); } .dot.s1 { fill: var(--s1); }
-    .line.s2, .failed.s2 path { stroke: var(--s2); } .dot.s2 { fill: var(--s2); }
-    .line.s3, .failed.s3 path { stroke: var(--s3); } .dot.s3 { fill: var(--s3); }
-    .line.s4, .failed.s4 path { stroke: var(--s4); } .dot.s4 { fill: var(--s4); }
+    .line.s1 { stroke: var(--s1); } .dot.s1 { fill: var(--s1); }
+    .line.s2 { stroke: var(--s2); } .dot.s2 { fill: var(--s2); }
+    .line.s3 { stroke: var(--s3); } .dot.s3 { fill: var(--s3); }
+    .line.s4 { stroke: var(--s4); } .dot.s4 { fill: var(--s4); }
     .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
     .swatch.s1 { background: var(--s1); } .swatch.s2 { background: var(--s2); } .swatch.s3 { background: var(--s3); } .swatch.s4 { background: var(--s4); }
     .legend { list-style: none; padding: 0; margin: 12px 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
-    table { border-collapse: collapse; width: 100%; font-size: 0.95rem; margin-top: 6px; }
-    th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--grid); vertical-align: top; }
-    thead th { color: var(--text-secondary); font-weight: normal; font-size: 0.85rem; }
-    td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .why { color: var(--text-secondary); font-size: 0.9rem; }
+    table { border-collapse: collapse; width: 100%; font-size: 0.9rem; margin-top: 4px; }
+    th, td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+    thead th { color: var(--text-secondary); font-weight: normal; font-size: 0.8rem; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .why { color: var(--text-secondary); font-size: 0.85rem; }
     .bad { color: var(--bad); }
     .empty { color: var(--text-secondary); padding: 12px 0; }
     .wide { overflow-x: auto; }
     .wide table { font-size: 0.85rem; }
-    th[scope=row] { white-space: nowrap; }
-    .hero { margin: 20px 0; }
-    .tile { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 0;
+    th[scope=row] { white-space: nowrap; font-weight: normal; }
+    summary { cursor: pointer; }
+    summary h2 { display: inline; }
+    .heroes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: 8px 32px; }
+    .hero { margin: 12px 0; }
+    .tile { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 0;
       border-bottom: 1px solid var(--grid); }
     .tile .name { white-space: nowrap; }
-    .tile .why { text-align: right; font-size: 0.85rem; }
-    .big { font-size: 2rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .tile .why { text-align: right; }
+    .big { font-size: 1.8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
     .big a { text-decoration: none; }
+    .related { padding-left: 20px; margin: 8px 0 0; }
+    .related li { margin: 4px 0; }
+    .parts { margin-top: 8px; }
+    .parts summary { font-size: 0.9rem; }
+    .parts th[scope=row] { width: 40%; }
+    td.bar { width: 50%; vertical-align: middle; }
+    td.bar span { display: block; height: 10px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--text-secondary); }
   CSS
 end
 

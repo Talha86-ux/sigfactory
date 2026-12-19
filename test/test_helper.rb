@@ -8,6 +8,7 @@ require "open3"
 require "rbconfig"
 require "tmpdir"
 require_relative "collection_readers"
+require_relative "accept" if ENV["SIGFACTORY_ACCEPT"]
 
 # The invented app under test/fixture/shop, its committed facts, and the
 # ways a test reaches it: as files, as a booted app, or through exe/sigfactory.

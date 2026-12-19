@@ -16,13 +16,14 @@ class WithheldFindersTest < Minitest::Test
   def test_a_standing_contract_types_take
     assert_equal ["  def self.take: () -> ::Order? | (::Integer) -> ::Array[::Order]\n",
                   "  def take: () -> ::Order? | (::Integer) -> ::Array[::Order]\n",
+                  "  def take: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped\n",
                   "  def take: () -> ::Order? | (::Integer) -> ::Array[::Order]\n"], lines(Shop.facts)
   end
 
   def test_another_body_leaves_take_untyped_and_says_why
     changed = Shop.facts.with(bodies: Shop.facts.bodies.map { _1.key == TAKE ? _1.with(digest: "0" * 64) : _1 })
     untyped = "(*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped\n"
-    assert_equal ["  def self.take: #{untyped}", "  def take: #{untyped}", "  def take: #{untyped}"], lines(changed)
+    assert_equal ["  def self.take: #{untyped}", "  def take: #{untyped}", "  def take: #{untyped}", "  def take: #{untyped}"], lines(changed)
     reasons = Sigfactory::Signatures.untyped(changed, Shop.declarations, Shop.outlines, FINDERS)
                                     .filter_map { |owner, entry| owner if entry.subject.match?(/\Amethod (?:self\.)?take\z/) }
     assert_equal %w[Order Order::ActiveRecord_Associations_CollectionProxy Order::ActiveRecord_Relation], reasons.select { _1.start_with?("Order") }.sort
@@ -32,7 +33,7 @@ class WithheldFindersTest < Minitest::Test
     [TAKE, "ActiveRecord::FinderMethods#take!@0"].each do |key|
       changed = Shop.facts.with(bodies: Shop.facts.bodies.map { _1.key == key ? _1.with(digest: "0" * 64) : _1 })
       text = Sigfactory::Signatures.of(changed, Shop.declarations, Shop.outlines, FINDERS).fetch("order.rbs")
-      assert_equal 3, text.lines.grep(/def (?:self\.)?take!: .* -> untyped$/).size
+      assert_equal 4, text.lines.grep(/def (?:self\.)?take!: .* -> untyped$/).size
       assert_equal 3, text.lines.grep(/def (?:self\.)?first!: \(\) -> ::Order$/).size
       assert_equal lines(Shop.facts), lines(changed) unless key == TAKE
       reasons = Sigfactory::Signatures.untyped(changed, Shop.declarations, Shop.outlines, FINDERS)

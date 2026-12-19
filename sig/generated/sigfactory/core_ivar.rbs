@@ -18,21 +18,68 @@ module Sigfactory
   module CoreIvar
     TYPE_MAP: Hash[String, String]
 
+    # @rbs () -> Array[String]
+    def self.hypotheses: () -> Array[String]
+
+    # The names of the methods Rails generates from the schema, which the
+    # translator classifies under `H_rails_generated`: each attribute's
+    # reader, writer, and predicate, each association's reader and writer,
+    # each scope, each enum value's predicate, bang, and scope, and the
+    # generated methods the facts list. A name missed here is read as a
+    # library call under `H_lib_ivar_frame`, so the split only names which
+    # hypothesis a type stands on; it never decides whether one is typed.
+    #
+    # @rbs facts: Facts
+    # : (Facts) -> Array[String]
+    def self.rails_generated: (Facts) -> Array[String]
+
+    # Write-site types from the rounds' assignments, keyed by `path:line:@name`.
+    # Omitted when untyped, empty, or conflicting at the same site (fail closed).
+    #
+    # @rbs assignments: Array[Results::Assignment]
+    # : (Array[Results::Assignment]) -> Hash[String, String]
+    def self.site_types: (Array[Results::Assignment]) -> Hash[String, String]
+
     # @rbs variables: Array[Results::Variable]
     # @rbs texts: Hash[String, String]
-    # : (Array[Results::Variable], Hash[String, String]) -> Array[Results::Variable]
-    def self.gate: (Array[Results::Variable], Hash[String, String]) -> Array[Results::Variable]
+    # @rbs hypotheses: Array[String]
+    # @rbs rails_generated: Array[String]
+    # @rbs site_types: Hash[String, String]
+    # @rbs used_hypotheses: Hash[String, Array[String]]?
+    # : (Array[Results::Variable], Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?site_types: Hash[String, String], ?used_hypotheses: Hash[String, Array[String]]?) -> Array[Results::Variable]
+    def self.gate: (Array[Results::Variable], Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?site_types: Hash[String, String], ?used_hypotheses: Hash[String, Array[String]]?) -> Array[Results::Variable]
 
     # @rbs var: Results::Variable
     # @rbs accepted: Hash[[String, String], Array[String]?]
-    # : (Results::Variable, Hash[[String, String], Array[String]?]) -> Results::Variable
-    def self.decide: (Results::Variable, Hash[[ String, String ], Array[String]?]) -> Results::Variable
+    # @rbs allow_named: bool
+    # : (Results::Variable, Hash[[String, String], Array[String]?], ?allow_named: bool) -> Results::Variable
+    def self.decide: (Results::Variable, Hash[[ String, String ], Array[String]?], ?allow_named: bool) -> Results::Variable
 
     # The members of a union written at the top level, so the order the
-    # checker and the rounds print them in does not count.
+    # checker and the rounds print them in does not count, with a member wrapped
+    # in parentheses opened.
     # @rbs type: String
     # : (String) -> Array[String]
     def self.members: (String) -> Array[String]
+
+    # The checker's union holds every value a reached write gives, and the leading
+    # nil of an unset variable, which the Lean result leaves out. So nil on the
+    # rounds' side alone is a weaker claim and stands; nil on the checker's side
+    # alone means a write gives nil that the rounds' type denies.
+    # @rbs lean: String
+    # @rbs product: String
+    # : (String, String) -> bool
+    def self.same_members?: (String, String) -> bool
+
+    # The text inside one pair of parentheses that wraps the whole of `part`, as
+    # the checker prints an optional (`(::User | nil)`); nil when it does not.
+    # @rbs part: String
+    # : (String) -> String?
+    def self.parenthesized: (String) -> String?
+
+    # @rbs type: String
+    # : (String) -> Array[String]
+    def self.split_top: (String) -> Array[String]
 
     # @rbs variables: Array[Results::Variable]
     # @rbs reason: String
@@ -40,12 +87,21 @@ module Sigfactory
     def self.refuse_all: (Array[Results::Variable], String) -> Array[Results::Variable]
 
     # @rbs types: Array[String]
-    # : (Array[String]) -> String?
-    def self.map_types: (Array[String]) -> String?
+    # @rbs allow_named: bool
+    # : (Array[String], ?allow_named: bool) -> String?
+    def self.map_types: (Array[String], ?allow_named: bool) -> String?
 
     # @rbs checker: String
     # @rbs texts: Hash[String, String]
     # : (String, Hash[String, String]) -> Hash[[String, String], Array[String]?]?
     def self.run_checker: (String, Hash[String, String]) -> Hash[[ String, String ], Array[String]?]?
+
+    # @rbs checker: String
+    # @rbs texts: Hash[String, String]
+    # @rbs hypotheses: Array[String]
+    # @rbs rails_generated: Array[String]
+    # @rbs site_types: Hash[String, String]
+    # : (String, Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?site_types: Hash[String, String]) -> [Hash[[String, String], Array[String]?]?, Hash[[String, String], Array[String]]]
+    def self.run_checker_with_provenance: (String, Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?site_types: Hash[String, String]) -> [ Hash[[ String, String ], Array[String]?]?, Hash[[ String, String ], Array[String]] ]
   end
 end

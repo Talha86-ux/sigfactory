@@ -640,8 +640,9 @@ module Sigfactory
     # @rbs readers: Hash[[String, String], String]
     # @rbs delegations: Array[Results::Delegation]
     # @rbs aliases: Hash[[String, String, bool], String]
-    # : (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String]) -> void
-    def write_ledger: (Results::Decisions, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], Hash[String, String], Hash[[ String, String ], String], Array[Results::Delegation], Hash[[ String, String, bool ], String]) -> void
+    # @rbs core_hypotheses: Hash[String, Array[String]]
+    # : (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String], ?Hash[String, Array[String]]) -> void
+    def write_ledger: (Results::Decisions, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], Hash[String, String], Hash[[ String, String ], String], Array[Results::Delegation], Hash[[ String, String, bool ], String], ?Hash[String, Array[String]]) -> void
 
     # The decisions two rounds agree on; each other one stays untyped,
     # with the reason.

@@ -13,6 +13,7 @@
 #   bin/probe --ref origin/research/r2-x CASES.rb   the cases on a branch
 #   bin/probe --ref BRANCH --base main DIR   only the verdicts BRANCH changed
 #   bin/probe --ref BRANCH --all             the same over $SIGFACTORY_PROBE_GATE
+#   bin/probe --base HEAD^1 --shard 0/4 test/probes   a quarter of the known cases, as CI runs them
 #
 # Each row is kept in ~/.cache/sigfactory/probe ($SIGFACTORY_PROBE_CACHE), by
 # the trees of lib/, exe/, and the lock, the case, the checker, and the
@@ -281,6 +282,7 @@ parser = OptionParser.new do |o|
   o.on("-j N", Integer, "cases at once (default #{Etc.nprocessors})") { options[:jobs] = _1 }
 o.on("--holes", "print only HOLE and error rows") { options[:holes_only] = true }
 o.on("--base REF", "run the cases on REF too and print only the verdicts that changed") { options[:base] = ProbeTool.checkout(_1) }
+o.on("--shard I/N", "only every Nth case from the Ith (from 0), so N machines share a gate") { i, n = _1.split("/").map { Integer(it) }; options[:shard] = [i, n] }
 o.on("--all", "the whole gate folder that $SIGFACTORY_PROBE_GATE names, against origin/main unless --base names another") { options[:all] = true }
 end
 skipped = []
@@ -315,12 +317,20 @@ abort parser.banner if files.empty? && !(options[:source] && options[:expression
 
 cases = ProbeTool.cases_from(files, options[:source], options[:expression], options[:target], skipped: skipped)
 skipped.each { warn "bin/probe: skipped #{_1}" }
+# Cases are dealt round robin, so a file of slow cases is spread over
+# every machine rather than landing on one.
+if (shard = options[:shard])
+  cases = cases.select.with_index { |_, index| index % shard[1] == shard[0] }
+end
 abort "bin/probe: no cases" if cases.empty?
 sides = { head: options[:sigfactory] }
 sides[:base] = options[:base] if options[:base]
 commits = sides.transform_values { ProbeTool.commit_of(_1) }
 work = Queue.new
-cases.each { |kase| options[:checkers].each { |checker| sides.each_key { work << [kase, checker, _1] } } }
+# Side by side, not case by case: where the two sides share their code
+# the rows share keys, and a thread that waits on the other side's run of
+# the same key would leave a processor idle.
+sides.each_key { |side| cases.each { |kase| options[:checkers].each { work << [kase, _1, side] } } }
 work.close
 rows = { head: [], base: [] }
 lock = Mutex.new

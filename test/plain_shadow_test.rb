@@ -10,8 +10,9 @@ class PlainShadowTest < Minitest::Test
       File.write(File.join(root, "lib/probe.rb"), <<~'APP')
         module Nodes
           OPS = [%i[equals = ==]].freeze
-          OPS.each do |(name, op, other)|
-            define_method(name) { |rhs| Node.new }
+          OPS.each { |(name, _op, _other)| define_method(name) { |rhs| Node.new } }
+          ALIASES = [%i[equals ==]].freeze
+          ALIASES.each do |(name, other)|
             alias_method other, name if other
           end
           def helper = "known"

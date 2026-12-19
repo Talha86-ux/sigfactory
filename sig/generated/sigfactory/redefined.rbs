@@ -111,6 +111,27 @@ module Sigfactory
       def members: () -> [ :nesting, :singleton, :settled, :bound, :instance ]
     end
 
+    # What may set a local of a def or a block before a read of it: the
+    # nodes that run code there (exposures), the places of its statements,
+    # and whether a loop may run one of them again.
+    # @rbs exposures: Array[Prism::Node]
+    # @rbs statements: Array[[Integer, Integer]]
+    # @rbs loops: bool
+    class Guard < Data
+      attr_reader exposures(): untyped
+
+      attr_reader statements(): untyped
+
+      attr_reader loops(): untyped
+
+      def self.new: (untyped exposures, untyped statements, untyped loops) -> instance
+                  | (exposures: untyped, statements: untyped, loops: untyped) -> instance
+
+      def self.members: () -> [ :exposures, :statements, :loops ]
+
+      def members: () -> [ :exposures, :statements, :loops ]
+    end
+
     # The place of each def ("path", line) that another definition may
     # replace, with the reason.
     # @rbs texts: Hash[String, String]
@@ -145,13 +166,11 @@ module Sigfactory
 
     # One walk of one text.
     class Walk
-      @statements: Array[[ Integer, Integer ]]
-
       @call: Prism::CallNode?
 
-      @loops: bool
+      @guards: Hash[Symbol, Guard]
 
-      @exposures: Array[Prism::Node]
+      @guard: Guard
 
       @objects: Set[Symbol]
 
@@ -212,19 +231,6 @@ module Sigfactory
       # : (Prism::CallNode) -> [Symbol, Array[Prism::Node]]
       def sent: (Prism::CallNode) -> [ Symbol, Array[Prism::Node] ]
 
-      # Calls that run code or return a binding with the def's locals: a
-      # binding, an eval of a string or a block, a local's write by name.
-      EXPOSERS: Array[Symbol]
-
-      # Names that reach an evaluator from a literal: the evaluators, the
-      # sends (public_send reaches the public ones), and method objects.
-      EXPOSING: Array[String]
-
-      # Whether a call may run an evaluator with the def's locals.
-      # @rbs node: Prism::CallNode
-      # : (Prism::CallNode) -> bool
-      def exposes_binding?: (Prism::CallNode) -> bool
-
       # The literals that are never a module: a definer called on one is
       # the object's own method, which it does not have.
       LITERALS: Array[singleton(Prism::Node)]
@@ -238,34 +244,59 @@ module Sigfactory
       # : (Prism::DefNode) -> Set[Symbol]
       def objects: (Prism::DefNode) -> Set[Symbol]
 
-      # The nodes of a def that may hand its binding to code that sets its
-      # locals: a block, a lambda, or a block argument (all carry the
-      # binding), a name of an evaluator, a send, or a method object
-      # written as a literal (`:instance_eval.to_proc`), an evaluator or a
-      # binding called by name, a send, a method object, or a to_proc whose
-      # name the text does not settle, and a call of a callable (`call`,
-      # `[]`, `yield`) that may pass it a string or a block: a C evaluator
-      # called from the def runs with its locals.
-      # @rbs node: Prism::DefNode
-      # : (Prism::DefNode) -> Array[Prism::Node]
-      def exposures: (Prism::DefNode) -> Array[Prism::Node]
+      # The nodes that run code: a call, explicit or implicit (an operator
+      # write, a `when` or a pattern's `===`, a rescue's match, a range's
+      # `<=>`, a hash key's `eql?`, a command string), a super, a yield, a
+      # block or a lambda (whose binding a callee can keep), and a
+      # `defined?`. Any of them may reach an evaluator or a binding with the
+      # locals of the def it runs in: a method object, a method that a
+      # define_method or an alias made from one anywhere in the program, a
+      # binding kept from an earlier call. Only literals and reads run none.
+      RUNNERS: Array[singleton(Prism::Node)]
 
-      # Whether a read of a local comes before every node of the def that
-      # may hand out its binding: none is outside the call the walk is at,
-      # or before the read in it, and no loop may run one again.
-      # @rbs read: Prism::Node
-      # : (Prism::Node) -> bool
-      def unexposed?: (Prism::Node) -> bool
+      # The nodes that run code again: a later statement of the loop's may
+      # run before a read on the next turn.
+      LOOPS: Array[singleton(Prism::Node)]
 
-      # Which statement of the def body a node is in, by its place.
+      # The values a range's ends or a hash's keys can be without a call.
+      PLAIN: Array[singleton(Prism::Node)]
+
+      # The arguments that hand a callee no text and no object: an evaluator
+      # refuses them, and a binding they return is dropped where nothing
+      # reads the statement's value.
+      QUIET: Array[singleton(Prism::Node)]
+
+      # What may set a local of the code under roots before a read of it.
+      # body's statements order the reads.
+      # @rbs roots: Array[Prism::Node]
+      # @rbs body: Prism::Node?
+      # : (Array[Prism::Node], Prism::Node?) -> Guard
+      def guard_of: (Array[Prism::Node], Prism::Node?) -> Guard
+
+      # Whether a node is a call with no block whose arguments are all
+      # symbols, numbers, nil, true, or false.
       # @rbs node: Prism::Node
-      # : (Prism::Node) -> Integer?
-      def statement: (Prism::Node) -> Integer?
+      # : (Prism::Node) -> bool
+      def quiet?: (Prism::Node) -> bool
 
-      # Whether arguments may pass a string, which an evaluator runs.
-      # @rbs arguments: Array[Prism::Node]
-      # : (Array[Prism::Node]) -> bool
-      def passes_text?: (Array[Prism::Node]) -> bool
+      # Whether a node runs code.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def runs?: (Prism::Node) -> bool
+
+      # Whether a read of a local comes before every node that may set it:
+      # none is outside the call the walk is at, or before the read in it,
+      # and no loop may run one again.
+      # @rbs read: Prism::Node
+      # @rbs guard: Guard
+      # : (Prism::Node, Guard) -> bool
+      def unexposed?: (Prism::Node, Guard) -> bool
+
+      # Which statement of a body a node is in, by its place.
+      # @rbs node: Prism::Node
+      # @rbs statements: Array[[Integer, Integer]]
+      # : (Prism::Node, Array[[Integer, Integer]]) -> Integer?
+      def statement: (Prism::Node, Array[[ Integer, Integer ]]) -> Integer?
 
       # The literal table a receiver holds: a literal array, or a constant
       # written once to one.

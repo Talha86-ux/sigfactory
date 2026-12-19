@@ -199,8 +199,10 @@ class RedefinedTest < Minitest::Test
     # A symbol's block is made in C and carries no binding.
     symbol = "class Box\n  def x = 1\n  def named(name, rows)\n    a = [1]\n    a.public_send(name, \"s\")\n    rows.map(&:last)\n  end\nend\n"
     assert_empty places(symbol)
-    # A block, a binding, or a send that may reach one lets code elsewhere
-    # set the local.
+    # Code that runs before the read may set the local: a call that passes
+    # text, an object, or a block, or one whose value is read (an alias of
+    # Kernel#binding anywhere returns the def's binding), and an implicit
+    # call such as `===`.
     [
       "    run { 1 }\n",
       "    run(&method(:puts))\n",
@@ -211,7 +213,14 @@ class RedefinedTest < Minitest::Test
       "    :instance_eval.to_proc.call(self, name)\n",
       "    name.call(self, name)\n",
       "    name[self, name]\n",
-      "    yield self, name\n"
+      "    yield self, name\n",
+      "    @um.bind_call(self, name)\n",
+      "    @kept = grab\n    helper\n",
+      "    case name\n    when @m then nil\n    end\n",
+      "    case name\n    in ^@m then nil\n    end\n",
+      "    rescue_it rescue @m\n",
+      "    b = name\n    b += name\n",
+      "    `#{name}`\n"
     ].each do |exposed|
       text = "class Box\n  def x = 1\n  def named(name)\n    a = [1]\n#{exposed}    a.public_send(name, \"s\")\n  end\nend\n"
       assert_includes places(text).keys, [PATH, 2], exposed

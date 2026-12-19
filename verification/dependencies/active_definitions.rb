@@ -99,14 +99,17 @@ module ActiveDefinitions
     rescue NameError
       return result.("unsettled", "#{match[1]} does not define the name itself")
     end
-    file, line = active.source_location
-    at = file ? "#{file}:#{line}" : "no Ruby source"
     unless active.owner == target
       ancestors = target.ancestors
       before = ancestors.index(active.owner)&.<(ancestors.index(target))
-      return result.("displaced", "#{active.owner.inspect} is prepended and answers first, at #{at}") if before
-      return result.("unsettled", "#{match[1]} does not define the name itself")
+      return result.("unsettled", "#{match[1]} does not define the name itself") unless before
+
+      ahead = ahead(active, target, lock, roots, reached)
+      return result.("displaced", ahead) if ahead.is_a?(String)
+      active = ahead
     end
+    file, line = active.source_location
+    at = file ? "#{file}:#{line}" : "no Ruby source"
     return result.("displaced", "defined again at #{at}") unless file && place(file, roots) == [gem, path]
     found = MethodDigests.around(File.read(file), line)
     return result.("displaced", "defined again at #{at}, by something that is not a def of that name") unless found&.key&.sub(/@\d+\z/, "") == base
@@ -116,6 +119,32 @@ module ActiveDefinitions
     end
     return result.("active") if lock.dig(key, "reviewed")&.key?(found.digest)
     result.("unlisted", "the installed body #{found.digest[0, 12]} at #{at} is not on the list")
+  end
+
+  # A module prepended to the owner answers the name first. That leaves the
+  # owner's def standing only where each def ahead of it is itself a
+  # reached method of the lock, with the archive's body and a reviewed
+  # one: then a contract reads it as it reads the owner's, and its review
+  # says what it hands on, as Active Support's LocalCache#increment hands
+  # on what MemoryStore#increment returns. Without a list of the reached
+  # methods nothing ahead was read, so it stays displaced. Gives the
+  # owner's own method, or why it is displaced.
+  def self.ahead(active, target, lock, roots, reached)
+    method = active
+    while method && method.owner != target
+      file, line = method.source_location
+      at = file ? "#{file}:#{line}" : "no Ruby source"
+      displaced = "#{method.owner.inspect} is prepended and answers first, at #{at}"
+      return displaced unless reached && file
+
+      gem, path = place(file, roots)
+      found = gem && MethodDigests.around(File.read(file), line)
+      key = found && "#{gem} #{path} #{found.key}"
+      return displaced unless key && reached[key] == found.digest && lock.dig(key, "reviewed")&.key?(found.digest)
+
+      method = method.super_method
+    end
+    method || "#{target.inspect} does not answer the name behind the modules prepended to it"
   end
 
   # reached is the reached methods of the lock of this process, as

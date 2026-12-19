@@ -10,6 +10,8 @@ module Sigfactory
 
     @names: Hash[[ String, String? ], String]
 
+    @patterns: Hash[String, Array[[ String, String, String ]]]
+
     @ends: Hash[[ String, Integer ], Integer]
 
     # @rbs texts: Hash[String, String]
@@ -27,6 +29,19 @@ module Sigfactory
     # @rbs name: String
     # : (String) -> bool
     def assigned?: (String) -> bool
+
+    # Interpolation can supply any middle, including an empty string.
+    # Only an actual literal at either end constrains the selector.
+    # : (Prism::Node?) -> [String, String]?
+    def affixes: (Prism::Node?) -> [ String, String ]?
+
+    # : (String, String) -> String?
+    def matching: (String, String) -> String?
+
+    # The sole statement reads a fresh symbol binding before any code in
+    # the loop can change it. Nested definitions still get their own scan.
+    # : (Prism::CallNode, Hash[Integer, Array[String]]) -> void
+    def literal_selectors: (Prism::CallNode, Hash[Integer, Array[String]]) -> void
 
     # Adjacent table and loop, with ordinary Array#each and freeze.
     # Only a directly bound, unchanged column can narrow the name set.

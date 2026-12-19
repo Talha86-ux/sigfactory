@@ -269,6 +269,27 @@ module Sigfactory
     # : (String) -> Array[String]
     def self.mixed: (String) -> Array[String]
 
+    # Any class: what Outline.prepended gives where the text may prepend a
+    # module to a class it does not name.
+    ANY_CLASS: ::String
+
+    # The last names of the classes and modules the text may prepend a
+    # module to: one whose class body calls prepend with no receiver, on
+    # self, or on its singleton class, including in `class << self`, a
+    # module whose own body does, and one the text calls prepend, an
+    # `_eval` or `_exec` method, or `send` and its kin on. A prepend with
+    # another receiver, as `base.prepend(M)` in an `included` hook, or
+    # with none in a def or a block of a module, as a concern's
+    # `included do prepend M end`, reaches whichever class runs it, so
+    # the text gives ANY_CLASS, and so does a send of `prepend` to
+    # another receiver. An alias in such a class copies the method that
+    # Ruby finds first, which may be the prepended module's, so its own
+    # def does not settle what it returns. A last name stands for every
+    # class of that name.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.prepended: (String) -> Array[String]
+
     # The modules a statement at the top of the text mixes into a class or
     # module named as a constant, as `Shop::Order.include Shop::Export`
     # does: each as the name the receiver is written with, `include` or
@@ -392,6 +413,16 @@ module Sigfactory
     # : (String, ?hooks: Array[String]) -> Array[[String, String, String]]
     def self.attribute_readers: (String, ?hooks: Array[String]) -> Array[[ String, String, String ]]
 
+    # Each method an alias or alias_method makes of a def the text writes
+    # in the same class or module, where the def still holds its name:
+    # the owner, the alias, whether both are singleton methods, and the
+    # name of the def it copies. An alias is the def as it was, so where
+    # the name was written again after it, the alias is left out.
+    # @rbs text: String
+    # @rbs hooks: Array[String]
+    # : (String, ?hooks: Array[String]) -> Array[[String, String, bool, String]]
+    def self.aliases: (String, ?hooks: Array[String]) -> Array[[ String, String, bool, String ]]
+
     # Each instance method that Active Support's delegate makes and no
     # later def replaces: the owner, the method, the name it calls, the
     # target as written (`to:`), and whether it returns nil for a nil
@@ -489,6 +520,11 @@ module Sigfactory
       # attribute's reader.
       # : () -> Array[[String, String, String]]
       def attribute_readers: () -> Array[[ String, String, String ]]
+
+      # After read: the methods whose definition is a def written under
+      # another name that still holds it.
+      # : () -> Array[[String, String, bool, String]]
+      def aliases: () -> Array[[ String, String, bool, String ]]
 
       # After read: the instance methods whose definition is still a
       # delegate's.

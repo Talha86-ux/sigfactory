@@ -1,0 +1,210 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "hegel"
+require "sigfactory/outline"
+require "sigfactory/redefined"
+
+# Redefined names the defs another definition of the same name on the same
+# owner may replace. Ruby itself is the judge: a def it does not name must
+# be the method a call reaches once the text is loaded.
+class RedefinedTest < Minitest::Test
+  include Hegel::Syntax::Methods
+
+  PATH = "lib/box.rb"
+
+  # Each form defines x and makes it return its own symbol, but for the
+  # reader, which returns nil, and the def of another name.
+  FORMS = [
+    ->(i) { "def x = :d#{i}" },
+    ->(i) { "define_method(:x) { :m#{i} }" },
+    ->(i) { "send(:define_method, \"x\") { :s#{i} }" },
+    ->(_) { "attr_reader :x" },
+    ->(_) { "alias_method :x, :z" },
+    ->(_) { "alias x z" },
+    ->(_) { "def y = :y" }
+  ].freeze
+
+  def places(text) = Sigfactory::Redefined.places({ PATH => text })
+
+  def test_a_def_left_unnamed_is_the_one_ruby_keeps
+    Hegel.test(test_cases: 60, seed: 4) do |tc|
+      picks = tc.draw(arrays(integers(min_value: 0, max_value: FORMS.size - 1), min_size: 1, max_size: 6))
+      name = "RedefinedBox#{tc.draw(integers(min_value: 0, max_value: 1_000_000))}"
+      lines = ["class #{name}", "  def z = :z"]
+      picks.each { lines << "  #{FORMS.fetch(_1).call(lines.size + 1)}" }
+      lines << "end"
+      text = "#{lines.join("\n")}\n"
+      Object.class_eval(text, PATH, 1)
+      returned = Object.const_get(name).new.x if picks.any? { _1 != 6 }
+      held = places(text)
+      lines.each_with_index do |line, index|
+        next unless line.start_with?("  def x")
+
+        number = index + 1
+        # A def kept with no reason must be the one a call reaches.
+        assert_equal(returned == :"d#{number}", !held.key?([PATH, number]), text)
+      end
+    ensure
+      Object.send(:remove_const, name) if name && Object.const_defined?(name, false)
+    end
+  end
+
+  def test_the_side_and_the_owner_must_match
+    text = <<~RUBY
+      class Box
+        def x = 1
+        def self.y = 1
+        class << self
+          define_method(:x) { "s" }
+        end
+      end
+      class Crate
+        define_method(:y) { "c" }
+      end
+    RUBY
+    assert_empty places(text)
+  end
+
+  def test_another_file_counts_whatever_the_order
+    first = "class Box\n  def x = 1\nend\n"
+    second = "class Box\n  attr_writer :x\n  attr_accessor :x\nend\n"
+    found = Sigfactory::Redefined.places({ "a.rb" => first, "b.rb" => second })
+    assert_equal({ ["a.rb", 2] => "attr_accessor at b.rb:3 may replace it" }, found)
+  end
+
+  def test_a_constant_receiver_and_a_class_eval_block_name_the_owner
+    text = <<~RUBY
+      module Shop
+        class Box
+          def x = 1
+          def w = 1
+        end
+        Box.define_method(:x) { "o" }
+        ::Shop::Box.class_eval do
+          attr_reader :w
+        end
+      end
+    RUBY
+    assert_equal [["lib/box.rb", 3], ["lib/box.rb", 4]], places(text).keys.sort
+  end
+
+  def test_a_computed_name_or_a_later_body_replaces_any
+    computed = "class Box\n  def x = 1\n  NAMES.each { define_method(_1) { 2 } }\nend\n"
+    assert_equal ["define_method at lib/box.rb:3 may replace it"], places(computed).values
+    sent = "class Box\n  def x = 1\n  send(name, :x)\nend\n"
+    assert_equal ["send of a computed name at lib/box.rb:3 may replace it"], places(sent).values
+    # A definer in a def runs when the def is called, after the class body.
+    later = "class Box\n  def setup\n    self.class.send(:remove_method, :x)\n  end\n  def x = 1\nend\n"
+    assert_equal [["lib/box.rb", 5]], places(later).keys
+  end
+
+  def test_a_frozen_literal_table_bounds_the_names
+    text = <<~TEXT
+      class Box
+        OPS = [%i[plus + add], %i[minus -]].freeze
+        OPS.each { |(name, op, other)| define_method(name) { op } }
+        %w[open shut].each { |state| define_method("\#{state}?") { true } }
+        def plus = 1
+        def help = 1
+        def open? = true
+        def opened? = true
+        def x = 1
+      end
+    TEXT
+    found = places(text)
+    assert_equal [["lib/box.rb", 5], ["lib/box.rb", 7]], found.keys.sort
+  end
+
+  def test_a_table_that_may_change_bounds_nothing
+    thawed = "class Box\n  OPS = [:plus]\n  OPS.each { |name| define_method(name) { 1 } }\n  def help = 1\nend\n"
+    assert_equal [["lib/box.rb", 4]], places(thawed).keys
+    rewritten = "class Box\n  [:plus].each { |name| name = :help; define_method(name) { 1 } }\n  def help = 1\nend\n"
+    assert_equal [["lib/box.rb", 3]], places(rewritten).keys
+  end
+  # Each case leaves the def at line 2 to a later definition Ruby keeps.
+  REPLACED = {
+    "singleton_class.define_method" => "class Box\n  def self.x = 1\nend\nBox.singleton_class.define_method(:x) { 2 }\n",
+    "singleton_class.send" => "class Box\n  def self.x = 1\nend\nBox.singleton_class.send(:define_method, :x) { 2 }\n",
+    "def on the constant" => "class Box\n  def self.x = 1\nend\ndef Box.x = 2\n",
+    "class << the constant" => "class Box\n  def self.x = 1\nend\nclass << Box\n  attr_reader :x\nend\n",
+    "instance_eval block" => "class Box\n  def x = 1\nend\nBox.instance_eval { define_method(:x) { 2 } }\n",
+    "class_eval string" => "class Box\n  def x = 1\nend\nBox.class_eval(\"def x = 2\")\n",
+    "public_send of a module_eval string" => "class Box\n  def x = 1\nend\nBox.public_send(:module_eval, \"def x = 2\")\n",
+    "__send__ of instance_eval" => "class Box\n  def x = 1\nend\nBox.__send__(\"instance_eval\") { define_method(:x) { 2 } }\n",
+    "class_eval computed string" => "class Box\n  def x = 1\n  class_eval(code)\nend\n",
+    "eval in the body" => "class Box\n  def x = 1\n  eval(\"def x = 2\")\nend\n",
+    "method object" => "class Box\n  def x = 1\n  method(:define_method).call(:x) { 2 }\nend\n",
+    "concern included" => "module Part\n  def x = 1\nend\nmodule Hook\n  included do\n    define_method(:x) { 2 }\n  end\nend\n",
+    "delegate" => "class Box\n  def x = 1\n  delegate :x, to: :other\nend\n",
+    "delegate with a prefix" => "class Box\n  def other_x = 1\n  delegate :x, to: :other, prefix: true\nend\n",
+    "delegate with a computed prefix" => "class Box\n  def any_x = 1\n  delegate :x, to: :other, prefix: name\nend\n",
+    "class_attribute" => "class Box\n  def x? = 1\n  class_attribute :x\nend\n",
+    "class_attribute on the class" => "class Box\n  def self.x = 1\n  class_attribute :x\nend\n",
+    "cattr_accessor" => "class Box\n  def x = 1\n  cattr_accessor :x\nend\n",
+    "mattr_writer" => "module Box\n  def self.x=(value)\n    1\n  end\n  mattr_writer :x\nend\n",
+    "alias_attribute" => "class Box\n  def x_changed? = 1\n  alias_attribute :x, :y\nend\n",
+    "attribute" => "class Box\n  def x = 1\n  attribute :x, :integer\nend\n",
+    "delegate_missing_to" => "class Box\n  def method_missing(*) = 1\n  delegate_missing_to :other\nend\n"
+  }.freeze
+
+  def test_each_later_definition_of_the_name_withdraws_the_def
+    REPLACED.each do |label, text|
+      assert_equal [[PATH, 2]], places(text).keys, label
+    end
+  end
+
+  # The same macros leave other names, the other side, and defs after
+  # them alone.
+  KEPT = {
+    "delegate of another name" => "class Box\n  def x = 1\n  delegate :y, to: :other\nend\n",
+    "delegate with another prefix" => "class Box\n  def x = 1\n  delegate :x, to: :other, prefix: :mine\nend\n",
+    "attr on the singleton class of another" => "class Box\n  def self.x = 1\nend\nCrate.singleton_class.define_method(:x) { 2 }\n",
+    "a def after the macro" => "class Box\n  cattr_accessor :x\n  def x = 1\nend\n",
+    "class_eval string of another name" => "class Box\n  def x = 1\nend\nBox.class_eval(\"def y = 2\")\n",
+    # In an instance method self is an object, so a definer it calls on
+    # self is the object's own method.
+    "definer in an instance method" => "class Box\n  def x = 1\n  def build = define_method(:x)\n  def define_method(name) = name\nend\n",
+    "computed send in an instance method" => "class Box\n  def x = 1\n  def relay(name) = send(name)\nend\n"
+  }.freeze
+
+  # A receiver the text does not name may hold any class: a hook's
+  # argument, a local, an instance variable, a parameter, what a call
+  # returns.
+  ANY_OWNER = {
+    "hook argument" => "class Box\n  def x = 1\nend\nmodule Hook\n  def self.included(base) = base.define_method(:x) { 2 }\nend\n",
+    "local" => "class Box\n  def x = 1\nend\nk = Box\nk.define_method(:x) { 2 }\n",
+    "parameter sent a definer" => "class Box\n  def x = 1\nend\ndef patch(k) = k.send(:define_method, :x) { 2 }\n",
+    "computed send on an object" => "class Box\n  def x = 1\n  def relay(name) = other.__send__(name)\nend\n",
+    "definer on an instance variable" => "class Box\n  def x = 1\n  def build = @builder.undef_method(:x)\nend\n",
+    "block on a parameter" => "class Box\n  def x = 1\nend\ndef hook(klass) = klass.instance_eval { alias_method :x, :to_s }\n",
+    "class_eval block on a parameter" => "class Box\n  def x = 1\nend\ndef hook(klass) = klass.class_eval { define_method(:x) { 2 } }\n",
+    "superclass" => "class Box\n  def x = 1\nend\nclass Crate < Box\nend\nCrate.superclass.define_method(:x) { 2 }\n",
+    "const_get" => "class Box\n  def x = 1\nend\nObject.const_get(:Box).alias_method(:x, :to_s)\n",
+    "def on a local" => "class Box\n  def self.x = 1\n  def self.wrap(type)\n    def type.x = 2\n  end\nend\n",
+    "send of class_eval with a def in a block" => "class Box\n  def x = 1\nend\nBox.send(:class_eval) { def x = 2 }\n",
+    "eval at the top" => "class Box\n  def x = 1\nend\neval(\"class Box; def x = 2; end\")\n"
+  }.freeze
+
+  def test_a_receiver_the_text_does_not_name_may_hold_any_class
+    ANY_OWNER.each do |label, text|
+      assert_includes places(text).keys, [PATH, 2], label
+    end
+  end
+
+  # A local that only ever holds a literal holds no module.
+  def test_a_definer_on_a_literal_local_defines_nothing
+    held = "class Box\n  def x = 1\n  def named(name)\n    a = [1]\n    a.public_send(name, \"s\")\n    a = \"t\"\n    a.define_method(:x) { 2 }\n  end\nend\n"
+    assert_empty places(held)
+    rewritten = "class Box\n  def x = 1\n  def named(name, k)\n    a = [1]\n    a = k\n    a.public_send(name, \"s\")\n  end\nend\n"
+    assert_includes places(rewritten).keys, [PATH, 2]
+    shadowed = "class Box\n  def x = 1\n  def named(name, ks)\n    a = [1]\n    ks.each { |a| a.public_send(name, \"s\") }\n  end\nend\n"
+    assert_includes places(shadowed).keys, [PATH, 2]
+  end
+
+  def test_another_name_or_owner_keeps_the_def
+    KEPT.each do |label, text|
+      assert_empty places(text), label
+    end
+  end
+end

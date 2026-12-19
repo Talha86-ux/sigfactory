@@ -131,6 +131,37 @@ module Sigfactory
       node.is_a?(Prism::CallNode) && node.receiver.nil? && node.name.to_s == name && node.arguments.nil? && node.block.nil?
     end
 
+# Calls on self that hand self to the code they run, which may call a
+# method of the guard on it.
+HANDS_SELF = %i[itself tap then yield_self instance_exec instance_eval method public_method binding].freeze #: Array[Symbol]
+
+# Whether the def lets other code reach the controller and change the
+# reader: self as a value (an argument, a written value, an element),
+# a call of HANDS_SELF on self, or a call of a name in the guard's
+# clears on any receiver, since a local or a block parameter can hold
+# the controller. self as the receiver of a call is not a value: a
+# call on self is read by the calls on self.
+#: (Prism::Node, Guard) -> bool
+def self.hands_self?(node, guard)
+  pending = [node] #: Array[Prism::Node]
+  until pending.empty?
+    child = pending.pop or break
+    case child
+    when Prism::SelfNode then return true
+    when Prism::CallNode
+      receiver = child.receiver
+      on_self = receiver.nil? || receiver.is_a?(Prism::SelfNode)
+      return true if on_self && HANDS_SELF.include?(child.name)
+      return true if !on_self && guard.clears.include?(child.name.to_s)
+
+      pending.concat(child.compact_child_nodes.reject { _1.equal?(receiver) && on_self })
+      next
+    end
+    pending.concat(child.compact_child_nodes)
+  end
+  false
+end
+
     # The names a def calls on self, and whether it writes one of the
     # variables.
     #: (Prism::Node) -> Array[Symbol]
@@ -391,6 +422,7 @@ module Sigfactory
         found = @code.find(klass, name) or return false
         node = found.last.node
         return true if guard.kept && Assigned::Code.writes(node).include?(guard.kept.to_sym)
+        return true if Guards.hands_self?(node, guard)
 
         Guards.self_calls(node).any? do |called|
           guard.clears.include?(called.to_s) || clears?(klass, called, guard, seen)

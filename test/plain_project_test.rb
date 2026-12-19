@@ -245,6 +245,40 @@ class PlainProjectTest < Minitest::Test
     end
   end
 
+  def test_allocate_bypasses_the_write_in_initialize
+    assert_cold_reader("allocate")
+  end
+
+  def test_a_handle_to_allocate_bypasses_the_write_in_initialize
+    assert_cold_reader("public_method(:allocate).call")
+  end
+
+  def assert_cold_reader(factory)
+    Dir.mktmpdir do |root|
+      File.write(File.join(root, "crate.gemspec"), GEMSPEC)
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      File.write(File.join(root, "lib/crate.rb"), <<~RUBY)
+        class Hidden
+          attr_reader :label
+          def initialize
+            @label = "ok"
+          end
+          def self.blank = #{factory}
+          def read = @label
+        end
+      RUBY
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      sig = File.read(File.join(root, "sig/sigfactory/hidden.rbs"))
+      assert_includes sig, "@label: ::String | nil"
+      assert_includes sig, "def label: () ?{ (?) -> untyped } -> (::String | nil)"
+      assert_includes sig, "def read: () ?{ (?) -> untyped } -> (::String | nil)"
+    end
+  end
+
   # A plain project boots no Rails, so `tag.x` is the project's own
   # method and no tag builder of Action View: reopening that class there
   # names what no signature declares, and the checker reads nothing.

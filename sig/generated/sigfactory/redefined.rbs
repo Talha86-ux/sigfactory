@@ -145,13 +145,13 @@ module Sigfactory
 
     # One walk of one text.
     class Walk
-      @at: Prism::Node?
-
-      @found: Array[Definition]
+      @path: String
 
       @tables: Hash[Symbol, Prism::ArrayNode]
 
-      @path: String
+      @found: Array[Definition]
+
+      @at: Prism::Node?
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
@@ -209,13 +209,6 @@ module Sigfactory
       # @rbs table: Prism::ArrayNode
       # : (Prism::BlockNode, Prism::ArrayNode) -> Hash[Symbol, Array[String]]
       def bind: (Prism::BlockNode, Prism::ArrayNode) -> Hash[Symbol, Array[String]]
-
-      # The owners a constant may name, or nil where the receiver is no
-      # constant.
-      # @rbs receiver: Prism::Node?
-      # @rbs nesting: Array[String]
-      # : (Prism::Node?, Array[String]) -> Array[String]?
-      def constant_owners: (Prism::Node?, Array[String]) -> Array[String]?
 
       # @rbs receiver: Prism::Node?
       # @rbs nesting: Array[String]

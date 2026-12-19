@@ -160,15 +160,34 @@ class RedefinedTest < Minitest::Test
     "attr on the singleton class of another" => "class Box\n  def self.x = 1\nend\nCrate.singleton_class.define_method(:x) { 2 }\n",
     "a def after the macro" => "class Box\n  cattr_accessor :x\n  def x = 1\nend\n",
     "class_eval string of another name" => "class Box\n  def x = 1\nend\nBox.class_eval(\"def y = 2\")\n",
-    # Taken for objects that are no class: a computed send on another
-    # object, a definer an instance method calls on self, a def on a local.
-    "computed send on an object" => "class Box\n  def x = 1\n  def relay(name) = other.__send__(name)\nend\n",
+    # In an instance method self is an object, so a definer it calls on
+    # self is the object's own method.
     "definer in an instance method" => "class Box\n  def x = 1\n  def build = define_method(:x)\n  def define_method(name) = name\nend\n",
-    "computed send in an instance method" => "class Box\n  def x = 1\n  def relay(name) = send(name)\nend\n",
-    "definer on an object" => "class Box\n  def x = 1\n  def build = @builder.undef_method(:x)\nend\n",
-    "block on an object" => "class Box\n  def x = 1\nend\ndef hook(klass) = klass.instance_eval { alias_method :x, :to_s }\n",
-    "def on a local" => "class Box\n  def self.x = 1\n  def self.wrap(type)\n    def type.x = 2\n  end\nend\n"
+    "computed send in an instance method" => "class Box\n  def x = 1\n  def relay(name) = send(name)\nend\n"
   }.freeze
+
+  # A receiver the text does not name may hold any class: a hook's
+  # argument, a local, an instance variable, a parameter, what a call
+  # returns.
+  ANY_OWNER = {
+    "hook argument" => "class Box\n  def x = 1\nend\nmodule Hook\n  def self.included(base) = base.define_method(:x) { 2 }\nend\n",
+    "local" => "class Box\n  def x = 1\nend\nk = Box\nk.define_method(:x) { 2 }\n",
+    "parameter sent a definer" => "class Box\n  def x = 1\nend\ndef patch(k) = k.send(:define_method, :x) { 2 }\n",
+    "computed send on an object" => "class Box\n  def x = 1\n  def relay(name) = other.__send__(name)\nend\n",
+    "definer on an instance variable" => "class Box\n  def x = 1\n  def build = @builder.undef_method(:x)\nend\n",
+    "block on a parameter" => "class Box\n  def x = 1\nend\ndef hook(klass) = klass.instance_eval { alias_method :x, :to_s }\n",
+    "class_eval block on a parameter" => "class Box\n  def x = 1\nend\ndef hook(klass) = klass.class_eval { define_method(:x) { 2 } }\n",
+    "superclass" => "class Box\n  def x = 1\nend\nclass Crate < Box\nend\nCrate.superclass.define_method(:x) { 2 }\n",
+    "const_get" => "class Box\n  def x = 1\nend\nObject.const_get(:Box).alias_method(:x, :to_s)\n",
+    "def on a local" => "class Box\n  def self.x = 1\n  def self.wrap(type)\n    def type.x = 2\n  end\nend\n",
+    "eval at the top" => "class Box\n  def x = 1\nend\neval(\"class Box; def x = 2; end\")\n"
+  }.freeze
+
+  def test_a_receiver_the_text_does_not_name_may_hold_any_class
+    ANY_OWNER.each do |label, text|
+      assert_includes places(text).keys, [PATH, 2], label
+    end
+  end
 
   def test_another_name_or_owner_keeps_the_def
     KEPT.each do |label, text|

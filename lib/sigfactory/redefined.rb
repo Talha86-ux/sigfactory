@@ -219,14 +219,12 @@ module Sigfactory
         when Prism::DefNode
           receiver = node.receiver
           # `def Box.x` defines Box.x as `def self.x` in Box does. A def on
-          # another object is taken for one on an object that is no class.
-          owners = receiver.nil? || receiver.is_a?(Prism::SelfNode) ? Redefined.here(nesting) : constant_owners(receiver, nesting)
-          unless receiver && owners.nil?
-            place = @at || node
-            @found << Definition.new(path: @path, offset: place.location.start_offset, line: place.location.start_line,
-                                     owners:, singleton: receiver.nil? ? scope.singleton : true,
-                                     names: [node.name.to_s], label: @at ? "a def in a string" : "def", settled: scope.settled, def: @at.nil?)
-          end
+          # another object may be one on any class.
+          owners = receiver.nil? || receiver.is_a?(Prism::SelfNode) ? Redefined.here(nesting) : owners_of(receiver, nesting)
+          place = @at || node
+          @found << Definition.new(path: @path, offset: place.location.start_offset, line: place.location.start_line,
+                                   owners:, singleton: receiver.nil? ? scope.singleton : true,
+                                   names: [node.name.to_s], label: @at ? "a def in a string" : "def", settled: scope.settled, def: @at.nil?)
           body = node.body
           visit(body, scope.with(singleton: false, settled: false, bound: {}, instance: receiver.nil? && !scope.singleton)) if body
           return
@@ -240,16 +238,17 @@ module Sigfactory
           arguments = node.arguments
           block = node.block
           if Redefined::HOOKS.include?(node.name) && block && !receiver
-            visit(block, scope.with(nesting: nesting + [Redefined::ANY], singleton: false, settled: false))
+            visit(block, scope.with(nesting: nesting + [Redefined::ANY], singleton: false, settled: false, instance: false))
             return
           end
           if Redefined::EVALS.include?(node.name) && (text = arguments&.arguments&.first)
             # A literal string is read as Ruby; any other may define any name.
             owners = node.name == :eval ? Redefined.here(nesting) : owners_of(receiver, nesting)
-            inner = nesting + [entry(owners)]
+            # `eval` runs its text where it stands, the others on their receiver.
+            inner = node.name == :eval ? nesting : nesting + [entry(owners)]
             parsed = Prism.parse(text.unescaped) if text.is_a?(Prism::StringNode)
             if parsed&.success?
-              Walk.new(@path, @tables, @found, @at || node).visit(parsed.value, scope.with(nesting: inner, singleton: node.name == :instance_eval, settled: false))
+              Walk.new(@path, @tables, @found, @at || node).visit(parsed.value, scope.with(nesting: inner, singleton: node.name == :instance_eval, settled: false, instance: node.name == :eval && scope.instance))
             else
               add(node, scope, owners, nil, nil, "#{node.name} of a string")
             end
@@ -259,7 +258,7 @@ module Sigfactory
             visit(arguments, scope) if arguments
             owners = owners_of(receiver, nesting)
             inner = nesting + [entry(owners)]
-            visit(block, scope.with(nesting: inner, singleton: false, settled: false))
+            visit(block, scope.with(nesting: inner, singleton: false, settled: false, instance: false))
             return
           end
           table = table_of(receiver) if Redefined::EACH.include?(node.name)
@@ -298,13 +297,9 @@ module Sigfactory
 
           method = sent&.one? ? sent.first : nil
           unless method.is_a?(String)
-            # A name the text does not settle may call any of the definers,
-            # where the receiver is a class: self in a class body or a class
-            # method, or a constant. Any other object is taken for one that
-            # is no class, as a call of a computed name on it is a call of a
-            # method of its own.
-            owners = on_self ? Redefined.here(scope.nesting) : constant_owners(receiver, scope.nesting)
-            add(node, scope, owners, nil, nil, "#{name} of a computed name") if on_self || owners
+            # A name the text does not settle may call any of the definers.
+            owners = on_self ? Redefined.here(scope.nesting) : owners_of(receiver, scope.nesting)
+            add(node, scope, owners, nil, nil, "#{name} of a computed name")
             return
           end
           name = method.to_sym
@@ -491,17 +486,6 @@ module Sigfactory
         bound
       end
 
-      # The owners a constant may name, or nil where the receiver is no
-      # constant.
-      # @rbs receiver: Prism::Node?
-      # @rbs nesting: Array[String]
-      #: (Prism::Node?, Array[String]) -> Array[String]?
-      def constant_owners(receiver, nesting)
-        return nil unless receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
-
-        owners_of(receiver, nesting)
-      end
-
       # @rbs receiver: Prism::Node?
       # @rbs nesting: Array[String]
       #: (Prism::Node?, Array[String]) -> Array[String]?
@@ -512,9 +496,9 @@ module Sigfactory
           return Redefined.here(nesting)
         end
 
-        # A definer called on an object the text does not show to be a
-        # class is taken for one on an object that is no class.
-        name = Outline.written(receiver) or return []
+        # A receiver the text does not name may hold any class: a hook's
+        # argument, a local, a parameter, or what a call returns.
+        name = Outline.written(receiver) or return nil
         return [name.delete_prefix("::")] if name.start_with?("::")
 
         ([""] + nesting.reject { [Redefined::ANY, Redefined::NONE].include?(_1) || _1.include?("|") }).map { _1.empty? ? name : "#{_1}::#{name}" }

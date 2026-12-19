@@ -33,6 +33,11 @@ module Sigfactory
     # The macros that define on the class and on its instances.
     BOTH_SIDES: Array[Symbol]
 
+    # Marks in a nesting for any owner and for none.
+    ANY: String
+
+    NONE: String
+
     # Calls that yield each element of a literal table to their block.
     EACH: Array[Symbol]
 
@@ -131,21 +136,22 @@ module Sigfactory
     # : (Definition, Definition) -> bool
     def self.before?: (Definition, Definition) -> bool
 
-    # The namespace around a node, or nil (any) where the text does not
-    # say which: a class body whose name is not a constant.
+    # The namespace around a node: nil for any, where a block runs on
+    # whatever class includes a concern, none where self is an object the
+    # text does not show to be a class, and each a constant may name.
     # @rbs nesting: Array[String]
     # : (Array[String]) -> Array[String]?
     def self.here: (Array[String]) -> Array[String]?
 
     # One walk of one text.
     class Walk
-      @path: String
-
-      @tables: Hash[Symbol, Prism::ArrayNode]
+      @at: Prism::Node?
 
       @found: Array[Definition]
 
-      @at: Prism::Node?
+      @tables: Hash[Symbol, Prism::ArrayNode]
+
+      @path: String
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
@@ -215,6 +221,12 @@ module Sigfactory
       # @rbs nesting: Array[String]
       # : (Prism::Node?, Array[String]) -> Array[String]?
       def owners_of: (Prism::Node?, Array[String]) -> Array[String]?
+
+      # The nesting entry for a block that runs on the owners: any, none,
+      # or each that a constant may name.
+      # @rbs owners: Array[String]?
+      # : (Array[String]?) -> String
+      def entry: (Array[String]?) -> String
 
       # @rbs node: Prism::Node
       # @rbs scope: Scope

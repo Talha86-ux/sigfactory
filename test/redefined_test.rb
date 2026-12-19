@@ -165,6 +165,8 @@ class RedefinedTest < Minitest::Test
     "computed send on an object" => "class Box\n  def x = 1\n  def relay(name) = other.__send__(name)\nend\n",
     "definer in an instance method" => "class Box\n  def x = 1\n  def build = define_method(:x)\n  def define_method(name) = name\nend\n",
     "computed send in an instance method" => "class Box\n  def x = 1\n  def relay(name) = send(name)\nend\n",
+    "definer on an object" => "class Box\n  def x = 1\n  def build = @builder.undef_method(:x)\nend\n",
+    "block on an object" => "class Box\n  def x = 1\nend\ndef hook(klass) = klass.instance_eval { alias_method :x, :to_s }\n",
     "def on a local" => "class Box\n  def self.x = 1\n  def self.wrap(type)\n    def type.x = 2\n  end\nend\n"
   }.freeze
 

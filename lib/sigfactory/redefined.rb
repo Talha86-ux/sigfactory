@@ -39,6 +39,9 @@ module Sigfactory
     }.freeze #: Hash[Symbol, Array[String]]
     # The macros that define on the class and on its instances.
     BOTH_SIDES = MACROS.keys.grep(/\A(?:class_attribute|(?:thread_)?[cm]attr_)/).freeze #: Array[Symbol]
+    # Marks in a nesting for any owner and for none.
+    ANY = "*" #: String
+    NONE = "?" #: String
     # Calls that yield each element of a literal table to their block.
     EACH = %i[each each_with_index].freeze #: Array[Symbol]
 
@@ -155,15 +158,17 @@ module Sigfactory
       other.path == mine.path && other.settled && mine.settled && other.offset < mine.offset
     end
 
-    # The namespace around a node, or nil (any) where the text does not
-    # say which: a class body whose name is not a constant.
+    # The namespace around a node: nil for any, where a block runs on
+    # whatever class includes a concern, none where self is an object the
+    # text does not show to be a class, and each a constant may name.
     # @rbs nesting: Array[String]
     #: (Array[String]) -> Array[String]?
     def self.here(nesting)
       return ["Object"] if nesting.empty?
       last = nesting.fetch(-1)
+      return nil if last == ANY
 
-      last.include?("?") ? nil : [last]
+      last == NONE ? [] : last.split("|")
     end
 
     # One walk of one text.
@@ -195,7 +200,7 @@ module Sigfactory
         case node
         when Prism::ClassNode, Prism::ModuleNode
           name = Outline.written(node.constant_path)
-          inner = if name.nil? then nesting + ["?"]
+          inner = if name.nil? then nesting + [Redefined::NONE]
                   elsif name.start_with?("::") then [name.delete_prefix("::")]
                   else nesting + [nesting.empty? ? name : "#{nesting.last}::#{name}"]
                   end
@@ -208,7 +213,7 @@ module Sigfactory
             visit(body, scope.with(singleton: true, instance: false)) if body
           elsif body
             # `class << Box` opens Box's singleton class wherever it stands.
-            visit(body, scope.with(nesting: nesting + (owners&.one? ? owners : ["?"]), singleton: true, settled: false, instance: false))
+            visit(body, scope.with(nesting: nesting + [entry(owners)], singleton: true, settled: false, instance: false))
           end
           return
         when Prism::DefNode
@@ -235,13 +240,13 @@ module Sigfactory
           arguments = node.arguments
           block = node.block
           if Redefined::HOOKS.include?(node.name) && block && !receiver
-            visit(block, scope.with(nesting: nesting + ["?"], singleton: false, settled: false))
+            visit(block, scope.with(nesting: nesting + [Redefined::ANY], singleton: false, settled: false))
             return
           end
           if Redefined::EVALS.include?(node.name) && (text = arguments&.arguments&.first)
             # A literal string is read as Ruby; any other may define any name.
             owners = node.name == :eval ? Redefined.here(nesting) : owners_of(receiver, nesting)
-            inner = owners&.one? ? nesting + owners : nesting + ["?"]
+            inner = nesting + [entry(owners)]
             parsed = Prism.parse(text.unescaped) if text.is_a?(Prism::StringNode)
             if parsed&.success?
               Walk.new(@path, @tables, @found, @at || node).visit(parsed.value, scope.with(nesting: inner, singleton: node.name == :instance_eval, settled: false))
@@ -253,7 +258,7 @@ module Sigfactory
             visit(receiver, scope) if receiver
             visit(arguments, scope) if arguments
             owners = owners_of(receiver, nesting)
-            inner = owners&.one? ? nesting + owners : nesting + ["?"]
+            inner = nesting + [entry(owners)]
             visit(block, scope.with(nesting: inner, singleton: false, settled: false))
             return
           end
@@ -502,11 +507,27 @@ module Sigfactory
       #: (Prism::Node?, Array[String]) -> Array[String]?
       def owners_of(receiver, nesting)
         return Redefined.here(nesting) if receiver.nil? || receiver.is_a?(Prism::SelfNode)
+        # `self.class` in an instance method is the class or a subclass.
+        if receiver.is_a?(Prism::CallNode) && receiver.name == :class && !receiver.arguments && (receiver.receiver.nil? || receiver.receiver.is_a?(Prism::SelfNode))
+          return Redefined.here(nesting)
+        end
 
-        name = Outline.written(receiver) or return nil
+        # A definer called on an object the text does not show to be a
+        # class is taken for one on an object that is no class.
+        name = Outline.written(receiver) or return []
         return [name.delete_prefix("::")] if name.start_with?("::")
 
-        ([""] + nesting.reject { _1.include?("?") }).map { _1.empty? ? name : "#{_1}::#{name}" }
+        ([""] + nesting.reject { [Redefined::ANY, Redefined::NONE].include?(_1) || _1.include?("|") }).map { _1.empty? ? name : "#{_1}::#{name}" }
+      end
+
+      # The nesting entry for a block that runs on the owners: any, none,
+      # or each that a constant may name.
+      # @rbs owners: Array[String]?
+      #: (Array[String]?) -> String
+      def entry(owners)
+        return Redefined::ANY if owners.nil?
+
+        owners.empty? ? Redefined::NONE : owners.join("|")
       end
 
       # @rbs node: Prism::Node
@@ -517,6 +538,8 @@ module Sigfactory
       # @rbs label: String
       #: (Prism::Node, Scope, Array[String]?, bool?, Array[String | Regexp]?, String) -> void
       def add(node, scope, owners, singleton, names, label)
+        return if owners&.empty?
+
         place = @at || node
         @found << Definition.new(path: @path, offset: place.location.start_offset, line: place.location.start_line, owners:, singleton:,
                                  names:, label:, settled: scope.settled, def: false)

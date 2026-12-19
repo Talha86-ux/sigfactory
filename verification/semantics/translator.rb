@@ -174,7 +174,7 @@ module Sigfactory
       end
 
       def constant_name(node)
-        return node.slice if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+        return node.slice.delete_prefix("::") if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
 
         nil
       end

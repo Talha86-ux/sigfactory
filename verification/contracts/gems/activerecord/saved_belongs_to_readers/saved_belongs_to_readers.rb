@@ -68,6 +68,16 @@ module Contracts
       page.note(readers: rows)
     end
 
+    # Lean decides the guards the conformance saw the target under and
+    # the readers the run wrote for a saved record: each one the type it
+    # is written with, less its nil.
+    def self.certify(lean, report, _signatures)
+      guards = report.fetch("observations").fetch("guards").map { lean.string(_1) }
+      saved = report.fetch("saved", []).map { lean.tuple(lean.string(_1.fetch("written")), lean.string(_1.fetch("gives"))) }
+      lean.decide "agrees", lean.list(guards), lean.list(saved),
+        about: "the guards under which the reader gave the target, and each saved reader as its written type less nil"
+    end
+
     class << self
       # The belongs_to edges of one model that the contract speaks of:
       # typed by the stages before as the target or nil, with no scope,

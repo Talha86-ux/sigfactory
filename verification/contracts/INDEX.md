@@ -1437,7 +1437,7 @@ The reader of a belongs_to whose key column is NOT NULL and has a foreign key to
 - Takes for true: The code does not assign nil to the reader or to the key of a saved record
 - Takes for true: The reader runs on a record that the database holds: a callback before the first save, and code on a record from `new`, can see the nil
 - Takes for true: The foreign key is checked by the database for every row: it was added with validation and is not deferred
-- Lean model: none
+- Lean model: [SavedBelongsToReaders.lean](gems/activerecord/saved_belongs_to_readers/SavedBelongsToReaders.lean)
 
 ### saved_column_readers
 

@@ -32,7 +32,16 @@ The facts come from two shared readers:
 
 ## Why it is right
 
-The key of a saved record holds a value, since the column is NOT NULL, and the foreign key makes the database hold a row of the target's table with that id for as long as the record points at it. The reader looks the target up by that id with no condition but the target's default scope, which the contract asks to be none, so it finds the row. No Lean model is about this rule: the contract has no `certify`. The test of [the saved world](../../../saved_world_test.rb) holds, for drawn signatures and readers, that only a named reader changes.
+The key of a saved record holds a value, since the column is NOT NULL, and the foreign key makes the database hold a row of the target's table with that id for as long as the record points at it. The reader looks the target up by that id with no condition but the target's default scope, which the contract asks to be none, so it finds the row. The test of [the saved world](../../../saved_world_test.rb) holds, for drawn signatures and readers, that only a named reader changes.
+
+## What Lean proves
+
+`SavedBelongsToReaders.lean` models the reader as a lookup of the key in the rows of the target that the scope keeps.
+
+- `saved_reader_finds_the_target`: for every app, a key that names a row of the target, under a scope that keeps every row, gives a row and not nil, which the NOT NULL column and the foreign key make true of a saved record.
+- `unsaved_key_gives_nil`: a key that is not there yet gives nil, which is why the written reader keeps its nil.
+- `a_default_scope_can_hide_it`: a scope that drops the row gives nil, which is why the contract asks for a target with no default scope.
+- `agrees_sound`: the checker that `certify` asks about one run holds that the conformance saw both guards, and that each reader written for a saved record is its written type less nil.
 
 ## What it assumes
 

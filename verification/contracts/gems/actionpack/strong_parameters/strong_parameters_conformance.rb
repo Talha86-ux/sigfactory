@@ -42,6 +42,37 @@ Contracts::Conformance.run("strong_parameters") do |check|
     one.permitted? && one.to_h == { "note" => "gift" } && two.map(&:to_h) == [one.to_h, { "sku" => "hat" }]
   end
 
+  check.holds("permit gives Parameters whatever the values, and so does require with one key before it") do
+    params = ActionController::Parameters.new(note: "gift", order: { note: "gift", count: 2 }, list: [{ note: "a" }], text: "plain")
+    permitted = check.observing { params.permit(:note, :missing) }
+    chained = check.observing { params.require(:order).permit(:note) }
+    scalar = begin
+      check.observing { params.require(:text).permit(:note) }
+    rescue NoMethodError
+      :raised
+    end
+    listed = begin
+      check.observing { params.require(:list).permit(:note) }
+    rescue NoMethodError
+      :raised
+    end
+    permitted.instance_of?(ActionController::Parameters) && chained.instance_of?(ActionController::Parameters) &&
+      scalar == :raised && listed == :raised
+  end
+
+  check.holds("expect with one key and a flat list gives Parameters, and any other value there raises") do
+    given = { order: { note: "gift" }, list: [{ note: "a" }], text: "plain", empty: {} }
+    params = ActionController::Parameters.new(given)
+    one = check.observing { params.expect(order: [:note]) }
+    others = %i[list text empty missing].map do |key|
+      check.observing { params.expect(key => [:note]) }
+      :returned
+    rescue ActionController::ParameterMissing
+      :raised
+    end
+    one.instance_of?(ActionController::Parameters) && others.all?(:raised)
+  end
+
   check.holds("a hash in a list or under a key is read as Parameters") do
     items = check.observing { ActionController::Parameters.new(list: [{ id: "one" }], entry: { id: "two" }) }
     items[:list].first.is_a?(ActionController::Parameters) && items[:entry].is_a?(ActionController::Parameters)

@@ -421,6 +421,58 @@ module Sigfactory
       found
     end
 
+    # The calls of the text that may write an instance variable that the
+    # checker does not see written, each with the variable's name, or nil
+    # when the text does not give it, and its line. instance_variable_set
+    # writes on whatever object it is called on, and a send of its name, a
+    # Method made of it, or a send or a Method whose name the text does not
+    # give (with two arguments or a splat, which a call of
+    # instance_variable_set needs) can be one.
+    # @rbs text: String
+    #: (String) -> Array[[String?, Integer]]
+    def self.variable_sets(text)
+      return [] unless text.match?(/instance_variable_set|send|method|to_proc/)
+
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      literal = ->(node) { node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped : nil } #: ^(Prism::Node?) -> String?
+      found = [] #: Array[[String?, Integer]]
+      named = Set.new #: Set[Prism::Node]
+      nodes = [result.value] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        # The name as a value reaches the method without a send:
+        # `:instance_variable_set.to_proc.call(box, :@x, 1)`.
+        found << [nil, node.location.start_line] if literal.(node) == "instance_variable_set" && !named.include?(node)
+        next unless node.is_a?(Prism::CallNode)
+
+        args = node.arguments&.arguments || []
+        line = node.location.start_line
+        splat = args.any? { _1.is_a?(Prism::SplatNode) }
+        case node.name
+        when :instance_variable_set
+          found << [literal.(args.first), line]
+        when :to_proc
+          # A Proc of a name the text does not give may be any method's.
+          found << [nil, line] unless node.receiver.is_a?(Prism::SymbolNode)
+        when :send, :public_send, :__send__
+          name = literal.(args.first)
+          named << args.first if args.first
+          if name == "instance_variable_set"
+            found << [literal.(args[1]), line]
+          elsif name.nil? && (args.size >= 3 || splat)
+            found << [nil, line]
+          end
+        when :method, :public_method, :instance_method, :public_instance_method, :singleton_method
+          name = literal.(args.first)
+          named << args.first if args.first
+          found << [nil, line] if !args.empty? && (name.nil? || name == "instance_variable_set")
+        end
+      end
+      found
+    end
+
     # The lines where the text writes an instance variable with a value
     # that reads the same variable, such as `@rows = @rows.where(...)` or
     # `@count += 1`, each with the variable's name. The checker types

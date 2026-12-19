@@ -225,6 +225,17 @@ module Sigfactory
     # : (String, Array[String]) -> Array[[String, String?]]
     def self.writes_on: (String, Array[String]) -> Array[[ String, String? ]]
 
+    # The calls of the text that may write an instance variable that the
+    # checker does not see written, each with the variable's name, or nil
+    # when the text does not give it, and its line. instance_variable_set
+    # writes on whatever object it is called on, and a send of its name, a
+    # Method made of it, or a send or a Method whose name the text does not
+    # give (with two arguments or a splat, which a call of
+    # instance_variable_set needs) can be one.
+    # @rbs text: String
+    # : (String) -> Array[[String?, Integer]]
+    def self.variable_sets: (String) -> Array[[ String?, Integer ]]
+
     # The lines where the text writes an instance variable with a value
     # that reads the same variable, such as `@rows = @rows.where(...)` or
     # `@count += 1`, each with the variable's name. The checker types

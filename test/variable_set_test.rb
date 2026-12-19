@@ -1,0 +1,48 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# instance_variable_set writes a variable the checker never sees written,
+# on whatever object it is called on, so a type made of the other writes
+# would be too narrow.
+class VariableSetTest < Minitest::Test
+  def test_a_write_by_name_on_another_object_leaves_the_variable_untyped
+    [
+      ["box.instance_variable_set(:@x, \"s\")", nil],
+      ["box.send(:instance_variable_set, \"@x\", \"s\")", nil],
+      ["box.instance_variable_set(which, \"s\")", nil],
+      ["box.public_send(which, :@x, \"s\")", nil],
+      ["box.instance_variable_set(:@y, \"s\")", "::Integer"],
+      ["box.public_send(:size)", "::Integer"],
+      [":instance_variable_set.to_proc.call(box, :@x, \"s\")", nil],
+      ["which.to_proc.call(box, :@x, \"s\")", nil],
+      ["box.size", "::Integer"]
+    ].each do |call, expected|
+      Dir.mktmpdir do |root|
+        FileUtils.mkdir_p(File.join(root, "lib"))
+        File.write(File.join(root, "probe.gemspec"), "Gem::Specification.new { |s| s.name = 'probe' }")
+        File.write(File.join(root, "lib/probe.rb"), <<~APP)
+          class Box
+            def initialize = @x = 1
+            def v = @x
+            def size = 1
+          end
+
+          class Other
+            def poke(box, which)
+              #{call}
+            end
+          end
+        APP
+        status, _, err = Shop.sigfactory(root, "init")
+        assert_equal 0, status, err
+        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+        status, _, err = Shop.sigfactory(root, "rbs")
+        assert_equal 0, status, err
+        decisions = JSON.parse(File.read(File.join(root, ".sigfactory/results.json")))
+        v = decisions.fetch("methods").find { _1["owner"] == "::Box" && _1["name"] == "v" }
+        expected ? assert_equal(expected, v["type"], [call, v].inspect) : assert_nil(v["type"], [call, v].inspect)
+      end
+    end
+  end
+end

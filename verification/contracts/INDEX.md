@@ -312,7 +312,7 @@ A controller reads params, a raw value with [], and a scalar or selected fields 
 
 - Folder: [gems/actionpack/strong_parameters](gems/actionpack/strong_parameters/)
 - Reads the signatures after: `numeric_parsers`
-- Stands on actionpack: 10 lines of 3 files
+- Stands on actionpack: 5 lines of 3 files
 - Stands on activesupport: 2 lines of 1 file
 - Stands on rack-test: 1 line of 1 file
 - Conformance: runs on the gems that the conformances share
@@ -596,8 +596,8 @@ The mail of a mailer action: message is the Mail::Message the mailer made with M
 
 - Folder: [gems/actionmailer/mailer_mail](gems/actionmailer/mailer_mail/)
 - Reads the signatures after: `mailbox_mail`
-- Stands on actionmailer: 4 lines of 1 file
-- Stands on mail: 1 line of 1 file
+- Stands on actionmailer: 1 line of 1 file
+- Stands on mail: 2 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: a mailer's mail and message are read inside its action, while process runs it
 - Takes for true: no file of the application defines mail or message again on a mailer

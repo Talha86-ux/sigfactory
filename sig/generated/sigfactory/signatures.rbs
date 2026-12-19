@@ -135,6 +135,12 @@ module Sigfactory
 
     PROXY: String
 
+    # The class of what a query method gives on an association's proxy,
+    # and on a model's class inside an association's scoping: Active
+    # Record makes `Model::ActiveRecord_AssociationRelation` from it, a
+    # sibling of the model's relation class, not a subclass of it.
+    ASSOCIATION_RELATION: String
+
     # The parameters of a request.
     PARAMETERS: String
 
@@ -665,7 +671,13 @@ module Sigfactory
       # @rbs outlines: Array[Outline::Namespace]
       # @rbs contracts: Array[Contracts::Contract]
       # @rbs decisions: Results::Decisions
-      def initialize: (Facts facts, Declarations declared, ?Array[Outline::Namespace] outlines, ?Array[Contracts::Contract] contracts, ?Results::Decisions decisions, ?written: untyped, ?calls: untyped) -> void
+      # With files false, the writer writes no file: files is empty and
+      # untyped holds only what the facts and the contracts leave untyped.
+      # The callers that ask what the signatures know, which guards they
+      # write, or what the contracts assume read none of the files, and
+      # writing them took most of the time such a writer took.
+      # @rbs files: bool
+      def initialize: (Facts facts, Declarations declared, ?Array[Outline::Namespace] outlines, ?Array[Contracts::Contract] contracts, ?Results::Decisions decisions, ?written: untyped, ?calls: untyped, ?files: bool) -> void
 
       # Whether the signatures the app reads, sigfactory's own among them,
       # know the class or module.
@@ -1683,6 +1695,14 @@ module Sigfactory
       # : (String, String, ?String?) -> nil
       def leave: (String, String, ?String?) -> nil
 
+      # The same for a class a library made for the model, as its
+      # association relation.
+      # @rbs owner: String
+      # @rbs subject: String
+      # @rbs reason: String
+      # : (String, String, String) -> nil
+      def leave_on: (String, String, String) -> nil
+
       # Whether the app's own files define the method, so that no other
       # writer may declare it.
       # @rbs singleton: bool
@@ -2134,35 +2154,39 @@ module Sigfactory
     # declares, or that the app's own files define, is left out: what the
     # app wrote is what runs, and Rails' type for it no longer holds.
     class Model
-      @parts: [ Array[String], Array[String], Array[String], Array[String] ]?
-
-      @overloads: Hash[Registry::Entry, Array[String]]
-
-      @scope_interfaces: Hash[String, String]
-
-      @unsaved: Hash[String, String]
-
-      @written: Set[[ String, bool, String ]]
-
-      @key_writes: String
-
-      @scanned: bool
-
-      @string_id: bool
-
-      @key_reads: String
-
-      @proxy: String
-
-      @relation: String
-
-      @name: String
-
-      @skeleton: Skeleton
+      @model: Facts::Model
 
       @facts: Facts
 
-      @model: Facts::Model
+      @skeleton: Skeleton
+
+      @name: String
+
+      @relation: String
+
+      @proxy: String
+
+      @associated: String
+
+      @either: String
+
+      @key_reads: String
+
+      @string_id: bool
+
+      @scanned: bool
+
+      @key_writes: String
+
+      @written: Set[[ String, bool, String ]]
+
+      @unsaved: Hash[String, String]
+
+      @scope_interfaces: Hash[String, String]
+
+      @overloads: Hash[String, Hash[Registry::Entry, Array[String]]]
+
+      @parts: [ Array[String], Array[String], Array[String], Array[String] ]?
 
       # @rbs model: Facts::Model
       # @rbs facts: Facts
@@ -2323,6 +2347,14 @@ module Sigfactory
       # : () -> Array[String?]
       def proxy_methods: () -> Array[String?]
 
+      # The relation class a receiver's query methods give: its own on a
+      # relation, the association relation on a proxy and on an association
+      # relation, either on the model's class, which answers with the scope
+      # it runs in, and on a where chain, which any of them makes.
+      # @rbs receiver: Symbol
+      # : (Symbol) -> String
+      def relation_of: (Symbol) -> String
+
       # The class a receiver's methods are written in.
       # @rbs receiver: Symbol
       # : (Symbol) -> String
@@ -2364,11 +2396,12 @@ module Sigfactory
       # The model's own class methods, which a relation or a proxy answers
       # by calling them. Active Record answers the name with
       # `scoping { model.name(...) }`, which gives what the model's method
-      # gives, with the model as self: only the scope its queries start
-      # from differs, which moves the values, not their type. So a copy
-      # takes the result type the checker's answers give the method that
-      # the model's class answers the name with, and is untyped where that
-      # method is.
+      # gives, with the model as self. Inside a proxy's scoping the
+      # model's queries give the association relation, which the model's
+      # class already answers with beside its relation (relation_of), so a
+      # copy takes the result type the checker's answers give the method
+      # that the model's class answers the name with, and is untyped where
+      # that method is.
       # @rbs receiver: Symbol
       # @rbs written: Array[String]
       # : (Symbol, Array[String]) -> Array[String?]
@@ -2396,9 +2429,10 @@ module Sigfactory
       # the count it checks is the Array's.
       # @rbs entry: Registry::Entry
       # @rbs string_id: bool
+      # @rbs relation: String
       # @rbs scans: bool
-      # : (Registry::Entry, bool, ?scans: bool) -> Array[String]
-      def overloads_of: (Registry::Entry, bool, ?scans: bool) -> Array[String]
+      # : (Registry::Entry, bool, String, ?scans: bool) -> Array[String]
+      def overloads_of: (Registry::Entry, bool, String, ?scans: bool) -> Array[String]
 
       # The arms that name each key: as keywords, and as one braced Hash.
       # @rbs types: Hash[String, String]
@@ -2409,8 +2443,9 @@ module Sigfactory
       def named: (Hash[String, String], String, Registry::Entry?, String) -> Array[String]
 
       # @rbs returns: Symbol
-      # : (Symbol) -> String
-      def returns: (Symbol) -> String
+      # @rbs relation: String
+      # : (Symbol, String) -> String
+      def returns: (Symbol, String) -> String
 
       # @rbs entry: Registry::Entry
       # : (Registry::Entry) -> String

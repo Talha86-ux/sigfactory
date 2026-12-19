@@ -145,6 +145,14 @@ class RedefinedTest < Minitest::Test
     "mattr_writer" => "module Box\n  def self.x=(value)\n    1\n  end\n  mattr_writer :x\nend\n",
     "alias_attribute" => "class Box\n  def x_changed? = 1\n  alias_attribute :x, :y\nend\n",
     "attribute" => "class Box\n  def x = 1\n  attribute :x, :integer\nend\n",
+    "module_function before a def" => "module Box\n  def self.x = 1\n  module_function\n  def x = 2\nend\n",
+    "send of module_function" => "module Box\n  def self.x = 1\n  send(:module_function)\n  def x = 2\nend\n",
+    "computed send before a def" => "module Box\n  def self.x = 1\n  send(name)\n  def x = 2\nend\n",
+    "method object of module_function" => "module Box\n  def self.x = 1\n  method(:module_function).call(:x)\nend\n",
+    "alias of module_function" => "module Box\n  def self.x = 1\n  def x = 2\n  alias mf module_function\n  mf :x\nend\n",
+    "bind_call of module_function" => "module Box\n  def self.x = 1\n  Module.instance_method(:module_function).bind_call(self)\nend\n",
+    "define_method of a method object of module_function" => "module Box\n  def self.x = 1\n  Module.define_method(:mf, Module.instance_method(:module_function))\n  mf :x\nend\n",
+    "module_function of a name" => "module Box\n  def self.x = 1\n  def x = 2\n  module_function :x\nend\n",
     "delegate_missing_to" => "class Box\n  def method_missing(*) = 1\n  delegate_missing_to :other\nend\n"
   }.freeze
 
@@ -157,6 +165,8 @@ class RedefinedTest < Minitest::Test
   # The same macros leave other names, the other side, and defs after
   # them alone.
   KEPT = {
+    "define_method of a method object of another method" => "module Box\n  def self.x = 1\n  def x = 2\n  define_method(:esc, Kernel.instance_method(:format))\n  esc :x\nend\n",
+    "module_function in another body" => "module Box\n  def self.x = 1\n  module_function\n  class Inner\n    def x = 2\n  end\nend\n",
     "delegate of another name" => "class Box\n  def x = 1\n  delegate :y, to: :other\nend\n",
     "delegate with another prefix" => "class Box\n  def x = 1\n  delegate :x, to: :other, prefix: :mine\nend\n",
     "attr on the singleton class of another" => "class Box\n  def self.x = 1\nend\nCrate.singleton_class.define_method(:x) { 2 }\n",
@@ -165,7 +175,12 @@ class RedefinedTest < Minitest::Test
     # In an instance method self is an object, so a definer it calls on
     # self is the object's own method.
     "definer in an instance method" => "class Box\n  def x = 1\n  def build = define_method(:x)\n  def define_method(name) = name\nend\n",
-    "computed send in an instance method" => "class Box\n  def x = 1\n  def relay(name) = send(name)\nend\n"
+    "computed send in an instance method" => "class Box\n  def x = 1\n  def relay(name) = send(name)\nend\n",
+    # A computed send defines at most the names it passes.
+    "computed send with no argument" => "class Box\n  def x = 1\n  def relay(name) = other.__send__(name)\nend\n",
+    "computed send of other names" => "class Box\n  def x = 1\n  def relay(name) = other.public_send(name, :y, 1, nil)\nend\n",
+    # A local that only holds literal names sends one of them.
+    "send of a literal local" => "class Box\n  def x = 1\n  def pick(key, exact)\n    finder = exact ? :[] : :assoc\n    @row.public_send(finder, key)\n  end\nend\n"
   }.freeze
 
   # A receiver the text does not name may hold any class: a hook's
@@ -175,7 +190,13 @@ class RedefinedTest < Minitest::Test
     "hook argument" => "class Box\n  def x = 1\nend\nmodule Hook\n  def self.included(base) = base.define_method(:x) { 2 }\nend\n",
     "local" => "class Box\n  def x = 1\nend\nk = Box\nk.define_method(:x) { 2 }\n",
     "parameter sent a definer" => "class Box\n  def x = 1\nend\ndef patch(k) = k.send(:define_method, :x) { 2 }\n",
-    "computed send on an object" => "class Box\n  def x = 1\n  def relay(name) = other.__send__(name)\nend\n",
+    "computed send on an object" => "class Box\n  def x = 1\n  def relay(name, *rest) = other.__send__(name, *rest)\nend\n",
+    "computed send of a computed argument" => "class Box\n  def x = 1\n  def relay(name, value) = other.public_send(name, value)\nend\n",
+    "computed send of a string" => "class Box\n  def x = 1\nend\ndef pt(m) = Box.send(m, \"def x = 2\")\n",
+    "computed send of an interpolated string" => "class Box\n  def x = 1\nend\ndef pt(m, k) = Box.send(m, \"y_\#{k}\")\n",
+    "computed send with a block" => "class Box\n  def x = 1\nend\ndef pt(m) = Box.send(m) { define_method(:x) { 2 } }\n",
+    "computed send with a block argument" => "class Box\n  def x = 1\nend\ndef pt(m, b) = Box.send(m, &b)\n",
+    "literal local holding a string" => "class Box\n  def x = 1\nend\ndef pt(m)\n  code = \"def x = 2\"\n  Box.send(m, code)\nend\n",
     "definer on an instance variable" => "class Box\n  def x = 1\n  def build = @builder.undef_method(:x)\nend\n",
     "block on a parameter" => "class Box\n  def x = 1\nend\ndef hook(klass) = klass.instance_eval { alias_method :x, :to_s }\n",
     "class_eval block on a parameter" => "class Box\n  def x = 1\nend\ndef hook(klass) = klass.class_eval { define_method(:x) { 2 } }\n",
@@ -183,6 +204,17 @@ class RedefinedTest < Minitest::Test
     "const_get" => "class Box\n  def x = 1\nend\nObject.const_get(:Box).alias_method(:x, :to_s)\n",
     "def on a local" => "class Box\n  def self.x = 1\n  def self.wrap(type)\n    def type.x = 2\n  end\nend\n",
     "send of class_eval with a def in a block" => "class Box\n  def x = 1\nend\nBox.send(:class_eval) { def x = 2 }\n",
+    "send of a local written twice" => "class Box\n  def x = 1\n  def pick(key)\n    finder = :assoc\n    finder = key\n    @row.public_send(finder, key)\n  end\nend\n",
+    "send of a local a block parameter shadows" => "class Box\n  def x = 1\n  def pick(keys)\n    finder = :assoc\n    keys.each { |finder| @row.public_send(finder, keys) }\n  end\nend\n",
+    "literal local naming class_eval with a block" => "class Box\n  def x = 1\nend\ndef pt\n  m = :class_eval\n  Box.send(m) { def x = 2 }\nend\n",
+    "literal local naming class_eval with a string" => "class Box\n  def x = 1\nend\ndef pt\n  m = :class_eval\n  Box.send(m, \"def x = 2\")\nend\n",
+    "send of a send" => "class Box\n  def x = 1\nend\nBox.send(:send, :define_method, :x) { 2 }\n",
+    "send of a method object by a local" => "class Box\n  def x = 1\nend\ndef pt\n  m = :method\n  Box.send(m, :define_method).call(:x) { 2 }\nend\n",
+    "send of a method object" => "class Box\n  def x = 1\nend\nBox.send(:method, :define_method).call(:x) { 2 }\n",
+    "send of a literal local beside a block" => "class Box\n  def x = 1\n  def pick(key)\n    finder = :assoc\n    run { 1 }\n    @row.public_send(finder, key)\n  end\nend\n",
+    "method object held in a local" => "class Box\n  def x = 1\nend\nm = Box.method(:define_method)\nm.call(:x) { 2 }\n",
+    "instance method bound later" => "class Box\n  def x = 1\nend\nModule.instance_method(:define_method).bind(Box).call(:x) { 2 }\n",
+    "computed send passed a definer name" => "class Box\n  def x = 1\nend\ndef pt(m) = Box.send(m, :define_method).call(:x) { 2 }\n",
     "eval at the top" => "class Box\n  def x = 1\nend\neval(\"class Box; def x = 2; end\")\n"
   }.freeze
 
@@ -190,6 +222,43 @@ class RedefinedTest < Minitest::Test
     ANY_OWNER.each do |label, text|
       assert_includes places(text).keys, [PATH, 2], label
     end
+  end
+
+  # Where the caller decides self: a class method a subclass runs, an
+  # instance method `extend` lends a class, one of a subclass of Class.
+  CALLER_SELF = {
+    "class method on a subclass" => ["class Base\n  def self.mk = define_method(:x) { 2 }\nend\nclass Sub < Base\n  def x = 1\n  mk\nend\n", 5],
+    "self.class in a superclass" => ["class Base\n  def go = self.class.define_method(:x) { 2 }\nend\nclass Sub < Base\n  def x = 1\nend\n", 5],
+    "module method extended" => ["module Mk\n  def mk = define_method(:x) { 2 }\nend\nclass Box\n  extend Mk\n  def x = 1\n  mk\nend\n", 6],
+    "reopened Class" => ["class Class\n  def mk = class_eval(\"def x = 2\")\nend\nclass Box\n  def x = 1\n  mk\nend\n", 5],
+    "subclass of Module" => ["class Kind < Module\n  def mk = define_method(:x) { 2 }\nend\nclass Box\n  def x = 1\nend\n", 5],
+    "concern class_methods" => ["module C\n  extend ActiveSupport::Concern\n  class_methods do\n    def mk = define_method(:x) { 2 }\n  end\nend\nclass Box\n  include C\n  def x = 1\n  mk\nend\n", 9]
+  }.freeze
+
+  def test_a_definer_whose_self_the_caller_decides_reaches_the_callers
+    CALLER_SELF.each do |label, (text, line)|
+      assert_includes places(text).keys, [PATH, line], label
+    end
+    unrelated = "class Base\n  def self.mk = define_method(:x) { 2 }\nend\nclass Other\n  def x = 1\nend\n"
+    assert_empty places(unrelated)
+  end
+
+  # A method_missing that passes the missed call on as it came defines
+  # what the call names, which counts where the call is written.
+  def test_a_missed_call_passed_on_counts_where_it_is_written
+    proxy = "class Box\n  def x = 1\nend\nclass Proxy\n  def method_missing(name, *args, **options, &block) = @target.__send__(name, *args, **options, &block)\nend\n"
+    assert_empty places(proxy)
+    called = proxy + "Proxy.new.define_method(:x) { 2 }\n"
+    assert_includes places(called).keys, [PATH, 2]
+    # Its own instance methods' calls on self reach the target too.
+    inner = "class Box\n  def x = 1\nend\nclass Proxy\n  def method_missing(name, *args) = @target.send(name, *args)\n  def go = define_method(:x) { 2 }\nend\n"
+    assert_includes places(inner).keys, [PATH, 2]
+    mixed = "class Box\n  def x = 1\nend\nmodule Passing\n  def method_missing(name, *args) = @target.send(name, *args)\nend\nclass Proxy\n  include Passing\n  def go = define_method(:x) { 2 }\nend\n"
+    assert_includes places(mixed).keys, [PATH, 2]
+    changed = "class Box\n  def x = 1\nend\nclass Proxy\n  def method_missing(name, *args)\n    name = :define_method\n    @target.send(name, *args)\n  end\nend\n"
+    assert_includes places(changed).keys, [PATH, 2]
+    added = "class Box\n  def x = 1\nend\nclass Proxy\n  def method_missing(name, *args) = @target.send(name, :x, *args)\nend\n"
+    assert_includes places(added).keys, [PATH, 2]
   end
 
   # A local that only ever holds a literal holds no module.
@@ -229,6 +298,30 @@ class RedefinedTest < Minitest::Test
     assert_includes places(rewritten).keys, [PATH, 2]
     shadowed = "class Box\n  def x = 1\n  def named(name, ks)\n    a = [1]\n    ks.each { |a| a.public_send(name, \"s\") }\n  end\nend\n"
     assert_includes places(shadowed).keys, [PATH, 2]
+  end
+
+  # A module's instance method reaches the classes that extend it, and
+  # any class where an extend the texts do not settle may lend it.
+  def test_a_module_method_reaches_the_classes_that_extend_it
+    kinds = "module Mk\n  def mk(name) = define_method(name) { 2 }\nend\nclass Box\n  extend Mk\n  def x = 1\nend\nclass Other\n  def x = 1\nend\n"
+    assert_equal [[PATH, 6]], places(kinds).keys
+    included = "module Mk\n  def mk(name) = define_method(name) { 2 }\nend\nmodule Both\n  include Mk\nend\nclass Box\n  extend Both\n  def x = 1\nend\nclass Other\n  def x = 1\nend\n"
+    assert_equal [[PATH, 9]], places(included).keys
+    lent = kinds + "def lend(object) = object.extend(Mk)\n"
+    assert_empty [[PATH, 6], [PATH, 9]] - places(lent).keys
+    hooked = kinds + "module Hook\n  def self.included(base)\n    base.extend(Mk)\n  end\nend\n"
+    assert_empty [[PATH, 6], [PATH, 9]] - places(hooked).keys
+    # Only an extend the texts prove counts; any other form lends.
+    [
+      "class Other\n  class << self\n    include Mk\n  end\nend\n",
+      "Other.singleton_class.include(Mk)\n",
+      "module Mk2\nend\nMk2.include(Mk)\nclass Other\n  extend Mk2\nend\n",
+      "module Mk2\n  send(:include, Mk)\nend\nclass Other\n  extend Mk2\nend\n",
+      "Al = Mk\nclass Other\n  extend Al\nend\n",
+      "Other.send(:extend, Mk)\n"
+    ].each do |tail|
+      assert_includes places(kinds + tail).keys, [PATH, 9], tail
+    end
   end
 
   def test_another_name_or_owner_keeps_the_def

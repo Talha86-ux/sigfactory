@@ -2158,6 +2158,71 @@
       ]
     },
     {
+      "name": "actionpack/strong_parameters: ActionController::Parameters#merge",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#merge@0",
+          "bodies": [
+            "d6cdeba614473a036bb730d96ecb936bc379ed9784055003f7a90046759e4f55"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#new_instance_with_inherited_permitted_status@0",
+          "bodies": [
+            "dc917fc48ceee9c98322f7b388fad866c83a9b4c7a4e89557d60d009b333dfc9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Parameters",
+          "name": "merge",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "shape": "(untyped other_hash)",
+          "type": "(untyped) -> ::ActionController::Parameters",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionController::Parameters#merge",
+            "ActionController::Parameters#new_instance_with_inherited_permitted_status"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": []
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "request values are standard parsed HTTP parameters or permitted scalar objects",
+        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "actionpack/strong_parameters: ActionController::Parameters#permit",
       "premises": [
         {
@@ -2267,6 +2332,71 @@
             "ActionController::Parameters#hash_filter",
             "ActionController::Parameters#permit_value",
             "ActionController::Parameters#permit_hash"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": []
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "request values are standard parsed HTTP parameters or permitted scalar objects",
+        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/strong_parameters: ActionController::Parameters#reverse_merge",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#reverse_merge@0",
+          "bodies": [
+            "f51b4ca867460576996884c1c6d7a972d7f2064de177781aab9d7106fde97d87"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#new_instance_with_inherited_permitted_status@0",
+          "bodies": [
+            "dc917fc48ceee9c98322f7b388fad866c83a9b4c7a4e89557d60d009b333dfc9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Parameters",
+          "name": "reverse_merge",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "shape": "(untyped other_hash)",
+          "type": "(untyped) -> ::ActionController::Parameters",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionController::Parameters#reverse_merge",
+            "ActionController::Parameters#new_instance_with_inherited_permitted_status"
           ],
           "registry": null,
           "partial": false,
@@ -9876,7 +10006,7 @@
           "gem": "activerecord",
           "path": "lib/active_record/querying.rb",
           "shape": "(*untyped, **untyped)",
-          "type": "(?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::%{model}::ActiveRecord_Relation) -> void } -> nil | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator",
+          "type": "(?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { ((::%{model}::ActiveRecord_Relation | ::%{model}::ActiveRecord_AssociationRelation)) -> void } -> nil | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator",
           "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
           "statement": "delegate(*QUERYING_METHODS, to: :all)",
           "reads": null,

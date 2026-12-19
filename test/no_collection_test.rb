@@ -103,7 +103,7 @@ class NoCollectionTest < Minitest::Test
     app/probe.rb:28:25: [error] Tracking::Scan has no column plce. Did you mean place? (columns: id, shipment_id, place, scanned_at)
     app/probe.rb:29:28: [error] Tracking::Scan has no association shipmnt. Did you mean shipment? (associations: shipment)
     app/probe.rb:35:30: [error] Unexpected positional argument
-    app/probe.rb:40:27: [error] Type `::Order::ActiveRecord_Relation` does not have method `model_nme`
+    app/probe.rb:40:27: [error] Type `(::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)` does not have method `model_nme`
   TEXT
 
   # What the shop's own code gets with the collection too: a method defined

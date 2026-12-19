@@ -1,0 +1,183 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Runs a long measurement as named stages that a later run resumes. A cloud
+# session loses its background jobs when a turn ends and its disk when the
+# container goes, so a 30-minute script run as one piece is lost whole. Here
+# each stage that finishes leaves a mark in a state folder, which can sit on
+# storage that outlives the container, and the next run starts at the first
+# stage with no mark. It is a research tool for this repository and ships in
+# no gem; it knows nothing of what the stages measure.
+#
+#   bin/stages run SCRIPT [--state DIR] [--budget SECONDS] [--detach]
+#   bin/stages status SCRIPT [--state DIR]
+#   bin/stages reset SCRIPT STAGE [--state DIR]   run STAGE and those after again
+#
+# SCRIPT is bash. A line `## stage NAME` starts a stage, and the lines before
+# the first one are run in front of every stage, so variables set there hold
+# in each. A stage whose files are all on lasting storage says so with
+# `## stage NAME keep`. Any other finished stage counts only on the machine
+# boot that ran it, since what it wrote under /tmp or a home folder is gone
+# with the container, so a new container runs it again.
+#
+# --budget starts no stage that its last time says would end past the
+# budget, so a run fits a foreground call; the exit status is then 3, and
+# the same command goes on. --detach runs in a new session with its output
+# in the state folder, for a container that keeps running between turns.
+
+require "optparse"
+require "json"
+require "digest"
+require "fileutils"
+require "time"
+
+module Stages
+  Stage = Struct.new(:name, :keep, :body, keyword_init: true)
+  BOOT = (File.read("/proc/sys/kernel/random/boot_id").strip rescue "unknown")
+
+  module_function
+
+  def parse(script)
+    preamble = +""
+    stages = []
+    File.foreach(script) do |line|
+      if (found = line.match(/\A## stage (\S+)( keep)?\s*\z/))
+        stages << Stage.new(name: found[1], keep: !found[2].nil?, body: +"")
+      elsif stages.empty?
+        preamble << line
+      else
+        stages.last.body << line
+      end
+    end
+    abort "bin/stages: #{script} has no `## stage NAME` line" if stages.empty?
+    names = stages.map(&:name)
+    abort "bin/stages: stage #{names.find { names.count(_1) > 1 }} is named twice" if names.uniq.size != names.size
+    [preamble, stages]
+  end
+
+  # The state folder is keyed by the script's path, so two scripts never
+  # share marks, and a script edited between runs keeps its finished
+  # stages: an edit is usually a fix to the stage that failed.
+  def state_for(script, given)
+    given || File.join(ENV.fetch("STAGES_HOME", File.join(Dir.home, ".stages")), "#{File.basename(script, ".*")}-#{Digest::SHA256.hexdigest(File.expand_path(script))[0, 8]}")
+  end
+
+  def mark(state, stage) = File.join(state, "#{stage.name}.json")
+
+  def read_mark(state, stage)
+    JSON.parse(File.read(mark(state, stage)))
+  rescue Errno::ENOENT, JSON::ParserError
+    nil
+  end
+
+  def done?(state, stage)
+    found = read_mark(state, stage)
+    found && found["status"] == 0 && (stage.keep || found["boot"] == BOOT)
+  end
+
+  def write_mark(state, stage, fields)
+    File.write(mark(state, stage) + ".tmp", JSON.pretty_generate(fields))
+    File.rename(mark(state, stage) + ".tmp", mark(state, stage))
+  end
+
+  # One runner at a time per state folder. A lock left by a runner whose
+  # process is gone, or by another boot, is taken over.
+  def lock(state)
+    path = File.join(state, "lock")
+    if File.exist?(path)
+      held = JSON.parse(File.read(path)) rescue {}
+      alive = held["boot"] == BOOT && (Process.kill(0, held["pid"].to_i) rescue false)
+      abort "bin/stages: a runner (pid #{held["pid"]}) already runs on #{state}" if alive && held["pid"] != Process.pid
+    end
+    File.write(path, JSON.generate("pid" => Process.pid, "boot" => BOOT, "at" => Time.now.utc.iso8601))
+    at_exit { File.delete(path) if File.exist?(path) && (JSON.parse(File.read(path))["pid"] rescue nil) == Process.pid }
+  end
+
+  def run(script, state, budget)
+    preamble, stages = parse(script)
+    FileUtils.mkdir_p(state)
+    lock(state)
+    started = Time.now
+    stages.each do |stage|
+      next if done?(state, stage)
+
+      last = read_mark(state, stage)&.fetch("seconds", nil).to_f
+      if budget && Time.now - started + last > budget
+        puts "stopped before #{stage.name}: its last run took #{last.round} s, past the budget; run the same command to go on"
+        return 3
+      end
+      puts "#{Time.now.strftime("%T")} #{stage.name} starts"
+      $stdout.flush
+      log = File.join(state, "#{stage.name}.log")
+      write_mark(state, stage, "status" => nil, "boot" => BOOT, "pid" => Process.pid, "started" => Time.now.utc.iso8601, "seconds" => last)
+      began = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      pid = Process.spawn("bash", "-c", preamble + stage.body, out: log, err: [:child, :out], chdir: File.dirname(File.expand_path(script)))
+      Process.wait(pid)
+      seconds = Process.clock_gettime(Process::CLOCK_MONOTONIC) - began
+      status = $?.exitstatus || 128 + $?.termsig.to_i
+      write_mark(state, stage, "status" => status, "boot" => BOOT, "started" => (Time.now - seconds).utc.iso8601, "seconds" => seconds.round(1), "keep" => stage.keep)
+      puts "#{Time.now.strftime("%T")} #{stage.name} #{status.zero? ? "done" : "FAILED (#{status})"} in #{seconds.round} s"
+      next if status.zero?
+
+      puts File.readlines(log).last(15).join
+      return 1
+    end
+    puts "all #{stages.size} stages done (#{state})"
+    0
+  end
+
+  def status(script, state)
+    _, stages = parse(script)
+    stages.each do |stage|
+      found = read_mark(state, stage)
+      word =
+        if found.nil? then "todo"
+        elsif found["status"].nil?
+          alive = found["boot"] == BOOT && (Process.kill(0, found["pid"].to_i) rescue false)
+          alive ? "running since #{found["started"]}" : "cut off (started #{found["started"]})"
+        elsif found["status"] != 0 then "failed (#{found["status"]})"
+        elsif done?(state, stage) then "done in #{found["seconds"].round} s#{stage.keep ? " (kept)" : ""}"
+        else "stale: done on another boot, runs again"
+        end
+      log = File.join(state, "#{stage.name}.log")
+      tail = File.exist?(log) ? File.readlines(log).last.to_s.strip[0, 80] : ""
+      puts format("%-16s %s%s", stage.name, word, tail.empty? ? "" : "  | #{tail}")
+    end
+    puts "state: #{state}"
+  end
+
+  def reset(script, state, from)
+    _, stages = parse(script)
+    index = stages.index { _1.name == from } or abort "bin/stages: no stage #{from}"
+    stages.drop(index).each { FileUtils.rm_f(mark(state, _1)) }
+  end
+end
+
+options = {}
+parser = OptionParser.new do |o|
+  o.banner = "usage: bin/stages run|status|reset SCRIPT [STAGE] [options]"
+  o.on("--state DIR", "where the marks and logs go") { options[:state] = File.expand_path(_1) }
+  o.on("--budget SECONDS", Float, "start no stage that would end past this") { options[:budget] = _1 }
+  o.on("--detach", "run in a new session, output in the state folder") { options[:detach] = true }
+end
+command, script, stage = parser.parse(ARGV)
+abort parser.banner unless %w[run status reset].include?(command) && script && File.file?(script)
+state = Stages.state_for(File.expand_path(script), options[:state])
+
+case command
+when "status" then Stages.status(script, state)
+when "reset"
+  abort parser.banner unless stage
+  Stages.reset(script, state, stage)
+when "run"
+  if options[:detach]
+    FileUtils.mkdir_p(state)
+    args = [RbConfig.ruby, File.expand_path(__FILE__), "run", script, "--state", state]
+    args += ["--budget", options[:budget].to_s] if options[:budget]
+    pid = Process.spawn(*args, out: File.join(state, "runner.log"), err: [:child, :out], pgroup: true, in: File::NULL)
+    Process.detach(pid)
+    puts "detached runner pid #{pid}; `bin/stages status #{script}` shows progress (log: #{state}/runner.log)"
+  else
+    exit Stages.run(script, state, options[:budget])
+  end
+end

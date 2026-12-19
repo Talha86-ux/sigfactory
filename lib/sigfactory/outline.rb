@@ -421,6 +421,354 @@ module Sigfactory
       found
     end
 
+    # The names that reach a method by another method: a send, a Method, a
+    # Proc of a name, or an eval of code. A call of one of them by a literal
+    # name forwards whatever name it is handed, so it counts as a name the
+    # text does not give.
+    FORWARDERS = %w[send public_send __send__ method public_method instance_method public_instance_method singleton_method to_proc
+                    instance_eval instance_exec class_eval class_exec module_eval module_exec eval].freeze #: Array[String]
+
+    # The writes of an instance variable that the checker does not see, or
+    # sees on the wrong object, each with the variable's name, or nil when
+    # the text does not give it, and its line:
+    # - instance_variable_set writes on whatever object it is called on, and
+    #   a send of its name, a Method or Proc of it, or a send, Method, or
+    #   Proc whose name the text does not give (a send with three arguments
+    #   or a splat, as instance_variable_set needs) can be one;
+    # - a block of instance_eval, instance_exec, and the class and module
+    #   forms runs with another self, which the checker does not follow;
+    # - a string that an eval runs, read as Ruby when it is a literal.
+    # @rbs text: String
+    #: (String) -> Array[[String?, Integer]]
+    def self.variable_sets(text)
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      own = own_variable_sets_in(result.value).to_set { _1[3] }
+      variable_sets_in(result.value, own)
+    end
+
+    # The calls of instance_variable_set with a literal name on self (or
+    # no receiver) written in an instance method of a class, outside any
+    # block, each with the class, the variable, the line, and the call's
+    # offset. Such a call writes on an object of the class or a subclass,
+    # so it reaches the class's family alone; a block may run with another
+    # self, and a module's def with any class's.
+    # @rbs text: String
+    #: (String) -> Array[[String, String, Integer, Integer]]
+    def self.own_variable_sets(text)
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      own_variable_sets_in(result.value)
+    end
+
+    # Only a class statement at the top of the text with a plain name is
+    # sure to name the class it opens: a name in a module, or a path, may
+    # resolve elsewhere. The caller drops a class a constant write names.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Array[[String, String, Integer, Integer]]
+    def self.own_variable_sets_in(tree)
+      statements = tree.is_a?(Prism::ProgramNode) ? tree.statements.body : [] #: Array[Prism::Node]
+      statements.flat_map do |node|
+        path = node.is_a?(Prism::ClassNode) ? node.constant_path : nil
+        body = node.is_a?(Prism::ClassNode) ? node.body : nil
+        next [] unless path.is_a?(Prism::ConstantReadNode) && body
+
+        body.compact_child_nodes.flat_map do |child|
+          next [] unless child.is_a?(Prism::DefNode) && child.receiver.nil?
+
+          own_calls(child).map { |call, variable| ["::#{path.name}", variable, call.location.start_line, call.location.start_offset] }
+        end
+      end
+    end
+
+    # The methods whose new name may write a constant the text does not
+    # name, or run code that may.
+    ALIASED_RUNNERS = %w[const_set send public_send __send__ eval class_eval module_eval instance_eval instance_exec class_exec module_exec
+                         const_get load require require_relative autoload method instance_method public_method public_instance_method
+                         singleton_method define_method alias_method].freeze #: Array[String]
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> String?
+    def self.literal_name(node)
+      node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped : nil
+    end
+
+    # Classes that turn a string into code that runs, as an eval does.
+    STRING_RUNNERS = %w[InstructionSequence ERB Erubi RubyVM].freeze #: Array[String]
+
+    # The last segment of each constant a text writes, by assignment or by
+    # const_set, or nil where the text may write a constant it does not
+    # name: a computed const_set, a string that runs as code, or a file
+    # named at run time.
+    # A class a constant write names may be another class's object.
+    # @rbs text: String
+    #: (String) -> Array[String?]
+    def self.constant_writes(text)
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      found = [] #: Array[String?]
+      nodes = [result.value] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantAndWriteNode
+          found << node.name.to_s
+        when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathOperatorWriteNode, Prism::ConstantPathAndWriteNode
+          found << node.target.name&.to_s
+        when Prism::ConstantTargetNode then found << node.name.to_s
+        when Prism::ConstantPathTargetNode then found << node.name&.to_s
+        when Prism::AliasMethodNode
+          # A new name for a runner calls it where the text does not name it.
+          old = node.old_name
+          name = old.is_a?(Prism::SymbolNode) ? old.unescaped : nil
+          found << nil if name.nil? || ALIASED_RUNNERS.include?(name)
+        when Prism::ConstantReadNode, Prism::ConstantPathNode
+          # A compiler that runs a string (an instruction sequence, an ERB
+          # template) may write any constant, as an eval does.
+          found << nil if STRING_RUNNERS.include?(node.name.to_s)
+        when Prism::CallNode
+          if %i[load require require_relative autoload].include?(node.name) && node.receiver.nil?
+            # A file named at run time is code the text does not hold.
+            arguments = node.arguments&.arguments || []
+            found << nil unless arguments.all? { |argument| argument.is_a?(Prism::SymbolNode) || argument.is_a?(Prism::StringNode) }
+          elsif node.name == :const_get
+            # const_get reaches a string runner without naming it as a constant.
+            first = node.arguments&.arguments&.first
+            name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
+            found << nil if name.nil? || STRING_RUNNERS.any? { |runner| name.split("::").include?(runner) }
+          elsif node.name == :alias_method || (%i[send public_send __send__].include?(node.name) && literal_name(node.arguments&.arguments&.first) == "alias_method")
+            arguments = node.arguments&.arguments || []
+            arguments = arguments.drop(1) unless node.name == :alias_method
+            name = literal_name(arguments[1])
+            found << nil if name.nil? || ALIASED_RUNNERS.include?(name)
+          elsif %i[const_set send public_send __send__].include?(node.name)
+            first = node.arguments&.arguments&.first
+            name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
+            if node.name == :const_set
+              found << name
+            elsif name.nil? || ALIASED_RUNNERS.include?(name)
+              found << nil
+            end
+          elsif %i[eval class_eval module_eval instance_eval].include?(node.name) && node.arguments
+            # A string an eval runs may write any constant.
+            found << nil
+          elsif %i[method public_method instance_method public_instance_method singleton_method to_proc].include?(node.name)
+            # A Method or Proc of const_set, or of a name the text does not
+            # give, may write any constant.
+            first = node.name == :to_proc ? node.receiver : node.arguments&.arguments&.first
+            name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
+            found << nil if (first || node.name == :to_proc) && (name.nil? || ALIASED_RUNNERS.include?(name))
+          end
+        end
+      end
+      found
+    end
+
+    # @rbs definition: Prism::DefNode
+    #: (Prism::DefNode) -> Array[[Prism::CallNode, String]]
+    def self.own_calls(definition)
+      found = [] #: Array[[Prism::CallNode, String]]
+      nodes = [definition.parameters, definition.body].compact #: Array[Prism::Node]
+      nodes.each do |node|
+        next if node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::DefNode) || node.is_a?(Prism::ClassNode) ||
+                node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::SingletonClassNode)
+
+        if node.is_a?(Prism::CallNode) && node.name == :instance_variable_set && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+          first = node.arguments&.arguments&.first
+          found << [node, first.unescaped] if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+        end
+        nodes.concat(node.compact_child_nodes)
+      end
+      found
+    end
+
+    # own holds the offsets of the calls own_variable_sets gives, which
+    # reach one family and are left to it.
+    # @rbs tree: Prism::Node
+    # @rbs own: Set[Integer]
+    #: (Prism::Node, ?Set[Integer]) -> Array[[String?, Integer]]
+    def self.variable_sets_in(tree, own = Set.new)
+      literal = ->(node) { node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped : nil } #: ^(Prism::Node?) -> String?
+      found = [] #: Array[[String?, Integer]]
+      named = Set.new #: Set[Prism::Node]
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        # The name as a value reaches the method without a send:
+        # `:instance_variable_set.to_proc.call(box, :@x, 1)`, `&:send`.
+        value = literal.(node)
+        found << [nil, node.location.start_line] if value == "instance_variable_set" && !named.include?(node)
+        if node.is_a?(Prism::BlockArgumentNode) && FORWARDERS.include?(literal.(node.expression).to_s)
+          found << [nil, node.location.start_line]
+        end
+        # Any block or lambda may run with another self: define_method,
+        # instance_exec, or a callee that hands it to either.
+        found.concat(ivar_writes(node)) if node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)
+        next unless node.is_a?(Prism::CallNode)
+
+        args = node.arguments&.arguments || []
+        line = node.location.start_line
+        splat = args.any? { _1.is_a?(Prism::SplatNode) }
+        first = args.first
+        named << first if first
+        name = literal.(first)
+        case node.name
+        when :instance_variable_set
+          found << [name, line] unless own.include?(node.location.start_offset)
+        when :binding
+          # A binding hands self to code the text does not show, such as a
+          # template that ERB runs.
+          found << [nil, line] if args.empty?
+        when :attr_writer, :attr_accessor, :attr
+          found.concat(attribute_names(args, line)) unless node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+        when :to_proc
+          receiver = node.receiver
+          found << [nil, line] unless receiver.is_a?(Prism::SymbolNode) && !FORWARDERS.include?(receiver.unescaped)
+        when :send, :public_send, :__send__
+          if name == "instance_variable_set"
+            found << [literal.(args[1]), line]
+          elsif ATTRIBUTE_WRITERS.include?(name&.to_sym)
+            found.concat(attribute_names(args.drop(1), line))
+          elsif name ? FORWARDERS.include?(name) : (args.size >= 3 || splat)
+            found << [nil, line]
+          end
+        when :method, :public_method, :instance_method, :public_instance_method, :singleton_method
+          found << [nil, line] if first && (name.nil? || name == "instance_variable_set" || FORWARDERS.include?(name))
+        when :instance_eval, :instance_exec, :class_eval, :class_exec, :module_eval, :module_exec, :eval
+          block = node.block
+          if block && !block.is_a?(Prism::BlockNode)
+            found << [nil, line]
+          end
+          if first && !%i[instance_exec class_exec module_exec].include?(node.name)
+            code = first.is_a?(Prism::StringNode) ? Prism.parse(first.unescaped) : nil
+            if code&.success?
+              found.concat((ivar_writes(code.value) + variable_sets_in(code.value)).map { [_1[0], line] })
+            else
+              found << [nil, line]
+            end
+          end
+        end
+      end
+      found
+    end
+
+    # Each instance variable a tree writes, with its line.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Array[[String?, Integer]]
+    def self.ivar_writes(tree)
+      found = [] #: Array[[String?, Integer]]
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
+             Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
+          found << [node.name.to_s, node.location.start_line]
+        when Prism::CallNode
+          # An attribute writer made here is made on another self.
+          if ATTRIBUTE_WRITERS.include?(node.name) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+            found.concat(attribute_names(node.arguments&.arguments || [], node.location.start_line))
+          end
+        end
+      end
+      found
+    end
+
+    ATTRIBUTE_WRITERS = %i[attr_writer attr_accessor attr].freeze #: Array[Symbol]
+
+    # The variables of the writers an attribute macro makes: each literal
+    # name's, or any variable (nil) for a name the text does not give.
+    # @rbs args: Array[Prism::Node]
+    # @rbs line: Integer
+    #: (Array[Prism::Node], Integer) -> Array[[String?, Integer]]
+    def self.attribute_names(args, line)
+      args.map do |arg|
+        name = arg.is_a?(Prism::SymbolNode) || arg.is_a?(Prism::StringNode) ? arg.unescaped : nil
+        [name && "@#{name}", line]
+      end
+    end
+
+    MIXERS = %i[include extend prepend].freeze #: Array[Symbol]
+    TRANSPLANTS = %i[instance_method public_instance_method].freeze #: Array[Symbol]
+    HOOKED = %i[append_features prepend_features extend_object].freeze #: Array[Symbol]
+
+    # The modules whose methods may run on an object of a class no static
+    # mixin names, each as written, or nil when the text does not give the
+    # module, with its line: an include, extend, or prepend on another
+    # receiver, in a def or a block, by send, or in a string an eval runs
+    # (a statement of a class or module body is the static one Outline
+    # reads), and a method taken out of a module (instance_method, then
+    # bind, bind_call, or define_method with it; unbind of any method).
+    # @rbs text: String
+    #: (String) -> Array[[String?, Integer]]
+    def self.dynamic_mixins(text)
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      dynamic_mixins_in(result.value, false)
+    end
+
+    # @rbs tree: Prism::Node
+    # @rbs nested: bool
+    #: (Prism::Node, bool) -> Array[[String?, Integer]]
+    def self.dynamic_mixins_in(tree, nested)
+      found = [] #: Array[[String?, Integer]]
+      modules = ->(args, line) { args.each { found << [_1.is_a?(Prism::ConstantReadNode) || _1.is_a?(Prism::ConstantPathNode) ? written(_1) : nil, line] } } #: ^(Array[Prism::Node], Integer) -> void
+      bodies = Set.new #: Set[Prism::Node]
+      queue = [[tree, false]] #: Array[[Prism::Node, bool]]
+      while (pair = queue.shift)
+        node, statement = pair
+        inside = nested || !statement
+        if node.is_a?(Prism::CallNode)
+          args = node.arguments&.arguments || []
+          line = node.location.start_line
+          first = args.first
+          name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped.to_sym : nil
+          receiver = node.receiver
+          on_self = receiver.nil? || receiver.is_a?(Prism::SelfNode)
+          if MIXERS.include?(node.name) && (inside || !on_self || node.name == :prepend)
+            # A prepend is read as no static mixin.
+            modules.(args, line)
+          elsif MIXERS.include?(node.name) && args.any? { !_1.is_a?(Prism::ConstantReadNode) && !_1.is_a?(Prism::ConstantPathNode) }
+            # A statement that mixes in what the text does not name, as
+            # `include(*list)` or `include const_get(:N)`, may be any module.
+            found << [nil, line]
+          elsif TRANSPLANTS.include?(node.name)
+            found << [receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode) ? written(receiver) : nil, line]
+          elsif HOOKED.include?(node.name)
+            # The hooks that include, prepend, and extend call mix in their
+            # receiver; import_methods copies its arguments into a refinement.
+            found << [receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode) ? written(receiver) : nil, line]
+          elsif node.name == :import_methods
+            modules.(args, line)
+          elsif node.name == :unbind
+            found << [nil, line]
+          elsif %i[send public_send __send__].include?(node.name)
+            if HOOKED.include?(name)
+              found << [receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode) ? written(receiver) : nil, line]
+            elsif name.nil? || MIXERS.include?(name) || name == :import_methods
+              modules.(args.drop(1), line)
+            elsif TRANSPLANTS.include?(name) || name == :unbind
+              found << [nil, line]
+            end
+          elsif %i[instance_eval class_eval module_eval eval].include?(node.name) && first
+            code = first.is_a?(Prism::StringNode) ? Prism.parse(first.unescaped) : nil
+            code&.success? ? found.concat(dynamic_mixins_in(code.value, true).map { [_1[0], line] }) : found << [nil, line]
+          end
+        end
+        # Only a statement of a class or module body is static.
+        if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+          body = node.body
+          bodies << body if body
+        end
+        node.compact_child_nodes.each { queue << [_1, bodies.include?(node)] }
+      end
+      found
+    end
+
     # The lines where the text writes an instance variable with a value
     # that reads the same variable, such as `@rows = @rows.where(...)` or
     # `@count += 1`, each with the variable's name. The checker types

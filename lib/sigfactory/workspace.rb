@@ -1064,6 +1064,88 @@ module Sigfactory
       end
     end
 
+    # The checker reads no write of instance_variable_set, and the call may
+    # be on any object, so a variable such a call names gets no type on any
+    # class, and a call whose name the text does not give leaves every
+    # variable untyped (Outline.variable_sets).
+    # @rbs variables: Array[Results::Variable]
+    # A call on self in a class's def (Outline.own_variable_sets) reaches
+    # the class and the classes that share its objects (related) alone.
+    # @rbs sets: [Hash[String, String], String?, Hash[[String, String], String]]
+    # @rbs related: Hash[String, Array[String]]
+    #: (Array[Results::Variable], [Hash[String, String], String?, Hash[[String, String], String]], ?Hash[String, Array[String]]) -> Array[Results::Variable]
+    def self.set_writes(variables, sets, related = {})
+      names, all, own = sets
+      variables.map do |variable|
+        family = [variable.owner, *related.fetch(variable.owner, [])]
+        place = all || names[variable.name] || family.filter_map { own[[_1, variable.name]] }.first
+        next variable unless place && variable.type
+
+        what = all ? "a call at #{place} may write any instance variable by a name the text does not give" : "instance_variable_set at #{place} writes #{variable.name}"
+        variable.with(type: nil, reason: "#{what} on an object the checker does not follow, so sigfactory leaves it untyped")
+      end
+    end
+
+    # A module's def that a text mixes in where no static mixin says so
+    # (Outline.dynamic_mixins) writes its variables on an object of any
+    # class, so a variable such a module writes gets no type on any class.
+    # A mixin whose module the text does not give counts every module.
+    # @rbs variables: Array[Results::Variable]
+    # @rbs assignments: Array[Results::Assignment]
+    # @rbs mixins: Array[[String?, String]]
+    # @rbs modules: Array[String]
+    #: (Array[Results::Variable], Array[Results::Assignment], Array[[String?, String]], Array[String]) -> Array[Results::Variable]
+    def self.mixed_writes(variables, assignments, mixins, modules)
+      return variables if mixins.empty?
+
+      within = modules.to_set
+      reached = {} #: Hash[String, String]
+      assignments.each do |write|
+        owner = write.owner.to_s
+        next if owner.empty?
+
+        place = mixins.find do |name, _|
+          name ? "::#{owner.delete_prefix("::")}".end_with?("::#{name.delete_prefix("::")}") : within.include?(owner)
+        end&.last
+        reached[write.name] ||= "#{owner} at #{place}" if place
+      end
+      variables.map do |variable|
+        found = reached[variable.name]
+        next variable unless found && variable.type
+
+        variable.with(type: nil, reason: "#{found.sub(" at ", ", mixed in at ")}, writes #{variable.name} on an object no static mixin names, so sigfactory leaves it untyped")
+      end
+    end
+
+    # Each variable the texts write by instance_variable_set, with the first
+    # place, and the first place of a call that may write any variable.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> [Hash[String, String], String?, Hash[[String, String], String]]
+    def self.variable_sets(texts)
+      names = {} #: Hash[String, String]
+      all = nil #: String?
+      own = {} #: Hash[[String, String], String]
+      texts.sort.each do |path, text|
+        Outline.own_variable_sets(text).each { |owner, name, line, _| own[[owner, name]] ||= "#{path}:#{line}" }
+        Outline.variable_sets(text).each do |name, line|
+          place = "#{path}:#{line}"
+          name ? names[name] ||= place : all ||= place
+        end
+      end
+      # A class that a constant write may name may be another class, so its
+      # writes on self count on every class.
+      written = texts.values.flat_map { Outline.constant_writes(_1) }
+      # A def of instance_variable_set may send the write elsewhere.
+      redefined = texts.values.any? { _1.match?(/\bdef\s+(self\.)?instance_variable_set\b/) }
+      own.reject! do |(owner, name), place|
+        next false unless redefined || written.include?(nil) || written.include?(owner.delete_prefix("::"))
+
+        names[name] ||= place
+        true
+      end
+      [names, all, own]
+    end
+
     # Research, for the closed-world rule: each word of the app's files
     # whose calls the rounds do not weigh (templates, and code files the
     # check does not read), with the first path that holds it.
@@ -1196,6 +1278,8 @@ module Sigfactory
       # A def whose name the texts define again on its owner is not
       # evidence of what a call returns: Ruby keeps the last definition.
       redefined = Redefined.places(texts)
+      sets = Workspace.variable_sets(texts)
+      mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
       code = Assigned::Code.new(texts)
       collections = CollectionFlow.new(code)
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
@@ -1234,7 +1318,7 @@ module Sigfactory
         results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 } unless reasons.empty?
         if shadows
           shadowed, affected = shadows.affected(results, observed)
-          reasons = shadowed.merge(reasons)
+          reasons = reasons.merge(shadowed)
           unfollowed_lines.merge(affected)
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
         end
@@ -1255,10 +1339,15 @@ module Sigfactory
         concerns.each { |row| written << [row.owner, row.name] }
         known = written.select { |owner, name| !owner.empty? && writer.declares_variable?(owner.delete_prefix("::"), name) }
         variables = Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related, attributes: attributes, reads: reads, before: decisions.variables, unchecked: unchecked,
-                                      ancestors: ancestors, hosted: (hierarchy if ENV["SIGFACTORY_MODULE_VARIABLES"] == "1"))
+                                      ancestors: ancestors, hosted: (hierarchy if ENV["SIGFACTORY_MODULE_VARIABLES"] == "1"), mixins: hierarchy)
         variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known, attributes:, unchecked:, ancestors:, reads:, before: decisions.variables)
+        # A view's variable takes its controllers' types, so the writes the
+        # checker does not see withhold the controllers' rows first.
+        variables = Workspace.set_writes(variables, sets, related)
         variables += view_variables(texts, facts, variables, assignments)
         variables = foreign_writes(variables)
+        variables = Workspace.set_writes(variables, sets, related)
+        variables = Workspace.mixed_writes(variables, assignments, mixins, modules)
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, in_blocks: in_blocks, unfollowed: unfollowed, readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,

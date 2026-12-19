@@ -40,13 +40,13 @@ class IntegerLookupTest < Minitest::Test
       Sigfactory::Signatures.of(data, Shop.declarations, Shop.outlines, contracts).fetch("line_item.rbs")
     end
     before = signatures.call(facts)
-    assert_equal 2, before.scan(/def (?:self\.)?find: \(\(::Integer \| ::String\) id\)/).size
+    assert_equal 3, before.scan(/def (?:self\.)?find: \(\(::Integer \| ::String\) id\)/).size
     refute_match(/def id=: .*::String/, before)
     Hegel.test(test_cases: 12, seed: 18) do |tc|
       key = tc.draw(sampled_from(keys))
       bodies = facts.bodies.map { _1.key == key ? _1.with(digest: "0" * 64) : _1 }
       after = signatures.call(facts.with(bodies: bodies))
-      assert_equal 3, after.scan(/def (?:self\.)?find: \(::Integer id\)/).size, key
+      assert_equal 4, after.scan(/def (?:self\.)?find: \(::Integer id\)/).size, key
       refute_match(/def (?:self\.)?find_by: \(\?id: [^,]*::String/, after, key)
     end
   end

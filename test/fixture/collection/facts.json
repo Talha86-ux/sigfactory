@@ -4,7 +4,7 @@
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
-    "digest": "9cd1f77e2ce44f75bc0a2d1d37881659dfabcb14d1bf92baf54ac135ed8ab846",
+    "digest": "b81c67e78453a5e5f189a494dcc8764bb53e3ee292cbad582bfa68964881aa24",
     "patterns": [
       "Gemfile.lock",
       "db/schema.rb",
@@ -87,7 +87,7 @@
       "config/sigfactory.rb": "f134a0ac28244c46678bc142d992d5c0ca2da796c7c11185e318c84ca87d22c7",
       "db/schema.rb": "a9cc99870e59c22e6a6ede8477c27b4d14c33a2c67d4eef1b40b6ec3b1136c8c",
       "rbs_collection.lock.yaml": "9fc6fa3d13e763ad3079b68a4adcab417c423179a4da48788fffed04ff8cf130",
-      "sig/checkout.rbs": "ca8526cff14916e4bd4ab214ec982d99c09cb8cb5506701b9484b108db25afa0",
+      "sig/checkout.rbs": "ab1474df6d135244601b287c4766295ec84f6949d00ecc224db8723b8cab22b3",
       "sig/order.rbs": "440f5648405e9cea4db8fc6758de75065c77161bea6970925ec9079d7b7f2648",
       "sig/shipping_quote.rbs": "10f524e677c9fd62a7172873867722e3f60822736947db4b32caf164990b036c",
       "sig/values.rbs": "ab59a2e85cf5ab7c97514c4347ea46aa5b712b418bf7907c5f79071f4033eece"
@@ -8113,6 +8113,10 @@
       "nesting": []
     },
     {
+      "path": "::ActiveRecord_AssociationRelation",
+      "nesting": []
+    },
+    {
       "path": "::ActiveRecord_Relation",
       "nesting": []
     },
@@ -8921,6 +8925,24 @@
       "gem": "actionpack",
       "version": "8.1.4.1",
       "path": "lib/action_controller/metal/strong_parameters.rb",
+      "key": "ActionController::Parameters#merge@0",
+      "digest": "d6cdeba614473a036bb730d96ecb936bc379ed9784055003f7a90046759e4f55",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/strong_parameters.rb",
+      "key": "ActionController::Parameters#new_instance_with_inherited_permitted_status@0",
+      "digest": "dc917fc48ceee9c98322f7b388fad866c83a9b4c7a4e89557d60d009b333dfc9",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/strong_parameters.rb",
       "key": "ActionController::Parameters#permit!@0",
       "digest": "87fa8ff52b8f507259f91369f3e309cac51a3667a7cca4df08977d411086c08b",
       "state": "active",
@@ -8968,6 +8990,15 @@
       "path": "lib/action_controller/metal/strong_parameters.rb",
       "key": "ActionController::Parameters#require@0",
       "digest": "f6769d8468f275e6a7f8b6cdc35e7d71afb2c73cd4d603d259fc4d7a3a20caf1",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/strong_parameters.rb",
+      "key": "ActionController::Parameters#reverse_merge@0",
+      "digest": "f51b4ca867460576996884c1c6d7a972d7f2064de177781aab9d7106fde97d87",
       "state": "active",
       "detail": null
     },
@@ -19588,7 +19619,29 @@
     },
     {
       "owner": "ActionController::Parameters",
+      "name": "merge",
+      "state": "defined",
+      "gem": "actionpack",
+      "path": "lib/action_controller/metal/strong_parameters.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActionController::Parameters",
       "name": "permit",
+      "state": "defined",
+      "gem": "actionpack",
+      "path": "lib/action_controller/metal/strong_parameters.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActionController::Parameters",
+      "name": "reverse_merge",
       "state": "defined",
       "gem": "actionpack",
       "path": "lib/action_controller/metal/strong_parameters.rb",

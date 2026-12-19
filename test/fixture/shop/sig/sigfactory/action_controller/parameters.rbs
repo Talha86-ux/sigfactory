@@ -58,7 +58,7 @@ class ::ActionController::Parameters
   def key?: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def keys: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def member?: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def merge: (untyped other_hash) ?{ (untyped) -> untyped } -> untyped
+  def merge: (untyped) -> ::ActionController::Parameters
   def merge!: (untyped other_hash) ?{ (untyped) -> untyped } -> untyped
   def nested_attributes?: () ?{ (untyped) -> untyped } -> untyped
   private def new_instance_with_inherited_permitted_status: (untyped hash) ?{ (untyped) -> untyped } -> untyped
@@ -82,7 +82,7 @@ class ::ActionController::Parameters
   def reject!: () ?{ (untyped) -> untyped } -> untyped
   def require: (untyped key) ?{ (untyped) -> untyped } -> untyped
   def required: (untyped key) ?{ (untyped) -> untyped } -> untyped
-  def reverse_merge: (untyped other_hash) ?{ (untyped) -> untyped } -> untyped
+  def reverse_merge: (untyped) -> ::ActionController::Parameters
   def reverse_merge!: (untyped other_hash) ?{ (untyped) -> untyped } -> untyped
   def select: () ?{ (untyped) -> untyped } -> untyped
   def select!: () ?{ (untyped) -> untyped } -> untyped

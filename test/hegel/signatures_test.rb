@@ -282,12 +282,16 @@ class SignaturesPropertyTest < Minitest::Test
 
         text = signatures.fetch(Sigfactory::Signatures.path_of(model.name))
         owner = "::#{model.name}"
-        [owner, "#{owner}::ActiveRecord_Relation", "#{owner}::ActiveRecord_Associations_CollectionProxy"].each do |receiver|
+        relation = "#{owner}::ActiveRecord_Relation"
+        associated = "#{owner}::ActiveRecord_AssociationRelation"
+        either = "(#{relation} | #{associated})"
+        # The class's query may run under an association's scoping, and a
+        # query through an association gives its association relation.
+        {owner => either, relation => relation, associated => associated, "#{owner}::ActiveRecord_Associations_CollectionProxy" => associated}.each do |receiver, result|
           body = text[/^class #{Regexp.escape(receiver)}(?: |$).*?^end$/m]
           prefix = receiver == owner ? "self." : ""
           assert_includes body, "  def #{prefix}#{name}!: () -> #{owner}\n" unless model.scopes.include?("#{name}!")
-          relation = "#{owner}::ActiveRecord_Relation"
-          assert_includes body, "  def #{prefix}or: (#{relation}) -> #{relation}\n" unless model.scopes.include?("or")
+          assert_includes body, "  def #{prefix}or: (#{either}) -> #{result}\n" unless model.scopes.include?("or")
           assert_match(/^  def #{Regexp.escape(prefix + name)}: \(\) -> #{owner}\?\n +\| \(::Integer\) -> ::Array\[#{owner}\]$/, body)
         end
       end

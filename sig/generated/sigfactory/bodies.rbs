@@ -38,24 +38,70 @@ module Sigfactory
 
     self.@read: Hash[String, Array[Method]]?
 
+    self.@placed: Hash[String, Placed]?
+
+    self.@digests: Hash[[ String, String ], [ String?, String? ]]?
+
+    # The defs of a text with no digest, with the node of each def by
+    # its key and the encoding the digest reads them in.
+    class Placed < Data
+      attr_reader defs(): Array[Method]
+
+      attr_reader nodes(): Hash[String, Prism::DefNode]
+
+      attr_reader encoding(): Encoding
+
+      def self.new: (Array[Method] defs, Hash[String, Prism::DefNode] nodes, Encoding encoding) -> instance
+                  | (defs: Array[Method], nodes: Hash[String, Prism::DefNode], encoding: Encoding) -> instance
+
+      def self.members: () -> [ :defs, :nodes, :encoding ]
+
+      def members: () -> [ :defs, :nodes, :encoding ]
+    end
+
     # Every def of a source, in the order it is written. A text is read
     # once: a caller asks for the same file once a marker.
     # @rbs source: String
     # : (String) -> Array[Method]
     def self.of: (String) -> Array[Method]
 
+    # Every def of a source, as of gives them, with no digest and no
+    # reason: the key and the lines alone. A digest of every def of a
+    # large file of a gem took most of the time a boot spent on the
+    # premises, where a few defs of the file are asked about.
+    # @rbs source: String
+    # : (String) -> Array[Method]
+    def self.places: (String) -> Array[Method]
+
+    # The digest of the def with the key, as of gives it, and the reason
+    # where it has none. nil when the source has no such def.
+    # @rbs source: String
+    # @rbs key: String
+    # : (String, String) -> [String?, String?]?
+    def self.digest: (String, String) -> [ String?, String? ]?
+
+    # @rbs source: String
+    # : (String) -> Placed
+    def self.placed: (String) -> Placed
+
+    # Each def of the node, digested, or with no digest and its node kept
+    # by its key where the caller gives nodes.
     # @rbs node: Prism::Node
     # @rbs nesting: Array[String]
     # @rbs encoding: Encoding
     # @rbs found: Array[Method]
-    # : (Prism::Node, Array[String], Encoding, Array[Method]) -> void
-    def self.gather: (Prism::Node, Array[String], Encoding, Array[Method]) -> void
+    # @rbs counts: Hash[String, Integer]
+    # @rbs nodes: Hash[String, Prism::DefNode]?
+    # : (Prism::Node, Array[String], Encoding, Array[Method], ?Hash[String, Integer], ?Hash[String, Prism::DefNode]?) -> void
+    def self.gather: (Prism::Node, Array[String], Encoding, Array[Method], ?Hash[String, Integer], ?Hash[String, Prism::DefNode]?) -> void
 
     # The innermost def around a 1-based line, or nil in a class body.
+    # Without digests, the def has neither digest nor reason.
     # @rbs source: String
     # @rbs line: Integer
-    # : (String, Integer) -> Method?
-    def self.around: (String, Integer) -> Method?
+    # @rbs digests: bool
+    # : (String, Integer, ?digests: bool) -> Method?
+    def self.around: (String, Integer, ?digests: bool) -> Method?
 
     # The digest of the one lambda of a text that starts on a 1-based
     # line, as a premise names a value that no def holds, such as the

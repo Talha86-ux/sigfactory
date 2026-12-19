@@ -1334,7 +1334,7 @@ The matcher methods that a spec defines on RSpec::Matchers by name.
 - Stands on rspec-support: 1 line of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: the spec loads its matcher declarations before using them and does not replace RSpec::Matchers or the DSL
-- Lean model: none
+- Lean model: [CustomMatchers.lean](gems/rspec-expectations/custom_matchers/CustomMatchers.lean)
 
 ### helper_tests
 

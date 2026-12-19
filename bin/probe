@@ -74,7 +74,9 @@ module ProbeTool
       out, status = sigfactory_run(root, sigfactory, command_env, "rbs")
       return Row.new(name: kase.name, checker: checker, verdict: "error", detail: out.lines.last.to_s.strip) unless status.success?
 
-      verdict(kase, checker, root, sources.keys)
+      row = verdict(kase, checker, root, sources.keys)
+      row.detail ||= reason(root, kase.target) if row.verdict == "untyped"
+      row
     end
   end
 
@@ -90,6 +92,18 @@ module ProbeTool
     _, status = Open3.capture2e("git", "-C", ROOT, "worktree", "add", "--detach", dir, sha.strip)
     abort "bin/probe: could not check out #{ref}" unless status.success?
     dir
+  end
+
+  # Why a target stayed untyped, as the rounds recorded it, so an untyped
+  # row says what kept the type away without a second run.
+  def reason(root, target)
+    owner, separator, member = target.partition(/[#@]/)
+    owner = "::#{owner.delete_prefix("::")}"
+    results = JSON.parse(File.read(File.join(root, ".sigfactory/results.json")))
+    rows = separator == "#" ? results["methods"].select { _1["name"] == member && !_1["singleton"] } : results["variables"].select { _1["name"] == "@#{member}" }
+    rows.find { _1["owner"] == owner }&.fetch("reason")
+  rescue StandardError
+    nil
   end
 
   def sigfactory_run(root, sigfactory, env, command)

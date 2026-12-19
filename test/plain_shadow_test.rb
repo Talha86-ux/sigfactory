@@ -277,4 +277,40 @@ class PlainShadowTest < Minitest::Test
       end
     end
   end
+
+  # A method_missing that passes the missed call on as it came runs a call
+  # the texts write, which counts where it is written.
+  def test_a_method_missing_that_passes_the_call_on_keeps_the_ancestor_result
+    { "" => "::String", "Wrap.new(B).define_method(:title) { 42 }" => nil }.each do |call, expected|
+      Dir.mktmpdir do |root|
+        FileUtils.mkdir_p(File.join(root, "lib"))
+        File.write(File.join(root, "probe.gemspec"), "Gem::Specification.new { |s| s.name = 'probe' }")
+        File.write(File.join(root, "lib/probe.rb"), <<~APP)
+          class A
+            def title = "t"
+            def label = title
+          end
+          class B < A
+          end
+          class Wrap < BasicObject
+            def initialize(target)
+              @target = target
+            end
+            def method_missing(name, *args, **kwargs, &block)
+              @target.send(name, *args, **kwargs, &block)
+            end
+          end
+          #{call}
+        APP
+        status, _, err = Shop.sigfactory(root, "init")
+        assert_equal 0, status, err
+        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+        status, _, err = Shop.sigfactory(root, "rbs")
+        assert_equal 0, status, err
+        methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
+        types = methods.to_h { [[_1["owner"], _1["name"]], _1["type"]] }
+        expected ? assert_equal(expected, types.fetch(["::A", "label"]), call) : assert_nil(types.fetch(["::A", "label"]), call)
+      end
+    end
+  end
 end

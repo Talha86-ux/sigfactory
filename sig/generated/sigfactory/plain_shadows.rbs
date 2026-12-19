@@ -4,6 +4,8 @@ module Sigfactory
   # A text-only skeleton cannot rule out a dynamic implementation between
   # a receiver and the ancestor whose signature the checker selected.
   class PlainShadows
+    @passed: Set[Integer]
+
     @ends: Hash[[ String, Integer ], Integer]
 
     @patterns: Hash[String, Array[[ String, String, String ]]]
@@ -52,6 +54,13 @@ module Sigfactory
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> [Symbol, Array[Prism::Node]]
     def called: (Prism::CallNode) -> [ Symbol, Array[Prism::Node] ]
+
+    # The sends of a method_missing that pass the missed call on as it
+    # came (Redefined.passed_on?), by offset. A def inside it has locals of
+    # its own, so its sends are not looked at.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> void
+    def passed_on: (Prism::DefNode) -> void
 
     # A relative constant in a nested scope may resolve outside that
     # namespace. Keep its selector for every host until lookup is known.

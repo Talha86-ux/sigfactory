@@ -13,5 +13,8 @@ CASES = [
 ["BS9 runner affix", "#{BARE_SEND_SOURCE}B.send(\"define_#{[:method].first}\", :title) { 1 }\n", "B.new.label", "::A#label"],
 ["BS10 setter defines", "#{BARE_SEND_SOURCE}class B\n  def x=(v)\n    self.class.define_method(:title) { v }\n  end\nend\nB.new.send(\"#{[:x].first}=\", 1)\n", "B.new.label", "::A#label"],
 ["BS11 eval affix", "#{BARE_SEND_SOURCE}B.send(:\"#{[:class].first}_eval\", \"def title = 1\")\n", "B.new.label", "::A#label"],
+["BS12 passed-on control", "#{BARE_SEND_SOURCE}class Wrap < BasicObject\n  def initialize(t) = @t = t\n  def method_missing(name, *args, **kw, &blk) = @t.send(name, *args, **kw, &blk)\nend\n", "B.new.label", "::A#label"],
+["BS13 passed-on definer", "#{BARE_SEND_SOURCE}class Wrap < BasicObject\n  def initialize(t) = @t = t\n  def method_missing(name, *args, **kw, &blk) = @t.send(name, *args, **kw, &blk)\nend\nWrap.new(B).define_method(:title) { 1 }\n", "B.new.label", "::A#label"],
+["BS14 passed-on computed definer", "#{BARE_SEND_SOURCE}class Wrap < BasicObject\n  def initialize(t) = @t = t\n  def method_missing(name, *args, **kw, &blk) = @t.send(name, *args, **kw, &blk)\nend\nWrap.new(B).send([:define_method].first, :title) { 1 }\n", "B.new.label", "::A#label"],
   ["BS7 raised definer", "#{BARE_SEND_SOURCE}begin\n  B.send([:define_method].first)\nrescue ArgumentError\nend\n", "B.new.label", "::A#label"]
 ].freeze

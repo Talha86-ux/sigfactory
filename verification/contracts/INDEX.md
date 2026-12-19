@@ -1377,7 +1377,7 @@ A partial Action View renders by a name written as a literal: `render "name"` an
 - Takes for true: a variable a template renders holds a name its controller wrote as a literal, and nothing else writes it, as by instance_variable_set
 - Takes for true: a render given a layout: or a block renders the partial in the same view, which the conformance does not see
 - Takes for true: no file of the application defines render, render_to_body, or view_context again
-- Lean model: none
+- Lean model: [PartialRenders.lean](gems/actionview/partial_renders/PartialRenders.lean)
 
 ### predicate_matchers
 

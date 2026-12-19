@@ -170,7 +170,7 @@ class RedefinedTest < Minitest::Test
     "computed send with no argument" => "class Box\n  def x = 1\n  def relay(name) = other.__send__(name)\nend\n",
     "computed send of other names" => "class Box\n  def x = 1\n  def relay(name) = other.public_send(name, :y, 1, nil)\nend\n",
     # A local that only holds literal names sends one of them.
-    "send of a literal local" => "class Box\n  def x = 1\n  def pick(key)\n    finder = key.is_a?(Integer) ? :[] : :assoc\n    @row.public_send(finder, key)\n  end\nend\n"
+    "send of a literal local" => "class Box\n  def x = 1\n  def pick(key, exact)\n    finder = exact ? :[] : :assoc\n    @row.public_send(finder, key)\n  end\nend\n"
   }.freeze
 
   # A receiver the text does not name may hold any class: a hook's
@@ -253,19 +253,33 @@ class RedefinedTest < Minitest::Test
 
   # A local that only ever holds a literal holds no module.
   def test_a_definer_on_a_literal_local_defines_nothing
-    held = "class Box\n  def x = 1\n  def named(name)\n    a = [1]\n    a.public_send(name, \"s\")\n    a = \"t\"\n    a.attr_reader(:x)\n  end\nend\n"
+    held = "class Box\n  def x = 1\n  def named(name)\n    a = [1]\n    a.attr_reader(:x)\n    a = \"t\"\n    a.public_send(name, \"s\")\n  end\nend\n"
     assert_empty places(held)
     # A symbol's block is made in C and carries no binding.
     symbol = "class Box\n  def x = 1\n  def named(name, rows)\n    a = [1]\n    a.public_send(name, \"s\")\n    rows.map(&:last)\n  end\nend\n"
     assert_empty places(symbol)
-    # A block, a binding, or a send that may reach one lets code elsewhere
-    # set the local.
+    # Code that runs before the read may set the local: a call that passes
+    # text, an object, or a block, or one whose value is read (an alias of
+    # Kernel#binding anywhere returns the def's binding), and an implicit
+    # call such as `===`.
     [
       "    run { 1 }\n",
       "    run(&method(:puts))\n",
       "    binding.local_variable_set(:a, Box)\n",
       "    send(name)\n",
-      "    instance_eval(name)\n"
+      "    instance_eval(name)\n",
+      "    public_send(:instance_eval, name)\n",
+      "    :instance_eval.to_proc.call(self, name)\n",
+      "    name.call(self, name)\n",
+      "    name[self, name]\n",
+      "    yield self, name\n",
+      "    @um.bind_call(self, name)\n",
+      "    @kept = grab\n    helper\n",
+      "    case name\n    when @m then nil\n    end\n",
+      "    case name\n    in ^@m then nil\n    end\n",
+      "    rescue_it rescue @m\n",
+      "    b = name\n    b += name\n",
+      "    `#{name}`\n"
     ].each do |exposed|
       text = "class Box\n  def x = 1\n  def named(name)\n    a = [1]\n#{exposed}    a.public_send(name, \"s\")\n  end\nend\n"
       assert_includes places(text).keys, [PATH, 2], exposed

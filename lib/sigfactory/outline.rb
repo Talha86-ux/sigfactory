@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "literal"
 require "prism"
 require_relative "facts"
 require_relative "specs"
@@ -630,7 +631,7 @@ module Sigfactory
         when :send, :public_send, :__send__
           if name == "instance_variable_set"
             found << [literal.(args[1]), line]
-          elsif ATTRIBUTE_WRITERS.include?(name&.to_sym)
+          elsif name && ATTRIBUTE_WRITERS.include?(Literal.symbol(name))
             found.concat(attribute_names(args.drop(1), line))
           elsif name ? FORWARDERS.include?(name) : (args.size >= 3 || splat)
             found << [nil, line]
@@ -726,7 +727,7 @@ module Sigfactory
           args = node.arguments&.arguments || []
           line = node.location.start_line
           first = args.first
-          name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped.to_sym : nil
+          name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? Literal.symbol(first.unescaped) : nil
           receiver = node.receiver
           on_self = receiver.nil? || receiver.is_a?(Prism::SelfNode)
           if MIXERS.include?(node.name) && (inside || !on_self || node.name == :prepend)
@@ -1765,6 +1766,11 @@ module Sigfactory
       # @rbs origin: Object
       #: (Builder, bool, String, String, Array[Facts::Parameter], Object) -> void
       def put(builder, singleton, name, visibility, parameters, origin)
+        # A name of bytes that are not valid in its encoding, as a define_method
+        # of an image's magic number gives, has no form RBS can write, and only
+        # a send by that literal reaches it, which the checker leaves untyped.
+        return unless name.valid_encoding?
+
         # attr_writer and attr_accessor make Ruby's own writer, and an alias
         # copies it; a def of the name takes its place, with another origin.
         writer = origin.is_a?(Array) && origin[0] == :writer && !singleton

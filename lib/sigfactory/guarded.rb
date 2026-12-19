@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "literal"
 require "prism"
 require "set"
 require_relative "facts"
@@ -378,7 +379,7 @@ module Sigfactory
 
         first = node.arguments&.arguments&.first
         case first
-        when Prism::SymbolNode, Prism::StringNode then writes?(klass, first.unescaped.to_sym)
+        when Prism::SymbolNode, Prism::StringNode then writes?(klass, Literal.symbol(first.unescaped))
         else true
         end
       end

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "literal"
 require "prism"
 require "set"
 require_relative "facts"
@@ -254,7 +255,7 @@ module Sigfactory
       # The name a symbol or a string spells, nil for any other node.
       #: (Prism::Node?) -> Symbol?
       def self.literal_name(node)
-        node.unescaped.to_sym if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+        Literal.symbol(node.unescaped) if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
       end
 
       # Whether some text can fetch the variable's value without a read
@@ -405,7 +406,7 @@ module Sigfactory
           names = [node.new_name, node.old_name]
           touch(nil, host, mod) unless names.all? { _1.is_a?(Prism::SymbolNode) && !BUILDERS.include?(_1.unescaped) }
         when Prism::SymbolNode, Prism::StringNode
-          @loud = true if LOUD.include?(node.unescaped.to_sym)
+          @loud = true if LOUD.include?(Literal.symbol(node.unescaped))
         when Prism::ConstantReadNode, Prism::ConstantPathNode
           @loud = true if LOADERS.include?(node.name.to_s)
         when Prism::CallNode
@@ -689,7 +690,7 @@ module Sigfactory
           case child.name
           when :instance_variable_get
             case first
-            when Prism::SymbolNode, Prism::StringNode then @fetched << first.unescaped.to_sym
+            when Prism::SymbolNode, Prism::StringNode then @fetched << Literal.symbol(first.unescaped)
             else @fetches_any = true
             end
           when :eval, :instance_eval, :class_eval, :module_eval
@@ -778,7 +779,7 @@ module Sigfactory
               case argument
               when Prism::DefNode then body.defs[argument.name] = Def.new(node: argument, path:, visibility: child.name)
               when Prism::SymbolNode
-                name = argument.unescaped.to_sym
+                name = Literal.symbol(argument.unescaped)
                 found = body.defs[name]
                 body.defs[name] = found.with(visibility: child.name) if found
               end
@@ -800,7 +801,7 @@ module Sigfactory
         pending = [node] #: Array[Prism::Node]
         until pending.empty?
           child = pending.pop or break
-          found << child.unescaped.to_sym if child.is_a?(Prism::SymbolNode)
+          found << Literal.symbol(child.unescaped) if child.is_a?(Prism::SymbolNode)
           pending.concat(child.compact_child_nodes)
         end
         found

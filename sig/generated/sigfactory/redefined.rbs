@@ -1,0 +1,255 @@
+# Generated from lib/sigfactory/redefined.rb with RBS::Inline
+
+module Sigfactory
+  # The defs whose body may not be the method a call reaches, because the
+  # checked texts define the same name on the same owner another way:
+  # another def, define_method, an attribute macro, an alias, or a removal.
+  # Ruby keeps the definition that runs last, and the checker types every
+  # def body as if it were the one. Pure: texts in, places of defs out. It
+  # reads only what the texts write; it knows no load order, so another
+  # file's definition always counts.
+  module Redefined
+    # Calls that define the names their arguments give.
+    DEFINERS: Array[Symbol]
+
+    # Calls that run their first argument as a method name on the receiver.
+    SENDS: Array[Symbol]
+
+    # Calls whose block runs with the receiver as self, as a class body.
+    BODIES: Array[Symbol]
+
+    # Calls that run a string as Ruby, with the receiver as self where
+    # there is one.
+    EVALS: Array[Symbol]
+
+    # Calls whose block runs later on a class the text does not name, as a
+    # concern's included block runs on each class that includes it.
+    HOOKS: Array[Symbol]
+
+    # Active Support's and Active Model's macros, with the names each
+    # defines for a name it is given ("%s").
+    MACROS: Hash[Symbol, Array[String]]
+
+    # The macros that define on the class and on its instances.
+    BOTH_SIDES: Array[Symbol]
+
+    # Marks in a nesting for any owner and for none.
+    ANY: String
+
+    NONE: String
+
+    # Calls that yield each element of a literal table to their block.
+    EACH: Array[Symbol]
+
+    # One definition of a name. owners lists the names it may be on (a
+    # relative constant may resolve in any enclosing namespace), or nil for
+    # any owner; singleton is nil for either side; names lists the names
+    # it may define, or nil for any. settled says that it runs in a class
+    # body as the text loads, so its order in the file counts.
+    # @rbs path: String
+    # @rbs offset: Integer
+    # @rbs line: Integer
+    # @rbs owners: Array[String]?
+    # @rbs singleton: bool?
+    # @rbs names: Array[String | Regexp]?
+    # @rbs label: String
+    # @rbs settled: bool
+    # @rbs def: bool
+    class Definition < Data
+      attr_reader path(): untyped
+
+      attr_reader offset(): untyped
+
+      attr_reader line(): untyped
+
+      attr_reader owners(): untyped
+
+      attr_reader singleton(): untyped
+
+      attr_reader names(): untyped
+
+      attr_reader label(): untyped
+
+      attr_reader settled(): untyped
+
+      attr_reader def(): untyped
+
+      def self.new: (untyped path, untyped offset, untyped line, untyped owners, untyped singleton, untyped names, untyped label, untyped settled, untyped def) -> instance
+                  | (path: untyped, offset: untyped, line: untyped, owners: untyped, singleton: untyped, names: untyped, label: untyped, settled: untyped, def: untyped) -> instance
+
+      def self.members: () -> [ :path, :offset, :line, :owners, :singleton, :names, :label, :settled, :def ]
+
+      def members: () -> [ :path, :offset, :line, :owners, :singleton, :names, :label, :settled, :def ]
+    end
+
+    # Where a node sits: the namespaces around it, innermost last, the
+    # side, whether it runs as the text loads, and the strings a block
+    # parameter can hold where a literal table settles them. instance says
+    # that self is an instance there, as in the body of an instance method,
+    # where a definer called on self is the object's own method.
+    # @rbs nesting: Array[String]
+    # @rbs singleton: bool
+    # @rbs settled: bool
+    # @rbs bound: Hash[Symbol, Array[String]]
+    # @rbs instance: bool
+    class Scope < Data
+      attr_reader nesting(): untyped
+
+      attr_reader singleton(): untyped
+
+      attr_reader settled(): untyped
+
+      attr_reader bound(): untyped
+
+      attr_reader instance(): untyped
+
+      def self.new: (untyped nesting, untyped singleton, untyped settled, untyped bound, untyped instance) -> instance
+                  | (nesting: untyped, singleton: untyped, settled: untyped, bound: untyped, instance: untyped) -> instance
+
+      def self.members: () -> [ :nesting, :singleton, :settled, :bound, :instance ]
+
+      def members: () -> [ :nesting, :singleton, :settled, :bound, :instance ]
+    end
+
+    # The place of each def ("path", line) that another definition may
+    # replace, with the reason.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[[String, Integer], String]
+    def self.places: (Hash[String, String]) -> Hash[[ String, Integer ], String]
+
+    # The constants written once in all the texts, each to a frozen
+    # literal array, by name. A constant written twice, anywhere,
+    # settles nothing.
+    # @rbs trees: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Hash[Symbol, Prism::ArrayNode]
+    def self.tables: (Array[Prism::Node]) -> Hash[Symbol, Prism::ArrayNode]
+
+    # @rbs mine: Definition
+    # @rbs other: Definition
+    # : (Definition, Definition) -> bool
+    def self.same?: (Definition, Definition) -> bool
+
+    # An earlier definition in the same file that runs as the file loads
+    # is replaced by the def, so the def stays the one Ruby keeps.
+    # @rbs other: Definition
+    # @rbs mine: Definition
+    # : (Definition, Definition) -> bool
+    def self.before?: (Definition, Definition) -> bool
+
+    # The namespace around a node: nil for any, where a block runs on
+    # whatever class includes a concern, none where self is an object the
+    # text does not show to be a class, and each a constant may name.
+    # @rbs nesting: Array[String]
+    # : (Array[String]) -> Array[String]?
+    def self.here: (Array[String]) -> Array[String]?
+
+    # One walk of one text.
+    class Walk
+      @objects: Set[Symbol]
+
+      @at: Prism::Node?
+
+      @found: Array[Definition]
+
+      @tables: Hash[Symbol, Prism::ArrayNode]
+
+      @path: String
+
+      # at is the call whose string this walk reads, where each definition
+      # is placed, none of them a def of the file's.
+      # @rbs path: String
+      # @rbs tables: Hash[Symbol, Prism::ArrayNode]
+      # @rbs found: Array[Definition]
+      # @rbs at: Prism::Node?
+      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], ?Prism::Node?) -> void
+      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], ?Prism::Node?) -> void
+
+      # @rbs node: Prism::Node
+      # @rbs scope: Scope
+      # : (Prism::Node, Scope) -> void
+      def visit: (Prism::Node, Scope) -> void
+
+      private
+
+      # @rbs node: Prism::CallNode
+      # @rbs scope: Scope
+      # : (Prism::CallNode, Scope) -> void
+      def call: (Prism::CallNode, Scope) -> void
+
+      # A macro of Active Support or Active Model, on the owner the call's
+      # receiver names, with the names its arguments give.
+      # @rbs node: Prism::CallNode
+      # @rbs scope: Scope
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      # : (Prism::CallNode, Scope, Symbol, Array[Prism::Node]) -> void
+      def macro: (Prism::CallNode, Scope, Symbol, Array[Prism::Node]) -> void
+
+      # A name as a pattern to put inside another, with no anchors.
+      # @rbs each: String | Regexp
+      # : (String | Regexp) -> String
+      def inner: (String | Regexp) -> String
+
+      # The names a node can give as a method name: the strings of a
+      # literal, of a table's column bound to a block parameter, or a
+      # pattern of an interpolation's literal parts; nil for any.
+      # @rbs node: Prism::Node?
+      # @rbs scope: Scope
+      # : (Prism::Node?, Scope) -> Array[String | Regexp]?
+      def names: (Prism::Node?, Scope) -> Array[String | Regexp]?
+
+      # The method a call runs and the arguments it gets: for a send of a
+      # literal name, the named method with the arguments after the name.
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> [Symbol, Array[Prism::Node]]
+      def sent: (Prism::CallNode) -> [ Symbol, Array[Prism::Node] ]
+
+      # The literals that are never a module: a definer called on one is
+      # the object's own method, which it does not have.
+      LITERALS: Array[singleton(Prism::Node)]
+
+      # The locals of a def that only ever hold a literal: each write of the
+      # local in the def, its blocks included, is one. A local any other node
+      # writes (a parameter, a multiple or operator write, a rescue, a
+      # match), or a def that may write locals by name (binding, eval),
+      # holds none.
+      # @rbs node: Prism::DefNode
+      # : (Prism::DefNode) -> Set[Symbol]
+      def objects: (Prism::DefNode) -> Set[Symbol]
+
+      # The literal table a receiver holds: a literal array, or a constant
+      # written once to one.
+      # @rbs receiver: Prism::Node?
+      # : (Prism::Node?) -> Prism::ArrayNode?
+      def table_of: (Prism::Node?) -> Prism::ArrayNode?
+
+      # What the block's parameters can hold, for each element of the
+      # table that is a literal or an array of literals. A parameter whose
+      # column holds anything else holds any name.
+      # @rbs block: Prism::BlockNode
+      # @rbs table: Prism::ArrayNode
+      # : (Prism::BlockNode, Prism::ArrayNode) -> Hash[Symbol, Array[String]]
+      def bind: (Prism::BlockNode, Prism::ArrayNode) -> Hash[Symbol, Array[String]]
+
+      # @rbs receiver: Prism::Node?
+      # @rbs nesting: Array[String]
+      # : (Prism::Node?, Array[String]) -> Array[String]?
+      def owners_of: (Prism::Node?, Array[String]) -> Array[String]?
+
+      # The nesting entry for a block that runs on the owners: any, none,
+      # or each that a constant may name.
+      # @rbs owners: Array[String]?
+      # : (Array[String]?) -> String
+      def entry: (Array[String]?) -> String
+
+      # @rbs node: Prism::Node
+      # @rbs scope: Scope
+      # @rbs owners: Array[String]?
+      # @rbs singleton: bool?
+      # @rbs names: Array[String | Regexp]?
+      # @rbs label: String
+      # : (Prism::Node, Scope, Array[String]?, bool?, Array[String | Regexp]?, String) -> void
+      def add: (Prism::Node, Scope, Array[String]?, bool?, Array[String | Regexp]?, String) -> void
+    end
+  end
+end

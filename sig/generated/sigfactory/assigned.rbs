@@ -142,6 +142,10 @@ module Sigfactory
 
       @fetched: Set[Symbol]
 
+      @readers: Hash[String?, Set[Symbol]]
+
+      @allocations: Set[String?]
+
       @defined: Set[Symbol]
 
       @written: Hash[String, Set[Symbol]]
@@ -210,6 +214,28 @@ module Sigfactory
       # The variables the class writes in its instance methods.
       # : (String) -> Set[Symbol]
       def written: (String) -> Set[Symbol]
+
+      # A call to allocate can hand an instance to a reader without ever
+      # entering initialize. A factory inherited from a superclass can
+      # allocate any of its descendants. An unresolved receiver stays open.
+      # : (String) -> bool
+      def bypass?: (String) -> bool
+
+      # : (Prism::Node, String?) -> void
+      def allocations: (Prism::Node, String?) -> void
+
+      # A visibility modifier, conditional or a loop can wrap a reader.
+      # A block may run with a different self.
+      # : (Prism::Node, String?) -> void
+      def readers: (Prism::Node, String?) -> void
+
+      # These calls install methods whose bodies have no Prism read node.
+      # A module can supply such a method to more than one class.
+      # : (Prism::CallNode, String?) -> void
+      def reader: (Prism::CallNode, String?) -> void
+
+      # : (String, Symbol) -> bool
+      def reader?: (String, Symbol) -> bool
 
       # The class and every class the texts derive from it.
       # : (String) -> Array[String]
@@ -315,6 +341,9 @@ module Sigfactory
       # A call site of a def, with whether the variable is written there.
       # : ([String, Symbol], bool) -> void
       def called: ([ String, Symbol ], bool) -> void
+
+      # : () -> bool
+      def reader?: () -> bool
 
       # Whether some text can fetch the value without a read the flow sees.
       # : () -> bool

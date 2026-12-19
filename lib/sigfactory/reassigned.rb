@@ -423,7 +423,7 @@ end
         walk(node.expression, depth, again, retried, locals, around)
         walk(node.rescue_expression, depth, true, retried, locals, around)
       when Prism::BeginNode
-        node.compact_child_nodes.each { walk(_1, depth, again || (retried && !node.rescue_clause.nil?), retried, locals, around) }
+        node.compact_child_nodes.each { walk(_1, depth, again || !node.ensure_clause.nil? || (retried && !node.rescue_clause.nil?), retried, locals, around) }
       else
         node.compact_child_nodes.each { walk(_1, depth, again, retried, locals, around) }
       end

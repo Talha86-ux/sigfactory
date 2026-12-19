@@ -118,12 +118,13 @@ module Sigfactory
       procs = runner_objects?(trees.map(&:last))
       found = [] #: Array[Definition]
       hierarchy = Hierarchy.new(trees.map(&:last))
+      assigned = assigned_constants(trees.map(&:last))
       walks = 0
       loop do
         walks += 1
         found = []
         pairs = [] #: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
-        trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "object")) }
+        trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, assigned).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "object")) }
         seen = alias_map(pairs, procs)
         break if seen == aliases || walks == 5
 
@@ -227,6 +228,27 @@ module Sigfactory
         end
       end
     end
+
+# The constants some text writes with `=`, `||=`, or as a target, by
+# their last name.
+# @rbs trees: Array[Prism::Node]
+#: (Array[Prism::Node]) -> Set[Symbol]
+def self.assigned_constants(trees)
+  found = Set.new #: Set[Symbol]
+  nodes = trees.dup
+  nodes.each do |node|
+    nodes.concat(node.compact_child_nodes)
+    case node
+    when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantTargetNode
+      found << node.name
+    when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathOperatorWriteNode, Prism::ConstantPathAndWriteNode
+      (name = node.target.name) && found << name
+    when Prism::ConstantPathTargetNode
+      (name = node.name) && found << name
+    end
+  end
+  found
+end
 
     # The constants written once in all the texts, each to a frozen
     # literal array, by name. A constant written twice, anywhere,
@@ -555,6 +577,7 @@ module Sigfactory
       # @rbs @aliases: Hash[Symbol | Regexp, Symbol]
       # @rbs @pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
       # @rbs @call: Prism::CallNode?
+      # @rbs @assigned: Set[Symbol]
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
@@ -565,8 +588,10 @@ module Sigfactory
       # @rbs at: Prism::Node?
       # @rbs aliases: Hash[Symbol | Regexp, Symbol]
       # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
-      #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]) -> void
-      def initialize(path, tables, found, hierarchy, at = nil, aliases = {}, pairs = [])
+      # @rbs assigned: Set[Symbol]
+      #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]], ?Set[Symbol]) -> void
+      def initialize(path, tables, found, hierarchy, at = nil, aliases = {}, pairs = [], assigned = Set.new)
+        @assigned = assigned
         @aliases = aliases
         @pairs = pairs
         @path = path
@@ -690,7 +715,7 @@ module Sigfactory
             parsed = Prism.parse(text.unescaped) if text.is_a?(Prism::StringNode)
             if parsed&.success?
               evaluated = called == :eval ? scope.with(settled: false) : scope.with(nesting: inner, singleton: called == :instance_eval, settled: false, instance: false, own: nil, space: "module")
-              Walk.new(@path, @tables, @found, @hierarchy, @at || node, @aliases, @pairs).visit(parsed.value, evaluated)
+              Walk.new(@path, @tables, @found, @hierarchy, @at || node, @aliases, @pairs, @assigned).visit(parsed.value, evaluated)
             else
               add(node, scope, owners, nil, nil, "#{called} of a string")
             end
@@ -1349,6 +1374,9 @@ module Sigfactory
         # A receiver the text does not name may hold any class: a hook's
         # argument, a local, a parameter, or what a call returns.
         name = Outline.written(receiver) or return nil
+        # A constant some text writes with `=` may hold any class, as
+        # `Target = flag ? Box : Crate` does.
+        return nil if @assigned.include?(name.split("::").last.to_s.to_sym)
         return [name.delete_prefix("::")] if name.start_with?("::")
 
         ([""] + nesting.reject { [Redefined::ANY, Redefined::NONE].include?(_1) || _1.include?("|") }).map { _1.empty? ? name : "#{_1}::#{name}" }

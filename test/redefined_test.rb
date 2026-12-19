@@ -124,6 +124,8 @@ class RedefinedTest < Minitest::Test
   end
   # Each case leaves the def at line 2 to a later definition Ruby keeps.
   REPLACED = {
+    "define_method on a constant a text assigns" => "class Box\n  def x = 1\nend\nTarget = flag ? Box : Crate\nTarget.define_method(:x) { 2 }\n",
+    "class_eval block on a constant a text assigns" => "class Box\n  def x = 1\nend\nTarget = pick\nTarget.class_eval { define_method(:x) { 2 } }\n",
     "singleton_class.define_method" => "class Box\n  def self.x = 1\nend\nBox.singleton_class.define_method(:x) { 2 }\n",
     "singleton_class.send" => "class Box\n  def self.x = 1\nend\nBox.singleton_class.send(:define_method, :x) { 2 }\n",
     "def on the constant" => "class Box\n  def self.x = 1\nend\ndef Box.x = 2\n",

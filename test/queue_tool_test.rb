@@ -191,4 +191,23 @@ end
   ensure
     WorkQueue.define_singleton_method(:gh, original)
   end
+  def test_a_contributor_without_write_access_still_claims_and_finishes
+    with_github(comments: [], labels: []) do |comments|
+      original = WorkQueue.method(:gh)
+      WorkQueue.define_singleton_method(:gh) do |*args|
+        raise "gh api: Resource not accessible by integration (HTTP 403)" if args.any? { _1.include?("/labels") } || args.include?("PATCH")
+
+        original.call(*args)
+      end
+      _, err = capture_io do
+        assert_equal "fork", WorkQueue.claim("o/r", 7, by: "fork", now: T0).by
+        WorkQueue.finish("o/r", 7, by: "fork", event: "done", remove: ["review: soundness"], close: true, now: T0 + 60)
+      end
+      assert_match(/not allowed to label #7 claimed; the comment stands/, err)
+      assert_match(/not allowed to close #7/, err)
+      assert_nil WorkQueue.holder(comments, T0 + 61)
+    ensure
+      WorkQueue.define_singleton_method(:gh, original)
+    end
+  end
 end

@@ -37,6 +37,8 @@
 # agent that stopped holds nothing once the claim runs out. Two agents that
 # claim at once both post; the earlier comment wins, and the later one
 # deletes its own comment and fails, so `next --claim` takes the next item.
+# A contributor from a fork may comment but not label or close: those steps
+# warn and the comment stands, so claim, done, and release work for them too.
 #
 # It asks GitHub through the gh command, for the repository
 # GITHUB_REPOSITORY names or meganemura/sigfactory. QUEUE_FOOTER, or
@@ -179,7 +181,7 @@ end
       gh("-X", "DELETE", "repos/#{repo}/issues/comments/#{posted["id"]}")
       raise Taken, "##{number} was taken by #{held&.by || "someone else"} at the same moment"
     end
-    gh("-X", "POST", "repos/#{repo}/issues/#{number}/labels", "-f", "labels[]=#{CLAIMED}")
+    if_allowed("label ##{number} #{CLAIMED}") { gh("-X", "POST", "repos/#{repo}/issues/#{number}/labels", "-f", "labels[]=#{CLAIMED}") }
     held
   end
 
@@ -195,14 +197,27 @@ end
     text += "\n\n#{note}" if note && !note.empty?
     comment(repo, number, { "event" => event, "by" => by, "at" => now.utc.iso8601 }, text, footer)
     ([CLAIMED] + remove).each { unlabel(repo, number, _1) }
-    gh("-X", "PATCH", "repos/#{repo}/issues/#{number}", "-f", "state=closed") if close
+    if_allowed("close ##{number}") { gh("-X", "PATCH", "repos/#{repo}/issues/#{number}", "-f", "state=closed") } if close
   end
 
-  def unlabel(repo, number, label)
-    gh("-X", "DELETE", "repos/#{repo}/issues/#{number}/labels/#{ERB::Util.url_encode(label)}")
-  rescue RuntimeError => e
-    raise unless e.message.include?("Label does not exist") || e.message.include?("404")
-  end
+def unlabel(repo, number, label)
+  if_allowed("take #{label} off ##{number}") { gh("-X", "DELETE", "repos/#{repo}/issues/#{number}/labels/#{ERB::Util.url_encode(label)}") }
+rescue RuntimeError => e
+  raise unless e.message.include?("Label does not exist") || e.message.include?("404")
+end
+
+# Labels and closing need write access, which a contributor from a fork
+# does not have, while a comment needs none. The comment is the record, so
+# a refused label or close leaves the hold or its end standing: the step is
+# named in a warning, and the pull request's "Closes #N" closes the issue.
+def if_allowed(step)
+  yield
+rescue RuntimeError => e
+  raise unless e.message.match?(/HTTP 403|Resource not accessible|Must have (admin|push) rights/)
+
+  warn "not allowed to #{step}; the comment stands"
+  nil
+end
 
   # The items of the queue with their holders, oldest first.
   def board(repo, queue, now: Time.now)

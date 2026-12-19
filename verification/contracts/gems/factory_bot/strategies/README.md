@@ -34,10 +34,18 @@ Any error while asking leaves the factory untyped.
 - The lines of the locked Active Record whose `new` gives a record of the class or of a subclass of it.
 - `strategies_conformance.rb` runs in the shop, on a table of its own in memory. It defines factories of its own, runs each strategy, and notes the class of each result and whether it was saved, and what Reflect says of each factory. The contract stands only when it saw the answers in `SEEN`.
 
+## What Lean proves
+
+`Strategies.lean` models a factory by whether it keeps FactoryBot's own constructor and to_create and whether it has an after create callback, a trait as a change to those three, and the run of each strategy as the states the marker lines can give.
+
+- `kind_holds`: for every app and every factory, the kind the contract writes for a call (untyped, a saved record, a saved record a callback may change, or a record that may not be saved) allows every state the run gives.
+- `traits_that_change_nothing_keep_it`: traits that set none of the three keep the kind of the call without them.
+- `agrees_sound`: the checker that `certify` asks about one run holds each call the conformance made to a state the model's run gives and the call's kind allows.
+
 ## What it assumes
 
 - For a factory with a callback after the save (its types alone): no after(:create) or after(:all) callback of a factory sets its record's key or a column the database holds NOT NULL to nil.
 - The factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls `FactoryBot.modify`, `FactoryBot.reload`, or `register_strategy`, or defines a factory outside the definition files.
 - No class of the tests defines `build`, `create`, or `build_stubbed` ahead of `FactoryBot::Syntax::Methods`.
 
-The contract has no Lean model: every type it gives is a model's own, which the conformance sees.
+Every type it gives is a model's own, which the conformance sees.

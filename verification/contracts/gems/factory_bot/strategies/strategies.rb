@@ -167,6 +167,25 @@ module Contracts
       page.note(factories: KINDS.keys.to_h { [_1, page.app_facts(_1).map { |value| "#{value.fetch("strategy")} #{value.fetch("names")}" }.sort] })
     end
 
+    # The cases and the states as Lean names them.
+    CASES = { "build" => ".build", "build_stubbed" => ".buildStubbed", "create" => ".create", "create_list" => ".createList",
+              "create_pair" => ".createPair", "skip_create" => ".skipCreate", "after_create" => ".afterCreate", "traited" => ".traited",
+              "untraited_overrides" => ".untraitedOverrides", "unregistered_trait" => ".unregisteredTrait", "initialize_with" => ".initializeWith" }.freeze
+    STATES = { "new" => ".fresh", "stubbed" => ".stubbed", "saved" => ".saved", "destroyed" => ".destroyed" }.freeze
+
+    # Lean decides what each call of the conformance gave against the
+    # model of the run and the kind the contract writes for it. A record
+    # of the model, or a list of two in one state, is that state; a
+    # KeyError is a raise; anything else is a value that is no record.
+    def self.certify(lean, report, _signatures)
+      seen = report.fetch("observations").fetch("records").map do |name, told|
+        held = told[/\A(?:SigfactoryCrate|Array:2) (\w+)\z/, 1]
+        state = held ? STATES.fetch(held, ".notRecord") : told == "KeyError" ? ".raised" : ".notRecord"
+        lean.tuple(CASES.fetch(name), state)
+      end
+      lean.decide "agrees", lean.list(seen), about: "Each strategy gave a record the kind of its factory allows: saved for create with FactoryBot's own to_create and no callback."
+    end
+
     def self.examples(probe, _report)
       rbs = "class Crate\nend\nmodule FactoryBot\n  module Syntax\n    module Methods\n" \
             "      def create: (:crate | \"crate\", **untyped) #{BLOCK} -> ::Crate | (untyped name, *untyped traits_and_overrides) #{BLOCK} -> untyped\n" \

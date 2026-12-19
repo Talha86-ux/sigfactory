@@ -649,7 +649,7 @@ FactoryBot's build, create, and build_stubbed with the name of a factory: a reco
 - Conformance: runs on the gems that the conformances share
 - Takes for true: the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files
 - Takes for true: no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods
-- Lean model: none
+- Lean model: [Strategies.lean](gems/factory_bot/strategies/Strategies.lean)
 
 ## After the stage `routed`
 

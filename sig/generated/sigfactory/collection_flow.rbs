@@ -70,6 +70,26 @@ module Sigfactory
     # : (Prism::Node, bool, Set[String]) -> void
     def self.module_calls: (Prism::Node, bool, Set[String]) -> void
 
+    # The calls on a hash that return an element, a count, a truth, or a
+    # new collection, and never the hash itself or a change of it.
+    HASH_READS: Array[Symbol]
+
+    # The names that reach an instance variable by reflection or run code
+    # the text does not show: a call of one, a symbol of one (a method
+    # object, a send), or a send by a name the text does not give.
+    REFLECTION: Array[Symbol]
+
+    # The instance variables that hold a hash literal and that the texts
+    # touch only in the shapes listed here, so no code can change or
+    # hand out the hash: every write is a hash literal of literal keys and
+    # values, and every read is the receiver of one of HASH_READS. A text
+    # that names a REFLECTION or sends a name it does not give leaves no
+    # variable listed. Every other variable that holds a hash literal is
+    # taken as changed, whatever the scan finds.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> [Set[String], Set[String]]
+    def self.held_hashes: (Array[String]) -> [ Set[String], Set[String] ]
+
     # In exposed, the variables of every owner.
     ANY_OWNER: String
 
@@ -89,8 +109,9 @@ module Sigfactory
     # @rbs exposed: Hash[String, Set[String]]
     # @rbs related: Hash[String, Array[String]]
     # @rbs named: Set[String]
-    # : (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String]) -> void
-    def initialize: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String]) -> void
+    # @rbs unheld: Set[String]
+    # : (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String]) -> void
+    def initialize: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String]) -> void
 
     # @rbs methods: Array[Assigned::Def]
     # @rbs exposed: Set[String]

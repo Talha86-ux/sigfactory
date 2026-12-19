@@ -140,6 +140,67 @@ module Sigfactory
       node.compact_child_nodes.each { module_calls(_1, inner, found) }
     end
 
+    # The calls on a hash that return an element, a count, a truth, or a
+    # new collection, and never the hash itself or a change of it.
+    HASH_READS = %i[[] fetch key? has_key? include? member? size length count empty? any? none? dig values_at keys values].freeze #: Array[Symbol]
+
+    # The names that reach an instance variable by reflection or run code
+    # the text does not show: a call of one, a symbol of one (a method
+    # object, a send), or a send by a name the text does not give.
+    REFLECTION = %i[instance_variable_get instance_variable_set instance_variables remove_instance_variable binding
+                    eval instance_eval instance_exec class_eval class_exec module_eval module_exec].freeze #: Array[Symbol]
+
+    # The instance variables that hold a hash literal and that the texts
+    # touch only in the shapes listed here, so no code can change or
+    # hand out the hash: every write is a hash literal of literal keys and
+    # values, and every read is the receiver of one of HASH_READS. A text
+    # that names a REFLECTION or sends a name it does not give leaves no
+    # variable listed. Every other variable that holds a hash literal is
+    # taken as changed, whatever the scan finds.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> [Set[String], Set[String]]
+    def self.held_hashes(texts)
+      holding = Set.new #: Set[String]
+      bad = Set.new #: Set[String]
+      loud = false
+      scalar = [Prism::StringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::FloatNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode]
+      literal = lambda do |value|
+        value.is_a?(Prism::HashNode) && value.elements.all? do |pair|
+          pair.is_a?(Prism::AssocNode) && scalar.any? { pair.key.is_a?(_1) } && scalar.any? { pair.value.is_a?(_1) }
+        end
+      end
+      texts.each do |text|
+        result = Prism.parse(text)
+        next loud = true unless result.success?
+
+        stack = [[result.value, nil]] #: Array[[Prism::Node, Prism::Node?]]
+        while (pair = stack.pop)
+          node, parent = pair
+          case node
+          when Prism::InstanceVariableWriteNode
+            name = node.name.to_s
+            holding << name if node.value.is_a?(Prism::HashNode) && !node.value.elements.empty?
+            bad << name unless literal.(node.value)
+          when Prism::InstanceVariableReadNode
+            bad << node.name.to_s unless parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && HASH_READS.include?(parent.name)
+          when Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
+            bad << node.name.to_s
+          when Prism::SymbolNode, Prism::StringNode
+            loud ||= REFLECTION.include?(node.unescaped.to_sym)
+          when Prism::CallNode
+            loud ||= REFLECTION.include?(node.name)
+            if SENDS.include?(node.name)
+              first = node.arguments&.arguments&.first
+              loud ||= !(first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
+            end
+          end
+          node.compact_child_nodes.each { stack << [_1, node] }
+        end
+      end
+      held = loud ? Set.new : holding - bad #: Set[String]
+      [held, holding - held]
+    end
+
     # In exposed, the variables of every owner.
     ANY_OWNER = "*" #: String
 
@@ -188,8 +249,9 @@ module Sigfactory
     # @rbs exposed: Hash[String, Set[String]]
     # @rbs related: Hash[String, Array[String]]
     # @rbs named: Set[String]
-    #: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String]) -> void
-    def initialize(code, exposed = {}, related = {}, named = Set.new)
+    # @rbs unheld: Set[String]
+    #: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String]) -> void
+    def initialize(code, exposed = {}, related = {}, named = Set.new, unheld = Set.new)
       @named = named
       @defs = Set.new
       @lines = Set.new
@@ -200,7 +262,7 @@ module Sigfactory
       # related to, and of any module, so a variable one of those changes
       # or hands out is changed in the class too: a first scan finds them,
       # and a second takes them in.
-      everywhere = exposed.fetch(ANY_OWNER, Set.new)
+      everywhere = exposed.fetch(ANY_OWNER, Set.new) | unheld
       own = code.classes.to_h { |name, body| [name, exposed.fetch(name, Set.new)] }
       first = code.classes.to_h { |name, body| [name, scan(body.defs.values, own.fetch(name) | everywhere)] }
       mixed = code.modules.each_value.map { scan(_1.defs.values, everywhere) }.reduce(Set.new, :|) #: Set[String]

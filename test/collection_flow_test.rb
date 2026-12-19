@@ -395,8 +395,10 @@ class CollectionFlowTest < Minitest::Test
       methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
       type = ->(owner) { methods.find { _1["owner"] == owner && _1["name"] == "get" }.fetch("type") }
       %w[::Stored ::Defaulted ::Handed ::Read ::Sub ::Mixed].each { assert_nil type.(_1), _1 }
-      assert_equal "::Integer | nil", type.("::Kept")
-      assert_equal "::Integer | nil", type.("::Reflected")
+      # A hash is kept only where no text reads a variable by reflection
+      # and every read of it is one that returns no hash.
+      assert_nil type.("::Kept")
+      assert_nil type.("::Reflected")
       File.write(File.join(root, "lib/poke.rb"), "class Poke\n  def run(q, n) = q.instance_variable_get(n)\nend\n")
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
@@ -405,6 +407,43 @@ class CollectionFlowTest < Minitest::Test
       assert_nil type.("::Kept")
     end
   end
+  # The shapes a hash in an instance variable keeps its type in: written
+  # as a literal of literals, read only by calls that return no hash, in
+  # texts with no reflection. Any other read or write leaves it untyped.
+  def test_a_hash_keeps_its_type_only_in_the_listed_shapes
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      File.write(File.join(root, "sample.gemspec"), "Gem::Specification.new { |s| s.name = 'sample' }")
+      File.write(File.join(root, "lib/sample.rb"), <<~'APP')
+        class Held
+          def initialize = @held = { "a" => 1 }
+          def get = @held["b"]
+          def size = @held.size
+        end
+        class Duped
+          def initialize = @duped = { "a" => 1 }
+          def get = @duped["b"]
+          def copy = @duped.dup
+        end
+        class Stored
+          def initialize = @stored = { "a" => 1 }
+          def get = @stored["b"]
+          def put(k) = @stored[k] = 2
+        end
+      APP
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
+      type = ->(owner) { methods.find { _1["owner"] == owner && _1["name"] == "get" }.fetch("type") }
+      assert_equal "::Integer | nil", type.("::Held")
+      assert_nil type.("::Duped")
+      assert_nil type.("::Stored")
+    end
+  end
+
   def test_a_private_reader_reached_through_a_block_or_made_public
     [
       "class Poke\n  def run(q) = q.instance_eval { table }[\"b\"] = \"s\"\nend\n",

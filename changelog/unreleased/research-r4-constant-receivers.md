@@ -1,0 +1,1 @@
+- Body inference also leaves a def's result untyped where a definer runs on a constant that a checked file assigns with `=`, as `Target = flag ? Box : Crate` and then `Target.define_method(:x)`, which may define on any class. It read the constant as a class of that name, so `Box#x` kept the type of its def.

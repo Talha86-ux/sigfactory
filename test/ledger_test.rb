@@ -69,7 +69,7 @@ class LedgerTest < Minitest::Test
     Dir.mktmpdir do |root|
       project(root, ledger: true)
       runner = File.expand_path("../bin/lean-run", __dir__)
-      model = File.expand_path("../verification/lean/LedgerCheck.lean", __dir__)
+      model = File.expand_path("../verification/lean/LedgerMain.lean", __dir__)
       out, status = Open3.capture2e(runner, model, File.join(root, ".sigfactory/ledger.tsv"), "sig:::Integer#*")
       assert status.success?, out
       # twice multiplies, and label reads twice.

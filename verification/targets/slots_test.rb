@@ -57,4 +57,22 @@ class SlotsTest < Minitest::Test
     assert_equal({ "unconditional" => 0, "conditional" => 1, "unsplit" => 1 }, report["gamma"])
     assert_equal Slots::UNSPLIT, report.dig("reasons", "gamma")
   end
+  # With the rounds ledger, a slot reaches every untyped slot its def read,
+  # not only the one name its reason gives, so it is freed by neither of
+  # two causes alone.
+  def test_links_from_the_ledger
+    results = {
+      "methods" => [
+        { "owner" => "::A", "name" => "m", "singleton" => false, "reason" => "the checker read no def of it, so sigfactory leaves its result untyped" },
+        { "owner" => "::B", "name" => "n", "singleton" => false, "reason" => "a local it reads is written again in a block (…), so sigfactory leaves its result untyped" },
+        { "owner" => "::C", "name" => "both", "singleton" => false, "reason" => "the value its body ends with (`a.m + b.n`) is untyped because the result of `m` on line 2 is untyped (the def at app/c.rb:1), so sigfactory leaves its result untyped" },
+      ],
+    }
+    ledger = Slots.ledger("row_id\tlayer\tassumes\tdeps\tkind\ttype\treason\nm:::C#both\t0\t\tm:::A#m,m:::B#n,sig:::Integer#+\tmethod\t\t\n")
+    text = Slots.report(results)["causes"].to_h { [_1["cause"], _1["freed_alone"]] }
+    read = Slots.report(results, nil, ledger)["causes"].to_h { [_1["cause"], _1["freed_alone"]] }
+    assert_equal 2, text.fetch("def the checker does not read (define_method, unread file)")
+    assert_equal 1, read.fetch("def the checker does not read (define_method, unread file)")
+    assert_equal 1, read.fetch("local written again in a block, loop, or rescue")
+  end
 end

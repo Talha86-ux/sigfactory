@@ -106,19 +106,26 @@ module Sigfactory
       entry("exists?", :conditions, :bool, also: ["() -> bool", "(%{key} | ::Array[untyped] | false conditions) -> bool"]),
       entry("destroy_by", :conditions, :untyped, also: [SQL, "(::Hash[::String, untyped] conditions) -> %{returns}"]),
       entry("delete_by", :conditions, :untyped, also: [SQL, "(::Hash[::String, untyped] conditions) -> %{returns}"]),
-      entry("find_or_create_by", :conditions, :record, block: true),
+      # find_or_create_by gives what create gives where no row matches.
+      entry("find_or_create_by", :conditions, :unsaved, block: true),
       entry("find_or_create_by!", :conditions, :record, block: true),
       entry("find_or_initialize_by", :conditions, :unsaved, block: true),
+      # first_or_initialize and first_or_create give the first record the
+      # query finds, or what new or create gives with the attributes when it
+      # finds none, which may be unsaved: create returns its record whether
+      # save wrote it or not. first_or_create! raises unless create! saved.
+      entry("first_or_initialize", :attributes, :unsaved, block: true),
+      entry("first_or_create", :attributes, :unsaved, block: true),
+      entry("first_or_create!", :attributes, :record, block: true),
       entry("create_with", :conditions, :relation, also: ["(nil) -> %{returns}"]),
 
       # Attributes name what an assignment accepts. A Hash with String keys,
-      # such as permitted params, is taken as it is. create can return a
-      # record that failed validation, which is not saved either, and it
-      # keeps the saved type: most code reads what it returns as saved,
-      # and nobody has counted what the other type would refuse.
+      # such as permitted params, is taken as it is. create returns the
+      # record whether save wrote its row or not, so it may be unsaved, as
+      # new's is; create! raises unless it saved.
       entry("new", :attributes, :unsaved, block: true, common: true),
       entry("build", :attributes, :unsaved, receivers: %i[relation proxy], block: true, common: true),
-      entry("create", :attributes, :record, block: true, common: true),
+      entry("create", :attributes, :unsaved, block: true, common: true),
       entry("create!", :attributes, :record, block: true, common: true),
       # update, update!, and toggle! save in a transaction that gives nil
       # when a callback raises ActiveRecord::Rollback, which the transaction

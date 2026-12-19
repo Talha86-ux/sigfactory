@@ -1,0 +1,1 @@
+- A call of `instance_variable_set` on self counts on every class where a file defines `instance_variable_set` by `define_method`, an alias, or a definer whose name the file does not give, as it already did for a `def`.

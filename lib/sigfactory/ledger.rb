@@ -216,8 +216,9 @@ module Sigfactory
       deps = {} #: Hash[String, Array[String]]
       own = {} #: Hash[String, Array[String]]
       ids.each do |id|
-        if (group = group_of[id])
-          deps[id] = [group]
+        # Hash#[] is typed as never nil, so the test asks for the key.
+        if group_of.key?(id)
+          deps[id] = [group_of.fetch(id)]
           own[id] = []
         else
           deps[id] = reading[id].map { group_of.fetch(_1, _1) }.uniq.sort
@@ -361,6 +362,7 @@ module Sigfactory
     #: (String, String) -> Array[Def]
     def self.defs_of(path, text)
       found = [] #: Array[Def]
+      # @type var walk: ^(Prism::Node, Array[String]?) -> void
       walk = lambda do |node, reads|
         case node
         when Prism::DefNode

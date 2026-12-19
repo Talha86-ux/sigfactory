@@ -298,7 +298,8 @@ end
       :writes, #: Array[String]
       :answered, #: Array[Answered]
       :helper_tests, #: Array[String]
-      :routed_tests #: Array[String]
+      :routed_tests, #: Array[String]
+      :withdrawn #: String?
     )
 
     class Contract
@@ -317,8 +318,9 @@ end
       # @rbs answered: Array[Answered]
       # @rbs helper_tests: Array[String]
       # @rbs routed_tests: Array[String]
-      #: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String]) -> void
-      def initialize(name:, premises:, typed:, guards:, assumed:, string_ids: false, forwards: [], spec_shared: [], spec_groups: {}, spec_folders: {}, renders: [], writes: [], answered: [], helper_tests: [], routed_tests: []) = super
+      # @rbs withdrawn: String?
+      #: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?withdrawn: String?) -> void
+      def initialize(name:, premises:, typed:, guards:, assumed:, string_ids: false, forwards: [], spec_shared: [], spec_groups: {}, spec_folders: {}, renders: [], writes: [], answered: [], helper_tests: [], routed_tests: [], withdrawn: nil) = super
     end
 
     # The methods of one file of a gem that the booted app is asked about.
@@ -348,6 +350,7 @@ end
         when "changed" then "the app's #{[premise.gem, version].compact.join(" ")} has a body of that method that sigfactory has not checked"
         when "unanswered" then "the app has not answered for that method"
         when "unread" then "sigfactory cannot read that method in the app's #{premise.gem} (#{detail})"
+        when "withdrawn" then "config/sigfactory.rb says that #{detail.inspect} does not hold"
         else detail || state
         end
       end
@@ -529,17 +532,20 @@ end
         typed(expand(contracts, expansions)).any? { !held.include?([_1, _2]) }
     end
 
-    # The contracts left once the app says that premises do not hold: a
-    # contract that assumes one of those sentences is left out, so each
-    # type it gives stays untyped, and the sentences no contract assumes,
-    # which may be a typo or a sentence of another version of sigfactory.
+    # The contracts once the app says that premises do not hold: a
+    # contract that assumes one of those sentences is kept, marked with
+    # the sentence, and never stands, so each type it gives stays untyped,
+    # as where a premise breaks; left out, the methods it governs would
+    # take the registry's type, which stands on the same bodies. And the
+    # sentences no contract assumes, which may be a typo or a sentence of
+    # another version of sigfactory.
     # @rbs contracts: Array[Contract]
     # @rbs sentences: Array[String]
     #: (Array[Contract], Array[String]) -> [Array[Contract], Array[String]]
     def self.withdraw(contracts, sentences)
       return [contracts, []] if sentences.empty?
 
-      kept = contracts.reject { _1.assumed.intersect?(sentences) }
+      kept = contracts.map { |contract| (said = contract.assumed.find { sentences.include?(_1) }) ? contract.with(withdrawn: said) : contract }
       [kept, sentences.uniq - contracts.flat_map(&:assumed)]
     end
 
@@ -551,7 +557,12 @@ end
     def self.standing(contracts, bodies)
       answers = (bodies || []).to_h { [[_1.gem, _1.path, _1.key], _1] }
       contracts.map do |contract|
-        broken = contract.premises.filter_map { broken(_1, answers.fetch([_1.gem, _1.path, _1.key], nil)) }
+        # A contract the app withdrew breaks on its first premise, so each
+        # reason names the sentence.
+        said = contract.withdrawn
+        broken = if said then [Broken.new(premise: contract.premises.fetch(0), state: "withdrawn", detail: said, version: nil)]
+                 else contract.premises.filter_map { broken(_1, answers.fetch([_1.gem, _1.path, _1.key], nil)) }
+                 end
         Standing.new(contract: contract, broken: broken)
       end
     end
@@ -786,7 +797,9 @@ end
           writes: list(contract["writes"], "#{at}.writes").map { string(_1, "#{at}.writes") },
           helper_tests: list(contract["helper_tests"], "#{at}.helper_tests").map { string(_1, "#{at}.helper_tests") },
           routed_tests: list(contract["routed_tests"], "#{at}.routed_tests").map { string(_1, "#{at}.routed_tests") },
-          answered: list(contract["answered"], "#{at}.answered").each_with_index.map { |found, place| answered(found, "#{at}.answered[#{place}]") }
+          answered: list(contract["answered"], "#{at}.answered").each_with_index.map { |found, place| answered(found, "#{at}.answered[#{place}]") },
+          # Only the app withdraws a contract, never the file.
+          withdrawn: nil
         )
       end
     rescue JSON::ParserError => e

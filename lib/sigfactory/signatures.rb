@@ -64,7 +64,8 @@ module Sigfactory
       ["%s", "() -> %{reads}"],
       ["%s=", "(%{target}?) -> %{target}?"],
       ["build_%s", "(?untyped attributes) ?{ (%{target}) -> void } -> %{target}"],
-      ["create_%s", "(?untyped attributes) ?{ (%{target}) -> void } -> %{target}"],
+      # create_ gives the record whether its save wrote the row or not.
+      ["create_%s", "(?untyped attributes) ?{ (%{target}) -> void } -> %{unsaved}"],
       ["create_%s!", "(?untyped attributes) ?{ (%{target}) -> void } -> %{target}"],
       ["reload_%s", "() -> %{target}?"],
       ["reset_%s", "() -> void"]
@@ -2502,6 +2503,10 @@ module Sigfactory
       #: (Contracts::Standing) -> [String, String]?
       def broken_premise(stood)
         broken = stood.broken.first or return nil
+        if broken.state == "withdrawn"
+          return ["sigfactory types it only on assumptions, and #{broken.here}, so it stays untyped", "take the sentence out of config/sigfactory.rb where it holds"]
+        end
+
         gem = broken.premise.gem
         ["sigfactory types it only while #{broken.method_name} of #{gem} is the method it checked, and here #{broken.here}, so it stays untyped",
          "update sigfactory; until it has checked this #{gem}, the method stays untyped"]
@@ -4614,7 +4619,8 @@ module Sigfactory
         # which is the state the unsaved interface speaks of.
         reads = association.held ? target : "#{target}?"
         methods.map do |pattern, type|
-          written = define(format(pattern, association.name), [format(type, reads: reads, target: target)])
+          unsaved = "(#{target} & #{Signatures.unsaved_interface(target.delete_prefix("::"))})"
+          written = define(format(pattern, association.name), [format(type, reads: reads, target: target, unsaved: unsaved)])
           next written unless written && pattern == SINGULAR_METHODS.first.first
 
           @unsaved[association.name] = "#{target}?" if association.held

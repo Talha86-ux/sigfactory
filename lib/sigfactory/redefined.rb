@@ -2,6 +2,8 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "closed_world"
+require_relative "outline"
 require "set"
 
 module Sigfactory
@@ -15,13 +17,9 @@ module Sigfactory
   module Redefined
     # Calls that define the names their arguments give.
     DEFINERS = %i[define_method attr_reader attr_writer attr_accessor attr alias_method remove_method undef_method].freeze #: Array[Symbol]
-    # Calls that run their first argument as a method name on the receiver.
-    SENDS = %i[send public_send __send__].freeze #: Array[Symbol]
-    # Calls whose block runs with the receiver as self, as a class body.
-    BODIES = %i[class_eval module_eval class_exec module_exec instance_eval instance_exec].freeze #: Array[Symbol]
-    # Calls that run a string as Ruby, with the receiver as self where
-    # there is one.
-    EVALS = %i[class_eval module_eval instance_eval eval].freeze #: Array[Symbol]
+    SENDS = ClosedWorld::SENDS #: Array[Symbol]
+    BODIES = ClosedWorld::BODIES #: Array[Symbol]
+    EVALS = ClosedWorld::STRING_EVALS #: Array[Symbol]
     # Calls whose block runs later on a class the text does not name, as a
     # concern's included block runs on each class that includes it.
     HOOKS = %i[included prepended extended inherited class_methods].freeze #: Array[Symbol]
@@ -39,8 +37,7 @@ module Sigfactory
     }.freeze #: Hash[Symbol, Array[String]]
     # The macros that define on the class and on its instances.
     BOTH_SIDES = MACROS.keys.grep(/\A(?:class_attribute|(?:thread_)?[cm]attr_)/).freeze #: Array[Symbol]
-    # Calls that return a callable of the method they name.
-    METHOD_OBJECTS = %i[method public_method instance_method singleton_method].freeze #: Array[Symbol]
+    METHOD_OBJECTS = ClosedWorld::METHOD_OBJECTS #: Array[Symbol]
 
     # Whether a name may be one that defines, runs code, or hands on a
     # name: a definer, an eval, a send, or a method object.
@@ -141,11 +138,11 @@ module Sigfactory
     # @rbs loops: bool
     Guard = Data.define(:exposures, :statements, :loops)
 
-    # The place of each def ("path", line) that another definition may
-    # replace, with the reason.
+    # Every definition the texts make, by a def or another way, with the
+    # owners and names it may reach (nil for any).
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Hash[[String, Integer], String]
-    def self.places(texts)
+    #: (Hash[String, String]) -> Array[Definition]
+    def self.definitions(texts)
       trees = [] #: Array[[String, Prism::Node]]
       texts.each do |path, text|
         result = Prism.parse(text)
@@ -158,18 +155,28 @@ module Sigfactory
       procs = runner_objects?(trees.map(&:last))
       found = [] #: Array[Definition]
       hierarchy = Hierarchy.new(trees.map(&:last))
+      assigned = assigned_constants(trees.map(&:last))
       walks = 0
       loop do
         walks += 1
         found = []
         pairs = [] #: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
-        trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "object")) }
+        trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, assigned).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "object")) }
         seen = alias_map(pairs, procs)
         break if seen == aliases || walks == 5
 
         # Aliases of aliases that four walks did not settle may be any.
         aliases = walks == 4 ? { WILD => WILD } : seen
       end
+      found
+    end
+
+    # The defs of the texts that another definition may replace, by path and
+    # line, each with the reason.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[[String, Integer], String]
+    def self.places(texts)
+      found = definitions(texts)
       reasons = {} #: Hash[[String, Integer], String]
       found.select(&:def).each do |mine|
         other = found.find { |each| !each.equal?(mine) && same?(mine, each) && !before?(each, mine) }
@@ -184,7 +191,7 @@ module Sigfactory
     # The methods that define, run code, or hand on a name to one that
     # does, by name: an alias of one of them is one too.
     RUNNERS = [*DEFINERS, :define_singleton_method, :module_function, *SENDS, *BODIES, *EVALS,
-               :method, :public_method, :instance_method, :singleton_method].uniq.freeze #: Array[Symbol]
+               *METHOD_OBJECTS].uniq.freeze #: Array[Symbol]
     # The aliases' mark for a method that may be any of the runners, or
     # for every name where the alias's own name is not written.
     WILD = :* #: Symbol
@@ -267,6 +274,27 @@ module Sigfactory
         end
       end
     end
+
+# The constants some text writes with `=`, `||=`, or as a target, by
+# their last name.
+# @rbs trees: Array[Prism::Node]
+#: (Array[Prism::Node]) -> Set[Symbol]
+def self.assigned_constants(trees)
+  found = Set.new #: Set[Symbol]
+  nodes = trees.dup
+  nodes.each do |node|
+    nodes.concat(node.compact_child_nodes)
+    case node
+    when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantTargetNode
+      found << node.name
+    when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathOperatorWriteNode, Prism::ConstantPathAndWriteNode
+      (name = node.target.name) && found << name
+    when Prism::ConstantPathTargetNode
+      (name = node.name) && found << name
+    end
+  end
+  found
+end
 
     # The constants written once in all the texts, each to a frozen
     # literal array, by name. A constant written twice, anywhere,
@@ -461,7 +489,7 @@ module Sigfactory
       def mix(node, nesting)
         name = node.name
         arguments = node.arguments&.arguments || []
-        if Redefined::SENDS.include?(name) || %i[method public_method instance_method].include?(name)
+        if Redefined::SENDS.include?(name) || Redefined::METHOD_OBJECTS.include?(name)
           first = arguments.first
           literal = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped.to_sym : nil
           if literal
@@ -595,6 +623,7 @@ module Sigfactory
       # @rbs @aliases: Hash[Symbol | Regexp, Symbol]
       # @rbs @pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
       # @rbs @call: Prism::CallNode?
+      # @rbs @assigned: Set[Symbol]
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
@@ -605,8 +634,10 @@ module Sigfactory
       # @rbs at: Prism::Node?
       # @rbs aliases: Hash[Symbol | Regexp, Symbol]
       # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
-      #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]) -> void
-      def initialize(path, tables, found, hierarchy, at = nil, aliases = {}, pairs = [])
+      # @rbs assigned: Set[Symbol]
+      #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]], ?Set[Symbol]) -> void
+      def initialize(path, tables, found, hierarchy, at = nil, aliases = {}, pairs = [], assigned = Set.new)
+        @assigned = assigned
         @aliases = aliases
         @pairs = pairs
         @path = path
@@ -730,7 +761,7 @@ module Sigfactory
             parsed = Prism.parse(text.unescaped) if text.is_a?(Prism::StringNode)
             if parsed&.success?
               evaluated = called == :eval ? scope.with(settled: false) : scope.with(nesting: inner, singleton: called == :instance_eval, settled: false, instance: false, own: nil, space: "module")
-              Walk.new(@path, @tables, @found, @hierarchy, @at || node, @aliases, @pairs).visit(parsed.value, evaluated)
+              Walk.new(@path, @tables, @found, @hierarchy, @at || node, @aliases, @pairs, @assigned).visit(parsed.value, evaluated)
             else
               # Any other string may reopen any class (`class ::Other`) or
               # define on a named one (`def Other.x`), so it counts on every
@@ -805,13 +836,15 @@ module Sigfactory
           # name on the owners. A literal eval name is read where the walk
           # visits the call.
           # The method family returns a callable of the name it is passed.
-          runners = (Redefined::BODIES + Redefined::EVALS + Redefined::SENDS + %i[method public_method instance_method singleton_method]).map(&:to_s)
+          runners = (Redefined::BODIES + Redefined::EVALS + Redefined::SENDS + Redefined::METHOD_OBJECTS).map(&:to_s)
           literal = arguments.first.is_a?(Prism::SymbolNode) || arguments.first.is_a?(Prism::StringNode)
           if sent && !(literal && sent.all? { (Redefined::BODIES + Redefined::EVALS).map(&:to_s).include?(_1) }) &&
              sent.any? { |each| each.is_a?(Regexp) ? runners.any? { each.match?(_1) } : runners.include?(each) }
             # The name may be an eval of a string the text does not show,
             # which may reopen any class.
-            owners = Redefined.code?(arguments.drop(1)) ? nil : owners_of(receiver, scope)
+            # An unbound method of Module may be bound to any module.
+            unbound = sent.any? { |each| %w[instance_method public_instance_method].any? { each.is_a?(Regexp) ? each.match?(_1) : each == _1 } }
+            owners = Redefined.code?(arguments.drop(1)) || unbound ? nil : owners_of(receiver, scope)
             add(node, scope, owners, nil, nil, "#{name} of an eval or a send")
             return
           end
@@ -854,7 +887,7 @@ module Sigfactory
             @pairs << [nil, nil] if held.nil? || held.include?("alias_method")
             # A method object of an eval runs a string on any class.
             evals = held.nil? || held.any? { |each| Redefined::EVALS.map(&:to_s).include?(each) || each.is_a?(Regexp) && Redefined::EVALS.any? { each.match?(_1.to_s) } }
-            add(node, scope, name == :instance_method || evals ? nil : owners_of(receiver, scope), nil, nil, "#{name} of a definer")
+            add(node, scope, %i[instance_method public_instance_method].include?(name) || evals ? nil : owners_of(receiver, scope), nil, nil, "#{name} of a definer")
           end
           return
         end
@@ -891,7 +924,7 @@ module Sigfactory
           # hold any.
           if made
             held = case made
-                   when Prism::CallNode then %i[method public_method instance_method singleton_method].include?(made.name) ? names(made.arguments&.arguments&.first, scope) : Redefined::PROC
+                   when Prism::CallNode then Redefined::METHOD_OBJECTS.include?(made.name) ? names(made.arguments&.arguments&.first, scope) : Redefined::PROC
                    when Prism::SymbolNode then [made.unescaped]
                    else Redefined::PROC
                    end
@@ -1399,6 +1432,9 @@ module Sigfactory
         # A receiver the text does not name may hold any class: a hook's
         # argument, a local, a parameter, or what a call returns.
         name = Outline.written(receiver) or return nil
+        # A constant some text writes with `=` may hold any class, as
+        # `Target = flag ? Box : Crate` does.
+        return nil if @assigned.include?(name.split("::").last.to_s.to_sym)
         return [name.delete_prefix("::")] if name.start_with?("::")
 
         ([""] + nesting.reject { [Redefined::ANY, Redefined::NONE].include?(_1) || _1.include?("|") }).map { _1.empty? ? name : "#{_1}::#{name}" }

@@ -1,0 +1,27 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Research wrapper invoked via SIGFACTORY_CORE_CHECKER=bin/core-ruby-ivar-gate
+# when SIGFACTORY_CORE_IVAR=1 is set. Reads a JSON file of `{ "files": { path => text } }`,
+# builds a Core Ruby plan, and runs the proved Lean checker (CoreRubyCheck.lean)
+# via bin/lean-run. Not shipped in the gem.
+
+require "json"
+require_relative "../verification/semantics/ivar_checker"
+
+path = ARGV[0] or abort "usage: bin/core-ruby-ivar-gate FILES.json"
+payload = JSON.parse(File.read(path, encoding: "UTF-8"))
+files = payload.fetch("files")
+combined = files.keys.sort.map { |k| files[k] }.join("\n")
+
+translator = Sigfactory::Semantics::Translator.new
+checker = Sigfactory::Semantics::IvarChecker.new
+program = translator.translate(combined)
+plan = checker.build_plan(program)
+if plan["queries"].empty?
+  puts JSON.generate({ "rule" => "ivar", "results" => [] })
+  exit 0
+end
+
+out = Sigfactory::Semantics::IvarChecker.run_lean_json(plan)
+puts JSON.generate(out)

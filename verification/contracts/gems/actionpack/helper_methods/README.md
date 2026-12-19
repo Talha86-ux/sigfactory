@@ -21,4 +21,11 @@ The contract writes no signature. It ships as a contract that `forwards` `Abstra
 - A controller's `HelperMethods` module is mixed only into the views of that controller and its subclasses, so the view's controller is one of them.
 - No file of the app defines a method of the same name on the `HelperMethods` module again.
 
-The contract has no Lean model: the type it gives is the type the gem decided for another method, and the conformance sees that the two calls give one object.
+## What Lean proves
+
+`HelperMethods.lean` models the def that `helper_method` writes, which calls `controller.send(name, ...)`, and the lookup `send` does from the controller's class through its ancestors, private methods included.
+
+- `helper_gives_what_the_controller_gives`: a view's call of the helper gives exactly what the controller's own method of the name gives for the same arguments and block, wherever in the chain it is defined. That is the forwarding the contract records, so the gem types the helper by the controller's method.
+- `an_override_answers_first`: a subclass's def of the name answers ahead of the one it overrides.
+- `a_def_written_again_breaks_it` and `another_controller_breaks_it`: a def written again in the module, and the module mixed into the view of another controller, give another value, which the two assumptions rule out.
+- `agrees_sound`: the checker that `certify` asks about one run holds each kind of call the conformance made to the same object.

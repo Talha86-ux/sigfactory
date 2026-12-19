@@ -40,8 +40,8 @@ module Dashboard
   # Where the counts of the parts are in the KPIs, the heading of the list,
   # how to name a part, and the kind of each part, so a list that mixes gems
   # and rules shows each kind under its own heading.
-  Parts = Data.define(:group, :key, :heading, :name, :kind) do
-    def initialize(group:, key:, heading:, name:, kind: nil) = super
+  Parts = Data.define(:group, :key, :heading, :name, :kind, :about) do
+    def initialize(group:, key:, heading:, name:, kind: nil, about: nil) = super
   end
 
   # The kinds of the parts of verification/, in the order the list shows them.
@@ -59,6 +59,57 @@ module Dashboard
     when "contracts/shared" then "Definitions the contracts share"
     else part.delete_prefix("contracts/gems/")
     end
+  end
+
+  # What each rule of verification/ is, for a reader who meets its name in
+  # the list: a sentence, a few examples, and the folder it lives in.
+  About = Data.define(:summary, :examples, :folder)
+
+  RULES = {
+    "lean" => About.new(
+      summary: "Theorems about how sigfactory itself reasons. They hold for every app and every gem, and Lean checks each proof.",
+      examples: [
+        "A derived type is a conditional theorem: it records the hypotheses it stands on. Withdrawing a refuted hypothesis withdraws exactly the types that stand on it.",
+        "An untyped skeleton of a method accepts exactly the positional calls that Ruby accepts.",
+        "What a method gives back through a branch, a local variable, an indexed write, or `self`.",
+        "A query keeps the model's relation, and reads and writes stay compatible across a schema migration."
+      ],
+      folder: "verification/lean"
+    ),
+    "contracts/shapes" => About.new(
+      summary: "Rules that type a common shape of the app's own code, whatever gems the app uses. Each has a Lean model and a run on the app that checks it.",
+      examples: [
+        "A constant bound once to a literal, or to a frozen array or hash of one kind of literal, gets that type.",
+        "A `Data` class written as a literal gets its readers.",
+        "A method whose exits are `false` and a final `true`, or a Turbo broadcast, returns `bool`.",
+        "A private parser that turns each String into a Float or nil, readers set by parallel assignment, and predicates on an association."
+      ],
+      folder: "verification/contracts/shapes"
+    ),
+    "contracts/shared" => About.new(
+      summary: "Lean definitions that several contracts build on, with the theorems about them.",
+      examples: [
+        "A datetime column decodes to a Time, or nil when nothing is stored, and keeps the stored instant.",
+        "A name as a number, so a certificate's checker compares two names at once instead of byte by byte.",
+        "How a check over a list of rows gives back the evidence for each row."
+      ],
+      folder: "verification/contracts/shared"
+    )
+  }.freeze
+
+  # A part's name, and where the part has an explanation, a button that opens
+  # it as a popover. The popover needs no script; a browser without popovers
+  # shows the explanation under the name.
+  def self.named(name, about, part)
+    return h(name) unless about
+
+    id = "about-#{part.tr('^a-z0-9', '-')}"
+    examples = about.examples.map { "<li>#{code(_1)}</li>" }.join
+    "<button type=\"button\" class=\"about-open\" popovertarget=\"#{id}\">#{h(name)}<span class=\"info\" aria-hidden=\"true\">i</span></button>" \
+      "<div id=\"#{id}\" class=\"about\" popover><div class=\"about-head\"><strong>#{h(name)}</strong>" \
+      "<button type=\"button\" class=\"about-close\" popovertarget=\"#{id}\" popovertargetaction=\"hide\" aria-label=\"Close\">×</button></div>" \
+      "<p>#{h(about.summary)}</p><ul>#{examples}</ul>" \
+      "<p class=\"dim\"><a href=\"#{REPOSITORY}/tree/main/#{about.folder}\">#{h(about.folder)}</a></p></div>"
   end
 
   # The value of a group's key, or nil with the reason the KPIs give.
@@ -140,7 +191,7 @@ module Dashboard
       chart("trust-theorems", "Lean theorems", "Theorems that prove the rules the contracts stand on. The count of sorry and axioms stays at 0.",
             shared: true, value: at("trust", "lean_theorems"),
             parts: Parts.new(group: "trust", key: "lean_theorems_by_part", heading: "By gem and by rule", name: method(:part_name),
-                         kind: method(:part_kind)))
+                         kind: method(:part_kind), about: RULES))
     ]]
   ].freeze
 
@@ -250,11 +301,21 @@ module Dashboard
       <p class="note">sigfactory writes RBS for a Rails app from the booted app. These charts show how much of each target app it types, whether its check tells the truth, and what the types stand on. The numbers come from the scheduled runs of the Targets workflow on main, as <a href="#{REPOSITORY}/blob/main/docs/metrics.md">docs/metrics.md</a> defines them. A missing number shows its reason. It is never shown as 0.</p>
       #{body}
       #{related}
+      #{FOOTER}
       </main>
       </body>
       </html>
     HTML
   end
+
+  # The end of the page: a rule that fades at both ends around a small
+  # ornament, then the author. Its parts sit in one flex row, so they share
+  # one center line, and they take the text color, so they follow light and
+  # dark mode.
+  FOOTER = <<~HTML.chomp
+    <footer class="foot"><div class="rule" role="separator"><span class="line"></span><span class="dot"></span><span class="gem"></span><span class="dot"></span><span class="line"></span></div>
+    <p><a href="https://github.com/meganemura">meganemura</a></p></footer>
+  HTML
 
   # The projects that work with sigfactory, each with what it does and how
   # it meets sigfactory. Only public repositories go here, since the page is
@@ -470,7 +531,7 @@ module Dashboard
     bodies = kinds.sort_by { |kind, _| KINDS.index(kind) || KINDS.size }.map do |kind, members|
       rows = members.sort_by { |part, count| [-count, part] }.map do |part, count|
         name = chart.parts.name.call(part)
-        "<tr title=\"#{h("#{name}: #{count}")}\"><th scope=\"row\">#{h(name)}</th>" \
+        "<tr title=\"#{h("#{name}: #{count}")}\"><th scope=\"row\">#{named(name, chart.parts.about&.[](part), part)}</th>" \
           "<td class=\"bar\"><span style=\"width: #{(count / top * 100).round(1)}%\"></span></td><td class=\"num\">#{count}</td></tr>"
       end
       head = kind ? "<tr class=\"kind\"><th scope=\"rowgroup\" colspan=\"2\">#{h(kind)} <span class=\"dim\">(#{members.size})</span></th>" \
@@ -770,6 +831,30 @@ module Dashboard
     .parts summary { font-size: 0.9rem; }
     .parts th[scope=row] { width: 40%; }
     th.cause { white-space: normal; min-width: 14em; }
+    .foot { margin: 56px auto 8px; text-align: center; }
+    .foot .rule { display: flex; align-items: center; gap: 10px; width: 80%; margin: 0 auto 18px; color: var(--text-secondary); }
+    .foot .line { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, currentColor 75%); }
+    .foot .gem ~ .line { background: linear-gradient(90deg, currentColor 25%, transparent); }
+    .foot .dot { flex: none; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+    .foot .gem { flex: none; width: 9px; height: 9px; margin: 0 4px; border: 1px solid currentColor; transform: rotate(45deg); }
+    .foot p { margin: 0; font-size: 0.85rem; letter-spacing: 0.08em; }
+    .foot a { color: var(--text-secondary); text-decoration: none; }
+    .foot a:hover, .foot a:focus-visible { color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
+    .about-open { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left;
+      text-decoration: underline dotted var(--text-secondary); text-underline-offset: 3px; }
+    .about-open .info { display: inline-grid; place-items: center; width: 1.1em; height: 1.1em; margin-left: 6px; border-radius: 50%;
+      font-size: 0.75em; font-style: italic; font-weight: 600; color: var(--surface-1); background: var(--text-secondary); vertical-align: 1px; }
+    .about-open:hover .info, .about-open:focus-visible .info { background: var(--text-primary); }
+    .about { width: min(92vw, 440px); margin: auto; padding: 16px 20px; border: 1px solid var(--grid); border-radius: 12px;
+      background: var(--surface-1); color: var(--text-primary); box-shadow: 0 12px 40px rgb(0 0 0 / 0.22); font-size: 0.9rem; line-height: 1.5;
+      white-space: normal; font-weight: normal; }
+    .about::backdrop { background: rgb(0 0 0 / 0.25); backdrop-filter: blur(2px); }
+    .about:popover-open { animation: about-in 140ms ease-out; }
+    @keyframes about-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
+    .about-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 1rem; }
+    .about-close { font: inherit; font-size: 1.3rem; line-height: 1; color: var(--text-secondary); background: none; border: 0; cursor: pointer; padding: 0 2px; }
+    .about ul { padding-left: 18px; margin: 8px 0; } .about li { margin: 4px 0; } .about p { margin: 8px 0 0; }
+    .about:not(:popover-open) { display: none; }
     .parts tr.kind > * { padding-top: 12px; font-weight: 600; border-bottom: 1px solid var(--grid); }
     td.bar { width: 50%; vertical-align: middle; }
     td.bar span { display: block; height: 10px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--text-secondary); }

@@ -63,7 +63,21 @@ module Contracts
     }.freeze
     SEEN = { "classes" => CLASSES }.freeze
 
-    def self.write(page)
+# Lean holds what the conformance saw to the model: inbound_email
+# gave an InboundEmail, and mail and each method under it gave a
+# Mail::Message. The rows are the keys of CLASSES, so a row the
+# conformance did not hand over stops here, and another class is
+# written as another one, so Lean refuses it rather than Ruby.
+TAGS = { "ActionMailbox::InboundEmail" => "inbound_email", "Mail::Message" => "message" }.freeze
+
+def self.certify(lean, report, _signatures)
+  seen = report.fetch("observations").fetch("classes")
+  tag = ->(name) { lean.tag(TAGS.fetch(seen.fetch(name), "other")) }
+  lean.decide "agrees", tag.(INBOUND_EMAIL), lean.list((CLASSES.keys - [INBOUND_EMAIL]).map(&tag)),
+    about: "inbound_email gave an InboundEmail, and mail and each method under it gave a Mail::Message."
+end
+
+def self.write(page)
       page.observed(**SEEN)
       return unless page.text.match?(/^class ::ActionMailbox::Base\b/)
 

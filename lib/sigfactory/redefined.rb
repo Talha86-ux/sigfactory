@@ -747,6 +747,12 @@ module Sigfactory
       def visit_node(node, scope)
         # The call the walk is at, which a read of a local is checked in.
         @call = node.is_a?(Prism::CallNode) ? node : nil
+        # The name of a prepend as a value (a send, an alias, a method
+        # object) is no shape the walk lists: it may prepend any module to
+        # any class.
+        if (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && Redefined::PREPENDERS.map(&:to_s).include?(node.unescaped)
+          add(node, scope, nil, nil, nil, "#{node.unescaped} named as a value")
+        end
         nesting = scope.nesting
         case node
         when Prism::ClassNode, Prism::ModuleNode
@@ -1126,6 +1132,13 @@ module Sigfactory
                  end
         singleton = singleton_class || ((receiver.nil? || receiver.is_a?(Prism::SelfNode)) && scope.singleton)
         place = @at || node
+        # Only two shapes name what they prepend to: a prepend on self in a
+        # class or module body as the text loads, and one on a constant.
+        # Any other may reach any class, and its module any name.
+        on_self = (receiver.nil? || receiver.is_a?(Prism::SelfNode)) && scope.settled
+        on_constant = receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
+        owners = nil unless on_self || on_constant || singleton_class
+        listed = (on_self || on_constant) && !singleton_class
         # A literal is no module, and String#prepend takes one: Module#prepend
         # refuses it.
         passed = !given.empty?
@@ -1133,7 +1146,7 @@ module Sigfactory
         return if passed && given.empty?
         given.each do |argument|
           written = Outline.written(argument)
-          modules = written && (written.start_with?("::") ? [written.delete_prefix("::")] : ([""] + nesting.reject { [Redefined::ANY, Redefined::NONE].include?(_1) || _1.include?("|") }).map { _1.empty? ? written : "#{_1}::#{written}" })
+          modules = listed && written && (written.start_with?("::") ? [written.delete_prefix("::")] : ([""] + nesting.reject { [Redefined::ANY, Redefined::NONE].include?(_1) || _1.include?("|") }).map { _1.empty? ? written : "#{_1}::#{written}" })
           definition = Definition.new(path: @path, offset: place.location.start_offset, line: place.location.start_line, owners:,
                                       singleton:, names: nil, label: "prepend of #{written || "a module"}", settled: false, def: false)
           @found << definition

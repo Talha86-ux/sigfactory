@@ -110,6 +110,13 @@ module Sigfactory
       entry("find_or_create_by", :conditions, :unsaved, block: true),
       entry("find_or_create_by!", :conditions, :record, block: true),
       entry("find_or_initialize_by", :conditions, :unsaved, block: true),
+      # first_or_initialize and first_or_create give the first record the
+      # query finds, or what new or create gives with the attributes when it
+      # finds none, which may be unsaved: create returns its record whether
+      # save wrote it or not. first_or_create! raises unless create! saved.
+      entry("first_or_initialize", :attributes, :unsaved, block: true),
+      entry("first_or_create", :attributes, :unsaved, block: true),
+      entry("first_or_create!", :attributes, :record, block: true),
       entry("create_with", :conditions, :relation, also: ["(nil) -> %{returns}"]),
 
       # Attributes name what an assignment accepts. A Hash with String keys,

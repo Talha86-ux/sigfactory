@@ -495,9 +495,12 @@ module Sigfactory
         nodes.each do |each|
           case each
           when Prism::DefNode then next
-          when Prism::BlockNode, Prism::LambdaNode, Prism::BlockArgumentNode
+          when Prism::BlockNode, Prism::LambdaNode
             # A block carries the def's binding, whose locals its callee may set.
             return Set.new
+          when Prism::BlockArgumentNode
+            # So does any block argument but a symbol's, made in C.
+            return Set.new unless each.expression.is_a?(Prism::SymbolNode)
           when Prism::CallNode
             return Set.new if exposes_binding?(each)
           when Prism::LocalVariableWriteNode

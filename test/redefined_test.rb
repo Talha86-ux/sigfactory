@@ -196,11 +196,14 @@ class RedefinedTest < Minitest::Test
   def test_a_definer_on_a_literal_local_defines_nothing
     held = "class Box\n  def x = 1\n  def named(name)\n    a = [1]\n    a.public_send(name, \"s\")\n    a = \"t\"\n    a.attr_reader(:x)\n  end\nend\n"
     assert_empty places(held)
+    # A symbol's block is made in C and carries no binding.
+    symbol = "class Box\n  def x = 1\n  def named(name, rows)\n    a = [1]\n    a.public_send(name, \"s\")\n    rows.map(&:last)\n  end\nend\n"
+    assert_empty places(symbol)
     # A block, a binding, or a send that may reach one lets code elsewhere
     # set the local.
     [
       "    run { 1 }\n",
-      "    run(&:to_s)\n",
+      "    run(&method(:puts))\n",
       "    binding.local_variable_set(:a, Box)\n",
       "    send(name)\n",
       "    instance_eval(name)\n"

@@ -372,7 +372,7 @@ module Sigfactory
         if %i[call ()].include?(name) && receiver.is_a?(Prism::CallNode) && %i[method public_method].include?(receiver.name)
           # `method(:define_method).call(...)` calls a definer by its object.
           held = names(receiver.arguments&.arguments&.first, scope)
-          if held.nil? || held.any? { |each| each.is_a?(Regexp) || Redefined::DEFINERS.include?(each.to_sym) || each == "define_singleton_method" }
+          if held.nil? || held.any? { |each| each.is_a?(Regexp) || Redefined::DEFINERS.include?(each.to_sym) || %w[define_singleton_method module_function].include?(each) }
             add(node, scope, owners_of(receiver.receiver, scope.nesting), nil, nil, "#{receiver.name} of a definer")
           end
           return

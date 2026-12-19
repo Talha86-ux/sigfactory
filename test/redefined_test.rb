@@ -147,6 +147,7 @@ class RedefinedTest < Minitest::Test
     "attribute" => "class Box\n  def x = 1\n  attribute :x, :integer\nend\n",
     "module_function before a def" => "module Box\n  def self.x = 1\n  module_function\n  def x = 2\nend\n",
     "send of module_function" => "module Box\n  def self.x = 1\n  send(:module_function)\n  def x = 2\nend\n",
+    "method object of module_function" => "module Box\n  def self.x = 1\n  method(:module_function).call(:x)\nend\n",
     "module_function of a name" => "module Box\n  def self.x = 1\n  def x = 2\n  module_function :x\nend\n",
     "delegate_missing_to" => "class Box\n  def method_missing(*) = 1\n  delegate_missing_to :other\nend\n"
   }.freeze

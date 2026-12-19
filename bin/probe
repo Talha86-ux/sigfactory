@@ -46,7 +46,7 @@ require "fileutils"
 module ProbeTool
   ROOT = File.expand_path("..", __dir__)
   SELF = File.expand_path(__FILE__)
-  Case = Struct.new(:name, :source, :expression, :target, keyword_init: true)
+  Case = Struct.new(:name, :source, :expression, :target, :file, :label, keyword_init: true)
   Row = Struct.new(:name, :checker, :verdict, :type, :value, :detail, keyword_init: true)
 
   module_function
@@ -83,7 +83,7 @@ module ProbeTool
         # The gate also writes [name, source, expression, owner, method].
         tgt = "#{tgt}##{member}" if member
         src = shop if shop
-        Case.new(name: files.size > 1 ? "#{File.basename(File.dirname(file))}/#{File.basename(file, ".rb")}/#{name}" : name, source: src, expression: expr, target: tgt || target)
+        Case.new(name: files.size > 1 ? "#{File.basename(File.dirname(file))}/#{File.basename(file, ".rb")}/#{name}" : name, source: src, expression: expr, target: tgt || target, file: file, label: name)
       end
     end
   end
@@ -512,6 +512,28 @@ if options[:base]
   end
   bad = %w[HOLE error]
   added = changed.count { !bad.include?(_1) && bad.include?(_2) }
+  # The job's log holds every changed row; a new HOLE or error is what
+  # stops a change, so it is said again at the end, with the case's file
+  # and target, and on GitHub as an annotation and in the job's summary.
+  fresh = sorted.(rows[:head]).filter_map do |row|
+    old = before[[row.name, row.checker]]
+    [cases.find { _1.name == row.name }, old, row] if !bad.include?(old.verdict) && bad.include?(row.verdict)
+  end
+  said = ->(row) { [row.verdict, row.type].compact.uniq.join(" ") }
+  unless fresh.empty?
+    puts "", "New HOLE or error (the type written does not hold the value the case gives at run time, or no type was written):"
+    fresh.each do |kase, old, row|
+      puts "  #{kase.file}: #{kase.label} (#{row.checker}, #{kase.target})"
+      puts "    base #{said.(old)}; now #{said.(row)}#{"  run time: #{row.value}" if row.value}#{"  #{row.detail}" if row.detail}"
+      puts "::error file=#{kase.file},title=probe #{row.verdict}: #{kase.label}::#{kase.target} is #{row.type || row.verdict} with #{row.checker}#{", run time #{row.value}" if row.value} (base: #{said.(old)})" if ENV["GITHUB_ACTIONS"]
+    end
+    if (summary = ENV["GITHUB_STEP_SUMMARY"])
+      cell = ->(text) { text.to_s.gsub("|", "\\|").gsub("\n", " ") }
+      table = ["### New HOLE or error", "", "| case | checker | target | base | now | run time |", "|---|---|---|---|---|---|"]
+      fresh.each { |kase, old, row| table << "| #{cell.("#{kase.file}: #{kase.label}")} | #{row.checker} | #{cell.(kase.target)} | #{cell.(said.(old))} | #{cell.([said.(row), row.detail].compact.join(" "))} | #{cell.(row.value)} |" }
+      File.write(summary, table.join("\n") + "\n", mode: "a")
+    end
+  end
   gone = changed.count { bad.include?(_1) && !bad.include?(_2) }
   puts "#{rows[:head].size} rows, #{changed.size} changed: #{added} new HOLE or error, #{gone} gone; base has #{rows[:base].count { bad.include?(_1.verdict) }} HOLE or error"
   puts "skipped #{skipped.size} file#{"s" unless skipped.size == 1} (above)" unless skipped.empty?

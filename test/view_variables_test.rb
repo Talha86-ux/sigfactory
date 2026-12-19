@@ -365,4 +365,84 @@ end
                    decide(show, text:).fetch([VIEW, "@parcel"]).last)
     end
   end
+
+  CARDS = <<~RUBY
+    module ParcelCards
+      def draw_card(*args)
+        capture do
+          render(*args)
+        end
+      end
+    end
+  RUBY
+
+  def with_helper_renders(flag)
+    previous = ENV["SIGFACTORY_HELPER_RENDERS"]
+    if flag
+      ENV["SIGFACTORY_HELPER_RENDERS"] = "1"
+    else
+      ENV.delete("SIGFACTORY_HELPER_RENDERS")
+    end
+    yield
+  ensure
+    previous.nil? ? ENV.delete("SIGFACTORY_HELPER_RENDERS") : ENV["SIGFACTORY_HELPER_RENDERS"] = previous
+  end
+
+  def helper_pages(index_code)
+    [
+      template("app/views/parcels/show.html.erb", "@parcel.weight\n"),
+      template("app/views/parcels/index.html.erb", index_code)
+    ]
+  end
+
+  def test_with_the_helper_switch_off_a_helper_render_the_text_does_not_name_keeps_the_page_untyped
+    pages = helper_pages("draw_card(\"index\")\n")
+    files = { "app/helpers/parcel_cards.rb" => CARDS }
+
+    with_helper_renders(false) do
+      found = decide(pages, files:)
+      assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
+    end
+  end
+
+  def test_with_the_helper_switch_on_every_caller_passing_a_literal_types_the_variable
+    pages = helper_pages("draw_card(\"index\")\n")
+    files = { "app/helpers/parcel_cards.rb" => CARDS }
+
+    with_helper_renders(true) do
+      assert_equal ["::Parcel", nil], decide(pages, files:).fetch([VIEW, "@parcel"])
+    end
+  end
+
+  def test_with_the_helper_switch_on_one_caller_passing_a_variable_stays_untyped
+    pages = helper_pages("draw_card(params[:view])\n")
+    files = { "app/helpers/parcel_cards.rb" => CARDS }
+
+    with_helper_renders(true) do
+      found = decide(pages, files:)
+      assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
+    end
+  end
+
+  def test_with_the_helper_switch_on_a_splat_with_no_enumerated_caller_stays_untyped
+    pages = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
+    files = { "app/helpers/parcel_cards.rb" => CARDS }
+
+    with_helper_renders(true) do
+      found = decide(pages, files:)
+      assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
+    end
+  end
+
+  def test_with_the_helper_switch_on_a_literal_of_this_template_still_needs_the_write_first
+    text = PARCELS.sub("  def show\n    @parcel = Parcel.find(params[:id])\n  end",
+                       "  def show\n    draw_card(\"show\")\n    @parcel = Parcel.find(params[:id])\n  end")
+    pages = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
+    files = { "app/helpers/parcel_cards.rb" => CARDS }
+
+    with_helper_renders(true) do
+      found = decide(pages, text:, files:)
+      assert_match(/renders before ParcelsController#show writes @parcel, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
+    end
+  end
 end

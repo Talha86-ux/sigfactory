@@ -40,6 +40,18 @@ module Sigfactory
   # def, a lambda, or another class keeps the variable untyped. Any
   # other render outside an action stays untyped with the same reason.
   #
+  # SIGFACTORY_HELPER_RENDERS=1 turns on one further shape, off by
+  # default so a run without the switch writes what it writes today. A
+  # helper whose `render` the text does not name is typed only when the
+  # helper forwards its parameters to that `render`, every call of the
+  # helper in the texts and the templates is one this decision can see,
+  # and every such call passes a literal template name. A splat, a
+  # variable, a computed name, a missing caller, or a call the texts
+  # and the templates do not show keeps the variable untyped with the
+  # same reason. A literal that is not this template is no render of
+  # it. A literal that is this template is a render of it, and the
+  # write still has to come first.
+  #
   # It is pure: the app's Ruby texts, the facts, the templates as Action
   # View runs them, and the controllers' variables in, the variables of
   # the view classes out. It knows Prism and the facts, and nothing of
@@ -116,7 +128,13 @@ module Sigfactory
     # @rbs call: Prism::CallNode
     #: (Prism::CallNode) -> Target
     def self.target(call)
-      arguments = call.arguments&.arguments || []
+      target_of(call.arguments&.arguments || [])
+    end
+
+    # What `render` with these arguments renders.
+    # @rbs arguments: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> Target
+    def self.target_of(arguments)
       return Target.new(kind: :default, name: nil) if arguments.empty?
 
       first = arguments.fetch(0)
@@ -156,6 +174,11 @@ module Sigfactory
     # Whether the research allowlist for renders outside an action is on.
     #: () -> bool
     def self.render_callers? = ENV["SIGFACTORY_RENDER_CALLERS"] == "1"
+
+    # Whether the research allowlist for a helper `render` the text does
+    # not name is on.
+    #: () -> bool
+    def self.helper_renders? = ENV["SIGFACTORY_HELPER_RENDERS"] == "1"
 
     # Whether a `respond_to` on self is a block the text settles, whose
     # every arm performs a response that renders no template. A missing
@@ -546,6 +569,9 @@ module Sigfactory
           next unless renders?(site, full, action, family)
           next if in_action?(site, owner)
           next if allowed_outside?(site, name, owner, full, action)
+          helper = allowed_helper?(site, name, owner, template, full, action)
+          next if helper == true
+          return [nil, helper] if helper.is_a?(String)
 
           place = "#{site.path}:#{site.call.location.start_line}"
           return [nil, "#{place} renders a template the text does not name"] if site.target.kind == :unknown
@@ -707,9 +733,256 @@ module Sigfactory
 
         case target.kind
         when :action then target.name == action
+        when :default then true
+        when :unknown
+          # A helper `render` the text does not name is a render of this
+          # page only when a caller passes this template's name. Until
+          # that allowlist settles the callers, the unknown target is a
+          # render of every nearby page.
+          resolved = helper_targets(site)
+          return true unless resolved
+
+          resolved.any? { |each| page_target?(each, full, action) }
+        else false
+        end
+      end
+
+      # The targets a helper `render` the text does not name becomes,
+      # one per caller, or nil when the switch is off or the callers
+      # and their arguments are not all settled.
+      # @rbs site: Site
+      #: (Site) -> Array[Target]?
+      def helper_targets(site)
+        return nil unless ViewVariables.helper_renders?
+        return nil unless site.call.name == :render && site.target.kind == :unknown
+
+        found = helper_host(site) or return nil
+        method, node = found
+        return nil unless forwarded_render?(node, site.call)
+        return nil unless unique_helper?(method, site)
+        return nil if @facts.templates.any? { _1.code.nil? }
+
+        callers = helper_callers(method)
+        return nil if callers.empty?
+        return nil unless callers.all? { |caller| settled_helper_caller?(caller) }
+
+        targets = callers.map { |caller| caller_target(node, site.call, caller.fetch(:call)) }
+        return nil if targets.any? { _1.kind == :unknown || _1.kind == :default }
+
+        targets
+      end
+
+      # Whether a resolved helper render of this template has the
+      # variable written before every caller that names it. True when
+      # that holds, a reason when a caller names it and the write is
+      # not shown, and nil when this site is not such a helper render.
+      # @rbs site: Site
+      # @rbs name: String
+      # @rbs owner: String
+      # @rbs template: Facts::Template
+      # @rbs full: String
+      # @rbs action: String
+      #: (Site, String, String, Facts::Template, String, String) -> (bool | String | nil)
+      def allowed_helper?(site, name, owner, template, full, action)
+        targets = helper_targets(site) or return nil
+        found = helper_host(site) or return nil
+        method, node = found
+        callers = helper_callers(method)
+        callers.zip(targets).each do |caller, target|
+          next unless target && page_target?(target, full, action)
+
+          reason = helper_caller_written?(caller, name, owner, template)
+          return reason if reason
+        end
+        true
+      end
+
+      # The helper method and its def, when the site sits in a module
+      # the texts hold.
+      # @rbs site: Site
+      #: (Site) -> [Symbol, Prism::DefNode]?
+      def helper_host(site)
+        node = site.def_node or return nil
+        owner = site.owner or return nil
+        return nil unless @code.modules.key?(owner)
+
+        found = @code.modules[owner]&.defs&.[](node.name) or return nil
+        return nil unless found.path == site.path && found.node.location.start_offset == node.location.start_offset
+
+        [node.name, node]
+      end
+
+      # Whether this is the only def of the name in the texts.
+      # @rbs method: Symbol
+      # @rbs site: Site
+      #: (Symbol, Site) -> bool
+      def unique_helper?(method, site)
+        modules = @code.modules.values.count { _1.defs.key?(method) }
+        classes = @code.classes.values.count { _1.defs.key?(method) }
+        modules == 1 && classes.zero? && helper_host(site)&.first == method
+      end
+
+      # Whether the helper passes its parameters to `render` as the
+      # caller passed them: `render(*args)` of a rest parameter,
+      # `render(name)` of a parameter, or `render` with `template:` or
+      # `action:` of a parameter.
+      # @rbs node: Prism::DefNode
+      # @rbs call: Prism::CallNode
+      #: (Prism::DefNode, Prism::CallNode) -> bool
+      def forwarded_render?(node, call)
+        arguments = call.arguments&.arguments || []
+        return false unless arguments.size == 1
+
+        first = arguments.fetch(0)
+        names = helper_param_names(node)
+        rest = helper_rest_name(node)
+        if first.is_a?(Prism::SplatNode)
+          read = first.expression
+          return read.is_a?(Prism::LocalVariableReadNode) && rest == read.name
+        end
+        if first.is_a?(Prism::LocalVariableReadNode)
+          return names.include?(first.name)
+        end
+        return false unless first.is_a?(Prism::KeywordHashNode) || first.is_a?(Prism::HashNode)
+
+        keys = first.elements
+        return false unless keys.size == 1
+
+        assoc = keys.first
+        return false unless assoc.is_a?(Prism::AssocNode) && assoc.key.is_a?(Prism::SymbolNode)
+        return false unless %i[template action].include?(assoc.key.unescaped.to_sym)
+
+        value = assoc.value
+        value.is_a?(Prism::LocalVariableReadNode) && names.include?(value.name)
+      end
+
+      # @rbs node: Prism::DefNode
+      #: (Prism::DefNode) -> Array[Symbol]
+      def helper_param_names(node)
+        params = node.parameters
+        return [] unless params.is_a?(Prism::ParametersNode)
+
+        names = [] #: Array[Symbol]
+        [*params.requireds, *params.optionals, *params.posts].each do |param|
+          case param
+          when Prism::RequiredParameterNode, Prism::OptionalParameterNode
+            names << param.name
+          end
+        end
+        names
+      end
+
+      # @rbs node: Prism::DefNode
+      #: (Prism::DefNode) -> Symbol?
+      def helper_rest_name(node)
+        params = node.parameters
+        return nil unless params.is_a?(Prism::ParametersNode)
+
+        rest = params.rest
+        rest.name if rest.is_a?(Prism::RestParameterNode)
+      end
+
+      # Every call of the helper in the texts and in the templates.
+      # @rbs method: Symbol
+      #: (Symbol) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
+      def helper_callers(method)
+        from_texts = @texts.sort.flat_map { |path, text| calls_in(path, Prism.parse(text).value, nil, nil, false, method) }
+        from_templates = @templates.sort_by(&:path).flat_map do |template|
+          calls_in(template.path, Prism.parse(template.code.to_s).value, nil, nil, false, method)
+        end
+        from_texts + from_templates
+      end
+
+      # Whether the call is one this decision can read: on self, with
+      # no splat, in a template or in a def the texts hold.
+      # @rbs caller: { path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }
+      #: ({ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }) -> bool
+      def settled_helper_caller?(caller)
+        call = caller.fetch(:call)
+        return false unless call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode)
+
+        arguments = call.arguments&.arguments || []
+        return false if arguments.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
+
+        path = caller.fetch(:path)
+        return true if @by_path.key?(path)
+
+        node = caller.fetch(:def_node) or return false
+        owner = caller.fetch(:owner) or return false
+        if caller.fetch(:module)
+          found = @code.modules[owner]&.defs&.[](node.name)
+        else
+          found = @code.classes[owner]&.defs&.[](node.name)
+        end
+        !found.nil? && found.path == path && found.node.location.start_offset == node.location.start_offset
+      end
+
+      # The target the helper `render` has for this caller.
+      # @rbs node: Prism::DefNode
+      # @rbs render: Prism::CallNode
+      # @rbs caller: Prism::CallNode
+      #: (Prism::DefNode, Prism::CallNode, Prism::CallNode) -> Target
+      def caller_target(node, render, caller)
+        arguments = render.arguments&.arguments || []
+        first = arguments.fetch(0)
+        passed = caller.arguments&.arguments || []
+        if first.is_a?(Prism::SplatNode)
+          return ViewVariables.target_of(passed)
+        end
+
+        ViewVariables.target_of(passed.first(1))
+      end
+
+      # Whether a target names this page.
+      # @rbs target: Target
+      # @rbs full: String
+      # @rbs action: String
+      #: (Target, String, String) -> bool
+      def page_target?(target, full, action)
+        case target.kind
+        when :template then target.name == full
+        when :action then target.name == action
         when :default, :unknown then true
         else false
         end
+      end
+
+      # Why a caller that names this template can render it before a
+      # write, or nil when the write is shown first.
+      # @rbs caller: { path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }
+      # @rbs name: String
+      # @rbs owner: String
+      # @rbs template: Facts::Template
+      #: ({ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }, String, String, Facts::Template) -> String?
+      def helper_caller_written?(caller, name, owner, template)
+        path = caller.fetch(:path)
+        call = caller.fetch(:call)
+        place = "#{path}:#{call.location.start_line}"
+        if (calling = @by_path[path])
+          # The helper runs while that template runs. The same page is
+          # already held to a write before its own action renders it.
+          return nil if calling.path == template.path
+
+          found, = safe(calling, name)
+          return "#{place} renders #{template.path} outside an action of #{owner.delete_prefix("::")}" unless found
+
+          return nil
+        end
+
+        node = caller.fetch(:def_node)
+        host_owner = caller.fetch(:owner)
+        return "#{place} renders #{template.path} outside an action of #{owner.delete_prefix("::")}" unless node && host_owner
+        return "#{place} renders #{template.path} outside an action of #{owner.delete_prefix("::")}" if caller.fetch(:module)
+        return "#{place} renders #{template.path} outside an action of #{owner.delete_prefix("::")}" unless family(owner).include?(host_owner)
+
+        host = @controllers[host_owner]
+        return "#{place} renders #{template.path} outside an action of #{owner.delete_prefix("::")}" unless host
+        return "#{place} renders #{template.path} outside an action of #{owner.delete_prefix("::")}" unless host.actions.include?(node.name.to_s)
+
+        written = probed_written?(host, node.name.to_s, node, call, entered?(host, node.name.to_s, name), name)
+        return nil if written
+
+        "#{place} renders before #{host.name.delete_prefix("::")}##{node.name} writes #{name}"
       end
 
       # Whether a site is in the body of an action the owner runs, which

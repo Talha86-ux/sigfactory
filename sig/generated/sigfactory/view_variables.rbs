@@ -32,6 +32,18 @@ module Sigfactory
   # def, a lambda, or another class keeps the variable untyped. Any
   # other render outside an action stays untyped with the same reason.
   #
+  # SIGFACTORY_HELPER_RENDERS=1 turns on one further shape, off by
+  # default so a run without the switch writes what it writes today. A
+  # helper whose `render` the text does not name is typed only when the
+  # helper forwards its parameters to that `render`, every call of the
+  # helper in the texts and the templates is one this decision can see,
+  # and every such call passes a literal template name. A splat, a
+  # variable, a computed name, a missing caller, or a call the texts
+  # and the templates do not show keeps the variable untyped with the
+  # same reason. A literal that is not this template is no render of
+  # it. A literal that is this template is a render of it, and the
+  # write still has to come first.
+  #
   # It is pure: the app's Ruby texts, the facts, the templates as Action
   # View runs them, and the controllers' variables in, the variables of
   # the view classes out. It knows Prism and the facts, and nothing of
@@ -120,6 +132,11 @@ module Sigfactory
     # : (Prism::CallNode) -> Target
     def self.target: (Prism::CallNode) -> Target
 
+    # What `render` with these arguments renders.
+    # @rbs arguments: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Target
+    def self.target_of: (Array[Prism::Node]) -> Target
+
     # A symbol or a string with no interpolation.
     # @rbs node: Prism::Node
     # : (Prism::Node) -> String?
@@ -128,6 +145,11 @@ module Sigfactory
     # Whether the research allowlist for renders outside an action is on.
     # : () -> bool
     def self.render_callers?: () -> bool
+
+    # Whether the research allowlist for a helper `render` the text does
+    # not name is on.
+    # : () -> bool
+    def self.helper_renders?: () -> bool
 
     # Whether a `respond_to` on self is a block the text settles, whose
     # every arm performs a response that renders no template. A missing
@@ -319,6 +341,89 @@ module Sigfactory
       # @rbs family: Set[String]
       # : (Site, String, String, Set[String]) -> bool
       def renders?: (Site, String, String, Set[String]) -> bool
+
+      # The targets a helper `render` the text does not name becomes,
+      # one per caller, or nil when the switch is off or the callers
+      # and their arguments are not all settled.
+      # @rbs site: Site
+      # : (Site) -> Array[Target]?
+      def helper_targets: (Site) -> Array[Target]?
+
+      # Whether a resolved helper render of this template has the
+      # variable written before every caller that names it. True when
+      # that holds, a reason when a caller names it and the write is
+      # not shown, and nil when this site is not such a helper render.
+      # @rbs site: Site
+      # @rbs name: String
+      # @rbs owner: String
+      # @rbs template: Facts::Template
+      # @rbs full: String
+      # @rbs action: String
+      # : (Site, String, String, Facts::Template, String, String) -> (bool | String | nil)
+      def allowed_helper?: (Site, String, String, Facts::Template, String, String) -> (bool | String | nil)
+
+      # The helper method and its def, when the site sits in a module
+      # the texts hold.
+      # @rbs site: Site
+      # : (Site) -> [Symbol, Prism::DefNode]?
+      def helper_host: (Site) -> [ Symbol, Prism::DefNode ]?
+
+      # Whether this is the only def of the name in the texts.
+      # @rbs method: Symbol
+      # @rbs site: Site
+      # : (Symbol, Site) -> bool
+      def unique_helper?: (Symbol, Site) -> bool
+
+      # Whether the helper passes its parameters to `render` as the
+      # caller passed them: `render(*args)` of a rest parameter,
+      # `render(name)` of a parameter, or `render` with `template:` or
+      # `action:` of a parameter.
+      # @rbs node: Prism::DefNode
+      # @rbs call: Prism::CallNode
+      # : (Prism::DefNode, Prism::CallNode) -> bool
+      def forwarded_render?: (Prism::DefNode, Prism::CallNode) -> bool
+
+      # @rbs node: Prism::DefNode
+      # : (Prism::DefNode) -> Array[Symbol]
+      def helper_param_names: (Prism::DefNode) -> Array[Symbol]
+
+      # @rbs node: Prism::DefNode
+      # : (Prism::DefNode) -> Symbol?
+      def helper_rest_name: (Prism::DefNode) -> Symbol?
+
+      # Every call of the helper in the texts and in the templates.
+      # @rbs method: Symbol
+      # : (Symbol) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
+      def helper_callers: (Symbol) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
+
+      # Whether the call is one this decision can read: on self, with
+      # no splat, in a template or in a def the texts hold.
+      # @rbs caller: { path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }
+      # : ({ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }) -> bool
+      def settled_helper_caller?: ({ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }) -> bool
+
+      # The target the helper `render` has for this caller.
+      # @rbs node: Prism::DefNode
+      # @rbs render: Prism::CallNode
+      # @rbs caller: Prism::CallNode
+      # : (Prism::DefNode, Prism::CallNode, Prism::CallNode) -> Target
+      def caller_target: (Prism::DefNode, Prism::CallNode, Prism::CallNode) -> Target
+
+      # Whether a target names this page.
+      # @rbs target: Target
+      # @rbs full: String
+      # @rbs action: String
+      # : (Target, String, String) -> bool
+      def page_target?: (Target, String, String) -> bool
+
+      # Why a caller that names this template can render it before a
+      # write, or nil when the write is shown first.
+      # @rbs caller: { path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }
+      # @rbs name: String
+      # @rbs owner: String
+      # @rbs template: Facts::Template
+      # : ({ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }, String, String, Facts::Template) -> String?
+      def helper_caller_written?: ({ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }, String, String, Facts::Template) -> String?
 
       # Whether a site is in the body of an action the owner runs, which
       # the owner's actions are read for.

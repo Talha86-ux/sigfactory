@@ -146,6 +146,42 @@ class PlainProjectTest < Minitest::Test
     end
   end
 
+# A string of bytes that are not valid UTF-8, such as an image's magic
+# number, names no method. Each place that reads a literal as a name
+# once raised EncodingError or RegexpError on it, and stopped the run.
+def test_literals_of_invalid_bytes_name_nothing
+  Dir.mktmpdir do |dir|
+    root = gem_in(dir)
+    File.write(File.join(root, "lib/sniff.rb"), <<~'RUBY')
+      class Sniff
+        JPEG = "\xFF\xD8\xFF".b
+        HEADS = { "\xFF" => :jpeg, png: "\x89PNG" }.freeze
+        attr_reader :seen
+
+        def initialize
+          @seen = { jpeg: false }
+          @count = 0
+        end
+
+        def jpeg?(head) = head.start_with?(JPEG)
+        def other(head) = head.__send__("\xFF")
+        def sent = send("\xFE", 1)
+        def fetched = instance_variable_get("\xFF")
+        def set = instance_variable_set("\xFF", 1)
+        def mirrored = public_send("\xFF#{@count}")
+        alias_method "\xFF", :jpeg?
+        define_method("\xFE") { 1 }
+        private "\xFF"
+      end
+    RUBY
+    status, _, err = Shop.sigfactory(root, "init")
+    assert_equal 0, status, err
+    File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+    status, _, err = Shop.sigfactory(root, "rbs")
+    assert_equal 0, status, err
+  end
+end
+
   def test_the_projects_own_signatures_are_left_out
     Dir.mktmpdir do |dir|
       root = gem_in(dir)

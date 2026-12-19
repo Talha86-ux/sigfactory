@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "literal"
 require "prism"
 require "set"
 require_relative "facts"
@@ -94,7 +95,7 @@ module Sigfactory
       first.elements.each do |element|
         return Target.new(kind: :unknown, name: nil) unless element.is_a?(Prism::AssocNode) && element.key.is_a?(Prism::SymbolNode)
 
-        keys[element.key.unescaped.to_sym] = element.value
+        keys[Literal.symbol(element.key.unescaped)] = element.value
       end
       return Target.new(kind: :other, name: nil) if keys.key?(:partial) || keys.keys.any? { NO_TEMPLATE.include?(_1) }
 
@@ -554,7 +555,7 @@ module Sigfactory
         first = call.arguments&.arguments&.first
         return false unless first.is_a?(Prism::KeywordHashNode) || first.is_a?(Prism::HashNode)
 
-        first.elements.any? { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) && %i[template action].include?(_1.key.unescaped.to_sym) }
+        first.elements.any? { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) && %i[template action].include?(Literal.symbol(_1.key.unescaped)) }
       end
 
       # Every call on self of render, respond_to, or mail in a tree, with

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "literal"
 require "prism"
 require_relative "closed_world"
 require_relative "outline"
@@ -233,7 +234,7 @@ module Sigfactory
                        if old.is_a?(Regexp)
                          runners.any? { old.match?(_1) } || found.keys.any? { !_1.is_a?(Regexp) && old.match?(_1.to_s) } ? [WILD] : none
                        else
-                         runners.include?(old) ? [old.to_sym] : [lookup(found, old.to_sym)].compact
+                         runners.include?(old) ? [Literal.symbol(old)] : [lookup(found, Literal.symbol(old))].compact
                        end
                      end.uniq
                    elsif old_names.nil? || procs
@@ -244,7 +245,7 @@ module Sigfactory
           next if stands.empty?
 
           runner = stands.one? ? stands.first : WILD
-          keys = new_names.nil? ? [WILD] : new_names.map { _1.is_a?(Regexp) ? _1 : _1.to_s.to_sym }
+          keys = new_names.nil? ? [WILD] : new_names.map { _1.is_a?(Regexp) ? _1 : Literal.symbol(_1.to_s) }
           keys.each { |key| found[key] = found.key?(key) && found[key] != runner ? WILD : runner }
         end
         break if found.size == size
@@ -269,7 +270,7 @@ module Sigfactory
     # @rbs trees: Array[Prism::Node]
     #: (Array[Prism::Node]) -> bool
     def self.runner_objects?(trees)
-      literal = ->(node) { node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped.to_sym : nil } #: ^(Prism::Node?) -> Symbol?
+      literal = ->(node) { node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? Literal.symbol(node.unescaped) : nil } #: ^(Prism::Node?) -> Symbol?
       runs = ->(node) { (held = literal.(node)).nil? || RUNNERS.include?(held) } #: ^(Prism::Node?) -> bool
       nodes = trees.dup
       nodes.any? do |node|
@@ -504,7 +505,7 @@ end
         arguments = node.arguments&.arguments || []
         if Redefined::SENDS.include?(name) || Redefined::METHOD_OBJECTS.include?(name)
           first = arguments.first
-          literal = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped.to_sym : nil
+          literal = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? Literal.symbol(first.unescaped) : nil
           if literal
             @lent = true if MIXERS.include?(literal)
           elsif !arguments.drop(1).all? { |each| Walk::LITERALS.any? { each.is_a?(_1) } }
@@ -887,7 +888,7 @@ end
             add(node, scope, owners, nil, defined, "#{name} of a computed name")
             return
           end
-          name = method.to_sym
+          name = Literal.symbol(method)
           arguments = arguments.drop(1)
         end
         if Redefined::METHOD_OBJECTS.include?(name)
@@ -988,7 +989,7 @@ end
             written = written&.map do |each|
               if lead.nil? then /\A.*_#{inner(each)}\z/
               elsif each.is_a?(String) then "#{lead}#{each}"
-              else /\A#{Regexp.escape(lead)}#{inner(each)}\z/
+              else /\A#{Literal.pattern(lead)}#{inner(each)}\z/
               end
             end
             add(node, scope, owners, scope.singleton, written, "delegate")
@@ -1007,7 +1008,7 @@ end
             written = written&.flat_map do |each|
               forms.map do |form|
                 pieces = form.split("%s", -1)
-                each.is_a?(String) ? pieces.join(each) : /\A#{pieces.map { Regexp.escape(_1) }.join(inner(each))}\z/
+                each.is_a?(String) ? pieces.join(each) : /\A#{pieces.map { Literal.pattern(_1) }.join(inner(each))}\z/
               end
             end
             add(node, scope, owners, side, written, name.to_s)
@@ -1019,7 +1020,7 @@ end
       # @rbs each: String | Regexp
       #: (String | Regexp) -> String
       def inner(each)
-        each.is_a?(String) ? Regexp.escape(each) : each.source.delete_prefix("\\A").delete_suffix("\\z")
+        each.is_a?(String) ? Literal.pattern(each) : each.source.delete_prefix("\\A").delete_suffix("\\z")
       end
 
       # The names a node can give as a method name: the strings of a
@@ -1038,11 +1039,11 @@ end
         when Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode
           pieces = node.parts.map do |part|
             case part
-            when Prism::StringNode then Regexp.escape(part.unescaped)
+            when Prism::StringNode then Literal.pattern(part.unescaped)
             when Prism::EmbeddedStatementsNode
               inner = part.statements&.body || []
               strings = inner.one? ? names(inner.first, scope) : nil
-              strings&.all?(String) ? "(?:#{strings.map { Regexp.escape(_1.to_s) }.join("|")})" : ".*"
+              strings&.all?(String) ? "(?:#{strings.map { Literal.pattern(_1.to_s) }.join("|")})" : ".*"
             else ".*"
             end
           end
@@ -1061,7 +1062,7 @@ end
         return [node.name, given] unless Redefined::SENDS.include?(node.name)
         return [node.name, given] unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
 
-        [first.unescaped.to_sym, given.drop(1)]
+        [Literal.symbol(first.unescaped), given.drop(1)]
       end
 
       # The names a definer may define from the arguments a call passes it:

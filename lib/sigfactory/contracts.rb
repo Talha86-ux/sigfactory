@@ -117,6 +117,14 @@ module Sigfactory
 # a type that reads through another method holds only while that
 # method holds its own.
 #
+# calls names the methods of by that a body the type stands on calls on
+# self by name, as `Owner#name`, as redirect_to calls the private
+# _extract_redirect_to_status. The booted app is asked about each
+# (`Contracts.typed`), and anything that answers one ahead of its owner
+# leaves the member untyped: the signatures declare the method on the
+# owner, so they do not show what the override gives, and a private
+# override is not in them at all.
+#
 # registry names an entry of Registry where the arguments of the
 # method are built from each model, as update takes the model's
 # writers: Signatures writes that entry's overloads for the model where
@@ -147,7 +155,8 @@ Member = Data.define(
   :answered_by, #: String?
   :by, #: Array[String]
   :registry, #: String?
-  :partial #: bool
+  :partial, #: bool
+  :calls #: Array[String]
 )
 
 class Member
@@ -168,8 +177,9 @@ class Member
   # @rbs by: Array[String]
   # @rbs registry: String?
   # @rbs partial: bool
-  #: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool) -> void
-  def initialize(owner:, name:, gem:, path:, shape:, type:, defined_by:, statement:, reads:, reaches:, writers:, generator:, expands:, answered_by: nil, by: [], registry: nil, partial: false) = super
+  # @rbs calls: Array[String]
+  #: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String]) -> void
+  def initialize(owner:, name:, gem:, path:, shape:, type:, defined_by:, statement:, reads:, reaches:, writers:, generator:, expands:, answered_by: nil, by: [], registry: nil, partial: false, calls: []) = super
 
   # How a `by:` list names the method.
   #: () -> String
@@ -386,6 +396,11 @@ end
     #: (Array[Contract]) -> Array[[String, String, String?]]
     def self.typed(contracts)
       rows = contracts.flat_map(&:typed).map { [_1.owner, _1.name, _1.expands] } #: Array[[String, String, String?]]
+      # What a member's bodies call on self is asked about too, so an
+      # override the signatures do not show takes the type away.
+      contracts.flat_map(&:typed).each do |member|
+        member.calls.each { rows << [_1.partition("#").first, _1.partition("#").last, member.expands] }
+      end
       contracts.flat_map(&:guards).each do |guard|
         [guard.callback, guard.reader, guard.test].each { rows << [guard.owner, _1, guard.expands] }
         # Asked only where the guard is filled: an app with no value of
@@ -725,7 +740,8 @@ end
                                generator: optional(member, "generator", typed_at), expands: optional(member, "expands", typed_at),
                                answered_by: optional(member, "answered_by", typed_at),
                                by: list(member["by"], "#{typed_at}.by").map { string(_1, "#{typed_at}.by") },
-                               registry: optional(member, "registry", typed_at), partial: member.key?("partial") ? boolean(member["partial"], "#{typed_at}.partial") : false)
+                               registry: optional(member, "registry", typed_at), partial: member.key?("partial") ? boolean(member["partial"], "#{typed_at}.partial") : false,
+                               calls: member.key?("calls") ? list(member["calls"], "#{typed_at}.calls").map { string(_1, "#{typed_at}.calls") } : [])
             # A template is filled by the app's values, and its values fill
             # only a template.
             unless entry.expands.nil? == [entry.owner, entry.name, entry.type, entry.reaches.to_s].none? { _1.include?("%{") }

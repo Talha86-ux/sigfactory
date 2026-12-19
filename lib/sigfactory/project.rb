@@ -566,13 +566,37 @@ module Sigfactory
 
     # The library signatures (core, the Steepfile's libraries, and the RBS
     # collection) of each target that reads the signature file, or of every
-    # target when none does: what a signature written there can name.
+    # target when none does: what a signature written there can name. A
+    # signature directory the Steepfile names outside sig/, such as one that
+    # holds a dependency's signatures, is read as a library too: what it
+    # declares is not the project's own claim, and a skeleton that declared
+    # a constant again beside it would make the environment fail.
     # @rbs path: String
     #: (String) -> Array[RBS::EnvironmentLoader]
     def libraries(path)
       readers = @steep.targets.select { _1.possible_signature_file?(Pathname(path)) }
-      (readers.empty? ? @steep.targets : readers).map(&:new_env_loader)
+      external = external_signatures
+      (readers.empty? ? @steep.targets : readers).map do |target|
+        loader = target.new_env_loader
+        external.fetch(target.name.to_s).each { loader.add(path: Pathname(@root).join(_1)) }
+        loader
+      end
     end
+
+    # Enumerate files as the target does. Loading a whole prefix would
+    # pick up the generated skeleton itself for signature ".".
+    #: () -> Hash[String, Array[String]]
+    def external_signatures
+      loader = Steep::Services::FileLoader.new(base_dir: Pathname(@root))
+      @steep.targets.to_h do |target|
+        files = [*target.groups, target].flat_map { loader.each_path_in_patterns(_1.signature_pattern).to_a }
+        paths = files.select { target.possible_signature_file?(_1) }.map(&:to_s).reject { _1.start_with?("sig/") }
+        [target.name.to_s, paths.uniq.sort]
+      end
+    end
+
+    #: () -> Array[String]
+    def dependency_signatures = external_signatures.values.flatten.uniq.sort
 
     # What keeps Steep from reading the RBS collection a target uses, nil
     # when nothing does or no target uses one. Without the collection there
@@ -1268,7 +1292,11 @@ module Sigfactory
     def body_text_of(node)
       return nil unless node.is_a?(::Parser::AST::Node)
 
+      whole = node
       node = node.children.last while node.is_a?(::Parser::AST::Node) && node.type == :begin && !node.children.empty?
+      # Only a whole memo expression may justify a result in Results.
+      return one_line(whole) if node&.type == :or_asgn && !whole.equal?(node)
+
       node.is_a?(::Parser::AST::Node) && node.location&.expression ? one_line(node) : nil
     end
 
@@ -1377,6 +1405,7 @@ module Sigfactory
           body_node = node.type == :def ? node.children[2] : node.children[3]
           body = body_node ? body_type(body_node, typing, parents) : "nil"
           body = "::String" if body == "untyped" && string_index_write?(body_node)
+          body = "untyped" if partial_result?(body_node, parents, ->(n, bottom) { bottom ? type_of(n, typing) == "bot" : partial_call?(n, typing) })
           input = if body == "untyped"
                     unknown_input(body_node, ->(part) {
                       call = %i[send csend].include?(part.type) ? part : part.children.first
@@ -1433,9 +1462,38 @@ module Sigfactory
       return [] unless typing && root
 
       parents = parents_of(root)
-      [root, *parents.keys].select { %i[send csend].include?(_1.type) }
+      calls = [root, *parents.keys].select { %i[send csend].include?(_1.type) }
                            .sort_by { [_1.location.expression.begin_pos, _1.location.expression.end_pos] }
                            .map { call_site(path.to_s, _1, typing, parents) }
+      hold_loop_arguments(calls, root, parents)
+    end
+
+    # A loop can lose the value of break before a private call sees it.
+    # On a shared line, pool risks for the same selector and slot.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (Array[Parameters::Call], untyped, Hash[untyped, untyped]) -> Array[Parameters::Call]
+    def hold_loop_arguments(calls, root, parents)
+      nodes = [root, *parents.keys]
+      return calls unless nodes.any? { %i[while until while_post until_post for].include?(_1.type) }
+
+      held = Set.new #: Set[[Integer, String, Integer]]
+      nodes.each do |node|
+        next unless %i[send csend].include?(node.type)
+        node.children.drop(2).each_with_index do |arg, index|
+          next unless arg && loop_source?(arg, parents)
+
+          held << [node.location.line, node.children[1].to_s, arg.type == :kwargs ? -1 : index]
+        end
+      end
+      calls.map do |call|
+        args = call.arguments.each_with_index.map do |pair, index|
+          held.include?([call.line, call.name, index]) ? [pair.first, "untyped"] : pair
+        end #: Array[[String, String]]
+        keys = held.include?([call.line, call.name, -1]) ? call.keywords.transform_values { "untyped" } : call.keywords
+        call.with(arguments: args, keywords: keys)
+      end
     end
 
     # The call as Parameters reads it. Steep records a call with a block on
@@ -1464,7 +1522,8 @@ module Sigfactory
         when :kwargs
           argument.children.each do |pair|
             if pair.type == :pair && pair.children[0].type == :sym
-              keywords[pair.children[0].children[0].to_s] = type_of(pair.children[1], typing)
+              value = pair.children[1]
+              keywords[pair.children[0].children[0].to_s] = read_from_lossy_hash?(value, typing, parents) ? "untyped" : type_of(value, typing)
             else
               spread ||= "a keyword splat"
             end
@@ -1473,7 +1532,7 @@ module Sigfactory
         when :splat then spread ||= "a splat"
         when :forwarded_args, :forwarded_restarg, :forwarded_kwrestarg then spread ||= "forwarded arguments"
         else
-          type = type_of(argument, typing)
+          type = read_from_lossy_hash?(argument, typing, parents) ? "untyped" : type_of(argument, typing)
           type = "::String" if type == "untyped" && node.type == :send && node.children.size == 3 && string_index_write?(argument)
           arguments << [argument.type.to_s, type]
         end
@@ -1653,8 +1712,12 @@ module Sigfactory
     # @rbs built: bool
     #: (String, untyped, String, untyped, Hash[untyped, untyped], String?, String?, bool, Array[Results::Assignment], ?built: bool) -> void
     def record_assignment(path, node, name, typing, parents, owner, within, singleton, found, built: built_hash?(node.children[1]))
-      value = node.children[1]
+      value = node.type == :ivasgn ? written_value(node, parents[node]) : node.children[1]
       type = overload_by_untyped?(node, typing) || untyped_part?(value, typing, parents) ? "untyped" : typing.type_of(node: node).to_s
+      type = "untyped" if node.type == :ivasgn && loop_source?(value, parents)
+      if node.type == :ivasgn && !node.children[1] && value
+        type = "untyped" if overload_by_untyped?(value, typing) || partial_exit?(value, ->(n) { partial_call?(n, typing) })
+      end
       # Outside a def, self is the class or module itself.
       input = nil #: String?
       if type == "untyped"
@@ -1693,12 +1756,13 @@ module Sigfactory
         next unless name && value
 
         begin
-          type = overload_by_untyped?(node, typing) || untyped_part?(value, typing, parents) ? "untyped" : typing.type_of(node: node).to_s
+          given = typing.type_of(node: node).to_s
+          type = overload_by_untyped?(node, typing) || untyped_part?(value, typing, parents) ? "untyped" : given
         rescue Steep::Typing::UnknownNodeError
           next
         end
         place = node.location.expression
-        found << Reassigned::LocalWrite.new(path: path.to_s, line: place.line, column: place.column, name: name.to_s, type: type)
+        found << Reassigned::LocalWrite.new(path: path.to_s, line: place.line, column: place.column, name: name.to_s, type: type, loose: type != given)
       end
       found
     end
@@ -1954,6 +2018,201 @@ module Sigfactory
       "untyped"
     end
 
+    # Start at each exit and follow only local reads supplying its value.
+    # Pool writes across branches and shadowing. Rebinding can cost precision,
+    # but a later write must not clear a risk on another path.
+    # @rbs body: untyped
+    # @rbs check: ^(untyped, bool) -> bool
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool) -> bool
+    def partial_result?(body, parents, check)
+      return false unless body
+
+      writes = {} #: Hash[Symbol, Array[untyped]]
+      pending = [body] #: Array[untyped]
+      has_loop = false
+      stack = [[body, true]] #: Array[[untyped, bool]]
+      until stack.empty?
+        node, outer = stack.pop
+        next unless node.is_a?(::Parser::AST::Node)
+        next if LOCAL_SCOPES.include?(node.type)
+
+        has_loop = true if %i[while until while_post until_post for].include?(node.type)
+        # A call typed bot can hide the rest of a sequence (for example
+        # loop can finish on StopIteration). A later expression may run.
+        if outer && %i[send csend block numblock itblock].include?(node.type) && check.call(node, true)
+          return true
+        end
+        pending << node if outer && node.type == :return
+        if %i[or_asgn and_asgn].include?(node.type) && %i[lvasgn ivasgn gvasgn].include?(node.children.first.type)
+          (writes[node.children.first.children.first] ||= []) << node
+        elsif node.type == :lvasgn && node.children[1]
+          (writes[node.children.first] ||= []) << node
+        end
+        # Captured writes can escape a lambda. Its returns cannot.
+        outer = false if lambda_block?(node)
+        node.children.each { |child| stack << [child, !!outer] }
+      end
+      # Even a typed call can carry a missing break value through its
+      # receiver or an argument. Follow only dependencies of exits.
+      return true if has_loop && pending.any? { loop_source?(_1, parents) }
+
+      # At a final direct read, a preceding unconditional assignment
+      # replaces older values. Keep every nested or later write. Restrict
+      # this to literal replacements so the RHS cannot need the old value.
+      if body.type == :begin && body.children.last.type == :lvar
+        name = body.children.last.children.first
+        replacement = body.children.reverse.find do |stmt|
+          stmt.type == :lvasgn && stmt.children.first == name &&
+            %i[int str sym nil true false].include?(stmt.children[1]&.type)
+        end
+        if replacement && pending.one?
+          earlier = body.children.take_while { !_1.equal?(replacement) }
+          known = writes[name] || []
+          if known.all? { |w| w.equal?(replacement) || earlier.any? { _1.equal?(w) } }
+            writes[name] = [replacement]
+          end
+        end
+      end
+      follow = ->(part) {
+        pending.concat(writes.delete(part.children.first) || []) if %i[lvar ivar gvar].include?(part.type)
+        check.call(part, false)
+      }
+      until pending.empty?
+        return true if partial_exit?(pending.pop, follow)
+      end
+      false
+    end
+
+    # Follow only values that can supply a write. A captured local may
+    # refer to any of its writes, including ones in a sibling block.
+    # @rbs value: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, Hash[untyped, untyped]) -> bool
+    def loop_source?(value, parents)
+      pending = [value] #: Array[untyped]
+      seen = Set.new #: Set[Symbol]
+      locals = [] #: Array[untyped]
+      indexed = false
+      until pending.empty?
+        part = pending.pop
+        next unless part.is_a?(::Parser::AST::Node)
+
+        parts = part.children
+        case part.type
+        when :while, :until, :while_post, :until_post, :for
+          return true if partial_exit?(part, ->(_) { false })
+        when :lvar
+          next unless seen.add?(parts.first)
+
+          unless indexed
+            indexed = true
+            scope = part
+            scope = parents[scope] while parents[scope] && !LOCAL_SCOPES.include?(scope.type)
+            locals = [scope, *within(scope)].select { _1.type == :lvasgn }
+          end
+          locals.each do |write|
+            pending << written_value(write, parents[write]) if write.children.first == parts.first
+          end
+        when :if, :case, :case_match then pending.concat(parts.drop(1))
+        when :when, :in_pattern, :begin, :kwbegin then pending << parts.last
+        when :ensure then pending << parts.first
+        when :resbody then pending << parts[2]
+        when :ivasgn, :lvasgn, :gvasgn then pending << parts[1]
+        when :send, :csend, :return, :hash, :kwargs, :pair, :kwsplat, :block_pass, :super
+          pending.concat(parts)
+        when :block, :numblock, :itblock
+          pending << parts.first << parts.last
+        when :or, :and, :rescue, :or_asgn, :and_asgn, :array, :splat then pending.concat(parts)
+        end
+      end
+      false
+    end
+
+    # A reported result can omit a refused call, a bottom call which
+    # returns by break, or a member of a literal. Walk value positions,
+    # not predicates or discarded statements.
+    # @rbs node: untyped
+    # @rbs check: ^(untyped) -> bool
+    # @rbs member: bool
+    #: (untyped, ^(untyped) -> bool, ?bool) -> bool
+    def partial_exit?(node, check, member = false)
+      return false unless node.is_a?(::Parser::AST::Node)
+
+      parts = node.children
+      case node.type
+      when :lvar, :ivar, :gvar then return check.call(node) && member
+      when :while, :until, :while_post, :until_post, :for
+        # A value carried by break can be missing from the loop type.
+        # Hold this exit only when the loop supplies its value.
+        pending = parts.dup #: Array[untyped]
+        until pending.empty?
+          part = pending.pop
+          next unless part.is_a?(::Parser::AST::Node)
+          next if LOCAL_SCOPES.include?(part.type)
+          return true if part.type == :break && !part.children.empty?
+
+          case part.type
+          when :block, :numblock, :itblock
+            # The call is evaluated outside the block's break target.
+            pending << part.children.first
+          when :while, :until, :while_post, :until_post
+            next
+          when :for
+            pending << part.children[1]
+          else
+            pending.concat(part.children)
+          end
+        end
+        return false
+      when :sclass then return true
+      when :if, :case, :case_match then parts = parts.drop(1)
+      when :when, :in_pattern, :begin, :kwbegin then parts = [parts.last]
+      when :ensure then parts = [parts.first]
+      when :resbody then parts = [parts[2]]
+      when :or_asgn, :and_asgn
+        # The checker reports the write alone. Short circuiting can
+        # return the value before the write instead.
+        return true
+      when :lvasgn
+        return true if check.call(node)
+        parts = [parts[1]]
+      when :ivasgn, :gvasgn then parts = [parts[1]]
+      when :array, :splat then member = true
+      when :or, :and, :rescue, :return then nil
+      when :block, :numblock, :itblock
+        return true if check.call(node)
+        # A fold can return the initial accumulator or a later block value.
+        # A generic instantiation from the initial argument alone misses
+        # a block result which the checker has left unknown.
+        call = parts.first
+        return false unless %i[send csend].include?(call.type) && %i[inject reduce].include?(call.children[1])
+
+        parts = [parts.last]
+        member = true
+      when :send, :csend then return check.call(node)
+      else return member && node.type == :cvar && check.call(node)
+      end
+      parts.any? { partial_exit?(_1, check, member) }
+    end
+
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped) -> bool
+    def partial_call?(node, typing)
+      if node.type == :lvasgn
+        rhs = node.children[1]
+        return !!rhs && !untyped_value?(rhs, typing) && untyped_part?(rhs, typing)
+      end
+      return true if %w[bot untyped].include?(type_of(node, typing))
+      return false unless %i[send csend block numblock itblock].include?(node.type)
+
+      call = typing.call_of(node: node)
+      %w[error no_method untyped].include?(CALL_KINDS.fetch(call.class.name, "unknown"))
+    rescue Steep::Typing::UnknownNodeError
+      true
+    end
+
     # The type Steep gives the value of a body. Steep types `@x ||= value`
     # on the write it makes, and leaves the whole expression without a type.
     # @rbs node: untyped
@@ -1992,7 +2251,8 @@ module Sigfactory
 
     # Whether a value the node can end with is untyped. Steep joins the
     # branches of `if x then y end` with untyped y into nil, so the type
-    # of the whole would leave out every value y can be.
+    # of the whole would leave out every value y can be, and the elements
+    # of a hash literal the same way (lossy_hash?).
     # @rbs node: untyped
     # @rbs typing: untyped
     # @rbs parents: Hash[untyped, untyped]
@@ -2005,6 +2265,10 @@ module Sigfactory
               when :case, :case_match then node.children.drop(1)
               when :when, :in_pattern, :begin, :kwbegin then [node.children.last]
               when :ivasgn, :lvasgn then [node.children[1]]
+              # `@x ||= y` ends with the variable as it was or with y, and
+              # Steep joins the two and drops an untyped y. The variable as it
+              # was has a declared type, or the checker reports it.
+              when :or_asgn, :and_asgn then [node.children[1]]
               when :or, :and then node.children
               when :rescue then node.children
               when :resbody then [node.children[2]]
@@ -2012,8 +2276,92 @@ module Sigfactory
               end
       return parts.any? { untyped_part?(_1, typing, parents) } if parts
       return true if untyped_value?(node, typing)
+      return true if read_from_lossy_hash?(node, typing, parents)
 
       node.type == :lvar && lost_branch?(node, typing, parents)
+    end
+
+    # Whether a hash literal holds a key, a value, or a `**` the checker did
+    # not type where its own type names a part it did type. Steep's type of
+    # such a literal joins only the typed ones: `{ "a" => 1, "b" => x }`
+    # with x untyped is `::Hash[::String, ::Integer]`, so every value read
+    # from it would leave out what x can be. Where the joined part is
+    # untyped itself, as the values of `{ a: x }` in
+    # `::Hash[::Symbol, untyped]`, nothing was left out. A literal of
+    # another type, such as a record, is held to every element.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, untyped, ?Hash[untyped, untyped]) -> bool
+    def lossy_hash?(node, typing, parents = {})
+      key, value = hash_parts(node, typing)
+      node.children.any? do |element|
+        case element.type
+        when :pair
+          (key && untyped_element?(element.children[0], typing, parents)) ||
+            (value && untyped_element?(element.children[1], typing, parents))
+        when :kwsplat then (key || value) && untyped_element?(element.children[0], typing, parents)
+        else false
+        end
+      end
+    end
+
+    # Whether the key and the value of a hash literal's own type are
+    # typed: both false where the literal is `::Hash[untyped, untyped]` or
+    # untyped, both true where it is not a `::Hash` at all.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped) -> [bool, bool]
+    def hash_parts(node, typing)
+      type = typing.type_of(node: node)
+      return [false, false] if type.is_a?(Steep::AST::Types::Any)
+      return [true, true] unless type.is_a?(Steep::AST::Types::Name::Instance) && type.name.to_s == "::Hash" && type.args.size == 2
+
+      key, value = type.args
+      [!key.is_a?(Steep::AST::Types::Any), !value.is_a?(Steep::AST::Types::Any)]
+    rescue Steep::Typing::UnknownNodeError
+      [true, true]
+    end
+
+    # Whether a value is read from a hash literal that left out an untyped
+    # element (lossy_hash?): the literal itself, a local whose last write
+    # is one, or a call on such a value, as `h["b"]` or `h.values`.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, untyped, Hash[untyped, untyped]) -> bool
+    def read_from_lossy_hash?(node, typing, parents)
+      return false unless node.is_a?(::Parser::AST::Node)
+
+      case node.type
+      when :hash then lossy_hash?(node, typing, parents)
+      when :lvar then lost_branch?(node, typing, parents)
+      when :send, :csend then read_from_lossy_hash?(node.children[0], typing, parents)
+      when :begin, :kwbegin then read_from_lossy_hash?(node.children.last, typing, parents)
+      else false
+      end
+    end
+
+    # Whether an element of a hash literal can hold a value the checker
+    # did not type: its own type is untyped, or a value it can end with
+    # is, as the untyped branch of `x ? x : 2`, which Steep joins into
+    # `::Integer`.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, untyped, Hash[untyped, untyped]) -> bool
+    def untyped_element?(node, typing, parents)
+      untyped_or_unread?(node, typing) || untyped_part?(node, typing, parents)
+    end
+
+    # A node the checker has no type for counts as untyped.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped) -> bool
+    def untyped_or_unread?(node, typing)
+      typing.type_of(node: node).to_s == "untyped"
+    rescue Steep::Typing::UnknownNodeError
+      true
     end
 
     # Steep may drop an untyped branch when it joins two types. A local
@@ -2025,11 +2373,29 @@ module Sigfactory
     #: (untyped, untyped, Hash[untyped, untyped]) -> bool
     def lost_branch?(node, typing, parents)
       name = node.children.first
+      # A value kept in the object the local holds changes no type but the
+      # type arguments of a container's, as `::Hash[::String, ::Integer]`.
+      holder = holds_elements?(begin
+        typing.type_of(node: node)
+      rescue Steep::Typing::UnknownNodeError
+        nil
+      end)
       while (parent = parents[node])
-        break if LOCAL_SCOPES.include?(parent.type) || %i[block numblock itblock].include?(parent.type)
+        break if LOCAL_SCOPES.include?(parent.type)
+        # A block or a loop may run its body again after the read, so a
+        # call anywhere in it counts, and a block that takes the name as a
+        # parameter holds another local.
+        if %i[block numblock itblock while until for while_post until_post].include?(parent.type)
+          return true if holder && handed_untyped?(parent, name, typing)
+          break if parent.type == :block && declares?(parent.children[1], name)
+        end
 
         if %i[begin kwbegin].include?(parent.type)
           parent.children.take_while { !_1.equal?(node) }.reverse_each do |statement|
+            # A call on the local between its write and the read can store
+            # an untyped value in it, as `h["v"] = x`, which the checker
+            # accepts without changing the local's type.
+            return true if holder && handed_untyped?(statement, name, typing)
             next unless statement.type == :lvasgn && statement.children.first == name
 
             value = statement.children[1]
@@ -2041,6 +2407,65 @@ module Sigfactory
         node = parent
       end
       false
+    end
+
+    # Whether the node calls a method on the local with an argument the
+    # checker did not type, as `h["v"] = x`, `h.store("v", x)`, or
+    # `h << x`: the method may keep the value in the object the local
+    # holds, and the local keeps its type. A nested def, class, or module
+    # holds other locals.
+    # @rbs node: untyped
+    # @rbs name: Symbol
+    # @rbs typing: untyped
+    #: (untyped, Symbol, untyped) -> bool
+    def handed_untyped?(node, name, typing)
+      return false unless node.is_a?(::Parser::AST::Node)
+      return false if LOCAL_SCOPES.include?(node.type)
+      # A block that takes the name as a parameter holds another local.
+      return handed_untyped?(node.children[0], name, typing) if node.type == :block && declares?(node.children[1], name)
+
+      on_local = ->(receiver) { receiver.is_a?(::Parser::AST::Node) && receiver.type == :lvar && receiver.children.first == name }
+      case node.type
+      when :send, :csend
+        if on_local.(node.children[0])
+          arguments = node.children.drop(2).reject { _1.is_a?(::Parser::AST::Node) && _1.type == :block_pass }
+          return true if arguments.any? { untyped_element?(_1, typing, {}) }
+        end
+      when :indexasgn
+        return true if on_local.(node.children[0]) && node.children.drop(1).any? { untyped_element?(_1, typing, {}) }
+      when :op_asgn, :or_asgn, :and_asgn
+        target = node.children[0]
+        if %i[send csend indexasgn].include?(target.type) && on_local.(target.children[0])
+          return true if untyped_element?(node.children.last, typing, {})
+        end
+      end
+      node.children.any? { handed_untyped?(_1, name, typing) }
+    end
+
+    # Whether a type holds elements whose type a stored value can widen:
+    # a class instance with type arguments, a tuple, or a record, alone or
+    # in a union.
+    # @rbs type: untyped
+    #: (untyped) -> bool
+    def holds_elements?(type)
+      case type
+      when Steep::AST::Types::Name::Instance then !type.args.empty?
+      when Steep::AST::Types::Tuple, Steep::AST::Types::Record then true
+      when Steep::AST::Types::Union then type.types.any? { holds_elements?(_1) }
+      else false
+      end
+    end
+
+    # Whether a block's parameters name the local, so the block's reads
+    # are of its own local.
+    # @rbs args: untyped
+    # @rbs name: Symbol
+    #: (untyped, Symbol) -> bool
+    def declares?(args, name)
+      return false unless args.is_a?(::Parser::AST::Node)
+      return true if %i[arg optarg restarg kwarg kwoptarg kwrestarg blockarg shadowarg procarg0].include?(args.type) && args.children.first == name
+
+      args.children.any? { declares?(_1, name) }
     end
 
     # Whether a call in the node passes an untyped argument to a method

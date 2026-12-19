@@ -260,9 +260,9 @@ module Sigfactory
       return [] unless result.success?
 
       found = [] #: Array[String]
-      queue = [[result.value, false]] #: Array[[Prism::Node, bool]]
+      queue = [[result.value, false, false]] #: Array[[Prism::Node, bool, bool]]
       while (entry = queue.pop)
-        node, inside = entry
+        node, inside, blocked = entry
         if node.is_a?(Prism::CallNode)
           # bare_outside false leaves out a call with no receiver written
           # outside every class and module body, whose self is not an
@@ -273,11 +273,34 @@ module Sigfactory
             found << first.unescaped
           end
         end
-        within = inside || node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::SingletonClassNode)
-        node.compact_child_nodes.each { queue << [_1, within] }
+        within = inside || node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::SingletonClassNode) ||
+                 (node.is_a?(Prism::DefNode) && !blocked) || (node.is_a?(Prism::CallNode) && other_self?(node))
+        node.compact_child_nodes.each { queue << [_1, within, blocked || node.is_a?(Prism::BlockNode)] }
       end
       wanted & found
     end
+
+    # Whether the call runs its block with a self the test does not give,
+    # so a call with no receiver in it may reach a record: one that runs
+    # it on another object (instance_eval and its kin), one that makes a
+    # class or module of it, and a FactoryBot definition, whose attribute
+    # blocks and callbacks hand a name they do not answer on to the
+    # record they build. A def outside every block is a method of Object,
+    # which a record answers too.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def self.other_self?(node)
+      return false unless node.block
+      return true if OTHER_SELF.include?(node.name)
+
+      receiver = node.receiver&.slice&.delete_prefix("::")
+      (%w[Class Module Struct].include?(receiver) && node.name == :new) || (receiver == "Data" && node.name == :define) ||
+        (receiver == "FactoryBot" && %i[define modify].include?(node.name))
+    end
+
+    # The calls whose block runs on the object they are called on, or on
+    # their argument, as self.
+    OTHER_SELF = %i[instance_eval instance_exec class_eval class_exec module_eval module_exec define_method define_singleton_method].freeze #: Array[Symbol]
 
     # What each module the text opens can call on its self: every name its
     # body calls, writes through a call, defines, or spells as a symbol,

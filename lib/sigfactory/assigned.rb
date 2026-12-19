@@ -154,6 +154,7 @@ module Sigfactory
       attr_reader :module_reads #: Set[Symbol]
 
       # @rbs @written: Hash[String, Set[Symbol]]
+      # @rbs @defined: Set[Symbol]
       # @rbs @fetched: Set[Symbol]
       # @rbs @fetches_any: bool
 
@@ -171,6 +172,67 @@ module Sigfactory
           fetches(tree)
         end
         @written = {} #: Hash[String, Set[Symbol]]
+        @defined = files.values.flat_map { Code.defined_names(Prism.parse(_1).value) }.to_set
+      end
+
+      # Whether a call of the name with no receiver ends the path. raise and
+      # fail end it, and render and the redirects end a before_action's,
+      # only as the library defines them: a def of the name anywhere in the
+      # app's texts may be the one the call reaches, and it may return.
+      #: (Symbol, bool) -> bool
+      def ends?(name, halts) = (halts ? HALTS : ENDS).include?(name) && !defines?(name)
+
+      # Whether a text of the app defines a method of the name anywhere, or
+      # defines one under a name the text does not spell.
+      #: (Symbol) -> bool
+      def defines?(name) = @defined.include?(name) || @defined.include?(UNKNOWN)
+
+      # What defined_names gives for a method defined under a name the text
+      # does not spell, which may be any name.
+      UNKNOWN = :"(a name the text does not spell)" #: Symbol
+
+      # The calls that define a method under the name of their first
+      # argument, and the attribute macros, each of whose arguments names
+      # a reader, or a writer (`name=`).
+      DEFINERS = %i[define_method define_singleton_method alias_method].freeze #: Array[Symbol]
+      READERS = %i[attr attr_reader attr_accessor].freeze #: Array[Symbol]
+      WRITERS = %i[attr_writer attr_accessor].freeze #: Array[Symbol]
+
+      # The names a text defines a method under: a def, wherever it is
+      # written, an alias, define_method or alias_method with a symbol or a
+      # string, and the readers and writers attr and its kin make. A name
+      # any of them takes that is not a literal gives UNKNOWN.
+      #: (Prism::Node) -> Array[Symbol]
+      def self.defined_names(node)
+        found = [] #: Array[Symbol]
+        pending = [node] #: Array[Prism::Node]
+        until pending.empty?
+          child = pending.pop or break
+          case child
+          when Prism::DefNode then found << child.name
+          when Prism::AliasMethodNode then found << (literal_name(child.new_name) || UNKNOWN)
+          when Prism::CallNode
+            arguments = child.arguments&.arguments || []
+            found << (literal_name(arguments.first) || UNKNOWN) if DEFINERS.include?(child.name) && arguments.any?
+            if READERS.include?(child.name) || WRITERS.include?(child.name)
+              arguments.each do |argument|
+                name = literal_name(argument)
+                next found << UNKNOWN unless name
+
+                found << name if READERS.include?(child.name)
+                found << :"#{name}=" if WRITERS.include?(child.name)
+              end
+            end
+          end
+          pending.concat(child.compact_child_nodes)
+        end
+        found
+      end
+
+      # The name a symbol or a string spells, nil for any other node.
+      #: (Prism::Node?) -> Symbol?
+      def self.literal_name(node)
+        node.unescaped.to_sym if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
       end
 
       # Whether some text can fetch the variable's value without a read
@@ -504,6 +566,9 @@ module Sigfactory
         @memo[key] = flow.run(found.last.node.body, false) != false && !flow.early_return
       end
 
+      #: (Symbol, bool) -> bool
+      def ends?(name, halts) = @code.ends?(name, halts)
+
       # The def a call on self reaches, by where it is written.
       #: (String, Symbol) -> [String, Symbol]?
       def target(klass, name)
@@ -751,7 +816,7 @@ module Sigfactory
 
         on_self = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
         return at unless on_self
-        return :gone if node.receiver.nil? && (@halts ? HALTS : ENDS).include?(node.name)
+        return :gone if node.receiver.nil? && @verdict.ends?(node.name, @halts)
 
         key = @verdict.target(@klass, node.name) or return at
         @verdict.called(key, at == true)

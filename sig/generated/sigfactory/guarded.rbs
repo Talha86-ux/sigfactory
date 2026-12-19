@@ -189,6 +189,9 @@ module Sigfactory
       # : (String, Prism::CallNode) -> bool
       def clearing?: (String, Prism::CallNode) -> bool
 
+      # : (Symbol, bool) -> bool
+      def ends?: (Symbol, bool) -> bool
+
       # The def a call on self reaches, by where it is written.
       # : (String, Symbol) -> [String, Symbol]?
       def target: (String, Symbol) -> [ String, Symbol ]?

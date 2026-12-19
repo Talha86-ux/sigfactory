@@ -9,6 +9,7 @@ require "tempfile"
 require "tmpdir"
 require_relative "project"
 require_relative "format_arms"
+require_relative "assigned"
 
 module Sigfactory
   # A project that scarp type checks: a checker that reports what Steep
@@ -26,6 +27,7 @@ module Sigfactory
     # @rbs @trees: Hash[String, [untyped, Hash[untyped, untyped]]]
     # @rbs @files: Hash[String, Hash[String, untyped]]?
     # @rbs @with_results: bool
+    # @rbs @defined_names: Set[Symbol]?
 
     # Tells sigfactory which checker to use whatever is installed: "steep" or
     # "scarp".
@@ -96,6 +98,118 @@ module Sigfactory
       @with_fixes_supported = err.include?("--with-fixes")
     end
 
+    # Whether a local's type holds elements a stored value can widen: a
+    # class with type arguments, a tuple, or a record, alone or in a union,
+    # as scarp prints it. Project#holds_elements? reads Steep's types.
+    # @rbs type: String
+    #: (String) -> bool
+    def self.holds_elements?(type)
+      type.include?("[") || type.include?("{")
+    end
+
+    # The writes, of those at the places given, whose local a call later in
+    # the same def hands a value the checker did not type, as `h["v"] = x`:
+    # the method may keep it in the object the local holds, and the local
+    # keeps its type. Project#lost_branch? finds the same with Steep's
+    # typing; here the calls come from scarp's document, matched by line
+    # and name to a call whose receiver is the local.
+    # @rbs text: String
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs places: Set[[Integer, Integer]]
+    #: (String, Array[Parameters::Call], Set[[Integer, Integer]]) -> Set[[Integer, Integer]]
+    def self.handed_writes(text, calls, places)
+      found = Set.new #: Set[[Integer, Integer]]
+      untyped = calls.select { _1.receiver == "lvar" && (_1.arguments.any? { |_node, type| type == "untyped" } || _1.keywords.value?("untyped")) }
+                     .to_set { [_1.line, _1.name] }
+      return found if untyped.empty?
+
+      result = Prism.parse(text)
+      return found unless result.success?
+
+      queue = [result.value] #: Array[Prism::Node]
+      while (node = queue.pop)
+        queue.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::DefNode) && node.body
+
+        handed = [] #: Array[Symbol]
+        writes = [] #: Array[[Symbol, Integer, Integer]]
+        inner = [node.body] #: Array[Prism::Node]
+        while (child = inner.pop)
+          next if child.is_a?(Prism::DefNode) || child.is_a?(Prism::ClassNode) || child.is_a?(Prism::ModuleNode) || child.is_a?(Prism::SingletonClassNode)
+
+          inner.concat(child.compact_child_nodes)
+          case child
+          when Prism::LocalVariableWriteNode
+            writes << [child.name, child.name_loc.start_line, child.name_loc.start_column]
+          when Prism::CallNode
+            receiver = child.receiver
+            handed << receiver.name if receiver.is_a?(Prism::LocalVariableReadNode) && untyped.include?([child.location.start_line, child.name.to_s])
+          end
+        end
+        writes.each { |name, line, column| found << [line, column] if handed.include?(name) && places.include?([line, column]) }
+      end
+      found
+    end
+
+    # The calls, with untyped for each argument and keyword value written as
+    # a hash literal that holds a value other than a literal. Steep's
+    # type of such a literal leaves out an untyped element (Project#lossy_hash?
+    # reads the elements in Steep's typing), and scarp's document gives the
+    # literal's type alone, so only a literal of literals is sure to hold
+    # nothing the checker did not type.
+    # @rbs text: String
+    # @rbs calls: Array[Parameters::Call]
+    #: (String, Array[Parameters::Call]) -> Array[Parameters::Call]
+    def self.unread_hashes(text, calls)
+      return calls unless text.include?("{") || text.include?("=>") || text.include?(":")
+
+      result = Prism.parse(text)
+      return calls unless result.success?
+
+      # Per line and name, the positions of the positional arguments and the
+      # keywords that such a literal gives.
+      lossy = {} #: Hash[[Integer, String], [Set[Integer], Set[String]]]
+      queue = [result.value] #: Array[Prism::Node]
+      while (node = queue.pop)
+        queue.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::CallNode)
+
+        positions, names = lossy[[node.location.start_line, node.name.to_s]] ||= [Set.new, Set.new]
+        positional = (node.arguments&.arguments || []).reject { _1.is_a?(Prism::BlockArgumentNode) }
+        positional.each_with_index do |argument, index|
+          if argument.is_a?(Prism::KeywordHashNode)
+            argument.elements.each do |element|
+              next unless element.is_a?(Prism::AssocNode) && element.key.is_a?(Prism::SymbolNode)
+
+              names << element.key.unescaped if element.value.is_a?(Prism::HashNode) && !literal?(element.value)
+            end
+          elsif argument.is_a?(Prism::HashNode) && !literal?(argument)
+            positions << index
+          end
+        end
+      end
+      calls.map do |call|
+        found = lossy.fetch([call.line, call.name], nil) or next call
+        at, named = found
+        next call if at.empty? && named.empty?
+
+        call.with(arguments: call.arguments.each_with_index.map { |(node, type), index| at.include?(index) ? [node, "untyped"] : [node, type] },
+                  keywords: call.keywords.to_h { |name, type| [name, named.include?(name) ? "untyped" : type] })
+      end
+    end
+
+    # Whether a value is written out of literals alone.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.literal?(node)
+      case node
+      when Prism::IntegerNode, Prism::FloatNode, Prism::StringNode, Prism::SymbolNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode then true
+      when Prism::ArrayNode then node.elements.all? { literal?(_1) }
+      when Prism::HashNode then node.elements.all? { _1.is_a?(Prism::AssocNode) && literal?(_1.key) && literal?(_1.value) }
+      else false
+      end
+    end
+
     # The type a value of scarp's results stands for: untyped where scarp
     # says that the type holds for part of the value's values alone. Steep's
     # Project leaves the same values untyped (Project#value_type).
@@ -163,6 +277,9 @@ module Sigfactory
           case node
           when "splat" then spread ||= "a splat"
           when "forwarded_args", "forwarded_restarg", "forwarded_kwrestarg" then spread ||= "forwarded arguments"
+          # A hash literal leaves an untyped element out of its type, and
+          # the document does not say whether one is (Project#lossy_hash?).
+          when "hash" then arguments << [node, "untyped"]
           else arguments << [node, argument["type"] || "untyped"]
           end
         end
@@ -213,8 +330,9 @@ module Sigfactory
     end
 
     # @rbs paths: Array[String]
-    #: (?Array[String]) -> Array[Results::Result]
-    def results(paths = [])
+    # @rbs literal_exits: Set[String]?
+    #: (?Array[String], ?literal_exits: Set[String]?) -> Array[Results::Result]
+    def results(paths = [], literal_exits: nil)
       files = files_with_results
       files.keys.sort.flat_map do |path|
         file = files.fetch(path)
@@ -225,6 +343,20 @@ module Sigfactory
         root, parents = tree(path)
         texts, inputs, unknown = body_ends_in(file, root, parents)
         rows = self.class.results_from(file, inputs: inputs, unknown: unknown, body_texts: texts, built: built_ends_in(root, parents))
+        if root && ENV["SIGFACTORY_LITERAL_EXIT"] == "1"
+          original = rows
+          rows = with_literal_exits(file, rows, root, parents, unknown)
+          if literal_exits
+            # A hold is keyed by line. A second def there must not share
+            # the proof of the independent terminal literal.
+            counts = original.map(&:line).tally
+            rows.each_with_index do |row, i|
+              next if row.body == original.fetch(i).body || counts[row.line] != 1
+
+              literal_exits << "#{row.path}:#{row.line}"
+            end
+          end
+        end
         rows = with_format_arms(file, rows, root, parents) if root && ENV["SIGFACTORY_RESPOND_TO"] == "1"
         next rows unless root && ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
 
@@ -242,6 +374,40 @@ module Sigfactory
             row
           end
         end
+      end
+    end
+
+    # An independent terminal literal survives an earlier overload choice.
+    # @rbs file: Hash[String, untyped]
+    # @rbs rows: Array[Results::Result]
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # @rbs unknown: Set[[Integer, String, bool]]
+    #: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[Integer, String, bool]]) -> Array[Results::Result]
+    def with_literal_exits(file, rows, root, parents, unknown)
+      nodes = [root, *parents.keys].select { _1.type == :def }.group_by { [_1.location.line, _1.children.first.to_s] }
+      rows.each_with_index.map do |row, i|
+        next row unless row.body == "untyped" && !row.built && !row.singleton && row.owner && row.returns.empty?
+        next row if unknown.include?([row.line, row.name, false])
+        entry = file.fetch("results").fetch(i)
+        next row unless entry["chosen_by_untyped"] && !entry["untyped_branch"]
+        definitions = nodes[[row.line, row.name]]
+        next row unless definitions && definitions.one?
+
+        body = definitions.first.children.last
+        next row unless body && body.type == :begin
+
+        pending = [body] #: Array[untyped]
+        pending.each { |node| pending.concat(node.children.grep(::Parser::AST::Node)) }
+        next row if pending.any? { |node| %i[block numblock itblock rescue ensure retry redo break next return yield super zsuper def defs class module sclass].include?(node.type) }
+
+        last = body.children.last
+        next row unless last
+
+        type = { str: "::String", dstr: "::String", int: "::Integer", sym: "::Symbol", float: "::Float" }[last.type]
+        next row unless type && entry["body_type"] == type
+
+        row.with(body: type)
       end
     end
 
@@ -269,9 +435,21 @@ module Sigfactory
         node = defs[[row.line, row.name]]
         next row unless row.body == "untyped" && node
 
-        type = FormatArms.type(node.children.last, ->(key) { calls[key] })
+        type = FormatArms.type(node.children.last, ->(key) { calls[key] }, defined_names)
         type ? row.with(body: type, input: nil) : row
       end
+    end
+
+    # The names a checked Ruby file of the app defines a method under
+    # (Assigned::Code.defined_names), read once a check.
+    #: () -> Set[Symbol]
+    def defined_names
+      @defined_names ||= files_with_results.select { |_, file| file["kind"] == "ruby" }.keys.flat_map do |path|
+        text = @templates[path]&.text || File.read(File.join(@root, path), encoding: "UTF-8")
+        names = Assigned::Code.defined_names(Prism.parse(text).value)
+        # A name the text does not spell may be raise or fail.
+        names.include?(Assigned::Code::UNKNOWN) ? names + %i[raise fail] : names
+      end.to_set
     end
 
     # @rbs paths: Array[String]
@@ -284,6 +462,7 @@ module Sigfactory
         next [] if @templates.key?(path)
 
         root, parents = tree(path)
+        file = with_compound_writes(file, root, parents) if root
         self.class.assignments_from(file, built: built_writes_in(root, parents), inputs: write_inputs(file, root, parents))
       end
     end
@@ -300,9 +479,14 @@ module Sigfactory
         next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
         next [] if @templates.key?(path)
 
-        (file["locals"] || []).map do |entry|
-          Reassigned::LocalWrite.new(path: path, line: entry.dig("start", "line"), column: entry.dig("start", "column"),
-                                     name: entry.fetch("name"), type: self.class.exact(entry, entry.fetch("type")))
+        entries = file["locals"] || []
+        containers = entries.select { self.class.holds_elements?(_1.fetch("type")) }.map { [_1.dig("start", "line"), _1.dig("start", "column")] }
+        handed = containers.empty? ? Set.new : self.class.handed_writes(File.read(File.join(@root, path), encoding: "UTF-8"), self.class.calls_from(file), containers.to_set)
+        entries.map do |entry|
+          place = [entry.dig("start", "line"), entry.dig("start", "column")]
+          Reassigned::LocalWrite.new(path: path, line: place[0], column: place[1],
+                                     name: entry.fetch("name"), type: self.class.exact(entry, entry.fetch("type")),
+                                     loose: self.class.exact(entry, entry.fetch("type")) != entry.fetch("type") || handed.include?(place))
         end
       end
     end
@@ -316,11 +500,12 @@ module Sigfactory
         next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
         next [] if @templates.key?(path)
 
+        root, parents = tree(path)
         if ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
-          root, parents = tree(path)
           file = with_index_arguments(file, root, parents) if root
         end
-        self.class.calls_from(file)
+        calls = self.class.unread_hashes(File.read(File.join(@root, path), encoding: "UTF-8"), self.class.calls_from(file))
+        root ? hold_loop_arguments(calls, root, parents) : calls
       end
     end
 
@@ -363,6 +548,56 @@ module Sigfactory
 
     private
 
+    # @rbs n: untyped
+    # @rbs calls: untyped
+    # @rbs bottom: bool
+    #: (untyped, untyped, bool) -> bool
+    def partial_send?(n, calls, bottom)
+      call = %i[block numblock itblock].include?(n.type) ? n.children.first : n
+      return !bottom unless %i[send csend].include?(call.type)
+
+      # Calls with blocks can span either the send or the block.
+      # No matching evidence, or one refused alternative, keeps the hold.
+      entries = [range_of(call), range_of(n)].uniq.flat_map { calls[[_1, call.children[1].to_s]] || [] }
+      return entries.any? { _1["return_type"] == "bot" } if bottom
+
+      entries.empty? || entries.any? { |entry|
+        entry["kind"] != "typed" || !entry["return_type"] || %w[bot untyped].include?(entry["return_type"])
+      }
+    end
+
+    # The write entry of ||= or &&= describes the target, so its flags
+    # can omit a lost branch on the RHS. Match only that write's position.
+    # @rbs file: Hash[String, untyped]
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Hash[String, untyped]
+    def with_compound_writes(file, root, parents)
+      calls = (file["calls"] || []).reject { _1["built"] }.group_by { [range_in(_1), _1["method_name"]] }
+      held = Set.new #: Set[[Integer, Integer, String]]
+      [root, *parents.keys].each do |node|
+        if node.type == :ivasgn
+          if loop_source?(written_value(node, parents[node]), parents)
+            held << [node.location.line, node.location.column, node.children.first.to_s]
+          end
+          next
+        end
+        next unless %i[or_asgn and_asgn].include?(node.type)
+        lhs, rhs = node.children
+        next unless lhs.type == :ivasgn
+
+        joined = %i[begin kwbegin if case case_match and or rescue].include?(rhs.type)
+        risk = partial_exit?(rhs, ->(part) { partial_send?(part, calls, false) }, joined)
+        held << [lhs.location.line, lhs.location.column, lhs.children.first.to_s] if risk
+      end
+      return file if held.empty?
+
+      file.merge("assignments" => (file["assignments"] || []).map do |entry|
+        key = [entry.dig("start", "line"), entry.dig("start", "column"), entry.fetch("name")]
+        held.include?(key) ? entry.merge("untyped_branch" => true) : entry
+      end)
+    end
+
     # Maps each def in the parsed tree to the one-line source of its body's
     # last expression, keyed by [line, name, singleton].
     # A final write is also the result. A lost branch can be marked
@@ -377,6 +612,13 @@ module Sigfactory
       unknown = Set.new #: Set[[Integer, String, bool]]
       return [texts, inputs, unknown] unless root
 
+      partial_writes = Set.new #: Set[[Integer, Integer, String]]
+      (file["locals"] || []).each do |entry|
+        next unless entry["untyped_branch"] || entry["chosen_by_untyped"]
+
+        partial_writes << [entry.dig("start", "line"), entry.dig("start", "column"), entry.fetch("name")]
+      end
+      calls = (file["calls"] || []).reject { _1["built"] }.group_by { [range_in(_1), _1["method_name"]] }
       writes = Set.new #: Set[[Integer, Integer, String]]
       (file["assignments"] || []).each do |entry|
         next unless self.class.exact(entry, entry.fetch("type")) == "untyped"
@@ -390,7 +632,14 @@ module Sigfactory
         body = node.type == :def ? node.children[2] : node.children[3]
         singleton = node.type == :defs || in_sclass?(node, parents)
         key = [node.location.line, name, singleton] #: [Integer, String, bool]
-        texts[key] = body_text_of(body)
+        # Two classes on one line can share a key. Neither body is evidence for the other.
+        texts[key] = texts.key?(key) ? nil : body_text_of(body)
+        unknown << key if partial_result?(body, parents, ->(n, bottom) {
+          if n.type == :lvasgn
+            next partial_writes.include?([n.location.line, n.location.column, n.children.first.to_s])
+          end
+          partial_send?(n, calls, bottom)
+        })
         inputs[key] = unknown_input(body, ->(part) {
           call = %i[send csend].include?(part.type) ? part : part.children.first
           entry = entry_of(file, call)

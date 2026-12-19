@@ -682,6 +682,17 @@ end
     assert_equal %w[flush], Sigfactory::Outline.calls(text.sub(/module Helpers.*end\n/m, ""), %w[process flush], bare_outside: false)
   end
 
+  # A block that runs on another self, a FactoryBot definition, whose
+  # blocks hand a name on to the record they build, and a def outside
+  # every block, which every object answers, still count a bare call.
+  def test_calls_count_a_bare_call_whose_self_may_be_a_record
+    ["it { crate.instance_eval { process } }", "FactoryBot.define do\n  factory :crate do\n    after(:build) { process }\n  end\nend",
+     "Class.new(Crate) do\n  def again = process\nend", "def again = process", "describe Crate do\n  Crate.class_eval { process }\nend"].each do |text|
+      assert_equal %w[process], Sigfactory::Outline.calls(text, %w[process], bare_outside: false), text
+    end
+    assert_empty Sigfactory::Outline.calls("describe Crate do\n  def again = process\n  it { again }\nend", %w[process], bare_outside: false)
+  end
+
   # A module can call on its self what its body calls, writes, defines,
   # or spells as a symbol, on any receiver, over every place it is
   # opened; one that sends a name it does not spell may call any.

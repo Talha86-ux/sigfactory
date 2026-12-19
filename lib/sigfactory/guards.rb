@@ -338,7 +338,11 @@ module Sigfactory
       # the rule stands on.
       #: (String, Guard) -> bool
       def stops?(klass, guard)
-        return false if [guard.reader, guard.test, *HALTS.first(3).map(&:to_s)].any? { @code.find(klass, _1.to_sym) }
+        return false if [guard.reader, guard.test].any? { @code.find(klass, _1.to_sym) }
+        # A halting call stops the request only as the library defines it,
+        # by performing or raising; a def of the name anywhere in the app
+        # may be the one it reaches, and may return having done neither.
+        return false if HALTS.any? { @code.defines?(_1) }
 
         found = @code.find(klass, guard.callback.to_sym)
         return guard.library unless found

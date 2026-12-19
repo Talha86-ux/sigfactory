@@ -86,17 +86,33 @@ module Sigfactory
       :name, #: String
       :first, #: Place?
       :again, #: Array[Place]
+      :same, #: Array[Place]
       :lines #: Set[Integer]
     )
 
-    # The type the checker gave the value of one write of a local.
+    # The type the checker gave the value of one write of a local. loose
+    # says that the checker typed the value while a part of it is untyped,
+    # as a branch of an if or an element of a hash literal, which the
+    # checker's type leaves out: type is then untyped.
     LocalWrite = Data.define(
       :path, #: String
       :line, #: Integer
       :column, #: Integer
       :name, #: String
-      :type #: String
+      :type, #: String
+      :loose #: bool
     )
+
+    class LocalWrite
+      # @rbs path: String
+      # @rbs line: Integer
+      # @rbs column: Integer
+      # @rbs name: String
+      # @rbs type: String
+      # @rbs loose: bool
+      #: (path: String, line: Integer, column: Integer, name: String, type: String, ?loose: bool) -> void
+      def initialize(path:, line:, column:, name:, type:, loose: false) = super
+    end
 
     # The defs a text holds such a local in, by their first lines, and the
     # first lines of the calls and the writes of instance variables around
@@ -146,9 +162,91 @@ module Sigfactory
       Found.new(defs: defs.sort, lines: lines, checks: checks.sort_by { [_1.line, _1.name] })
     end
 
+# The defs that read a local with a loose write (LocalWrite#loose), at
+# places, and the first lines of the calls and the writes of instance
+# variables around each read. The checker carries the type it gave
+# the write, which leaves out what the untyped part can be, to every
+# read, so a value built from one is as wrong as the local.
+# @rbs text: String
+# @rbs places: Set[[Integer, Integer]]
+#: (String, Set[[Integer, Integer]]) -> Found
+def self.loose(text, places)
+  none = Found.new(defs: [], lines: Set.new, checks: [])
+  return none if places.empty?
+
+  result = Prism.parse(text)
+  return none unless result.success?
+
+  defs = [] #: Array[Integer]
+  lines = Set.new #: Set[Integer]
+  queue = [result.value] #: Array[Prism::Node]
+  while (node = queue.pop)
+    queue.concat(node.compact_child_nodes)
+    next unless node.is_a?(Prism::DefNode) && node.body
+
+    locals = Locals.new
+    walk(node.body, 0, false, retried?(node), locals, [])
+    names = copied(node.body, locals.writes.filter_map { |name, writes| name if writes.any? { places.include?([_1.line, _1.column]) } })
+    names = names.select { locals.reads.key?(_1) }
+    next if names.empty?
+
+    defs << node.location.start_line
+    names.each { |name| locals.reads.fetch(name).each { lines.merge(_1) } }
+  end
+  Found.new(defs: defs.sort, lines: lines, checks: [])
+end
+
+    # The locals of a body that may hold what a loose local holds: the loose
+    # ones, and each one a write gives a value that reads one of them, as
+    # `copy = data`. The checker carries the smaller type through the copy
+    # too. A name is a name here, whatever block writes it, which can only
+    # leave more untyped.
+    # @rbs body: Prism::Node
+    # @rbs names: Array[Symbol]
+    #: (Prism::Node, Array[Symbol]) -> Array[Symbol]
+    def self.copied(body, names)
+      return names if names.empty?
+
+      writes = [] #: Array[[Symbol, Set[Symbol]]]
+      queue = [body] #: Array[Prism::Node]
+      while (node = queue.pop)
+        next if SCOPES.any? { node.is_a?(_1) }
+
+        queue.concat(node.compact_child_nodes)
+        case node
+        when Prism::LocalVariableWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode
+          name = node.name
+          value = node.value
+        else next
+        end
+
+        read = Set.new #: Set[Symbol]
+        inner = [value] #: Array[Prism::Node]
+        while (child = inner.pop)
+          next if SCOPES.any? { child.is_a?(_1) }
+
+          read << child.name if child.is_a?(Prism::LocalVariableReadNode)
+          inner.concat(child.compact_child_nodes)
+        end
+        writes << [name, read]
+      end
+      found = names.to_set
+      size = -1
+      until size == found.size
+        size = found.size
+        writes.each { |name, read| found << name if read.intersect?(found) }
+      end
+      found.to_a
+    end
+
     # The local named of the def, with its first write where the shape lets
-    # the checker's types of its writes settle what it holds: one write the
-    # checker follows, first in the text, and no target among the others.
+    # the checker's types of its writes settle what it holds: the first
+    # write in the text one the checker follows, and no target among them.
+    # A later write the checker follows lands in same, and must hold the
+    # first write's type exactly: the checker carries the type of the last
+    # followed write into the code it does not follow, so a member there,
+    # as `x = nil` after `x = name_or_nil`, would be the narrower type a
+    # write in a block escapes.
     # @rbs node: Prism::DefNode
     # @rbs name: Symbol
     # @rbs writes: Array[Write]
@@ -157,11 +255,10 @@ module Sigfactory
     #: (Prism::DefNode, Symbol, Array[Write], Set[Integer], Set[Symbol]) -> Check
     def self.check(node, name, writes, lines, tested)
       head, *rest = writes
-      followed = writes.reject(&:again)
-      first = head if head && followed == [head] && !head.target && rest.none?(&:target) && !tested.include?(name) && !tested.include?(ANY)
+      first = head if head && !head.again && !head.target && rest.none?(&:target) && !tested.include?(name) && !tested.include?(ANY)
+      place = ->(write) { Place.new(line: write.line, column: write.column) } #: ^(Write) -> Place
       Check.new(line: node.location.start_line, last: node.location.end_line, name: name.to_s,
-                first: first && Place.new(line: first.line, column: first.column),
-                again: rest.map { Place.new(line: _1.line, column: _1.column) }, lines: lines)
+                first: first && place.(first), again: rest.select(&:again).map(&place), same: rest.reject(&:again).map(&place), lines: lines)
     end
 
     # A call that can write any local of the def where the walk sees no
@@ -229,10 +326,9 @@ module Sigfactory
         next false if reported.any? { _1.between?(check.line, check.last) }
 
         members = members(first.type)
-        check.again.all? do |place|
-          write = writes[[place.line, place.column]]
-          write && write.name == check.name && write.type != "untyped" && (write.type == first.type || members.include?(write.type))
-        end
+        typed = ->(place) { (write = writes[[place.line, place.column]]) && write.name == check.name && write.type != "untyped" ? write : nil } #: ^(Place) -> LocalWrite?
+        check.same.all? { (write = typed.(_1)) && write.type == first.type } &&
+          check.again.all? { (write = typed.(_1)) && (write.type == first.type || members.include?(write.type)) }
       end
     end
 

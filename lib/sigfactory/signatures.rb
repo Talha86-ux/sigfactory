@@ -138,6 +138,10 @@ module Sigfactory
     # parameters or more handed over with `&` gets that warning.
     LIBRARY_BLOCK = "?{ (untyped) -> untyped }" #: String
 
+    # The reads of a relation that give a Hash by the group's values where
+    # the relation is grouped.
+    GROUPED_READS = %w[minimum maximum count size].freeze #: Array[String]
+
     # The self of a helper module, which Rails mixes into every view.
     VIEW = "ActionView::Base" #: String
 
@@ -605,6 +609,25 @@ module Sigfactory
         else
           namespaces[name] = read.with(self_type: patched_base(facts, declared, read))
         end
+      end
+      # A module of the source that Object or Kernel mixes in cannot have
+      # Object for its self, which RBS gives a module that names none: the
+      # two would be each other's ancestors, and the whole environment
+      # fails. Reflect says BasicObject for such a module of a booted app,
+      # as Ruby's own Kernel does; the source says it here.
+      under_object = OBJECT_ANCESTORS.flat_map { namespaces[_1]&.then { |object| object.includes + object.prepends } || [] }
+      seen = Set.new #: Set[String]
+      under_object.each do |item|
+        mixed = item.delete_prefix("::")
+        next unless seen.add?(mixed)
+
+        found = namespaces.fetch(mixed, nil)
+        next unless found && found.kind == "module"
+
+        under_object.concat(found.includes + found.prepends)
+        next unless found.self_type.nil? && !declared.declared?(mixed)
+
+        namespaces[mixed] = found.with(self_type: "BasicObject")
       end
       facts.with(namespaces: namespaces.values.sort_by(&:name), outside: facts.outside&.map { outside.fetch(_1.namespace.name, _1) })
     end
@@ -1156,7 +1179,11 @@ module Sigfactory
       # Whether sigfactory gives the module named a self type.
       # @rbs name: String
       #: (String) -> bool
-      def self_typed?(name) = !@facts.namespace(name)&.self_type.nil?
+      def self_typed?(name)
+        type = @facts.namespace(name)&.self_type
+        # The implicit Object self of another module meets BasicObject.
+        !type.nil? && !(@facts.read_from == "text" && type == "BasicObject")
+      end
 
       # Whether the class named descends from a controller class of Rails,
       # through the app's own classes.
@@ -1627,12 +1654,13 @@ module Sigfactory
             other if above.include?([other, kind]) || ancestors_of(other, singleton).include?([owner, kind])
           end
           library, how = above.find { |ancestor, how| !found.key?([ancestor, how == :singleton, name]) && answers?(ancestor, how, name) }
-          # Research, on with SIGFACTORY_OVERRIDES=1: where no signature
-          # declares the method this one overrides, only the untyped
-          # skeleton sigfactory writes answers it, so any result the body
-          # gives fits it, and the body decides, as for a method of the
-          # app's own.
-          library = nil if library && how && ENV["SIGFACTORY_OVERRIDES"] == "1" && !@declared.answers?(library, how, name)
+          # Where no signature declares the method this one overrides and no
+          # contract types it, only the untyped skeleton sigfactory writes
+          # answers it, so any result the body gives fits it, and the body
+          # decides, as for a method of the app's own. A declared or
+          # contracted result would have to be checked against the body's,
+          # which this does not do, so that one stays untyped.
+          library = nil if library && how && !@declared.answers?(library, how, name) && !@contracted.key?([how == :singleton ? "#{library}#{SINGLETON}" : library, name])
           Results::Method.new(owner: "::#{owner}", name: name, singleton: singleton, overloaded: false, declared: false,
                               family: family.sort.map { "::#{_1}" }, library: library)
         end
@@ -2138,7 +2166,7 @@ module Sigfactory
             else
               method = contracted_method(member.owner, member.name) or next
             end
-            reason, fix = withheld(stood, member, method, answer)
+            reason, fix = withheld(stood, member, method, answer, answers)
             # A partial member that does not hold leaves the method untyped
             # only where no other value's overload holds.
             if reason && member.partial then unheld[[member.owner, member.name]] ||= [owner, "method #{"self." if singleton}#{member.name}", reason, fix]
@@ -2332,7 +2360,7 @@ module Sigfactory
               answer = answers&.find { _1.owner == guard.owner && _1.name == name }
               member = Contracts::Member.new(owner: guard.owner, name:, gem: guard.gem, path: guard.path, shape:, type: "() -> untyped", defined_by: nil,
                                              statement: nil, reads: nil, reaches: kept, writers: [], generator: guard.generator, expands: nil, answered_by: nil, by: [], registry: nil,
-                                             partial: false)
+                                             partial: false, calls: [])
               reason = method ? withheld(stood, member, method, answer)&.first : "#{guard.owner} does not define #{name} in the app"
               [name, [reason, answer]]
             end
@@ -2543,8 +2571,9 @@ module Sigfactory
       # @rbs member: Contracts::Member
       # @rbs method: Facts::Method
       # @rbs answer: Facts::TypedMethod?
-      #: (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?) -> [String, String]?
-      def withheld(stood, member, method, answer)
+      # @rbs answers: Array[Facts::TypedMethod]?
+      #: (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> [String, String]?
+      def withheld(stood, member, method, answer, answers = nil)
         broken = broken_premise(stood)
         return broken if broken
 
@@ -2563,8 +2592,38 @@ module Sigfactory
                   "leave #{writer} to #{member.gem}, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
         end
 
-        here = held(member, method, answer) or return nil
-        refusal(member.name, here)
+        here = held(member, method, answer) || displaced_call(member, answers, stood.contract.premises)
+        here && refusal(member.name, here)
+      end
+
+      # Where something answers a method the member's bodies call on self
+      # ahead of its owner, or the owner's def is not the one the contract
+      # read: the signatures declare the method on the owner, so the type
+      # would read through a def nobody checked. A module ahead counts only
+      # where by: names its own def of the same name, which the contract
+      # read; a module that by: names for another method, as an app that
+      # reopens ActionController::Instrumentation to define
+      # _extract_redirect_to_status there, holds a def nobody read.
+      # @rbs member: Contracts::Member
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # @rbs premises: Array[Contracts::Premise]
+      #: (Contracts::Member, Array[Facts::TypedMethod]?, ?Array[Contracts::Premise]) -> String?
+      def displaced_call(member, answers, premises = [])
+        member.calls.each do |call|
+          owner, name = call.split("#", 2)
+          answer = answers&.find { _1.owner == owner && _1.name == name }
+          return "the app has not answered for #{call}, which it calls on self" unless answer
+          return "#{owner} does not define #{name} itself, which it calls on self" unless answer.state == "defined"
+
+          read = premises.find { _1.key.start_with?("#{call}@") }
+          unless read && answer.gem == read.gem && answer.path == read.path
+            place = [answer.gem, answer.path].compact.join("/")
+            return "#{call}, which it calls on self, is defined #{place.empty? ? "where Ruby names no file" : "in #{place}"}, not where the contract read it"
+          end
+          ahead = answer.ahead.find { _1.kind != "module" || !member.by.include?("#{_1.name}##{name}") } or next
+          return "#{ahead.name || "a #{ahead.kind} with no name"} answers #{name} ahead of #{owner}, which it calls on self"
+        end
+        nil
       end
 
       # @rbs name: String
@@ -4545,7 +4604,10 @@ module Sigfactory
           names = enum.values.map { Signatures.enum_method(enum, _1) }.uniq
           methods = [define(enum.plural, ["() -> #{@skeleton.applied(MAPPING, ["::String", "untyped"])}"], singleton: true)]
           if enum.instance_methods
-            methods += names.flat_map { [define("#{_1}?", ["() -> bool"]), define("#{_1}!", ["() -> true"])] }
+            # The bang method is update! of the column, which gives nil
+            # when a callback raises ActiveRecord::Rollback: the
+            # transaction takes the raise, and the record is not saved.
+            methods += names.flat_map { [define("#{_1}?", ["() -> bool"]), define("#{_1}!", ["() -> true?"])] }
           end
           methods
         end
@@ -4622,9 +4684,14 @@ module Sigfactory
         owner = owner_of(receiver)
         methods = [] #: Array[String?]
         unless %i[record where_chain].include?(receiver)
+          unshown = @model.untyped.filter_map { _1.subject.delete_prefix("scope ") if _1.subject.start_with?("scope ") }
           methods += scope_names.map do |scope|
+            # Rails returns what the body gives, which is the relation only
+            # where Reflect saw the body give a relation, nil, or false.
             interface = @scope_interfaces.fetch(scope, nil)
-            define(scope, ["(*untyped, **untyped) -> #{interface ? "(#{@relation} & #{interface})" : @relation}"], singleton: singleton, owner: owner)
+            result = interface ? "(#{@relation} & #{interface})" : @relation
+            result = "untyped" if unshown.include?(scope)
+            define(scope, ["(*untyped, **untyped) -> #{result}"], singleton: singleton, owner: owner)
           end
         end
         # A contract's type of a method the class answers with an ancestor's
@@ -4637,10 +4704,28 @@ module Sigfactory
         withheld = @skeleton.unanswered(key)
         methods += withheld.map { define(_1, ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"], singleton: singleton, owner: owner) }
         entries = Registry::METHODS.select { _1.receivers.include?(receiver) }
-        methods += entries.map { define(_1.name, overloads(_1, receiver), singleton: singleton, owner: owner) }
+        grouped = grouped?(receiver)
+        methods += entries.map do |entry|
+          # A grouped relation answers these with a Hash by the group's
+          # values, and Reflect could not show that none is grouped.
+          types = grouped && GROUPED_READS.include?(entry.name) ? ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"] : overloads(entry, receiver)
+          define(entry.name, types, singleton: singleton, owner: owner)
+        end
 
         methods + delegated(receiver, scope_names + entries.map(&:name) + answered.map(&:first) + withheld + ["in_batches"]) + before_enumerable(receiver)
 
+      end
+
+      # Whether Reflect left the receiver's reads that a group changes
+      # untyped: the model's default scope reaches its class, its relation,
+      # and its proxy, and an association's scope the proxy alone.
+      # @rbs receiver: Symbol
+      #: (Symbol) -> bool
+      def grouped?(receiver)
+        subjects = @model.untyped.map(&:subject)
+        return true if subjects.include?("grouped relation") && %i[class relation proxy].include?(receiver)
+
+        subjects.include?("grouped proxy") && receiver == :proxy
       end
 
       # The overloads of the registry entry a contract's member names for
@@ -4801,9 +4886,11 @@ module Sigfactory
         when :unsaved then "(#{unsaved})"
         when :record_or_nil then "#{@name}?"
         when :bool then "bool"
+        when :bool_or_nil then "bool?"
         when :integer then "::Integer"
         when :records then "::Array[#{@name}]"
         when :true then "true"
+        when :true_or_nil then "true?"
         when :void then "void"
         else "untyped"
         end

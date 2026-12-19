@@ -1,4 +1,4 @@
 feature: Rate limits
 calls: [rate_limit]
-lean: []
-checked_on: []
+lean: [RateLimit]
+checked_on: [writebook]

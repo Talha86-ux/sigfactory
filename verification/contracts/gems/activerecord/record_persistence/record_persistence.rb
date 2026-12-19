@@ -7,7 +7,10 @@
 # model's writers or columns, and gives what the body gives: update the
 # save's status, update! true or a raise, assign_attributes nothing,
 # update_columns and update_column whether one row was written, the
-# counters and toggle the record itself, toggle! the save's status. It
+# counters and toggle the record itself, toggle! the save's status. A
+# save runs in with_transaction_returning_status, which gives nil where a
+# callback raises ActiveRecord::Rollback, so save, update, and toggle!
+# give a bool or nil, and save! and update! true or nil. It
 # types save and save! as well, which update, update!, and toggle! give
 # the result of: where the app or a gem holds another save, save is
 # untyped, and the methods that give its result fall with it.
@@ -72,7 +75,7 @@ module Contracts
         "ActiveModel::AttributeAssignment#assign_attributes: _assign_attributes(sanitize_for_mass_assignment(new_attributes))"
       ]
     at_run_time "the model's validations and save callbacks",
-      free: "a failed validation or a halted callback makes save false and save! raise, which the types say: update and toggle! give a bool, update! true"
+      free: "a failed validation or a halted callback makes save false and save! raise, and a callback that raises ActiveRecord::Rollback makes both give nil, which the types say: update and toggle! give a bool or nil, update! true or nil"
     at_run_time "the classes Suppressor.registry suppresses", free: "a suppressed class makes save and save! give true, which bool and true hold"
     at_run_time "the rows an update of columns finds", free: "update_columns gives whether it wrote one row, a bool either way"
     # It runs each method on a record of a table of its own in memory,
@@ -93,8 +96,8 @@ module Contracts
     # Each method: the module whose def answers on a record, the result
     # the body gives, and the defs it stands on.
     METHODS = {
-      "update" => ["ActiveRecord::Persistence", "bool", ["ActiveRecord::Persistence#update", ASSIGN, WRAP, *SAVE]],
-      "update!" => ["ActiveRecord::Persistence", "true", ["ActiveRecord::Persistence#update!", ASSIGN, WRAP, *SAVE_BANG]],
+      "update" => ["ActiveRecord::Persistence", "bool?", ["ActiveRecord::Persistence#update", ASSIGN, WRAP, *SAVE]],
+      "update!" => ["ActiveRecord::Persistence", "true?", ["ActiveRecord::Persistence#update!", ASSIGN, WRAP, *SAVE_BANG]],
       "assign_attributes" => ["ActiveModel::AttributeAssignment", "void", [ASSIGN]],
       "update_columns" => ["ActiveRecord::Persistence", "bool", ["ActiveRecord::Persistence#update_columns"]],
       "update_column" => ["ActiveRecord::Persistence", "bool", ["ActiveRecord::Persistence#update_column", "ActiveRecord::Persistence#update_columns"]],
@@ -103,7 +106,7 @@ module Contracts
       "toggle" => ["ActiveRecord::Persistence", "::%{model}", ["ActiveRecord::Persistence#toggle"]],
       "increment!" => ["ActiveRecord::Callbacks", "::%{model}", INCREMENT],
       "decrement!" => ["ActiveRecord::Persistence", "::%{model}", ["ActiveRecord::Persistence#decrement!", *INCREMENT]],
-      "toggle!" => ["ActiveRecord::Persistence", "bool",
+      "toggle!" => ["ActiveRecord::Persistence", "bool?",
         ["ActiveRecord::Persistence#toggle!", "ActiveRecord::Persistence#toggle", "ActiveRecord::Persistence#update_attribute", *SAVE]]
     }.freeze
 
@@ -120,8 +123,8 @@ module Contracts
     # update, update!, and toggle! stand on Suppressor's def of the same
     # name, so where the app answers save with another def, they fall
     # with it (Contracts.withdrawn).
-    gives "%{model}#save", "(**untyped) ?{ (untyped) -> untyped } -> bool", by: SAVE, expands: "models", answered_by: "ActiveRecord::Suppressor"
-    gives "%{model}#save!", "(**untyped) ?{ (untyped) -> untyped } -> true", by: SAVE_BANG, expands: "models", answered_by: "ActiveRecord::Suppressor"
+    gives "%{model}#save", "(**untyped) ?{ (untyped) -> untyped } -> bool?", by: [*SAVE, WRAP], expands: "models", answered_by: "ActiveRecord::Suppressor"
+    gives "%{model}#save!", "(**untyped) ?{ (untyped) -> untyped } -> true?", by: [*SAVE_BANG, WRAP], expands: "models", answered_by: "ActiveRecord::Suppressor"
 
     def self.write(page)
       page.observed

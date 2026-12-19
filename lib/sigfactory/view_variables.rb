@@ -445,7 +445,10 @@ module Sigfactory
       #: (Prism::ReturnNode) -> bool
       def halting?(node)
         value = node.arguments&.arguments&.first
-        value.is_a?(Prism::CallNode) && value.receiver.nil? && HALTING.include?(value.name) && value.name != :render
+        # Only the library's own call performs or raises; a def of the name
+        # in the app may return without either, and Rails then renders the
+        # action's template.
+        value.is_a?(Prism::CallNode) && value.receiver.nil? && HALTING.include?(value.name) && value.name != :render && !@code.defines?(value.name)
       end
 
       # Whether a site can render the template: by its full name anywhere,

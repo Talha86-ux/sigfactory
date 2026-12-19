@@ -14,6 +14,8 @@ module Sigfactory
 
     self.@with_fixes_supported: bool
 
+    @defined_names: Set[Symbol]?
+
     @with_results: bool
 
     @files: Hash[String, Hash[String, untyped]]?
@@ -60,6 +62,41 @@ module Sigfactory
     # : () -> bool
     def self.with_fixes_supported?: () -> bool
 
+    # Whether a local's type holds elements a stored value can widen: a
+    # class with type arguments, a tuple, or a record, alone or in a union,
+    # as scarp prints it. Project#holds_elements? reads Steep's types.
+    # @rbs type: String
+    # : (String) -> bool
+    def self.holds_elements?: (String) -> bool
+
+    # The writes, of those at the places given, whose local a call later in
+    # the same def hands a value the checker did not type, as `h["v"] = x`:
+    # the method may keep it in the object the local holds, and the local
+    # keeps its type. Project#lost_branch? finds the same with Steep's
+    # typing; here the calls come from scarp's document, matched by line
+    # and name to a call whose receiver is the local.
+    # @rbs text: String
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs places: Set[[Integer, Integer]]
+    # : (String, Array[Parameters::Call], Set[[Integer, Integer]]) -> Set[[Integer, Integer]]
+    def self.handed_writes: (String, Array[Parameters::Call], Set[[ Integer, Integer ]]) -> Set[[ Integer, Integer ]]
+
+    # The calls, with untyped for each argument and keyword value written as
+    # a hash literal that holds a value other than a literal. Steep's
+    # type of such a literal leaves out an untyped element (Project#lossy_hash?
+    # reads the elements in Steep's typing), and scarp's document gives the
+    # literal's type alone, so only a literal of literals is sure to hold
+    # nothing the checker did not type.
+    # @rbs text: String
+    # @rbs calls: Array[Parameters::Call]
+    # : (String, Array[Parameters::Call]) -> Array[Parameters::Call]
+    def self.unread_hashes: (String, Array[Parameters::Call]) -> Array[Parameters::Call]
+
+    # Whether a value is written out of literals alone.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.literal?: (Prism::Node) -> bool
+
     # The type a value of scarp's results stands for: untyped where scarp
     # says that the type holds for part of the value's values alone. Steep's
     # Project leaves the same values untyped (Project#value_type).
@@ -99,8 +136,18 @@ module Sigfactory
     def queries: (?Array[String], ?roots: bool) -> Array[Query]
 
     # @rbs paths: Array[String]
-    # : (?Array[String]) -> Array[Results::Result]
-    def results: (?Array[String]) -> Array[Results::Result]
+    # @rbs literal_exits: Set[String]?
+    # : (?Array[String], ?literal_exits: Set[String]?) -> Array[Results::Result]
+    def results: (?Array[String], ?literal_exits: Set[String]?) -> Array[Results::Result]
+
+    # An independent terminal literal survives an earlier overload choice.
+    # @rbs file: Hash[String, untyped]
+    # @rbs rows: Array[Results::Result]
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # @rbs unknown: Set[[Integer, String, bool]]
+    # : (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[Integer, String, bool]]) -> Array[Results::Result]
+    def with_literal_exits: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[ Integer, String, bool ]]) -> Array[Results::Result]
 
     # A research rule, on only with SIGFACTORY_RESPOND_TO=1: a def that
     # ends with a respond_to block takes the union of its arms
@@ -111,6 +158,11 @@ module Sigfactory
     # @rbs parents: Hash[untyped, untyped]
     # : (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped]) -> Array[Results::Result]
     def with_format_arms: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped]) -> Array[Results::Result]
+
+    # The names a checked Ruby file of the app defines a method under
+    # (Assigned::Code.defined_names), read once a check.
+    # : () -> Set[Symbol]
+    def defined_names: () -> Set[Symbol]
 
     # @rbs paths: Array[String]
     # : (?Array[String]) -> Array[Results::Assignment]
@@ -156,6 +208,20 @@ module Sigfactory
     def reread: () -> void
 
     private
+
+    # @rbs n: untyped
+    # @rbs calls: untyped
+    # @rbs bottom: bool
+    # : (untyped, untyped, bool) -> bool
+    def partial_send?: (untyped, untyped, bool) -> bool
+
+    # The write entry of ||= or &&= describes the target, so its flags
+    # can omit a lost branch on the RHS. Match only that write's position.
+    # @rbs file: Hash[String, untyped]
+    # @rbs root: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Hash[String, untyped]
+    def with_compound_writes: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Hash[String, untyped]
 
     # Maps each def in the parsed tree to the one-line source of its body's
     # last expression, keyed by [line, name, singleton].

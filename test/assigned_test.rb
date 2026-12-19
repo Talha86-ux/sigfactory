@@ -296,4 +296,24 @@ class AssignedTest < Minitest::Test
     refute stamp.settled?
     assert_equal "a module reads it", stamp.reason
   end
+
+# raise and fail end a path only as Kernel defines them: a def of the
+# name in the app may return, and then the read after it can find nil.
+def test_a_fail_the_app_defines_does_not_end_the_path
+  text = "class Tray\n  def fail = nil\n\n  def initialize(full)\n    if full\n      @x = 1\n    else\n      fail\n    end\n  end\n\n  def value = @x\nend\n"
+  refute Sigfactory::Assigned.variables({ "lib/tray.rb" => text }, [], plain: true).first.settled?
+  kernel = text.sub("  def fail = nil\n\n", "")
+  assert Sigfactory::Assigned.variables({ "lib/tray.rb" => kernel }, [], plain: true).first.settled?
+end
+
+  # define_method and alias_method with a string, the attribute macros,
+  # and a name the text does not spell define fail as surely as a def.
+  def test_a_fail_defined_without_a_def_does_not_end_the_path
+    text = "class Tray\n  DEFINE\n\n  def initialize(full)\n    if full\n      @x = 1\n    else\n      fail\n    end\n  end\n\n  def value = @x\nend\n"
+    ["define_method(\"fail\") { nil }", "attr_reader :fail", "attr :fail", "attr_accessor \"fail\"", "alias_method \"fail\", :to_s",
+     "define_method(name) { nil }", "attr_reader name"].each do |line|
+      refute Sigfactory::Assigned.variables({ "lib/tray.rb" => text.sub("DEFINE", line) }, [], plain: true).first.settled?, line
+    end
+    assert Sigfactory::Assigned.variables({ "lib/tray.rb" => text.sub("DEFINE", "attr_writer :fail") }, [], plain: true).first.settled?
+  end
 end

@@ -126,13 +126,13 @@ class ReassignedTest < Minitest::Test
     assert_empty followed.("::String", Set[3])
   end
 
-  # A local written twice where the checker follows both writes, or a
-  # target among the writes, has no first write to settle it.
+  # A target among the writes, or a first write in a block, leaves no
+  # first write to settle the local.
   def test_other_shapes_have_no_first_write
     firsts = Sigfactory::Reassigned.scan(<<~RUBY).checks.map { [_1.name, _1.first.nil?] }
-      def twice(items)
-        a = nil
-        a = 1 if items.empty?
+      def inner(items)
+        a = 0 while items.pop
+        a = 1
         items.each { |item| a = item }
         a
       end
@@ -184,9 +184,70 @@ class ReassignedTest < Minitest::Test
     assert_equal [["x", true], ["w", true], ["z", true], ["o", true], ["u", false]], firsts
   end
 
+  # A later write the checker follows must hold the first write's type
+  # exactly: the checker carries the last followed type into the block,
+  # so `x = nil` after `x = name_or_nil` leaves nil where the block writes
+  # a String.
+  def test_a_later_followed_write_holds_the_first_type_exactly
+    text = <<~RUBY
+      def joined(name, items)
+        text = name
+        text = nil
+        items.each { |item| text = item }
+        text
+      end
+    RUBY
+    check = Sigfactory::Reassigned.scan(text).checks.fetch(0)
+    assert_equal [[3, 2]], check.same.map { [_1.line, _1.column] }
+    assert_equal [[4, 22]], check.again.map { [_1.line, _1.column] }
+    write = ->(line, column, type) { [[line, column], Sigfactory::Reassigned::LocalWrite.new(path: "a.rb", line:, column:, name: "text", type:)] }
+    followed = ->(same) { Sigfactory::Reassigned.followed([check], [write.(2, 2, "(::String | nil)"), write.(3, 2, same), write.(4, 22, "::String")].to_h, Set.new) }
+    assert_empty followed.("nil")
+    assert_equal [check], followed.("(::String | nil)")
+  end
+
   def test_members_split_a_union_at_its_top
     assert_equal ["::String", "::Array[::Integer | nil]", "nil"], Sigfactory::Reassigned.members("::String | ::Array[::Integer | nil] | nil")
     assert_equal ["::String", "nil"], Sigfactory::Reassigned.members("(::String | nil)")
     assert_equal ["(::String | nil)", "(::Integer | nil)"], Sigfactory::Reassigned.members("(::String | nil) | (::Integer | nil)")
+  end
+
+  # A local whose write the checker typed while a part of its value is
+  # untyped counts wherever it is read, and only then.
+  def test_a_loose_write_counts_where_the_local_is_read
+    text = <<~RUBY
+      def kept(item)
+        h = { "v" => 3, "f" => item }
+        send_it(h["f"])
+        h
+      end
+
+      def unread(item)
+        h = { "v" => 3, "f" => item }
+        1
+      end
+    RUBY
+    found = Sigfactory::Reassigned.loose(text, Set[[2, 2], [8, 2]])
+    assert_equal [1], found.defs
+    assert_equal Set[3], found.lines
+    assert_empty Sigfactory::Reassigned.loose(text, Set.new).defs
+  end
+  # A copy holds what the loose local holds, and the checker gives it the
+  # same smaller type, so a call that reads the copy counts too.
+  def test_a_copy_of_a_loose_local_is_loose
+    text = <<~RUBY
+      def copied(item)
+        data = { d: item, c: 1 }
+        copy = data
+        again = copy
+        note(again)
+        other = 1
+        note(other)
+      end
+    RUBY
+    found = Sigfactory::Reassigned.loose(text, Set[[2, 2]])
+    assert_equal [1], found.defs
+    assert_equal Set[5], found.lines
+    assert_equal %i[data copy again].to_set, Sigfactory::Reassigned.copied(Prism.parse(text).value.statements.body.first.body, [:data]).to_set
   end
 end

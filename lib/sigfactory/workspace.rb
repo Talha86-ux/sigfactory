@@ -18,6 +18,7 @@ require_relative "outline"
 require_relative "reassigned"
 require_relative "parameters"
 require_relative "plain"
+require_relative "plain_shadows"
 require_relative "rake_files"
 require_relative "receivers"
 require_relative "replaced"
@@ -1101,7 +1102,7 @@ module Sigfactory
     #: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) -> Settled
     def settle(project, facts, declared, outlines, settled: [])
       checked = project.checked_files.select { _1.end_with?(".rb") }
-      key = results_key(facts, checked)
+      key = results_key(facts, checked + project.dependency_signatures)
       writes = written_variables(project.checked_files, facts)
       calls = module_calls(project.checked_files)
       if (kept = decisions(key))
@@ -1156,6 +1157,7 @@ module Sigfactory
       reads = checked.flat_map { |path| Outline.variable_reads(File.read(File.join(@root, path), encoding: "UTF-8")).map { |line, written, read| [path, line, written, read] } } #: Array[[String, Integer, String, String]]
       texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
       hierarchy = receivers(texts.values, facts)
+      shadows = PlainShadows.new(texts, hierarchy) if plain?
       code = Assigned::Code.new(texts)
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       replaced = Replaced.writes(code, facts.controllers)
@@ -1171,10 +1173,18 @@ module Sigfactory
         changed = write_signatures(facts, declared, outlines, decisions, written: writes, calls:)
         touched |= changed
         project.reread_signatures(changed)
-        results = project.results(typed)
-        unfollowed, unfollowed_lines = unfollowed_locals(project, reassigned, typed)
+        literal_exits = Set.new #: Set[String]
+        results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits) : project.results(typed)
+        unfollowed, unfollowed_lines = unfollowed_locals(project, reassigned, typed, literal_exits)
+        observed = project.calls(typed)
+        reasons = {} #: Hash[[String, Integer], String]
+        if shadows
+          reasons, affected = shadows.affected(results, observed)
+          unfollowed_lines.merge(affected)
+          results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
+        end
         assignments = Replaced.applied(project.assignments(typed), replaced).map { unfollowed_lines.include?([_1.path, _1.line]) ? _1.with(type: "untyped") : _1 }
-        reached = project.calls(typed).map do |call|
+        reached = observed.map do |call|
           # An if keeps the block one value; `next call` made the checkers
           # read a break of the block type unsolved.
           if unfollowed_lines.include?([call.path, call.line])
@@ -1202,6 +1212,17 @@ module Sigfactory
           parameters: Parameters.decide(takers, reached, names, unchecked: unchecked) +
                       (@closed_world ? Parameters.decide_public(writer.own_publics, reached, names, closed_world_unread(checked).merge(unchecked)) : [])
         )
+        unless reasons.empty?
+          withheld = {} #: Hash[[String, String, bool], String]
+          results.each do |row|
+            why = reasons.fetch([row.path, row.line], nil)
+            withheld[[row.owner.to_s, row.name, row.singleton]] = why if why
+          end
+          found = found.with(methods: found.methods.map do |row|
+            why = withheld.fetch([row.owner, row.name, row.singleton], nil)
+            why ? row.with(type: nil, reason: why, pure: false) : row
+          end)
+        end
         if Results.settled?(decisions, found)
           decisions = decisions.with(variables: Results.explain_concerns(decisions.variables, assignments, concerns))
           break
@@ -1231,8 +1252,9 @@ module Sigfactory
     # @rbs project: Project | ScarpProject
     # @rbs reassigned: Hash[String, Reassigned::Found]
     # @rbs typed: Array[String]
-    #: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String]) -> [Array[String], Set[[String, Integer]]]
-    def unfollowed_locals(project, reassigned, typed)
+    # @rbs literal_exits: Set[String]
+    #: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String]) -> [Array[String], Set[[String, Integer]]]
+    def unfollowed_locals(project, reassigned, typed, literal_exits)
       found = reassigned.select { |path, each| typed.include?(path) && !each.checks.empty? }
       none = {} #: Hash[[Integer, Integer], Reassigned::LocalWrite]
       by_path = {} #: Hash[String, Hash[[Integer, Integer], Reassigned::LocalWrite]]
@@ -1248,7 +1270,18 @@ module Sigfactory
         defs.concat(open.map { "#{path}:#{_1.line}" }.uniq)
         open.each { |check| check.lines.each { lines << [path, _1] } }
       end
-      [defs, lines]
+      # A local whose write the checker typed while a part of the value is
+      # untyped carries the smaller type to every read (Reassigned.loose).
+      places = {} #: Hash[String, Set[[Integer, Integer]]]
+      project.local_writes(typed).each { (places[_1.path] ||= Set.new) << [_1.line, _1.column] if _1.loose }
+      places.each do |path, at|
+        held = Reassigned.loose(File.read(File.join(@root, path), encoding: "UTF-8"), at)
+        # A proven terminal literal does not take its type from the loose
+        # local. Keep every call and ivar hold, and every earlier hold.
+        defs.concat(held.defs.map { "#{path}:#{_1}" }.reject { literal_exits.include?(_1) })
+        held.lines.each { lines << [path, _1] }
+      end
+      [defs.uniq, lines]
     end
 
     # The variables of the view classes: what the controllers that render
@@ -1302,6 +1335,20 @@ module Sigfactory
       notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, Signatures.unsaved(_1.owner.delete_prefix("::"))] } }
     end
 
+    # The research switches, each off unless set, that change what the
+    # rounds decide. test/workspace_switches_test.rb holds every
+    # `ENV["SIGFACTORY_..."]` of lib to this list, so a new switch cannot
+    # leave a kept decision of the other setting in place.
+    KEYED_SWITCHES = %w[
+      SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FOREIGN_IVARS
+      SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LAST_STATEMENT SIGFACTORY_LITERAL_EXIT SIGFACTORY_MODULE_VARIABLES
+      SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RESPOND_TO SIGFACTORY_TEST_SELF
+      SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM
+    ].freeze #: Array[String]
+
+    # The switches whose value names a file the rounds read.
+    FILE_SWITCHES = %w[SIGFACTORY_FOREIGN_IVARS].freeze #: Array[String]
+
     # The key of the decisions: what the signatures are written from, the
     # app's own signature files, the Steepfile and the collection's lock,
     # which say what the library signatures declare, every checked file,
@@ -1311,14 +1358,16 @@ module Sigfactory
     #: (Facts, Array[String]) -> String
     def results_key(facts, checked)
       digest = Digest::SHA256.new
-      digest << "attribute-writer\0" if ENV["SIGFACTORY_ATTRIBUTE_WRITER"] == "1"
-      digest << "index-write-value\0" if ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
-      digest << "relation-reads\0" if ENV["SIGFACTORY_RELATION_READS"] == "1"
-      digest << "unsaved-bodies\0" if ENV["SIGFACTORY_UNSAVED_BODIES"] == "1"
-      digest << "permitted-params\0" if ENV["SIGFACTORY_PERMITTED_PARAMS"] == "1"
-      digest << "unsaved-to-param\0" if ENV["SIGFACTORY_UNSAVED_TO_PARAM"] == "1"
-      digest << "module-variables\0" if ENV["SIGFACTORY_MODULE_VARIABLES"] == "1"
-      digest << "current-attributes\0" if ENV["SIGFACTORY_CURRENT_ATTRIBUTES"] == "1"
+      # Every research switch the rounds read changes what they decide, so
+      # each one keys the decisions with its value, and a file a switch
+      # names with what the file holds.
+      KEYED_SWITCHES.each do |name|
+        value = ENV[name]
+        next if value.nil? || value.empty?
+
+        digest << name << "=" << value << "\0"
+        digest << File.read(value, mode: "rb") << "\0" if FILE_SWITCHES.include?(name) && File.file?(value)
+      end
       digest << JSON.generate(facts.to_h) << "\0"
       own = Dir.glob("**/*.rb", base: File.dirname(__FILE__)).sort.map { File.join(File.dirname(__FILE__), _1) }
       files = [*Declarations.app_files(@root), Init::STEEPFILE, "rbs_collection.lock.yaml", *checked].uniq

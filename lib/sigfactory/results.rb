@@ -392,7 +392,7 @@ module Sigfactory
     def self.verdict(method, defs, blocks, readers: {}, variables: {}, unfollowed: Set.new)
       left = "so sigfactory leaves its result untyped"
       if method.library
-        return [nil, "it overrides #{method.library}#{method.singleton ? "." : "#"}#{method.name}, which a signature declares, #{left}"]
+        return [nil, "it overrides #{method.library}#{method.singleton ? "." : "#"}#{method.name}, whose result a signature or a shipped contract gives, #{left}"]
       end
       return reader(method, readers.fetch([method.owner, method.name]), variables) if defs.empty? && !method.singleton && readers.key?([method.owner, method.name])
       return [nil, "the checker read no def of it, as with define_method or a file the check does not read, #{left}"] if defs.empty?
@@ -406,6 +406,17 @@ module Sigfactory
       # the type it gives the body may be wrong.
       if unfollowed.include?(place)
         return [nil, "a local it reads is written again in a block, a lambda, a loop, a rescue, or an ensure (the def at #{place}), a write the checker does not follow, #{left}"]
+      end
+
+      # The write alone says nothing about a truthy old value. For a
+      # single integer memo, require the variable decision for this
+      # receiver to cover both the first call and all later reads.
+      if !method.singleton && found.body == "untyped" && found.returns.empty?
+        memo = /\A(@[a-z_]\w*)[ \t]*\|\|=[ \t]*[0-9]+\z/.match(found.body_text.to_s)
+        if memo
+          previous = variables[[method.owner, memo[1].to_s]]&.type
+          return ["::Integer", nil] if ["::Integer", "::Integer | nil", "nil | ::Integer", "::Integer?"].include?(previous.to_s)
+        end
       end
 
       ending = found.body_text ? "the value its body ends with (`#{found.body_text}`)" : "the value its body ends with"

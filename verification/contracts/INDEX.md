@@ -188,7 +188,8 @@ Turbo's engine makes ActiveSupport::TestCase include the broadcast assertions of
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: the test suite loads Active Job, as Rails does, so the engine runs the include
 - Takes for true: the test process loads Action Cable's server class before a test runs, as drawing the routes of an application that mounts the cable does
-- Lean model: none
+- Lean model: [TurboTestHelper.lean](gems/turbo-rails/turbo_test_helper/TurboTestHelper.lean)
+- Its certificate also uses the model of: `cable_assertions`
 
 ## After the stage `testing`
 

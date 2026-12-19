@@ -49,4 +49,12 @@ class SlotsTest < Minitest::Test
     assert_equal [2, 1], causes.fetch("def the checker does not read (define_method, unread file)")
     assert_equal [2, 1], causes.fetch("local written again in a block, loop, or rescue")
   end
+  # With gamma_split.rb's split, a typed method result is unconditional or
+  # conditional by its key, and every other typed slot is unsplit.
+  def test_gamma_from_a_split
+    split = { "methods" => { "unconditional" => [], "conditional" => [{ "method" => "::A#typed", "gamma" => ["H"] }] } }
+    report = Slots.report(RESULTS, split)
+    assert_equal({ "unconditional" => 0, "conditional" => 1, "unsplit" => 1 }, report["gamma"])
+    assert_equal Slots::UNSPLIT, report.dig("reasons", "gamma")
+  end
 end

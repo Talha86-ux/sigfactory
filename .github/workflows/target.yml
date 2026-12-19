@@ -363,7 +363,8 @@ jobs:
                 # The type slots and what keeps each untyped, from the results of
                 # the check above, before the tests' check writes them again.
                 if [[ $fullstatus == 0 ]]; then
-                  timed slots ruby verification/targets/slots.rb "$app/.sigfactory/results.json" "$RUNNER_TEMP/own/slots" >> "$RUNNER_TEMP/own.log" 2>&1 ||
+                  split=(); if [[ -f $RUNNER_TEMP/own/gamma/split.json ]]; then split=(--gamma "$RUNNER_TEMP/own/gamma/split.json"); fi
+                  timed slots ruby verification/targets/slots.rb "$app/.sigfactory/results.json" "$RUNNER_TEMP/own/slots" ${split[@]+"${split[@]}"} >> "$RUNNER_TEMP/own.log" 2>&1 ||
                     echo "slots.rb failed; see own.log"
                 fi
                 # The same with both switches on, which the check KPI reads.

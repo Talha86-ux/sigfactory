@@ -6,7 +6,7 @@
 # classes, as `.sigfactory/results.json` holds them after a run with
 # types_from_bodies on.
 #
-#   ruby verification/targets/slots.rb <results.json> <output folder> [--roles FILE]
+#   ruby verification/targets/slots.rb <results.json> <output folder> [--gamma SPLIT_JSON] [--roles FILE]
 #
 # It writes slots.json (the shape of the KPI group) and slots.tsv (one row
 # a cause). --roles names a tab-separated file of cause and owner, which
@@ -22,8 +22,13 @@
 # from the checker, so a name is matched by the owner first and then by
 # the name across the app: an estimate, which says so under "estimate".
 #
-# Γ is not recorded per slot by the gem yet, so gamma is null with the
-# reason, and never zero.
+# Γ comes from gamma_split.rb's split.json (--gamma): a typed method's
+# result is unconditional when it stays typed with every hypothesis
+# withdrawn, and conditional when it is typed only while they hold.
+# gamma_split.rb measures methods alone, so a typed parameter or instance
+# variable, and a method its run did not see typed, is counted as
+# unsplit, and the three add up to typed. Without the file gamma is null
+# with the reason, and never zero.
 require "json"
 require "fileutils"
 require "optparse"
@@ -31,7 +36,8 @@ require "set"
 
 module Slots
   VERSION = 1
-  NO_GAMMA = "the gem does not record which hypotheses a typed slot stands on yet"
+  NO_GAMMA = "the run has no split of the typed methods by the hypotheses they stand on (gamma_split.rb)"
+  UNSPLIT = "gamma_split.rb splits method results alone; typed parameters, instance variables, and methods its run did not type are unsplit"
 
   # A rule that refuses a slot on its own, by the reason's text. The name is
   # what the public page prints.
@@ -80,10 +86,10 @@ module Slots
     [/is untyped \(the def at/, "body value the checker typed untyped"],
   ].freeze
 
-  Slot = Struct.new(:kind, :owner, :name, :method, :typed, :reason, keyword_init: true)
+  Slot = Struct.new(:kind, :owner, :name, :method, :typed, :reason, :singleton, keyword_init: true)
 
   def self.slots(results)
-    methods = results.fetch("methods", []).map { Slot.new(kind: "results", owner: _1["owner"], name: _1["name"], typed: typed?(_1), reason: _1["reason"]) }
+    methods = results.fetch("methods", []).map { Slot.new(kind: "results", owner: _1["owner"], name: _1["name"], singleton: _1["singleton"] == true, typed: typed?(_1), reason: _1["reason"]) }
     params = results.fetch("parameters", []).map { Slot.new(kind: "parameters", owner: _1["owner"], name: _1["parameter"], method: _1["method"], typed: typed?(_1), reason: _1["reason"]) }
     ivars = results.fetch("variables", []).map { Slot.new(kind: "ivars", owner: _1["owner"], name: _1["name"], typed: typed?(_1), reason: _1["reason"]) }
     methods + params + ivars
@@ -109,7 +115,7 @@ module Slots
     expression.strip.split(/\.|&\./).last.to_s[/\A@?\w+[?!]?/] || expression
   end
 
-  def self.report(results)
+  def self.report(results, split = nil)
     all = slots(results)
     untyped = all.reject(&:typed)
     methods = Hash.new { |h, k| h[k] = [] }
@@ -165,12 +171,22 @@ module Slots
       "total" => all.size,
       "typed" => all.count(&:typed),
       "by_kind" => by_kind,
-      "gamma" => nil,
+      "gamma" => split && gamma(all, split),
       "causes" => counts.sort_by { |name, c| [-c["freed_alone"], -c["untyped"], name] }.map { |name, c| { "cause" => name, **c } },
       "estimate" => "causes follow the names in each reason's text, matched by owner and then across the app",
-      "reasons" => { "gamma" => NO_GAMMA },
+      "reasons" => { "gamma" => split ? UNSPLIT : NO_GAMMA },
     }
   end
+
+def self.gamma(all, split)
+  unconditional = split.dig("methods", "unconditional").to_set
+  conditional = split.dig("methods", "conditional").map { _1.fetch("method") }.to_set
+  typed = all.select(&:typed)
+  keys = typed.select { _1.kind == "results" }.map { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }
+  u = keys.count { unconditional.include?(_1) }
+  c = keys.count { conditional.include?(_1) }
+  { "unconditional" => u, "conditional" => c, "unsplit" => typed.size - u - c }
+end
 
   def self.tsv(report, roles = {})
     lines = ["cause\tuntyped\tfreed_alone\trole"]
@@ -181,13 +197,15 @@ end
 
 if $PROGRAM_NAME == __FILE__
   roles = {}
+  split = nil
   OptionParser.new do |o|
-    o.banner = "usage: ruby verification/targets/slots.rb RESULTS_JSON OUTPUT_FOLDER [--roles FILE]"
-    o.on("--roles FILE") { |file| File.readlines(file, chomp: true).each { cause, role = _1.split("\t", 2); roles[cause] = role.to_s } }
+    o.banner = "usage: ruby verification/targets/slots.rb RESULTS_JSON OUTPUT_FOLDER [--gamma SPLIT_JSON] [--roles FILE]"
+    o.on("--gamma FILE") { |file| split = JSON.parse(File.read(file)) }
+  o.on("--roles FILE") { |file| File.readlines(file, chomp: true).each { cause, role = _1.split("\t", 2); roles[cause] = role.to_s } }
   end.parse!(ARGV)
-  abort "usage: ruby verification/targets/slots.rb RESULTS_JSON OUTPUT_FOLDER [--roles FILE]" unless ARGV.size == 2
+  abort "usage: ruby verification/targets/slots.rb RESULTS_JSON OUTPUT_FOLDER [--gamma SPLIT_JSON] [--roles FILE]" unless ARGV.size == 2
   results, out = ARGV
-  report = Slots.report(JSON.parse(File.read(results)))
+  report = Slots.report(JSON.parse(File.read(results)), split)
   FileUtils.mkdir_p(out)
   File.write(File.join(out, "slots.json"), "#{JSON.pretty_generate(report)}\n")
   File.write(File.join(out, "slots.tsv"), Slots.tsv(report, roles))

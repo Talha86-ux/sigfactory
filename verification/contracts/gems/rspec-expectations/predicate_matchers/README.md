@@ -26,4 +26,12 @@ The contract writes no signature itself. The gem ships the type (`answers`), and
 
 - No code of the app defines `method_missing` on `RSpec::Matchers` or on a module a group includes.
 
-The contract has no Lean model: the type it gives is untyped, and the conformance sees which names the library answers.
+## What Lean proves
+
+`PredicateMatchers.lean` models method_missing on a name as a list of characters, so no String is involved.
+
+- `be_names_make_a_be_predicate`, `have_names_make_a_has`, and `other_names_raise`: for every app and every rest of a name, a `be_` name makes a BePredicate, a `have_` name a Has, and a name with neither prefix raises.
+- `articles_are_dropped`: `be_a_` and `be_an_` call the predicate of the rest.
+- `agrees_sound`: the checker that `certify` asks about one run holds what each form the conformance called made to the model.
+
+The type it gives is untyped, and the conformance sees which names the library answers.

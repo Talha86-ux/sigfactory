@@ -1400,7 +1400,7 @@ RSpec's dynamic predicate matchers: each be_<x>, be_a_<x>, be_an_<x>, and have_<
 - Stands on rspec-expectations: 4 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no code of the app defines method_missing on RSpec::Matchers or on a module a group includes; a name is declared only where no class or module the gem reads holds a def of it, and some class or module holds its predicate
-- Lean model: none
+- Lean model: [PredicateMatchers.lean](gems/rspec-expectations/predicate_matchers/PredicateMatchers.lean)
 
 ### routed_tests
 

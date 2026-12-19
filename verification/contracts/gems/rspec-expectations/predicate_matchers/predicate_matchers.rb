@@ -60,6 +60,25 @@ module Contracts
       page.observed(**SEEN.transform_keys(&:to_sym))
     end
 
+    # The forms and what method_missing made, as Lean names them.
+    FORMS = { "be_x" => ".beX", "be_a_x" => ".beAX", "be_an_x" => ".beAnX", "have_x" => ".haveX", "other" => ".other" }.freeze
+    MADE = { "RSpec::Matchers::BuiltIn::BePredicate" => ".bePredicate", "RSpec::Matchers::BuiltIn::Has" => ".has",
+             "NoMethodError" => ".noMethod" }.freeze
+
+    # Lean decides what each form made, whether its matcher matched, and
+    # whether the object responds to it, against the model of
+    # method_missing. A class the model does not hold is decoded as a
+    # BePredicate for the plain other name, which Lean refuses.
+    def self.certify(lean, report, _signatures)
+      seen = report.fetch("observations")
+      rows = seen.fetch("matchers").map do |form, made|
+        option = ->(value) { value.nil? ? "none" : "(some #{value == true})" }
+        lean.tuple(FORMS.fetch(form), MADE.fetch(made, form == "other" ? ".bePredicate" : ".noMethod"),
+          option.(seen.fetch("predicates")[form]), option.(seen.fetch("responds")[form]))
+      end
+      lean.decide "agrees", lean.list(rows), about: "Each be_ name made a BePredicate, each have_ name a Has, and another name raised."
+    end
+
     def self.examples(probe, _report)
       probe.with(ruby: "", rbs: "module RSpec\n  module Matchers\n    def be_paid: #{MATCHER}\n  end\nend\n")
       probe.accepts "matchers.be_paid", matchers: "::RSpec::Matchers", as: "untyped"

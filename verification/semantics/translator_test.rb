@@ -168,6 +168,35 @@ class SemanticsTranslatorTest < Minitest::Test
     end
   end
 
+  def test_implicit_ancestors_and_const_aliases_widen_box
+    [
+      <<~RUBY,
+        class Box; def initialize; @x = 1; end; end
+        class Object; def bad; @x = "s"; end; end
+      RUBY
+      <<~RUBY,
+        class Box; def initialize; @x = 1; end; end
+        module M; def bad; @x = "s"; end; end
+        module Kernel; include M; end
+      RUBY
+      <<~RUBY,
+        module N; def bad; @x = "s"; end; end
+        M2 = N
+        class Box; include M2; def initialize; @x = 1; end; end
+      RUBY
+      <<~RUBY
+        class Base; end
+        B2 = Base
+        class B2; def bad; @x = "s"; end; end
+        class Box < Base; def initialize; @x = 1; end; end
+      RUBY
+    ].each do |source|
+      results = Sigfactory::Semantics::IvarChecker.new.check_source(source)
+      res = results.fetch(["Box", "@x"])
+      assert(res.untyped? || res.types != [:int], "Expected Box#@x not to stay [:int]")
+    end
+  end
+
   def test_subclass_write_widens_union
     source = <<~RUBY
       class Box

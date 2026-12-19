@@ -5,8 +5,10 @@
 #
 # Responsibility: given translated Core Ruby programs, decide whether each
 # instance variable @x can be typed as the union of its reachable write RHS
-# types (using receiver reachability from lib/sigfactory/receivers.rb) or must
-# be left untyped due to havoc, unresolved class aliases, or unknown RHS types.
+# types (using receiver reachability from lib/sigfactory/receivers.rb, including
+# Ruby's implicit ancestors Object/Kernel/BasicObject and unified constant
+# aliases) or must be left untyped due to havoc, unresolved class aliases, or
+# unknown RHS types.
 #
 # Boundary: does not invoke Steep; literal types are inferred directly and
 # non-literal RHS expressions are treated as unknown unless an external
@@ -24,6 +26,9 @@ module Sigfactory
     end
 
     class IvarChecker
+      IMPLICIT_CLASSES = %w[Object BasicObject].to_set.freeze
+      IMPLICIT_MODULES = %w[Kernel].to_set.freeze
+
       def initialize(expr_oracle: nil)
         @expr_oracle = expr_oracle
       end
@@ -34,36 +39,69 @@ module Sigfactory
       end
 
       def check_program(program)
-        defined_names = (program.classes.map(&:name) + program.modules.map(&:name)).to_set
+        defined_names = (
+          program.classes.map(&:name) +
+          program.modules.map(&:name) +
+          IMPLICIT_CLASSES.to_a +
+          IMPLICIT_MODULES.to_a
+        ).to_set
 
-        # Lemma 4: a constant alias (Box = Crate) is only sound when its target
-        # resolves to a known class/module; otherwise treat as havoc.
+        # Unify constant aliases (e.g. M2 = N, B2 = Base, Box = Crate) into one
+        # canonical node so reopening or including an alias reaches the same node.
+        uf = {}
+        find = lambda do |n|
+          uf[n] = n unless uf.key?(n)
+          uf[n] = find.call(uf[n]) while uf[n] != n && uf[uf[n]] != uf[n]
+          uf[n]
+        end
+        unite = lambda do |a, b|
+          ra = find.call(a)
+          rb = find.call(b)
+          uf[ra] = rb if ra != rb
+        end
+
         extra_havocs = []
-        alias_map = Hash.new { |h, k| h[k] = [] }
         program.const_aliases.each do |ca|
           if defined_names.include?(ca.target)
-            alias_map[ca.name] << ca.target
-            alias_map[ca.target] << ca.name
+            unite.call(ca.name, ca.target)
           else
-            extra_havocs << Havoc.new(reason: "unresolved_const_alias:#{ca.name}=#{ca.target}", node_class: "Prism::ConstantWriteNode", line: 0)
+            extra_havocs << Havoc.new(
+              reason: "unresolved_const_alias:#{ca.name}=#{ca.target}",
+              node_class: "Prism::ConstantWriteNode",
+              line: 0
+            )
           end
         end
 
         all_havocs = program.havocs + extra_havocs
 
-        # Build receiver hierarchy (Lemma 1 & Lemma 2).
-        parents = {}
-        program.classes.each do |cls|
-          sup = cls.superclass
-          parents[cls.name] = (sup.nil? || sup == "Object" || sup == "BasicObject") ? nil : sup
-        end
-        modules = program.modules.map(&:name).to_set
-        mixins = Hash.new { |h, k| h[k] = [] }
-        program.mixins.each do |m|
-          next if m.kind == :extend # extend adds singleton methods, not instance methods
+        # Build receiver hierarchy with Ruby's implicit ancestors:
+        # every class descends from Object < BasicObject, and Object includes Kernel.
+        obj_c = find.call("Object")
+        basic_c = find.call("BasicObject")
+        kernel_c = find.call("Kernel")
 
-          mixins[m.host] << m.target
+        parents = { obj_c => basic_c, basic_c => nil }
+        modules = Set[kernel_c]
+        mixins = Hash.new { |h, k| h[k] = [] }
+        mixins[obj_c] << kernel_c
+
+        program.modules.each do |mod|
+          modules << find.call(mod.name)
         end
+        program.classes.each do |cls|
+          c = find.call(cls.name)
+          next if c == obj_c || c == basic_c
+
+          sup = cls.superclass
+          parents[c] = sup.nil? ? obj_c : find.call(sup)
+        end
+        program.mixins.each do |m|
+          next if m.kind == :extend
+
+          mixins[find.call(m.host)] << find.call(m.target)
+        end
+
         hierarchy = Sigfactory::Receivers.hierarchy(
           parents: parents,
           modules: modules,
@@ -72,16 +110,17 @@ module Sigfactory
           open: Set.new
         )
 
-        # Collect instance-method writes per owner (class or module).
-        # Singleton methods (def self.x) write on the class object, not instances (Lemma 3).
+        # Collect instance-method writes per canonical owner.
         writes_by_owner = Hash.new { |h, k| h[k] = Hash.new { |h2, k2| h2[k2] = [] } }
         program.classes.each do |cls|
-          cls.methods.each { |m| collect_writes(m.body, writes_by_owner[cls.name]) }
-          cls.body_exprs.each { |e| collect_writes(e, writes_by_owner[cls.name]) }
+          owner = find.call(cls.name)
+          cls.methods.each { |m| collect_writes(m.body, writes_by_owner[owner]) }
+          cls.body_exprs.each { |e| collect_writes(e, writes_by_owner[owner]) }
         end
         program.modules.each do |mod|
-          mod.methods.each { |m| collect_writes(m.body, writes_by_owner[mod.name]) }
-          mod.body_exprs.each { |e| collect_writes(e, writes_by_owner[mod.name]) }
+          owner = find.call(mod.name)
+          mod.methods.each { |m| collect_writes(m.body, writes_by_owner[owner]) }
+          mod.body_exprs.each { |e| collect_writes(e, writes_by_owner[owner]) }
         end
 
         top_writes = Hash.new { |h, k| h[k] = [] }
@@ -89,7 +128,8 @@ module Sigfactory
 
         results = {}
         program.classes.each do |cls|
-          own_names = writes_by_owner[cls.name].keys
+          canon = find.call(cls.name)
+          own_names = writes_by_owner[canon].keys
           own_names.each do |ivar_name|
             if !all_havocs.empty?
               results[[cls.name, ivar_name]] = IvarResult.new(
@@ -102,11 +142,10 @@ module Sigfactory
             end
 
             rhss = []
-            # Collect writes from every owner that can reach cls.name (Lemma 1).
             writes_by_owner.each do |writer, ivar_map|
               next unless ivar_map.key?(ivar_name)
 
-              if reaches?(hierarchy, alias_map, cls.name, writer)
+              if reaches?(hierarchy, canon, writer)
                 rhss.concat(ivar_map[ivar_name])
               end
             end
@@ -135,18 +174,15 @@ module Sigfactory
 
       private
 
-      # Whether writes in `writer` can execute on an instance of `reader`
-      # under the closed-program hierarchy + resolved constant aliases.
-      def reaches?(hierarchy, alias_map, reader, writer)
+      def reaches?(hierarchy, reader, writer, seen = Set.new)
         return true if writer == reader
-        return true if alias_map[reader].include?(writer)
+        return false unless seen.add?(writer)
 
         if hierarchy.modules.include?(writer)
-          # Unused modules (no hosts in the program) cannot reach `reader`.
           hosts = hierarchy.hosts.fetch(writer, [])
           return false if hosts.empty?
 
-          return hosts.any? { |h| reaches?(hierarchy, alias_map, reader, h) }
+          return hosts.any? { |h| reaches?(hierarchy, reader, h, seen.dup) }
         end
 
         Sigfactory::Receivers.shared?(hierarchy, reader, writer)

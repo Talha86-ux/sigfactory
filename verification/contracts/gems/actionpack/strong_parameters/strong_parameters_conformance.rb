@@ -73,6 +73,14 @@ Contracts::Conformance.run("strong_parameters") do |check|
     one.instance_of?(ActionController::Parameters) && others.all?(:raised)
   end
 
+  check.holds("merge and reverse_merge give Parameters, permitted where the receiver was") do
+    permitted = ActionController::Parameters.new(order: { note: "gift" }).require(:order).permit(:note)
+    merged = check.observing { permitted.merge(edit: 1) }
+    reversed = check.observing { permitted.reverse_merge(note: "plain", edit: 1) }
+    merged.instance_of?(ActionController::Parameters) && reversed.instance_of?(ActionController::Parameters) &&
+      merged.permitted? && reversed.permitted? && reversed[:note] == "gift"
+  end
+
   check.holds("a hash in a list or under a key is read as Parameters") do
     items = check.observing { ActionController::Parameters.new(list: [{ id: "one" }], entry: { id: "two" }) }
     items[:list].first.is_a?(ActionController::Parameters) && items[:entry].is_a?(ActionController::Parameters)

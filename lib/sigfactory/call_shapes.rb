@@ -15,9 +15,13 @@ module Sigfactory
   # - `expect(key: [:a, :b])`: with one key and a flat list of names,
   #   permit_hash keeps the key only when its value is Parameters, and expect
   #   returns the one value it required.
+  # Either may be followed by merge or reverse_merge, which build a new
+  # Parameters as permit does.
   # require with an array, expect with several keys, and expect with an
   # array of hashes or a nested hash return other things, and stay untyped.
   module CallShapes
+    MERGES = %i[merge reverse_merge].freeze #: Array[Symbol]
+
     # @rbs line: Integer -- the line of the def
     # @rbs call: Integer -- the line of the require or expect call
     # @rbs name: String -- require or expect
@@ -55,6 +59,9 @@ module Sigfactory
     #: (Prism::Node?) -> Prism::CallNode?
     def self.shaped(node)
       return unless node.is_a?(Prism::CallNode) && !node.block && !node.safe_navigation?
+      # merge and reverse_merge build a new Parameters from one, so a shape
+      # may end in any number of them.
+      return shaped(node.receiver) if MERGES.include?(node.name) && one_argument(node)
 
       if node.name == :permit
         inner = node.receiver

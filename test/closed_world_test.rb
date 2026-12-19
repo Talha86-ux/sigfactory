@@ -39,4 +39,26 @@ end
     assert_same Sigfactory::ClosedWorld::METHOD_OBJECTS, Sigfactory::PlainShadows::REFLECTS
     assert_includes Sigfactory::ClosedWorld::METHOD_OBJECTS, :public_instance_method
   end
+
+  # Each method-object call raises without the name it holds, so a call
+  # with no argument hands out no callable (ClosedWorld.method_object?).
+  def test_a_method_object_call_with_no_argument_raises
+    refute Sigfactory::ClosedWorld.method_object?([])
+    Sigfactory::ClosedWorld::METHOD_OBJECTS.each do |name|
+      [Module.new, Class.new, Object.new].each do |object|
+        next unless object.respond_to?(name, true)
+
+        assert_raises(ArgumentError, "#{name} on #{object.class}") { object.__send__(name) }
+      end
+    end
+  end
+
+  # A reader named method on another object, called with no argument,
+  # makes no call an alias of a definer.
+  def test_a_reader_named_method_leaves_the_other_defs_closed
+    texts = { "lib/box.rb" => "class Box\n  def title = \"t\"\n  def verb(request) = request.method\n  alias_method :label, :title\nend\n" }
+    assert_empty Sigfactory::ClosedWorld.replaceable_defs(texts)
+    texts = { "lib/box.rb" => "class Box\n  def title = \"t\"\n  def verb(request, name) = request.method(name)\n  alias_method :label, :title\nend\n" }
+    refute_empty Sigfactory::ClosedWorld.replaceable_defs(texts)
+  end
 end

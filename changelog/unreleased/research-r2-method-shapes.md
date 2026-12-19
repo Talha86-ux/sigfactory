@@ -1,0 +1,1 @@
+- In a plain project, a call of `method`, `instance_method`, or another method-object maker with no argument, as an HTTP request's own `request.method`, no longer counts as a callable of a definer that may redefine any method. Ruby's own makers raise without a name, and a method of that name the project defines is read where it is written.

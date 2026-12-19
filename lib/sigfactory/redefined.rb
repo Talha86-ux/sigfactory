@@ -279,11 +279,11 @@ module Sigfactory
 
         arguments = node.arguments&.arguments || []
         case node.name
-        when :method, :public_method, :instance_method, :singleton_method, :public_instance_method then runs.(arguments.first)
+        when :method, :public_method, :instance_method, :singleton_method, :public_instance_method then ClosedWorld.method_object?(arguments) && runs.(arguments.first)
         when :to_proc then runs.(node.receiver)
         when :send, :public_send, :__send__
           first = literal.(arguments.first)
-          first.nil? ? arguments.drop(1).any? { runs.(_1) } : %i[method public_method instance_method singleton_method public_instance_method to_proc].include?(first) && runs.(arguments[1])
+          first.nil? ? arguments.drop(1).any? { runs.(_1) } : (first == :to_proc || %i[method public_method instance_method singleton_method public_instance_method].include?(first) && ClosedWorld.method_object?(arguments.drop(1))) && runs.(arguments[1])
         else false
         end
       end
@@ -947,6 +947,8 @@ end
           arguments = arguments.drop(1)
         end
         if Redefined::METHOD_OBJECTS.include?(name)
+          return unless ClosedWorld.method_object?(arguments)
+
           # A method object of a definer may be called anywhere, with any
           # name: `m = Box.method(:define_method); m.call(:x) { }`. One of
           # Module's instance methods may be bound to any module.

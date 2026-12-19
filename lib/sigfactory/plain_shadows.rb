@@ -96,7 +96,7 @@ module Sigfactory
             end
             # A Method or UnboundMethod of a definer can be called later on
             # any receiver, with any name.
-            if REFLECTS.include?(called)
+            if REFLECTS.include?(called) && ClosedWorld.method_object?(args)
               name = args.first
               literal = name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? Literal.symbol(name.unescaped) : nil
               if literal.nil? || (DEFINERS + EVALS + SENDS + %i[eval]).include?(literal)

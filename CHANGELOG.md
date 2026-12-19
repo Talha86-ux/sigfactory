@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `sigfactory facts` reads a booted app about a fifth faster where the shipped contracts stand on many methods of a library. Reflect parsed a gem's file again for each typed method in it, digested every def of a file where one was asked about, and asked the file system for the real path of every gem's folder for each method. The facts it writes are the same.
 - In a plain project, body inference also leaves a result untyped where `send` or `public_send` reaches `define_method`, a block of `instance_eval` or `instance_exec` defines a method, a string a `class_eval` or `eval` runs may define one, or `define_singleton_method`, `remove_method`, or `undef_method` changes which body answers. A `method` or `instance_method` of a definer, or one by a name the text does not spell, and a block of `Module.new` or `Class.new` that defines a method, reach every class. A definition on a class now also reaches calls typed as one of its ancestors, whose object may be the class's.
 - `sigfactory facts` reads a booted app in about half the time where the shipped contracts type many methods. Reflect walked every class and module of the process once for each typed method to find what answers its name ahead of the owner, and now walks them once for all of them. The facts it writes are the same.
 - `sigfactory rbs`, `check`, and the other commands that write the signatures take about a fifth less time. The writer looked each class and module up by name with a walk of the facts' list, thousands of times a run, and now reads the list into an index once.

@@ -15,6 +15,7 @@ require_relative "declarations"
 require_relative "facts"
 require_relative "false_signatures"
 require_relative "init"
+require_relative "ledger"
 require_relative "inputs"
 require_relative "outline"
 require_relative "reassigned"
@@ -43,6 +44,10 @@ module Sigfactory
     FACTS = ".sigfactory/facts.json" #: String
     BASELINE = ".sigfactory/baseline.json" #: String
     RESULTS = ".sigfactory/results.json" #: String
+    # Research (SIGFACTORY_LEDGER=1): each decision with what it stands on
+    # (Ledger), and the untyped rows where a type is first lost.
+    LEDGER = ".sigfactory/ledger.tsv" #: String
+    LEDGER_ROOTS = ".sigfactory/ledger_roots.tsv" #: String
     CACHE = ".sigfactory/cache/declarations.json" #: String
     SIGNATURES = "sig/sigfactory" #: String
     RUNNER = File.expand_path("runner.rb", File.dirname(__FILE__)) #: String
@@ -1295,6 +1300,8 @@ module Sigfactory
       replaced = Replaced.writes(code, facts.controllers)
       lets = memoized(texts, facts)
       decisions = Results::NONE
+      # What the last round saw, which the ledger reads its deps from.
+      seen = nil #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]?
       touched = [] #: Array[String]
       rounds = 0
       bounded = false
@@ -1347,6 +1354,7 @@ module Sigfactory
           end
         end
         reached = reached.map { collections.arguments(_1) }
+        seen = [results, reached, assignments]
         unchecked = Parameters.words(project.failed.keys.select { checked.include?(_1) }.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] })
         rounds += 1
         written = assignments.map { [_1.owner.to_s, _1.name] }.uniq #: Array[[String, String]]
@@ -1399,6 +1407,7 @@ module Sigfactory
         decisions = found
       end
       write_decisions(key, decisions)
+      write_ledger(decisions, seen, texts, readers, delegations, aliases) if seen && ENV["SIGFACTORY_LEDGER"] == "1"
       Settled.new(decisions: decisions, rounds: rounds, touched: touched.sort, bounded: bounded)
     ensure
       project.returning_nil(false)
@@ -1502,7 +1511,7 @@ module Sigfactory
     # leave a kept decision of the other setting in place.
     KEYED_SWITCHES = %w[
       SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_IVAR SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FOREIGN_IVARS
-      SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LAST_STATEMENT SIGFACTORY_LITERAL_EXIT SIGFACTORY_MODULE_VARIABLES SIGFACTORY_OVERRIDES_ALIASES
+      SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MODULE_VARIABLES SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RESPOND_TO SIGFACTORY_TEST_SELF
       SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM
     ].freeze #: Array[String]
@@ -1660,6 +1669,32 @@ module Sigfactory
       text = JSON.pretty_generate({ key: key, methods: decisions.methods.map { |decision| decision.pure ? decision.to_h : decision.to_h.except(:pure) }, variables: decisions.variables.map(&:to_h),
                                     parameters: decisions.parameters.map(&:to_h) })
       File.write(path, "#{text}\n")
+    end
+
+    # The ledger of the settled decisions, from what the last round saw.
+    # The hypotheses of a library's method are the shipped contract that
+    # types it and the sentences that contract assumes, as `sigfactory
+    # assumed` prints them and `Sigfactory.does_not_hold` withdraws them.
+    # The switch is keyed, so a kept result is read back only where a run
+    # with it on wrote the ledger beside it.
+    # @rbs decisions: Results::Decisions
+    # @rbs seen: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]
+    # @rbs texts: Hash[String, String]
+    # @rbs readers: Hash[[String, String], String]
+    # @rbs delegations: Array[Results::Delegation]
+    # @rbs aliases: Hash[[String, String, bool], String]
+    #: (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String]) -> void
+    def write_ledger(decisions, seen, texts, readers, delegations, aliases)
+      hypotheses = Hash.new { |hash, key| hash[key] = [] } #: Hash[String, Array[String]]
+      @contracts.each do |contract|
+        contract.typed.each do |member|
+          hypotheses["::#{member.owner.delete_prefix("::")}##{member.name}"] |= ["contract:#{contract.name}", *contract.assumed.map { "assumed:#{_1}" }]
+        end
+      end
+      results, calls, assignments = seen
+      rows = Ledger.rows(decisions:, results:, calls:, assignments:, texts:, readers:, delegations:, aliases:, hypotheses:)
+      File.write(File.join(@root, LEDGER), Ledger.tsv(rows))
+      File.write(File.join(@root, LEDGER_ROOTS), Ledger.roots_tsv(Ledger.roots(rows)))
     end
 
     # The decisions two rounds agree on; each other one stays untyped,

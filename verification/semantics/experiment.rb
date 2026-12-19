@@ -138,8 +138,9 @@ module Sigfactory
         end
       end
 
-      def self.run_cases(paths)
+      def self.run_cases(paths, cross_check_lean: false)
         checker = IvarChecker.new
+        translator = Translator.new
         total = 0
         rt_string = 0
         caught_string = 0
@@ -148,6 +149,8 @@ module Sigfactory
         lost_int = 0
         lost_int_ids = []
         rt_other = 0
+        lean_plans = {}
+        ruby_verdicts = {}
 
         paths.each do |path|
           mod = Module.new
@@ -159,7 +162,13 @@ module Sigfactory
             total += 1
             truth = observe_runtime(probe)
 
-            results = checker.check_source(source)
+            program = translator.translate(source)
+            results = checker.check_program(program)
+            if cross_check_lean
+              plan_key = "#{path}::#{id}"
+              lean_plans[plan_key] = checker.build_plan(program)
+              ruby_verdicts[plan_key] = results.transform_values(&:types)
+            end
             res = results[["Box", "@x"]]
             kept_int = !res.nil? && !res.untyped? && res.types == [:int]
             verdict = if res.nil? || res.untyped?
@@ -198,6 +207,20 @@ module Sigfactory
         puts "Missed counterexample IDs: #{missed_ids.empty? ? '(none)' : missed_ids.join(', ')}"
         puts "Controls lost (rt_int but not typed ::Integer): #{lost_int}/#{rt_int}"
         puts "Lost control IDs: #{lost_int_ids.empty? ? '(none)' : lost_int_ids.join(', ')}"
+
+        if cross_check_lean
+          lean_results = IvarChecker.run_lean_batch(lean_plans)
+          mismatches = []
+          ruby_verdicts.each do |key, rb_map|
+            lean_map = lean_results.fetch(key, {})
+            if rb_map != lean_map
+              mismatches << [key, rb_map, lean_map]
+            end
+          end
+          puts "Lean cross-check: #{ruby_verdicts.size - mismatches.size}/#{ruby_verdicts.size} exact match (#{mismatches.size} mismatches)"
+          mismatches.each { |k, r, l| puts "  MISMATCH #{k}: ruby=#{r.inspect} lean=#{l.inspect}" }
+          exit 1 unless mismatches.empty?
+        end
       end
     end
   end
@@ -205,18 +228,20 @@ end
 
 if $PROGRAM_NAME == __FILE__
   mode = nil
+  cross_check_lean = false
   OptionParser.new do |opts|
     opts.on("--havoc-nodes", "List Prism::Node subclasses mapped to havoc") { mode = :havoc_nodes }
     opts.on("--shop", "Run shop retention experiment") { mode = :shop }
     opts.on("--cases", "Run counterexample case files") { mode = :cases }
+    opts.on("--lean", "Cross-check every case against Lean CoreRubyCheck") { cross_check_lean = true }
   end.parse!(ARGV)
 
   case mode
   when :havoc_nodes then Sigfactory::Semantics::Experiment.run_havoc_nodes
   when :shop then Sigfactory::Semantics::Experiment.run_shop
-  when :cases then Sigfactory::Semantics::Experiment.run_cases(ARGV)
+  when :cases then Sigfactory::Semantics::Experiment.run_cases(ARGV, cross_check_lean: cross_check_lean)
   else
-    warn "Usage: ruby verification/semantics/experiment.rb [--havoc-nodes | --shop | --cases FILE...]"
+    warn "Usage: ruby verification/semantics/experiment.rb [--havoc-nodes | --shop | --cases [--lean] FILE...]"
     exit 1
   end
 end

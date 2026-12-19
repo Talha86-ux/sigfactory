@@ -4788,7 +4788,18 @@ module Sigfactory
         # type stands on the same bodies.
         key = singleton ? "#{owner}#{SINGLETON}" : owner
         answered = @skeleton.answered(key)
-        methods += answered.map { |name, type| define(name, registered(key, name, receiver, type) || [type], singleton: singleton, owner: owner) }
+        # A contract's type that names one of the model's relation classes
+        # is what the class or the proxy gives with the association
+        # relation in scope, which a collection with disable_joins never
+        # makes.
+        joinless = @joinless && %i[class proxy].include?(receiver) ? answered.select { _2.include?("#{@name}::ActiveRecord_") }.map(&:first) : [] #: Array[String]
+        unless joinless.empty?
+          @skeleton.leave_on(owner, "methods #{joinless.join(", ")}", "a collection with disable_joins holds #{@model.name}, and its relation is not one the type names")
+        end
+        methods += answered.map do |name, type|
+          types = joinless.include?(name) ? ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"] : registered(key, name, receiver, type) || [type]
+          define(name, types, singleton: singleton, owner: owner)
+        end
         withheld = @skeleton.unanswered(key)
         # No contract types the association relation's own answers yet: the
         # facts ask which def answers each name on the relation class, not

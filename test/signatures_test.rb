@@ -269,6 +269,12 @@ class SignaturesTest < Minitest::Test
     assert_match(/^ +\| \(::String sql, \*untyped binds\) -> untyped$/, line_item[/^  def self\.where: .*?^  def /m])
     assert_includes relation, "| (::String sql, *untyped binds) -> ::LineItem::ActiveRecord_Relation\n"
     assert_includes written.fetch("line_item.rbs")[/^class ::LineItem::ActiveRecord_Associations_CollectionProxy .*?^end$/m], "| (::String sql, *untyped binds) -> ::LineItem::ActiveRecord_AssociationRelation\n"
+    # The class's in_batches yields the relation in scope, which a shipped
+    # contract names; with disable_joins it is another class.
+    shipped = Sigfactory::Contracts.shipped
+    assert_match(/^  def self\.in_batches: .*ActiveRecord_AssociationRelation/, Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, shipped).fetch("line_item.rbs"))
+    assert_includes Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines, shipped).fetch("line_item.rbs"),
+                    "  def self.in_batches: (*untyped, **untyped) #{Sigfactory::Signatures::LIBRARY_BLOCK} -> untyped\n"
   end
 
   def test_a_scoped_association_runs_its_lambda_on_the_target_relation

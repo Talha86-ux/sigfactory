@@ -163,9 +163,16 @@ module Sigfactory
 
       @modules: Set[String]
 
+      @missing: Set[String]
+
       # @rbs trees: Array[Prism::Node]
       # : (Array[Prism::Node]) -> void
       def initialize: (Array[Prism::Node]) -> void
+
+      # Whether an instance of one of the owners may answer a missing name.
+      # @rbs owners: Array[String]?
+      # : (Array[String]?) -> bool
+      def missing?: (Array[String]?) -> bool
 
       # The owners and every class the texts derive from one of them.
       # @rbs owners: Array[String]
@@ -182,12 +189,16 @@ module Sigfactory
       # @rbs node: Prism::Node
       # @rbs nesting: Array[String]
       # @rbs supers: Hash[String, Array[String]]
-      # : (Prism::Node, Array[String], Hash[String, Array[String]]) -> void
-      def read: (Prism::Node, Array[String], Hash[String, Array[String]]) -> void
+      # @rbs answering: Set[String]
+      # @rbs mixing: Hash[String, Array[String]]
+      # : (Prism::Node, Array[String], Hash[String, Array[String]], Set[String], Hash[String, Array[String]]) -> void
+      def read: (Prism::Node, Array[String], Hash[String, Array[String]], Set[String], Hash[String, Array[String]]) -> void
     end
 
     # One walk of one text.
     class Walk
+      @forwarding: [ Symbol, Symbol?, Symbol? ]?
+
       @hierarchy: Hierarchy
 
       @at: Prism::Node?
@@ -285,6 +296,19 @@ module Sigfactory
       # @rbs owners: Array[String]?
       # : (Prism::DefNode, Scope, Array[String]?) -> Scope
       def inside: (Prism::DefNode, Scope, Array[String]?) -> Scope
+
+      # The parameters of a method_missing that may pass the missed call on
+      # as it came: the name, the rest, and the keyword rest, none of them
+      # written again in the body.
+      # @rbs node: Prism::DefNode
+      # : (Prism::DefNode) -> [Symbol, Symbol?, Symbol?]?
+      def forwarded: (Prism::DefNode) -> [ Symbol, Symbol?, Symbol? ]?
+
+      # Whether a send passes on the missed call of the method_missing it is
+      # in: its name, then its rest and keyword rest, spread.
+      # @rbs arguments: Array[Prism::Node]
+      # : (Array[Prism::Node]) -> bool
+      def passed_on?: (Array[Prism::Node]) -> bool
 
       # The literal table a receiver holds: a literal array, or a constant
       # written once to one.

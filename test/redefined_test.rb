@@ -229,6 +229,24 @@ class RedefinedTest < Minitest::Test
     assert_empty places(unrelated)
   end
 
+  # A method_missing that passes the missed call on as it came defines
+  # what the call names, which counts where the call is written.
+  def test_a_missed_call_passed_on_counts_where_it_is_written
+    proxy = "class Box\n  def x = 1\nend\nclass Proxy\n  def method_missing(name, *args, **options, &block) = @target.__send__(name, *args, **options, &block)\nend\n"
+    assert_empty places(proxy)
+    called = proxy + "Proxy.new.define_method(:x) { 2 }\n"
+    assert_includes places(called).keys, [PATH, 2]
+    # Its own instance methods' calls on self reach the target too.
+    inner = "class Box\n  def x = 1\nend\nclass Proxy\n  def method_missing(name, *args) = @target.send(name, *args)\n  def go = define_method(:x) { 2 }\nend\n"
+    assert_includes places(inner).keys, [PATH, 2]
+    mixed = "class Box\n  def x = 1\nend\nmodule Passing\n  def method_missing(name, *args) = @target.send(name, *args)\nend\nclass Proxy\n  include Passing\n  def go = define_method(:x) { 2 }\nend\n"
+    assert_includes places(mixed).keys, [PATH, 2]
+    changed = "class Box\n  def x = 1\nend\nclass Proxy\n  def method_missing(name, *args)\n    name = :define_method\n    @target.send(name, *args)\n  end\nend\n"
+    assert_includes places(changed).keys, [PATH, 2]
+    added = "class Box\n  def x = 1\nend\nclass Proxy\n  def method_missing(name, *args) = @target.send(name, :x, *args)\nend\n"
+    assert_includes places(added).keys, [PATH, 2]
+  end
+
   def test_another_name_or_owner_keeps_the_def
     KEPT.each do |label, text|
       assert_empty places(text), label

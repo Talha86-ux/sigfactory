@@ -180,75 +180,116 @@ module Sigfactory
       last == NONE ? [] : last.split("|")
     end
 
-# The classes the texts define and what each inherits from, so a
-# definer whose self a subclass may be reaches the subclasses, and a
-# class whose instances may be modules is told apart.
-class Hierarchy
-  # @rbs @below: Hash[String, Array[String]]
-  # @rbs @modules: Set[String]
+    # The classes the texts define and what each inherits from, so a
+    # definer whose self a subclass may be reaches the subclasses, and a
+    # class whose instances may be modules is told apart.
+    class Hierarchy
+      # @rbs @below: Hash[String, Array[String]]
+      # @rbs @modules: Set[String]
+      # @rbs @missing: Set[String]
 
-  # @rbs trees: Array[Prism::Node]
-  #: (Array[Prism::Node]) -> void
-  def initialize(trees)
-    @below = {}
-    supers = {} #: Hash[String, Array[String]]
-    trees.each { read(_1, [], supers) }
-    supers.each { |name, above| above.each { (@below[_1] ||= []) << name } }
-    @modules = Set["Module", "Class"]
-    # A class that inherits from Module or Class, at any depth.
-    loop do
-      grown = supers.select { |name, above| !@modules.include?(name) && above.any? { @modules.include?(_1) } }.keys
-      break if grown.empty?
+      # @rbs trees: Array[Prism::Node]
+      #: (Array[Prism::Node]) -> void
+      def initialize(trees)
+        @below = {}
+        supers = {} #: Hash[String, Array[String]]
+        answering = Set.new #: Set[String]
+        mixing = {} #: Hash[String, Array[String]]
+        trees.each { read(_1, [], supers, answering, mixing) }
+        supers.each { |name, above| above.each { (@below[_1] ||= []) << name } }
+        @modules = Set["Module", "Class"]
+        # A class that inherits from Module or Class, at any depth.
+        loop do
+          grown = supers.select { |name, above| !@modules.include?(name) && above.any? { @modules.include?(_1) } }.keys
+          break if grown.empty?
 
-      @modules.merge(grown)
-    end
-  end
+          @modules.merge(grown)
+        end
+        # A class that defines method_missing, includes a module that
+        # does, or inherits from such a class.
+        @missing = Set.new(answering)
+        loop do
+          grown = mixing.select { |name, mixed| !@missing.include?(name) && mixed.any? { @missing.include?(_1) } }.keys
+          break if grown.empty?
 
-  # The owners and every class the texts derive from one of them.
-  # @rbs owners: Array[String]
-  #: (Array[String]) -> Array[String]
-  def descendants(owners)
-    found = owners.dup
-    found.each { |each| (@below[each] || []).each { found << _1 unless found.include?(_1) } }
-    found
-  end
-
-  # Whether an instance of one of the owners may be a module.
-  # @rbs owners: Array[String]?
-  #: (Array[String]?) -> bool
-  def modules?(owners)
-    owners.nil? || owners.any? { @modules.include?(_1) }
-  end
-
-  private
-
-  # @rbs node: Prism::Node
-  # @rbs nesting: Array[String]
-  # @rbs supers: Hash[String, Array[String]]
-  #: (Prism::Node, Array[String], Hash[String, Array[String]]) -> void
-  def read(node, nesting, supers)
-    case node
-    when Prism::ClassNode, Prism::ModuleNode
-      name = Outline.written(node.constant_path) or return
-      full = if name.start_with?("::") then name.delete_prefix("::")
-             else nesting.empty? ? name : "#{nesting.last}::#{name}"
-             end
-      if node.is_a?(Prism::ClassNode) && (above = node.superclass)
-        written = Outline.written(above)
-        # A superclass the text does not name may be any class, Module
-        # among them.
-        candidates = if written.nil? then ["Module"]
-                     elsif written.start_with?("::") then [written.delete_prefix("::")]
-                     else ([""] + nesting).map { _1.empty? ? written : "#{_1}::#{written}" }
-                     end
-        supers[full] = (supers[full] || []) | candidates
+          @missing.merge(grown)
+        end
+        @missing = Set.new(descendants(@missing.to_a))
       end
-      node.compact_child_nodes.each { read(_1, nesting + [full], supers) }
-      return
+
+      # Whether an instance of one of the owners may answer a missing name.
+      # @rbs owners: Array[String]?
+      #: (Array[String]?) -> bool
+      def missing?(owners)
+        owners.nil? || owners.any? { @missing.include?(_1) }
+      end
+
+      # The owners and every class the texts derive from one of them.
+      # @rbs owners: Array[String]
+      #: (Array[String]) -> Array[String]
+      def descendants(owners)
+        found = owners.dup
+        found.each { |each| (@below[each] || []).each { found << _1 unless found.include?(_1) } }
+        found
+      end
+
+      # Whether an instance of one of the owners may be a module.
+      # @rbs owners: Array[String]?
+      #: (Array[String]?) -> bool
+      def modules?(owners)
+        owners.nil? || owners.any? { @modules.include?(_1) }
+      end
+
+      private
+
+      # @rbs node: Prism::Node
+      # @rbs nesting: Array[String]
+      # @rbs supers: Hash[String, Array[String]]
+      # @rbs answering: Set[String]
+      # @rbs mixing: Hash[String, Array[String]]
+      #: (Prism::Node, Array[String], Hash[String, Array[String]], Set[String], Hash[String, Array[String]]) -> void
+      def read(node, nesting, supers, answering, mixing)
+        case node
+        when Prism::ClassNode, Prism::ModuleNode
+          name = Outline.written(node.constant_path) or return
+          full = if name.start_with?("::") then name.delete_prefix("::")
+                 else nesting.empty? ? name : "#{nesting.last}::#{name}"
+                 end
+          if node.is_a?(Prism::ClassNode) && (above = node.superclass)
+            written = Outline.written(above)
+            # A superclass the text does not name may be any class, Module
+            # among them.
+            candidates = if written.nil? then ["Module"]
+                         elsif written.start_with?("::") then [written.delete_prefix("::")]
+                         else ([""] + nesting).map { _1.empty? ? written : "#{_1}::#{written}" }
+                         end
+            supers[full] = (supers[full] || []) | candidates
+          end
+          statements = node.body
+          body = statements.is_a?(Prism::StatementsNode) ? statements.body : [] #: Array[Prism::Node]
+          body.each do |statement|
+            answering << full if statement.is_a?(Prism::DefNode) && statement.name == :method_missing && !statement.receiver
+            next unless statement.is_a?(Prism::CallNode) && statement.name == :include && !statement.receiver
+
+            (statement.arguments&.arguments || []).each do |argument|
+              written = Outline.written(argument)
+              # A module the text does not name may answer a missing name.
+              if written.nil?
+                answering << full
+                next
+              end
+
+              prefixes = written.start_with?("::") ? [""] : [""] + nesting + [full]
+              bare = written.delete_prefix("::")
+              (mixing[full] ||= []).concat(prefixes.map { _1.empty? ? bare : "#{_1}::#{bare}" })
+            end
+          end
+          node.compact_child_nodes.each { read(_1, nesting + [full], supers, answering, mixing) }
+          return
+        end
+        node.compact_child_nodes.each { read(_1, nesting, supers, answering, mixing) }
+      end
     end
-    node.compact_child_nodes.each { read(_1, nesting, supers) }
-  end
-end
 
     # One walk of one text.
     class Walk
@@ -257,6 +298,7 @@ end
       # @rbs @found: Array[Definition]
       # @rbs @at: Prism::Node?
       # @rbs @hierarchy: Hierarchy
+      # @rbs @forwarding: [Symbol, Symbol?, Symbol?]?
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
@@ -272,6 +314,7 @@ end
         @found = found
         @hierarchy = hierarchy
         @at = at
+        @forwarding = nil
       end
 
       # @rbs node: Prism::Node
@@ -286,7 +329,8 @@ end
                   elsif name.start_with?("::") then [name.delete_prefix("::")]
                   else nesting + [nesting.empty? ? name : "#{nesting.last}::#{name}"]
                   end
-          space = node.is_a?(Prism::ClassNode) && !@hierarchy.modules?(Redefined.here(inner)) ? "object" : "module"
+          classes = Redefined.here(inner)
+          space = node.is_a?(Prism::ClassNode) && !@hierarchy.modules?(classes) && !@hierarchy.missing?(classes) ? "object" : "module"
           node.compact_child_nodes.each { visit(_1, scope.with(nesting: inner, singleton: false, instance: false, own: nil, space:)) }
           return
         when Prism::SingletonClassNode
@@ -309,7 +353,12 @@ end
                                    owners:, singleton: receiver.nil? ? scope.singleton : true,
                                    names: [node.name.to_s], label: @at ? "a def in a string" : "def", settled: scope.settled, def: @at.nil?)
           body = node.body
-          visit(body, inside(node, scope, owners)) if body
+          if body
+            saved = @forwarding
+            @forwarding = forwarded(node)
+            visit(body, inside(node, scope, owners))
+            @forwarding = saved
+          end
           return
         when Prism::AliasMethodNode
           add(node, scope, Redefined.here(nesting), scope.singleton, names(node.new_name, scope), "alias")
@@ -377,6 +426,10 @@ end
         return if on_self && scope.instance
 
         if Redefined::SENDS.include?(name)
+          # method_missing passing the missed call on as it came: the
+          # call is in the texts, where it counts on any owner.
+          return if passed_on?(arguments)
+
           sent = names(arguments.first, scope)
           # A send of an eval, of another send, or of a method object runs
           # code or a name this call does not hold, so it may define any
@@ -641,6 +694,60 @@ end
           body.with(instance: true, own: nil)
         else
           body.with(instance: false, own: [Redefined::ANY])
+        end
+      end
+
+      # The parameters of a method_missing that may pass the missed call on
+      # as it came: the name, the rest, and the keyword rest, none of them
+      # written again in the body.
+      # @rbs node: Prism::DefNode
+      #: (Prism::DefNode) -> [Symbol, Symbol?, Symbol?]?
+      def forwarded(node)
+        return nil unless node.name == :method_missing
+
+        parameters = node.parameters or return nil
+        first = parameters.requireds.first
+        return nil unless first.is_a?(Prism::RequiredParameterNode) && parameters.requireds.one? && parameters.optionals.empty? && parameters.posts.empty?
+
+        rest = parameters.rest
+        rest_name = rest.is_a?(Prism::RestParameterNode) ? rest.name : nil
+        keywords = parameters.keyword_rest
+        keywords_name = keywords.is_a?(Prism::KeywordRestParameterNode) ? keywords.name : nil
+        held = [first.name, rest_name, keywords_name].compact
+        nodes = [node.body].compact #: Array[Prism::Node]
+        nodes.each do |each|
+          nodes.concat(each.compact_child_nodes)
+          case each
+          when Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode, Prism::LocalVariableOperatorWriteNode,
+               Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::RequiredParameterNode,
+               Prism::OptionalParameterNode, Prism::BlockLocalVariableNode
+            return nil if held.include?(each.name)
+          end
+        end
+        [first.name, rest_name, keywords_name]
+      end
+
+      # Whether a send passes on the missed call of the method_missing it is
+      # in: its name, then its rest and keyword rest, spread.
+      # @rbs arguments: Array[Prism::Node]
+      #: (Array[Prism::Node]) -> bool
+      def passed_on?(arguments)
+        name, rest, keywords = @forwarding || (return false)
+        first = arguments.first
+        return false unless first.is_a?(Prism::LocalVariableReadNode) && first.name == name
+
+        arguments.drop(1).all? do |argument|
+          case argument
+          when Prism::SplatNode
+            expression = argument.expression
+            expression.is_a?(Prism::LocalVariableReadNode) && expression.name == rest
+          when Prism::KeywordHashNode
+            argument.elements.all? do |element|
+              value = element.is_a?(Prism::AssocSplatNode) ? element.value : nil
+              value.is_a?(Prism::LocalVariableReadNode) && value.name == keywords
+            end
+          else false
+          end
         end
       end
 

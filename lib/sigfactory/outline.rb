@@ -444,12 +444,78 @@ module Sigfactory
       result = Prism.parse(text)
       return [] unless result.success?
 
-      variable_sets_in(result.value)
+      own = own_variable_sets_in(result.value, []).to_set { _1[3] }
+      variable_sets_in(result.value, own)
     end
 
+    # The calls of instance_variable_set with a literal name on self (or
+    # no receiver) written in an instance method of a class, outside any
+    # block, each with the class, the variable, the line, and the call's
+    # offset. Such a call writes on an object of the class or a subclass,
+    # so it reaches the class's family alone; a block may run with another
+    # self, and a module's def with any class's.
+    # @rbs text: String
+    #: (String) -> Array[[String, String, Integer, Integer]]
+    def self.own_variable_sets(text)
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      own_variable_sets_in(result.value, [])
+    end
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    #: (Prism::Node, Array[String]) -> Array[[String, String, Integer, Integer]]
+    def self.own_variable_sets_in(node, nesting)
+      case node
+      when Prism::ClassNode, Prism::ModuleNode
+        name = written(node.constant_path)
+        return [] unless name
+
+        full = name.start_with?("::") ? name.delete_prefix("::") : [*nesting, name].join("::")
+        inner = [*full.split("::")]
+        body = node.body
+        return [] unless body
+
+        return body.compact_child_nodes.flat_map { own_variable_sets_in(_1, inner) } unless node.is_a?(Prism::ClassNode)
+
+        body.compact_child_nodes.flat_map do |child|
+          if child.is_a?(Prism::DefNode) && child.receiver.nil?
+            own_calls(child).map { |call, variable| ["::#{full}", variable, call.location.start_line, call.location.start_offset] }
+          else
+            own_variable_sets_in(child, inner)
+          end
+        end
+      when Prism::ProgramNode, Prism::StatementsNode
+        node.compact_child_nodes.flat_map { own_variable_sets_in(_1, nesting) }
+      else []
+      end
+    end
+
+    # @rbs definition: Prism::DefNode
+    #: (Prism::DefNode) -> Array[[Prism::CallNode, String]]
+    def self.own_calls(definition)
+      found = [] #: Array[[Prism::CallNode, String]]
+      nodes = [definition.parameters, definition.body].compact #: Array[Prism::Node]
+      nodes.each do |node|
+        next if node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::DefNode) || node.is_a?(Prism::ClassNode) ||
+                node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::SingletonClassNode)
+
+        if node.is_a?(Prism::CallNode) && node.name == :instance_variable_set && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+          first = node.arguments&.arguments&.first
+          found << [node, first.unescaped] if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+        end
+        nodes.concat(node.compact_child_nodes)
+      end
+      found
+    end
+
+    # own holds the offsets of the calls own_variable_sets gives, which
+    # reach one family and are left to it.
     # @rbs tree: Prism::Node
-    #: (Prism::Node) -> Array[[String?, Integer]]
-    def self.variable_sets_in(tree)
+    # @rbs own: Set[Integer]
+    #: (Prism::Node, ?Set[Integer]) -> Array[[String?, Integer]]
+    def self.variable_sets_in(tree, own = Set.new)
       literal = ->(node) { node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped : nil } #: ^(Prism::Node?) -> String?
       found = [] #: Array[[String?, Integer]]
       named = Set.new #: Set[Prism::Node]
@@ -476,7 +542,7 @@ module Sigfactory
         name = literal.(first)
         case node.name
         when :instance_variable_set
-          found << [name, line]
+          found << [name, line] unless own.include?(node.location.start_offset)
         when :binding
           # A binding hands self to code the text does not show, such as a
           # template that ERB runs.

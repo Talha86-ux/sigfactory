@@ -245,9 +245,31 @@ module Sigfactory
     # : (String) -> Array[[String?, Integer]]
     def self.variable_sets: (String) -> Array[[ String?, Integer ]]
 
+    # The calls of instance_variable_set with a literal name on self (or
+    # no receiver) written in an instance method of a class, outside any
+    # block, each with the class, the variable, the line, and the call's
+    # offset. Such a call writes on an object of the class or a subclass,
+    # so it reaches the class's family alone; a block may run with another
+    # self, and a module's def with any class's.
+    # @rbs text: String
+    # : (String) -> Array[[String, String, Integer, Integer]]
+    def self.own_variable_sets: (String) -> Array[[ String, String, Integer, Integer ]]
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # : (Prism::Node, Array[String]) -> Array[[String, String, Integer, Integer]]
+    def self.own_variable_sets_in: (Prism::Node, Array[String]) -> Array[[ String, String, Integer, Integer ]]
+
+    # @rbs definition: Prism::DefNode
+    # : (Prism::DefNode) -> Array[[Prism::CallNode, String]]
+    def self.own_calls: (Prism::DefNode) -> Array[[ Prism::CallNode, String ]]
+
+    # own holds the offsets of the calls own_variable_sets gives, which
+    # reach one family and are left to it.
     # @rbs tree: Prism::Node
-    # : (Prism::Node) -> Array[[String?, Integer]]
-    def self.variable_sets_in: (Prism::Node) -> Array[[ String?, Integer ]]
+    # @rbs own: Set[Integer]
+    # : (Prism::Node, ?Set[Integer]) -> Array[[String?, Integer]]
+    def self.variable_sets_in: (Prism::Node, ?Set[Integer]) -> Array[[ String?, Integer ]]
 
     # Each instance variable a tree writes, with its line.
     # @rbs tree: Prism::Node

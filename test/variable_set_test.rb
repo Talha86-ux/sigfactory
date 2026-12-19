@@ -65,4 +65,44 @@ class VariableSetTest < Minitest::Test
       end
     end
   end
+  # A literal write on self in a class's def lands on that class's objects
+  # and its subclasses' alone, so another class's variable of the name
+  # keeps its type; in a block it may land anywhere.
+  def test_a_write_by_name_on_self_reaches_the_class_family_alone
+    [
+      ["def reset = instance_variable_set(:@x, \"s\")", nil, "::Integer"],
+      ["def reset = self.instance_variable_set(\"@x\", \"s\")", nil, "::Integer"],
+      ["def reset = [1].each { instance_variable_set(:@x, \"s\") }", nil, nil]
+    ].each do |reset, box, crate|
+      Dir.mktmpdir do |root|
+        FileUtils.mkdir_p(File.join(root, "lib"))
+        File.write(File.join(root, "probe.gemspec"), "Gem::Specification.new { |s| s.name = 'probe' }")
+        File.write(File.join(root, "lib/probe.rb"), <<~APP)
+          class Box
+            def initialize = @x = 1
+            def v = @x
+            #{reset}
+          end
+
+          class Small < Box
+            def w = @x
+          end
+
+          class Crate
+            def initialize = @x = 1
+            def v = @x
+          end
+        APP
+        status, _, err = Shop.sigfactory(root, "init")
+        assert_equal 0, status, err
+        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+        status, _, err = Shop.sigfactory(root, "rbs")
+        assert_equal 0, status, err
+        methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
+        type = ->(owner) { methods.find { _1["owner"] == owner && _1["name"] == "v" }.fetch("type") }
+        box ? assert_equal(box, type.("::Box"), reset) : assert_nil(type.("::Box"), reset)
+        crate ? assert_equal(crate, type.("::Crate"), reset) : assert_nil(type.("::Crate"), reset)
+      end
+    end
+  end
 end

@@ -1,0 +1,1 @@
+- An `instance_variable_set` with a literal name on self in an instance method of a class, outside any block, now leaves the variable untyped on that class and the classes that share its objects alone, not on every class.

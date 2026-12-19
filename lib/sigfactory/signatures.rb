@@ -727,6 +727,19 @@ module Sigfactory
       found ? [found, *rest].join("::") : path
     end
 
+    # Ruby evaluates the superclass expression before it installs the new
+    # class constant. Inside nested modules A and B, class D < D can
+    # inherit A::D. A later class E < D sees A::B::D.
+    # @rbs outline: Outline::Namespace
+    # @rbs known: ^(String) -> bool
+    #: (Outline::Namespace, ^(String) -> bool) -> String?
+    def self.parent_of(outline, known)
+      reference = outline.superclass
+      return unless reference
+
+      resolve(reference, ->(name) { name != outline.name && known.call(name) })
+    end
+
     # One outline as a namespace of the facts. A Struct or Data class is a
     # record only when its superclass resolves to Struct or Data itself.
     # A private constant is written as a constant: RBS has no private one,
@@ -741,7 +754,7 @@ module Sigfactory
     # @rbs mixins: Hash[String, Array[String]]
     #: (Outline::Namespace, ^(String) -> bool, ?Array[String], ?Hash[String, String], ?Hash[String, Array[String]]) -> Facts::Namespace
     def self.resolved(outline, known, routed = [], indexed = {}, mixins = {})
-      superclass = outline.superclass&.then { resolve(_1, known) }
+      superclass = parent_of(outline, known)
       superclass = indexed.fetch(superclass.delete_prefix("::"), nil) if superclass&.end_with?("]")
       record = outline.record
       record = nil unless record && superclass == (record.kind == "data" ? "Data" : "Struct")
@@ -810,7 +823,7 @@ module Sigfactory
         if outline.name.start_with?("#{Specs::NAMESPACE}::")
           next unless outline.tests && outline.includes.any? { groups.include?(_1.path) }
         else
-          next unless view_tests && outline.superclass&.then { resolve(_1, known) } == VIEW_TEST_CASE
+          next unless view_tests && parent_of(outline, known) == VIEW_TEST_CASE
         end
 
         helper = helper_under_test(outline, known, module_named)
@@ -853,7 +866,7 @@ module Sigfactory
         else
           visibility = same.map(&:visibility).uniq.size == 1 ? same.first.visibility : "public"
           parameters = same.map(&:parameters).uniq.size == 1 ? same.first.parameters : ANY_PARAMETERS
-          same.first.with(visibility: visibility, parameters: parameters)
+          same.first.with(visibility: visibility, parameters: parameters, attribute_writer: false)
         end
       end
       parts.first.with(
@@ -956,6 +969,7 @@ module Sigfactory
       # @rbs @from_body: Hash[[String, bool, String], Facts::Method]?
       # @rbs @from_calls: Hash[[String, String], Facts::Method]?
       # @rbs @parameters: Hash[[String, String], Hash[String, String]]
+      # @rbs @writer_chains: Array[[Array[String], Array[String]]]?
       # @rbs @record_hosts: Set[String]?
       # @rbs @column_tags: Hash[bool, Hash[String, Integer]]
       # @rbs @tested: Hash[String, String]
@@ -1678,7 +1692,7 @@ module Sigfactory
           # which this does not do, so that one stays untyped.
           library = nil if library && how && !@declared.answers?(library, how, name) && !@contracted.key?([how == :singleton ? "#{library}#{SINGLETON}" : library, name])
           Results::Method.new(owner: "::#{owner}", name: name, singleton: singleton, overloaded: false, declared: false,
-                              family: family.sort.map { "::#{_1}" }, library: library)
+                              family: family.sort.map { "::#{_1}" }, library: library, bounds: nil)
         end
       end
 
@@ -1803,6 +1817,21 @@ module Sigfactory
           patch = patch_named(name)
           mixins = (found&.prepends || []) + (found&.includes || []) + (patch&.prepends || []) + (patch&.includes || [])
           [name, *lineage(mixins + [found&.superclass].compact, seen)]
+        end
+      end
+
+      # A writer's answer describes the body Ruby installed, never another
+      # implementation that a call on the same nominal type can reach.
+      # @rbs owner: String
+      # @rbs name: String
+      #: (String, String) -> bool
+      def sole_writer?(owner, name)
+        chains = @writer_chains ||= @facts.namespaces.map do |space|
+          [lineage([space.name]), lineage(space.extends)] #: [Array[String], Array[String]]
+        end
+        chains.none? do |chain, extended|
+          (chain.include?(owner) && (chain - [owner]).any? { instance_method?(_1, name) }) ||
+            extended.include?(owner)
         end
       end
 
@@ -2161,7 +2190,7 @@ module Sigfactory
 
               # The model's class answers with a def its facts do not list,
               # so the app's answer gives the def's parameters.
-              method = Facts::Method.new(name: member.name, singleton: singleton, visibility: "public", parameters: answer&.parameters || [])
+              method = Facts::Method.new(name: member.name, singleton: singleton, visibility: "public", attribute_writer: false, parameters: answer&.parameters || [])
               @answered << [member.owner, member.name]
               @registered[[member.owner, member.name]] = member.registry if member.registry
             else
@@ -3508,6 +3537,15 @@ module Sigfactory
           # The gem's own methods of a module the app opens are no app's
           # methods to decide, though the skeleton declares them.
           own = !@writer.outside?(@name) && !@namespace.gem_method?(method)
+          # Ruby's own writer returns the very argument, including nil.
+          # This says nothing about a subsequent read or other writers.
+          if own && method.attribute_writer && ENV["SIGFACTORY_ATTRIBUTE_WRITER"] == "1" &&
+             !method.singleton && method.name.match?(/\A[a-z_]\w*=\z/) &&
+             method.parameters.one? && method.parameters.first.kind == "req" && !method.parameters.first.name &&
+             block == BLOCK && @writer.sole_writer?(@name, method.name) &&
+             !@writer.result_type(@name, method) && @writer.parameter_types(@name, method).empty?
+            next "#{head}[Value] (Value) #{block} -> Value"
+          end
           @writer.from_body(@name, method) if own && !initialize
           @writer.from_calls(@name, method) if own
           result = initialize ? "void" : @writer.result_type(@name, method) || "untyped"

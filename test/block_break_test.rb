@@ -47,9 +47,11 @@ class BlockBreakTest < Minitest::Test
       rbs = File.read(File.join(root, "sig/sigfactory/hidden.rbs"))
       refute_includes rbs, "@a:"
       assert_includes rbs, "accept: (untyped v)"
-      %w[init read bare reverse direct param wrapper packed].each do |name|
+      %w[init read bare reverse direct param wrapper].each do |name|
         assert_match(/def #{name}: .* -> untyped$/, rbs)
       end
+      # bare's own result is untyped, so a literal of it alone leaves nothing out.
+      assert_match(/def packed: .* -> ::Array\[untyped\]$/, rbs)
       %w[after size].each { |name| assert_match(/def #{name}: .* -> ::Integer$/, rbs) }
       %w[control inner].each { |name| assert_match(/def #{name}: .* -> ::Array\[::Integer\]$/, rbs) }
     end

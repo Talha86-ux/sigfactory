@@ -1,0 +1,263 @@
+# frozen_string_literal: true
+require "test_helper"
+
+class CollectionFlowTest < Minitest::Test
+  def test_elements_and_data
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      File.write(File.join(root, "sample.gemspec"), "Gem::Specification.new { |s| s.name = 'sample' }")
+      File.write(File.join(root, "lib/sample.rb"), <<~'APP')
+        class Same
+          def add(x)
+            scopes.itself << x
+          end
+          def last = scopes.last
+          private
+          def scopes
+            @scopes ||= [nil]
+          end
+        end
+        class Chain
+          def add(x)
+            copy = scopes.then { |s| s }
+            copy << x
+          end
+          def last = scopes.last
+          private
+          def scopes
+            @scopes ||= [nil]
+          end
+        end
+        class Hidden
+          def add(x)
+            scopes.tap { |a| a << x }
+          end
+          def last = scopes.last
+          private
+          def scopes
+            @scopes ||= [nil]
+          end
+        end
+        class Sample
+          def escape(target)
+            target.consume(stack)
+          end
+          def latest = stack.last
+          def stack
+            @stack ||= [nil]
+          end
+          def enter(value)
+            scopes.push(value)
+            scopes << :frame
+          end
+
+          def enter_alias(value)
+            items = scopes
+            items << value
+            "done"
+          end
+
+          def current_scope
+            scope = scopes.last
+            [nil, :frame].include?(scope) ? "document" : scope
+          end
+
+          def save(request)
+            data = { count: 1, discriminator: request.id }
+            annotate(request, data)
+          end
+
+          def extract_string(range, scanner)
+            result = nil
+            begin
+              encoding = scanner.string.encoding
+              scanner.string.force_encoding("ASCII-8BIT")
+              result = scanner.string[range].force_encoding(encoding)
+            ensure
+              scanner.string.force_encoding(encoding)
+            end
+            result
+          end
+
+          def fixed
+            [1, 2]
+          end
+
+          private
+
+          def scopes
+            @scopes ||= [nil]
+          end
+
+          def annotate(request, data)
+            request.env[:data] = data
+          end
+        end
+      APP
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      path = File.join(root, "sig/sigfactory/sample.rbs")
+      text = File.read(path)
+      %w[same chain].each do |name|
+        generated = File.read(File.join(root, "sig/sigfactory/#{name}.rbs"))
+        assert_match(/def last: .* -> untyped$/, generated)
+        refute_includes generated, "@scopes:"
+      end
+      hidden = File.read(File.join(root, "sig/sigfactory/hidden.rbs"))
+      assert_match(/def last: .* -> untyped$/, hidden)
+      assert_match(/def add: .* -> untyped$/, hidden)
+      refute_includes hidden, "@scopes:"
+      refute_includes text, "@stack:"
+      assert_match(/def latest: .* -> untyped$/, text)
+      assert_match(/def enter_alias: .* -> ::String$/, text)
+      assert_match(/def extract_string: .* -> untyped$/, text)
+      refute_includes text, "@scopes:"
+      assert_match(/def fixed: .* -> ::Array\[::Integer\]$/, text)
+      assert_match(/def scopes: .* -> untyped$/, text)
+      assert_match(/def current_scope: .* -> untyped$/, text)
+      assert_match(/def annotate: \(untyped request, untyped data\)/, text)
+    end
+  end
+
+  def test_arguments_across_methods
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      File.write(File.join(root, "sample.gemspec"), "Gem::Specification.new { |s| s.name = 'sample' }")
+      File.write(File.join(root, "lib/sample.rb"), <<~'APP')
+        class Sample
+          def current_scope
+            scope = scopes.last
+            [nil, :frame].include?(scope) ? "document" : scope
+          end
+
+          def add_item(value)
+            mutate(scopes, value)
+          end
+
+          def fresh(value)
+            append(list: [nil], item: value)
+          end
+
+          def record(request)
+            data = { count: 1, discriminator: request.id }
+            keyword(data: data)
+          end
+
+          def known
+            count = 2
+            data = { count: count, other: 1 }
+            show(data)
+          end
+
+          def changed
+            count = 2
+            data = { count: count, other: 1 }
+            data[:other] = external
+            after_write(data)
+          end
+
+          def unknown
+            count = 2
+            count = external
+            data = { count: count, other: 1 }
+            other(data)
+          end
+
+          private
+
+          def append(list:, item:)
+            list << item
+          end
+
+          def after_write(data)
+            data
+          end
+
+          def other(data)
+            data
+          end
+
+          def show(data)
+            data
+          end
+
+          def keyword(data:)
+            data
+          end
+
+          def mutate(list, item)
+            list.push(item)
+          end
+
+          def scopes
+            @scopes ||= [nil]
+          end
+        end
+      APP
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      path = File.join(root, "sig/sigfactory/sample.rbs")
+      text = File.read(path)
+      refute_includes text, "@scopes:"
+      assert_match(/def fresh: .* -> untyped$/, text)
+      assert_match(/def append: \(list: untyped, item: untyped\)/, text)
+      assert_match(/def mutate: \(untyped list, untyped item\)/, text)
+      assert_match(/def current_scope: .* -> untyped$/, text)
+      assert_match(/def keyword: \(data: untyped\)/, text)
+      assert_match(/def record: .* -> untyped$/, text)
+      assert_match(/def after_write: \(untyped data\)/, text)
+      assert_match(/def other: \(untyped data\)/, text)
+      assert_match(/def known: .* -> ::Hash\[::Symbol, ::Integer\]$/, text)
+      assert_match(/def show: \(::Hash\[::Symbol, ::Integer\] data\)/, text)
+    end
+  end
+  def test_flattened_and_sent_mutations
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      File.write(File.join(root, "sample.gemspec"), "Gem::Specification.new { |s| s.name = 'sample' }")
+      File.write(File.join(root, "lib/sample.rb"), <<~'APP')
+        class Sample
+          def flat
+            a = [[1]]
+            a.flatten!
+            a
+          end
+
+          def sent
+            a = [1]
+            a.send(:<<, "s")
+            a
+          end
+
+          def named(name)
+            a = [1]
+            a.public_send(name, "s")
+            a
+          end
+
+          def read
+            a = [1]
+            a.send(:first)
+            a
+          end
+        end
+      APP
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      text = File.read(File.join(root, "sig/sigfactory/sample.rbs"))
+      assert_match(/def flat: .* -> untyped$/, text)
+      assert_match(/def sent: .* -> untyped$/, text)
+      assert_match(/def named: .* -> untyped$/, text)
+      assert_match(/def read: .* -> ::Array\[::Integer\]$/, text)
+    end
+  end
+end

@@ -137,8 +137,8 @@ module Sigfactory
     # @rbs nesting: Array[String]
     #: (Array[String]) -> Array[String]?
     def self.here(nesting)
-      last = nesting.last
-      return ["Object"] if last.nil?
+      return ["Object"] if nesting.empty?
+      last = nesting.fetch(-1)
 
       last.include?("?") ? nil : [last]
     end

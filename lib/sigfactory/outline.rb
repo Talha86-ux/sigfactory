@@ -1292,9 +1292,140 @@ module Sigfactory
 
       reader = Reader.new(hooks, path)
       reader.read(result.value)
+      opened = opened_groups(result.value, path)
       reader.lets.map do |owner, name, node|
-        [owner.start_with?("::") ? owner : "::#{owner}", name, node.location.start_line, let_refused(node)]
+        [owner.start_with?("::") ? owner : "::#{owner}", name, node.location.start_line, opened[owner] || let_refused(node)]
       end
+    end
+
+    # The calls that may give a group, or a group inside it, a method the
+    # text does not settle: a shared group's block run in it, a module
+    # mixed in, a method made, copied, or removed by name, a block run on
+    # the class, or a name sent that may be any of these.
+    OPENERS = %w[
+      include_context include_examples it_behaves_like it_should_behave_like
+      include extend prepend define_method define_singleton_method alias_method remove_method undef_method
+      instance_eval instance_exec class_eval class_exec module_eval module_exec singleton_class
+      send public_send __send__
+    ].freeze #: Array[String]
+
+    # Why the memoized helpers of each group (by its class's name) may not
+    # be what their blocks give: the group, or a group inside it, holds
+    # something that may define a name again where the text does not
+    # settle it. A let's block calls the other methods of the example, and
+    # in a group inside it those resolve through that group first, so what
+    # opens a group opens every group around it too. A module included in
+    # a group answers behind the group's own lets, so it opens only the
+    # groups around it, and so do the modules a group's metadata mixes in.
+    # @rbs tree: Prism::Node
+    # @rbs path: String
+    #: (Prism::Node, String) -> Hash[String, String]
+    def self.opened_groups(tree, path)
+      opened = {} #: Hash[String, String]
+      top = tree.is_a?(Prism::ProgramNode) ? tree.statements.body : [] #: Array[Prism::Node]
+      queue = top.map { [_1, []] } #: Array[[Prism::Node, Array[String]]]
+      until queue.empty?
+        node, chain = queue.shift || raise
+        line = Specs.opening(node)
+        if line && node.is_a?(Prism::CallNode) && (block = node.block).is_a?(Prism::BlockNode)
+          arguments = node.arguments&.arguments || []
+          unless chain.empty? || (arguments.size <= 1 && arguments.none? { _1.is_a?(Prism::KeywordHashNode) })
+            reason = "a group inside it takes metadata at line #{line}, which may mix modules into that group"
+            chain.each { opened[_1] ||= reason }
+          end
+          inner = chain + [Specs.name(path, line)]
+          body = block.body
+          body.body.each { queue << [_1, inner] } if body.is_a?(Prism::StatementsNode)
+        elsif !chain.empty?
+          reach, at, what = opener(node)
+          next unless reach
+
+          reason = "#{what} at line #{at} may define a name of the example again"
+          (reach == :around ? chain[0...-1] || [] : chain).each { opened[_1] ||= reason }
+        end
+      end
+      opened
+    end
+
+    # What a statement of a group's body holds that may define a name the
+    # text does not settle: whether it reaches the group itself or only
+    # the groups around it, its line, and what it is. A def, alias, or
+    # undef written as the statement is read, and so is a memoized helper
+    # (but not what its block holds), and `extend` there gives the class
+    # methods, not the example's.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> [Symbol, Integer, String]?
+    def self.opener(node)
+      if node.is_a?(Prism::CallNode) && node.receiver.nil?
+        return [:around, node.location.start_line, "`include`"] if node.name == :include
+        return nil if node.name == :extend
+      end
+      parts = case node
+              when Prism::DefNode then node.body ? [node.body] : []
+              when Prism::AliasMethodNode, Prism::UndefNode then []
+              else [node]
+              end #: Array[Prism::Node]
+      until parts.empty?
+        part = parts.pop || raise
+        at = part.location.start_line
+        case part
+        when Prism::DefNode then return [:self, at, "a def inside a block or a def"]
+        when Prism::AliasMethodNode, Prism::UndefNode, Prism::SingletonClassNode
+          return [:self, at, "an alias, undef, or singleton class inside a block or a def"]
+        when Prism::CallNode
+          name = part.name.to_s
+          return [:self, at, "a group the text does not read"] if Specs::GROUPS.include?(name) && Specs.group?(part)
+          return [:self, at, "`#{name}`"] if OPENERS.include?(name) && on_self?(part.receiver) && !sent_plainly?(part)
+        end
+        parts.concat(part.compact_child_nodes)
+      end
+      nil
+    end
+
+    # Whether a call's receiver is the example or its group: none, self,
+    # or the class of self.
+    # @rbs receiver: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.on_self?(receiver)
+      return true if receiver.nil? || receiver.is_a?(Prism::SelfNode)
+
+      receiver.is_a?(Prism::CallNode) && %i[class singleton_class].include?(receiver.name) &&
+        (receiver.receiver.nil? || receiver.receiver.is_a?(Prism::SelfNode))
+    end
+
+    # Whether a send names, as a literal, a method that is no opener.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def self.sent_plainly?(call)
+      return false unless %w[send public_send __send__].include?(call.name.to_s)
+
+      first = call.arguments&.arguments&.first
+      name = case first
+             when Prism::SymbolNode then first.unescaped
+             when Prism::StringNode then first.unescaped
+             end
+      !name.nil? && !OPENERS.include?(name)
+    end
+
+    # Whether a text may prepend a module to every group, as
+    # `config.prepend` in `RSpec.configure` does, ahead of each group's
+    # own lets.
+    # @rbs text: String
+    #: (String) -> bool
+    def self.prepends_to_groups?(text)
+      return false unless text.include?("prepend")
+
+      result = Prism.parse(text)
+      parts = [result.value] #: Array[Prism::Node]
+      until parts.empty?
+        part = parts.pop || raise
+        if part.is_a?(Prism::CallNode) && part.name == :prepend
+          receiver = part.receiver
+          return true if receiver.is_a?(Prism::LocalVariableReadNode) || (receiver.is_a?(Prism::CallNode) && receiver.name == :configuration)
+        end
+        parts.concat(part.compact_child_nodes)
+      end
+      false
     end
 
     # The memoized helpers of rspec-core whose block becomes the method.

@@ -1524,6 +1524,10 @@ module Sigfactory
       return found if found.empty?
 
       why = Contracts.unforwarded(@contracts, (facts.test_libraries || []).flat_map(&:group_bodies), Specs::LET)
+      # A module prepended to every group answers ahead of each group's
+      # own lets, wherever the configuration is written.
+      prepending = texts.keys.sort.find { Outline.prepends_to_groups?(texts.fetch(_1)) }
+      why ||= "#{prepending} may prepend a module to every group" if prepending
       lines = found.map { [_1[0], _1[3]] }.tally
       found.map do |path, owner, name, line, refused|
         # Two calls on one line share the place a reason is keyed by.

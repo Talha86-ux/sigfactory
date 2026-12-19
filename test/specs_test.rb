@@ -285,4 +285,60 @@ class SpecsTest < Minitest::Test
       [true, "inner", 13, nil], [true, "capybara", 14, "given is no memoized helper of rspec-core"]
     ], found
   end
+  # A let's block calls the example's other methods, which a group inside
+  # it may answer first, so what may define a name there that the text
+  # does not settle leaves the lets of every group around it unread.
+  def test_memoized_helpers_of_a_group_that_something_may_open
+    text = <<~RUBY
+      RSpec.describe Order do
+        let(:x) { 1 }
+        let(:y) { x }
+        include Helpers
+        context "shared" do
+          let(:z) { 1 }
+          include_context "strings"
+        end
+        context "mixed" do
+          let(:w) { 1 }
+          include Strings
+        end
+        context "tagged", :js do
+          let(:v) { 1 }
+        end
+      end
+      RSpec.describe Customer do
+        let(:x) { 1 }
+        prepend Strings
+        it { send(:x) }
+      end
+      RSpec.describe Shop do
+        let(:x) { 1 }
+        it_behaves_like "named" do
+          let(:x) { "b" }
+        end
+        before { self.class.send(name) }
+      end
+      RSpec.describe Line do
+        let(:x) { 1 }
+        extend Helpers
+        before { send(:x) }
+        context "plain" do
+          let(:u) { 1 }
+        end
+      end
+    RUBY
+    shared = "`include_context` at line 7 may define a name of the example again"
+    tagged = "a group inside it takes metadata at line 13, which may mix modules into that group"
+    found = Sigfactory::Outline.lets(text, path: PATH).map { |_, name, line, why| [name, line, why] }
+    assert_equal [
+      ["x", 2, tagged], ["y", 3, tagged], ["z", 6, shared],
+      ["w", 10, nil],
+      ["v", 14, nil],
+      ["x", 18, "`prepend` at line 19 may define a name of the example again"],
+      ["x", 23, "`it_behaves_like` at line 24 may define a name of the example again"],
+      ["x", 30, nil], ["u", 34, nil]
+    ], found
+    refute Sigfactory::Outline.prepends_to_groups?("RSpec.configure { |config| config.include Helpers }")
+    assert Sigfactory::Outline.prepends_to_groups?("RSpec.configure { |config| config.prepend Helpers }")
+  end
 end

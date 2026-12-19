@@ -542,6 +542,53 @@ module Sigfactory
     # : (String, path: String, ?hooks: Array[String]) -> Array[[String, String, Integer, String?]]
     def self.lets: (String, path: String, ?hooks: Array[String]) -> Array[[ String, String, Integer, String? ]]
 
+    # The calls that may give a group, or a group inside it, a method the
+    # text does not settle: a shared group's block run in it, a module
+    # mixed in, a method made, copied, or removed by name, a block run on
+    # the class, or a name sent that may be any of these.
+    OPENERS: Array[String]
+
+    # Why the memoized helpers of each group (by its class's name) may not
+    # be what their blocks give: the group, or a group inside it, holds
+    # something that may define a name again where the text does not
+    # settle it. A let's block calls the other methods of the example, and
+    # in a group inside it those resolve through that group first, so what
+    # opens a group opens every group around it too. A module included in
+    # a group answers behind the group's own lets, so it opens only the
+    # groups around it, and so do the modules a group's metadata mixes in.
+    # @rbs tree: Prism::Node
+    # @rbs path: String
+    # : (Prism::Node, String) -> Hash[String, String]
+    def self.opened_groups: (Prism::Node, String) -> Hash[String, String]
+
+    # What a statement of a group's body holds that may define a name the
+    # text does not settle: whether it reaches the group itself or only
+    # the groups around it, its line, and what it is. A def, alias, or
+    # undef written as the statement is read, and so is a memoized helper
+    # (but not what its block holds), and `extend` there gives the class
+    # methods, not the example's.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> [Symbol, Integer, String]?
+    def self.opener: (Prism::Node) -> [ Symbol, Integer, String ]?
+
+    # Whether a call's receiver is the example or its group: none, self,
+    # or the class of self.
+    # @rbs receiver: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.on_self?: (Prism::Node?) -> bool
+
+    # Whether a send names, as a literal, a method that is no opener.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.sent_plainly?: (Prism::CallNode) -> bool
+
+    # Whether a text may prepend a module to every group, as
+    # `config.prepend` in `RSpec.configure` does, ahead of each group's
+    # own lets.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.prepends_to_groups?: (String) -> bool
+
     # The memoized helpers of rspec-core whose block becomes the method.
     MEMOIZED: Array[String]
 

@@ -25,8 +25,6 @@ The two types are the ones the gem ships (`gives`).
 - The app reads `mail` and `message` of a mailer inside its action, while `process` runs it. After an action that never called `mail`, `message` is a `NullMail`.
 - No file of the app defines `mail` or `message` again on a mailer.
 
-The contract has no Lean model: every type it writes is a class name, which the conformance sees.
-
 ## What Lean proves
 
 `MailerMail.lean` models what a mailer does with `@_message`: initialize writes `Mail.new`, an action reads `message` and calls `mail`, which gives `message`, process writes a `NullMail` after an action that never called `mail`, and `message=` writes any value.

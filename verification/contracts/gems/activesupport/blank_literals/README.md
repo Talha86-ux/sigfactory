@@ -19,7 +19,15 @@ The gem ships the six types (see "What the gem ships" in `../../../README.md`). 
 
 ## Why it is right
 
-Each body is one literal and reads nothing, so the reviewed body is the proof. No Lean model is needed: there is no input to range over.
+Each body is one literal and reads nothing, so the reviewed body is the proof.
+
+## What Lean proves
+
+`BlankLiterals.lean` models the six literal bodies, each with a receiver it does not read.
+
+- `blank_is_its_literal` and `present_is_its_literal`: for every app, each method gives the same value whatever the receiver.
+- `present_is_not_blank` and `only_true_is_present`: present? is the negation of blank?, and only true is present.
+- `agrees_sound`: the checker that `certify` asks about one run holds what each call gave to its body, and each written return to that body's literal type.
 
 ## What it assumes
 

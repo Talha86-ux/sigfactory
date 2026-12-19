@@ -1169,7 +1169,7 @@ blank? and present? of nil, false, and true give the literal that each body is: 
 - Stands on activesupport: 6 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no file of the application defines blank? or present? again on NilClass, FalseClass, or TrueClass
-- Lean model: none
+- Lean model: [BlankLiterals.lean](gems/activesupport/blank_literals/BlankLiterals.lean)
 
 ### record_presence
 

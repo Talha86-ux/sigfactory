@@ -89,6 +89,7 @@ module Sigfactory
 
     RECEIVERS = {
       "ActiveRecord_Relation" => :relation,
+      "ActiveRecord_AssociationRelation" => :relation,
       "ActiveRecord_Associations_CollectionProxy" => :proxy,
       "_WhereChain" => :where_chain
     }.freeze #: Hash[String, Symbol]
@@ -223,6 +224,17 @@ module Sigfactory
       name = name[1...-1].to_s if name.start_with?("(") && name.end_with?(")")
       parts = name.split(" & ")
       return parts.lazy.filter_map { receiver_of(_1, facts) }.first if parts.size > 1
+
+      # A model's class answers a query with its relation or, inside an
+      # association's scoping, its association relation: one receiver
+      # where every arm names the same model in the same role.
+      arms = name.split(" | ")
+      if arms.size > 1
+        found = arms.map { receiver_of(_1, facts) }
+        return found.first if found.all? && found.uniq.size == 1
+
+        return nil
+      end
 
       role = :record
       if (inner = name[/\Asingleton\((.+)\)\z/, 1])

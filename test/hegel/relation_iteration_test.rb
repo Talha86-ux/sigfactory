@@ -10,12 +10,15 @@ class RelationIterationTest < Minitest::Test
   include Hegel::Syntax::Methods
 
   def test_each_yields_the_model_and_returns_its_records
+    # A query from the class may run under an association's scoping and
+    # give its association relation, so the relation is named here.
     ruby = <<~RUBY
-      Order.where(status: "paid").each { |order| order.totl }
+      paid = Order.where(status: "paid") #: Order::ActiveRecord_Relation
+      paid.each { |order| order.totl }
       Customer.new.orders.each { |order| order.totl }
       Customer.new.orders.each.first.totl
-      Order.where(status: "paid").each.first.totl
-      Order.where(status: "paid").each { |order| order.total }.first.totl
+      paid.each.first.totl
+      paid.each { |order| order.total }.first.totl
     RUBY
     errors = Probe.check(ruby, contracts: Sigfactory::Contracts.shipped).map(&:to_s)
     assert_equal 5, errors.size, errors.join("\n")

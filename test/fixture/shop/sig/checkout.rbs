@@ -3,7 +3,7 @@ class Checkout
 
   def initialize: (Customer customer) -> void
   def place: (String sku, Integer quantity, Money price) -> Order
-  def recent: () -> Order::ActiveRecord_Relation
+  def recent: () -> (Order::ActiveRecord_Relation | Order::ActiveRecord_AssociationRelation)
   def largest: () -> Money?
   def skus: () -> Array[String]
 end

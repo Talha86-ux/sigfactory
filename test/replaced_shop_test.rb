@@ -11,7 +11,7 @@ class ReplacedShopTest < Minitest::Test
   MAILER = <<~RUBY
     class CouponMailer < ActionMailer::Base
       def offer(code)
-        @coupon = Coupon.where(code: code).first unless code.nil?
+        @coupon = Coupon.find_by(code: code) unless code.nil?
         @coupon ||= Coupon.new(code: "WELCOME")
         mail(to: "customer@example.com", subject: @coupon.code)
       end
@@ -23,7 +23,7 @@ class ReplacedShopTest < Minitest::Test
       rescue_from ArgumentError, with: :report
 
       def offer(code)
-        @coupon = Coupon.where(code: code).first unless code.nil?
+        @coupon = Coupon.find_by(code: code) unless code.nil?
         @coupon ||= Coupon.new(code: "WELCOME")
         mail(to: "customer@example.com", subject: @coupon.code)
       end
@@ -39,7 +39,7 @@ class ReplacedShopTest < Minitest::Test
       around_action :wrap
 
       def offer(code)
-        @coupon = Coupon.where(code: code).first unless code.nil?
+        @coupon = Coupon.find_by(code: code) unless code.nil?
         @coupon ||= Coupon.new(code: "WELCOME")
         mail(to: "customer@example.com", subject: @coupon.code)
       end

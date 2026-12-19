@@ -356,8 +356,8 @@ class CheckTest < Minitest::Test
       end
     RUBY
     assert_equal [
-      "app/probe.rb:6:17: [error] Type `(::Order::ActiveRecord_Relation & ::Order::_Scope_placed)` does not have method `newest_frist`",
-      "app/probe.rb:7:32: [error] Type `::Order::ActiveRecord_Relation` does not have method `newest_first`"
+      "app/probe.rb:6:17: [error] Type `((::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation) & ::Order::_Scope_placed)` does not have method `newest_frist`",
+      "app/probe.rb:7:32: [error] Type `(::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)` does not have method `newest_first`"
     ], found
   end
 

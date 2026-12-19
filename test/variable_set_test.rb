@@ -16,6 +16,17 @@ class VariableSetTest < Minitest::Test
       ["box.public_send(:size)", "::Integer"],
       [":instance_variable_set.to_proc.call(box, :@x, \"s\")", nil],
       ["which.to_proc.call(box, :@x, \"s\")", nil],
+      ["m = \"instance_\" + \"variable_set\"\nbox.method(:send).call(m, :@x, \"s\")", nil],
+      ["m = \"instance_\" + \"variable_set\"\nbox.public_send(:send, m, :@x, \"s\")", nil],
+      ["m = \"instance_\" + \"variable_set\"\n:send.to_proc.call(box, m, :@x, \"s\")", nil],
+      ["m = \"instance_\" + \"variable_set\"\nbox.send(:__send__, m, :@x, \"s\")", nil],
+      ["box.instance_eval(\"@x = 's'\")", nil],
+      ["box.instance_eval { binding }.eval(\"@x = 's'\")", nil],
+      ["box.instance_eval { @x = \"s\" }", nil],
+      ["box.instance_exec(\"s\") { |s| @x = s }", nil],
+      ["Box.class_eval(\"def z = @x = 's'\")", nil],
+      ["box.instance_eval(\"instance_\" + \"variable_set(:@x, 's')\")", nil],
+      ["box.instance_eval(\"@y = 's'\")", "::Integer"],
       ["box.size", "::Integer"]
     ].each do |call, expected|
       Dir.mktmpdir do |root|

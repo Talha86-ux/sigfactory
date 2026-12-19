@@ -421,53 +421,104 @@ module Sigfactory
       found
     end
 
-    # The calls of the text that may write an instance variable that the
-    # checker does not see written, each with the variable's name, or nil
-    # when the text does not give it, and its line. instance_variable_set
-    # writes on whatever object it is called on, and a send of its name, a
-    # Method made of it, or a send or a Method whose name the text does not
-    # give (with two arguments or a splat, which a call of
-    # instance_variable_set needs) can be one.
+    # The names that reach a method by another method: a send, a Method, a
+    # Proc of a name, or an eval of code. A call of one of them by a literal
+    # name forwards whatever name it is handed, so it counts as a name the
+    # text does not give.
+    FORWARDERS = %w[send public_send __send__ method public_method instance_method public_instance_method singleton_method to_proc
+                    instance_eval instance_exec class_eval class_exec module_eval module_exec eval].freeze #: Array[String]
+
+    # The writes of an instance variable that the checker does not see, or
+    # sees on the wrong object, each with the variable's name, or nil when
+    # the text does not give it, and its line:
+    # - instance_variable_set writes on whatever object it is called on, and
+    #   a send of its name, a Method or Proc of it, or a send, Method, or
+    #   Proc whose name the text does not give (a send with three arguments
+    #   or a splat, as instance_variable_set needs) can be one;
+    # - a block of instance_eval, instance_exec, and the class and module
+    #   forms runs with another self, which the checker does not follow;
+    # - a string that an eval runs, read as Ruby when it is a literal.
     # @rbs text: String
     #: (String) -> Array[[String?, Integer]]
     def self.variable_sets(text)
-      return [] unless text.match?(/instance_variable_set|send|method|to_proc/)
+      return [] unless text.match?(/instance_variable_set|send|method|to_proc|_eval|_exec|eval/)
 
       result = Prism.parse(text)
       return [] unless result.success?
 
+      variable_sets_in(result.value)
+    end
+
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Array[[String?, Integer]]
+    def self.variable_sets_in(tree)
       literal = ->(node) { node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped : nil } #: ^(Prism::Node?) -> String?
       found = [] #: Array[[String?, Integer]]
       named = Set.new #: Set[Prism::Node]
-      nodes = [result.value] #: Array[Prism::Node]
+      nodes = [tree] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         # The name as a value reaches the method without a send:
-        # `:instance_variable_set.to_proc.call(box, :@x, 1)`.
-        found << [nil, node.location.start_line] if literal.(node) == "instance_variable_set" && !named.include?(node)
+        # `:instance_variable_set.to_proc.call(box, :@x, 1)`, `&:send`.
+        value = literal.(node)
+        found << [nil, node.location.start_line] if value == "instance_variable_set" && !named.include?(node)
+        if node.is_a?(Prism::BlockArgumentNode) && FORWARDERS.include?(literal.(node.expression).to_s)
+          found << [nil, node.location.start_line]
+        end
         next unless node.is_a?(Prism::CallNode)
 
         args = node.arguments&.arguments || []
         line = node.location.start_line
         splat = args.any? { _1.is_a?(Prism::SplatNode) }
+        first = args.first
+        named << first if first
+        name = literal.(first)
         case node.name
         when :instance_variable_set
-          found << [literal.(args.first), line]
+          found << [name, line]
         when :to_proc
-          # A Proc of a name the text does not give may be any method's.
-          found << [nil, line] unless node.receiver.is_a?(Prism::SymbolNode)
+          receiver = node.receiver
+          found << [nil, line] unless receiver.is_a?(Prism::SymbolNode) && !FORWARDERS.include?(receiver.unescaped)
         when :send, :public_send, :__send__
-          name = literal.(args.first)
-          named << args.first if args.first
           if name == "instance_variable_set"
             found << [literal.(args[1]), line]
-          elsif name.nil? && (args.size >= 3 || splat)
+          elsif name ? FORWARDERS.include?(name) : (args.size >= 3 || splat)
             found << [nil, line]
           end
         when :method, :public_method, :instance_method, :public_instance_method, :singleton_method
-          name = literal.(args.first)
-          named << args.first if args.first
-          found << [nil, line] if !args.empty? && (name.nil? || name == "instance_variable_set")
+          found << [nil, line] if first && (name.nil? || name == "instance_variable_set" || FORWARDERS.include?(name))
+        when :instance_eval, :instance_exec, :class_eval, :class_exec, :module_eval, :module_exec, :eval
+          block = node.block
+          if block.is_a?(Prism::BlockNode)
+            found.concat(ivar_writes(block))
+          elsif block
+            found << [nil, line]
+          end
+          if first && !%i[instance_exec class_exec module_exec].include?(node.name)
+            code = first.is_a?(Prism::StringNode) ? Prism.parse(first.unescaped) : nil
+            if code&.success?
+              found.concat((ivar_writes(code.value) + variable_sets_in(code.value)).map { [_1[0], line] })
+            else
+              found << [nil, line]
+            end
+          end
+        end
+      end
+      found
+    end
+
+    # Each instance variable a tree writes, with its line.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Array[[String?, Integer]]
+    def self.ivar_writes(tree)
+      found = [] #: Array[[String?, Integer]]
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
+             Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
+          found << [node.name.to_s, node.location.start_line]
         end
       end
       found

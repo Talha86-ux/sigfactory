@@ -165,9 +165,25 @@ module Sigfactory
 
       @missing: Set[String]
 
+      @extended: Hash[String, Array[String]]
+
+      @lent: bool
+
+      @mixing: Hash[String, Array[String]]
+
+      @depth: Integer
+
       # @rbs trees: Array[Prism::Node]
       # : (Array[Prism::Node]) -> void
       def initialize: (Array[Prism::Node]) -> void
+
+      # The classes and modules that extend one of the modules, with the
+      # extenders of each module that includes it, or nil where an extend
+      # the texts do not settle may lend it to any class, or a class whose
+      # instances are modules includes it.
+      # @rbs modules: Array[String]?
+      # : (Array[String]?) -> Array[String]?
+      def extenders: (Array[String]?) -> Array[String]?
 
       # Whether an instance of one of the owners may answer a missing name.
       # @rbs owners: Array[String]?
@@ -185,6 +201,20 @@ module Sigfactory
       def modules?: (Array[String]?) -> bool
 
       private
+
+      # Who an extend lends its modules to: the namespace around for a call
+      # on self, a constant's class for a call on it. Any other receiver, or
+      # a module the call does not name, may lend any module to any class.
+      # @rbs node: Prism::CallNode
+      # @rbs nesting: Array[String]
+      # : (Prism::CallNode, Array[String]) -> void
+      def extend: (Prism::CallNode, Array[String]) -> void
+
+      # The names a constant may resolve to from where it is written.
+      # @rbs written: String
+      # @rbs nesting: Array[String]
+      # : (String, Array[String]) -> Array[String]
+      def candidates: (String, Array[String]) -> Array[String]
 
       # @rbs node: Prism::Node
       # @rbs nesting: Array[String]

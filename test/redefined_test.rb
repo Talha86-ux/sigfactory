@@ -257,6 +257,19 @@ class RedefinedTest < Minitest::Test
     assert_includes places(shadowed).keys, [PATH, 2]
   end
 
+  # A module's instance method reaches the classes that extend it, and
+  # any class where an extend the texts do not settle may lend it.
+  def test_a_module_method_reaches_the_classes_that_extend_it
+    kinds = "module Mk\n  def mk(name) = define_method(name) { 2 }\nend\nclass Box\n  extend Mk\n  def x = 1\nend\nclass Other\n  def x = 1\nend\n"
+    assert_equal [[PATH, 6]], places(kinds).keys
+    included = "module Mk\n  def mk(name) = define_method(name) { 2 }\nend\nmodule Both\n  include Mk\nend\nclass Box\n  extend Both\n  def x = 1\nend\nclass Other\n  def x = 1\nend\n"
+    assert_equal [[PATH, 9]], places(included).keys
+    lent = kinds + "def lend(object) = object.extend(Mk)\n"
+    assert_empty [[PATH, 6], [PATH, 9]] - places(lent).keys
+    hooked = kinds + "module Hook\n  def self.included(base)\n    base.extend(Mk)\n  end\nend\n"
+    assert_empty [[PATH, 6], [PATH, 9]] - places(hooked).keys
+  end
+
   def test_another_name_or_owner_keeps_the_def
     KEPT.each do |label, text|
       assert_empty places(text), label

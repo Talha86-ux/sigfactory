@@ -187,6 +187,10 @@ module Sigfactory
       # @rbs @below: Hash[String, Array[String]]
       # @rbs @modules: Set[String]
       # @rbs @missing: Set[String]
+      # @rbs @extended: Hash[String, Array[String]]
+      # @rbs @lent: bool
+      # @rbs @mixing: Hash[String, Array[String]]
+      # @rbs @depth: Integer
 
       # @rbs trees: Array[Prism::Node]
       #: (Array[Prism::Node]) -> void
@@ -195,7 +199,11 @@ module Sigfactory
         supers = {} #: Hash[String, Array[String]]
         answering = Set.new #: Set[String]
         mixing = {} #: Hash[String, Array[String]]
+        @extended = {}
+        @lent = false
+        @depth = 0
         trees.each { read(_1, [], supers, answering, mixing) }
+        @mixing = mixing
         supers.each { |name, above| above.each { (@below[_1] ||= []) << name } }
         @modules = Set["Module", "Class"]
         # A class that inherits from Module or Class, at any depth.
@@ -215,6 +223,29 @@ module Sigfactory
           @missing.merge(grown)
         end
         @missing = Set.new(descendants(@missing.to_a))
+      end
+
+      # The classes and modules that extend one of the modules, with the
+      # extenders of each module that includes it, or nil where an extend
+      # the texts do not settle may lend it to any class, or a class whose
+      # instances are modules includes it.
+      # @rbs modules: Array[String]?
+      #: (Array[String]?) -> Array[String]?
+      def extenders(modules)
+        return nil if @lent || modules.nil?
+
+        reached = modules.dup
+        found = [] #: Array[String]
+        reached.each do |name|
+          found |= @extended[name] || []
+          @mixing.each do |includer, mixed|
+            next unless mixed.include?(name)
+            return nil if @modules.include?(includer)
+
+            reached << includer unless reached.include?(includer)
+          end
+        end
+        found
       end
 
       # Whether an instance of one of the owners may answer a missing name.
@@ -241,6 +272,40 @@ module Sigfactory
       end
 
       private
+
+      # Who an extend lends its modules to: the namespace around for a call
+      # on self, a constant's class for a call on it. Any other receiver, or
+      # a module the call does not name, may lend any module to any class.
+      # @rbs node: Prism::CallNode
+      # @rbs nesting: Array[String]
+      #: (Prism::CallNode, Array[String]) -> void
+      def extend(node, nesting)
+        receiver = node.receiver
+        # Inside a method or a block self is not the namespace around.
+        here = @depth.zero? ? Redefined.here(nesting) : nil
+        targets = if receiver.nil? || receiver.is_a?(Prism::SelfNode) then here
+                  elsif (written = Outline.written(receiver)) then candidates(written, nesting)
+                  end
+        (node.arguments&.arguments || []).each do |argument|
+          written = argument.is_a?(Prism::SelfNode) ? nil : Outline.written(argument)
+          modules = argument.is_a?(Prism::SelfNode) ? here : written && candidates(written, nesting)
+          if targets.nil? || modules.nil?
+            @lent = true
+            return
+          end
+          modules.each { (@extended[_1] ||= []).concat(targets) }
+        end
+      end
+
+      # The names a constant may resolve to from where it is written.
+      # @rbs written: String
+      # @rbs nesting: Array[String]
+      #: (String, Array[String]) -> Array[String]
+      def candidates(written, nesting)
+        return [written.delete_prefix("::")] if written.start_with?("::")
+
+        ([""] + nesting.reject { [Redefined::ANY, Redefined::NONE].include?(_1) }).map { _1.empty? ? written : "#{_1}::#{written}" }
+      end
 
       # @rbs node: Prism::Node
       # @rbs nesting: Array[String]
@@ -286,7 +351,14 @@ module Sigfactory
           end
           node.compact_child_nodes.each { read(_1, nesting + [full], supers, answering, mixing) }
           return
+        when Prism::DefNode, Prism::BlockNode, Prism::LambdaNode
+          # Inside a method or a block self is not the namespace around.
+          @depth += 1
+          node.compact_child_nodes.each { read(_1, nesting, supers, answering, mixing) }
+          @depth -= 1
+          return
         end
+        extend(node, nesting) if node.is_a?(Prism::CallNode) && node.name == :extend
         node.compact_child_nodes.each { read(_1, nesting, supers, answering, mixing) }
       end
     end
@@ -332,7 +404,10 @@ module Sigfactory
                   else nesting + [nesting.empty? ? name : "#{nesting.last}::#{name}"]
                   end
           classes = Redefined.here(inner)
-          space = node.is_a?(Prism::ClassNode) && !@hierarchy.modules?(classes) && !@hierarchy.missing?(classes) ? "object" : "module"
+          space = if node.is_a?(Prism::ModuleNode) then "extended"
+                  elsif @hierarchy.modules?(classes) || @hierarchy.missing?(classes) then "module"
+                  else "object"
+                  end
           node.compact_child_nodes.each { visit(_1, scope.with(nesting: inner, singleton: false, instance: false, own: nil, space:)) }
           return
         when Prism::SingletonClassNode
@@ -697,6 +772,11 @@ module Sigfactory
           body.with(instance: false, own: classes || [Redefined::ANY])
         elsif scope.space == "object"
           body.with(instance: true, own: nil)
+        elsif scope.space == "extended"
+          # A module's instance method runs with self a class that extends
+          # the module, where the texts say which.
+          extenders = @hierarchy.extenders(Redefined.here(scope.nesting))
+          body.with(instance: false, own: extenders ? @hierarchy.descendants(extenders) : [Redefined::ANY])
         else
           body.with(instance: false, own: [Redefined::ANY])
         end

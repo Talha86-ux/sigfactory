@@ -1,4 +1,4 @@
 feature: order
 calls: [order]
-lean: []
+lean: [OrderColumns]
 checked_on: []

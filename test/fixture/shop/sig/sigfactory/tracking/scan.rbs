@@ -95,6 +95,7 @@ class ::Tracking::Scan < ::Tracking::Record
                        | (::Hash[::String, untyped] attributes) -> void
   def decrement: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by) -> ::Tracking::Scan
   def decrement!: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Tracking::Scan
+  def destroy!: () -> (::Tracking::Scan | true)
   def increment: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by) -> ::Tracking::Scan
   def increment!: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Tracking::Scan
   def save: (**untyped) ?{ (untyped) -> untyped } -> bool?

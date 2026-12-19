@@ -19,11 +19,11 @@ class RecordPersistenceTest < Minitest::Test
   def test_the_gem_gets_the_results_for_each_model
     given = Contracts::RecordPersistence.gives
     names = %w[update update! assign_attributes update_columns update_column increment decrement toggle increment! decrement! toggle!]
-    assert_equal (names + %w[save save!]).map { "%{model}##{_1}" }, given.map { _1.fetch(:method) }
-    assert_equal names + [nil, nil], given.map { _1.fetch(:registry) }
+    assert_equal (names + %w[save save! destroy!]).map { "%{model}##{_1}" }, given.map { _1.fetch(:method) }
+    assert_equal names + [nil, nil, nil], given.map { _1.fetch(:registry) }
     assert(given.all? { _1.fetch(:expands) == "models" })
-    results = %w[bool true void bool bool ::%{model} ::%{model} ::%{model} ::%{model} ::%{model} bool].map { "(?) -> #{_1}" }
-    assert_equal results + ["(**untyped) ?{ (untyped) -> untyped } -> bool", "(**untyped) ?{ (untyped) -> untyped } -> true"], given.map { _1.fetch(:type) }
+    results = %w[bool? true? void bool bool ::%{model} ::%{model} ::%{model} ::%{model} ::%{model} bool?].map { "(?) -> #{_1}" }
+    assert_equal results + ["(**untyped) ?{ (untyped) -> untyped } -> bool?", "(**untyped) ?{ (untyped) -> untyped } -> true?", "() -> (::%{model} | true)"], given.map { _1.fetch(:type) }
     assert_equal "ActiveRecord::Callbacks", given.find { _1.fetch(:registry) == "increment!" }.fetch(:answered_by)
     assert_equal "ActiveModel::AttributeAssignment", given.find { _1.fetch(:registry) == "assign_attributes" }.fetch(:answered_by)
   end
@@ -39,7 +39,17 @@ class RecordPersistenceTest < Minitest::Test
     assert_includes given.fetch("update!").fetch(:by), "ActiveRecord::Suppressor#save!"
   end
 
-  def test_it_writes_nothing_on_the_sheets
+# destroy! gives what destroy gives where that is truthy: the record,
+# or true where its own destroy callbacks run it again. It stands on
+# each def of destroy on a record, and on the transaction wrapper.
+def test_destroy_bang_gives_the_record_or_true
+  given = Contracts::RecordPersistence.gives.find { _1.fetch(:method) == "%{model}#destroy!" }
+  assert_equal "ActiveRecord::Persistence", given.fetch(:answered_by)
+  assert_equal %w[ActiveRecord::Persistence#destroy! ActiveRecord::Transactions#destroy ActiveRecord::Callbacks#destroy ActiveRecord::Persistence#destroy
+                  ActiveRecord::Core#freeze ActiveRecord::Transactions#with_transaction_returning_status], given.fetch(:by)
+end
+
+def test_it_writes_nothing_on_the_sheets
     text, report = written("record_persistence", text: "class ::Parcel\nend\n", sources: {}, seen: {})
     assert_equal "class ::Parcel\nend\n", text
     refute report.key?(:unresolved)

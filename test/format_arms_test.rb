@@ -163,4 +163,38 @@ class FormatArmsTest < Minitest::Test
     RUBY
     assert_nil type(source, { render: "::String" }, reached: ["::Other#respond_to"])
   end
+  # break and next hand respond_to or the arm a value that no arm ends
+  # with (respond_to returns what the chosen arm returns).
+  def test_a_jump_in_the_block_or_an_arm_leaves_the_def_untyped
+    broken = <<~RUBY
+      def show
+        respond_to do |format|
+          break 42 if params[:c]
+          format.html { render :show }
+        end
+      end
+    RUBY
+    assert_nil type(broken, { render: "::String" })
+    nexted = <<~RUBY
+      def show
+        respond_to do |format|
+          format.html do
+            next 42 if params[:c]
+            render :show
+          end
+        end
+      end
+    RUBY
+    assert_nil type(nexted, { render: "::String" })
+  end
+
+  # Action Controller calls a block given with & as it calls a written one.
+  def test_an_arm_given_a_block_with_an_ampersand_leaves_the_def_untyped
+    source = <<~RUBY
+      def show
+        respond_to { |format| format.html(&renderer) }
+      end
+    RUBY
+    assert_nil type(source, {})
+  end
 end

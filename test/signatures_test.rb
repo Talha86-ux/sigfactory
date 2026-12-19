@@ -227,16 +227,17 @@ class SignaturesTest < Minitest::Test
     assert_match(/^  def build: .* -> \(::Order & ::Order::_Unsaved\)$/, order)
   end
 
-# first_or_initialize gives new's record when the query finds none, and
-# first_or_create gives create's, which save may not have written, so
-# both may be unsaved. first_or_create! raises unless create! saved.
-def test_first_or_initialize_and_first_or_create_may_give_an_unsaved_record
-  unsaved = ->(name) { /^  def #{Regexp.escape(name)}: .*\n(?:\s+\|.*\n)*?\s+\|.* -> \(::Order & ::Order::_Unsaved\)\n/ }
-  %w[self.first_or_initialize self.first_or_create first_or_initialize first_or_create].each do |name|
-    assert_match unsaved.(name), order
+  # first_or_initialize gives new's record when the query finds none, and
+  # first_or_create gives create's, which save may not have written, so
+  # both may be unsaved. So may first_or_create!: create! raises when save
+  # fails, but an after_create that raises ActiveRecord::Rollback ends the
+  # save without an error, and the record stays unsaved.
+  def test_first_or_initialize_and_first_or_create_may_give_an_unsaved_record
+    unsaved = ->(name) { /^  def #{Regexp.escape(name)}: .*\n(?:\s+\|.*\n)*?\s+\|.* -> \(::Order & ::Order::_Unsaved\)\n/ }
+    %w[self.first_or_initialize self.first_or_create self.first_or_create! first_or_initialize first_or_create].each do |name|
+      assert_match unsaved.(name), order
+    end
   end
-  assert_match(/^  def self\.first_or_create!: .*\n(?:\s+\|.*\n)*?\s+\|.* -> ::Order\n/, order)
-end
 
   # The database refuses a line item whose order_id is NULL or names no
   # order, so a saved line item reads an order, and the record that may
@@ -250,9 +251,11 @@ end
     refute_match(/^interface ::Order::_Unsaved\n(  .*def .*\n)*  .*def customer:/, order)
   end
 
-  # create saves, and its block still runs before the row is written.
+  # create saves, and its block still runs before the row is written. The
+  # record create! gives may be unsaved too, where an after_create raises
+  # ActiveRecord::Rollback.
   def test_a_block_takes_the_record_before_its_row_is_written
-    assert_match(/^  def self\.create!: .*\n +\| \(\{ .* \} attributes\) \?\{ \(::Order & ::Order::_Unsaved\) -> void \} -> ::Order\n +\| \(::Hash\[::String, untyped\] attributes\) \?\{ \(::Order & ::Order::_Unsaved\) -> void \} -> ::Order$/, order)
+    assert_match(/^  def self\.create!: .*\n +\| \(\{ .* \} attributes\) \?\{ \(::Order & ::Order::_Unsaved\) -> void \} -> \(::Order & ::Order::_Unsaved\)\n +\| \(::Hash\[::String, untyped\] attributes\) \?\{ \(::Order & ::Order::_Unsaved\) -> void \} -> \(::Order & ::Order::_Unsaved\)$/, order)
   end
 
   # A braced Hash literal is one positional argument to the checker, and the

@@ -266,17 +266,17 @@ class ::Order < ::ApplicationRecord
   def self.not_paid: (*untyped, **untyped) -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
   def self.shipped: (*untyped, **untyped) -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
   def self.not_shipped: (*untyped, **untyped) -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
-  def self.delete_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.find_each: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.find_in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.first: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.first!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.last: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.last!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.take: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.take!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.update_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
+  def self.delete_all: () -> ::Integer
+  def self.find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Order) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Order, nil]
+  def self.find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Order]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Order], nil]
+  def self.first: () -> ::Order? | (::Integer) -> ::Array[::Order]
+  def self.first!: () -> ::Order
+  def self.in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { ((::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)) -> void } -> nil | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
+  def self.last: () -> ::Order? | (::Integer) -> ::Array[::Order]
+  def self.last!: () -> ::Order
+  def self.take: () -> ::Order? | (::Integer) -> ::Array[::Order]
+  def self.take!: () -> ::Order
+  def self.update_all: (untyped) -> ::Integer
   def self.find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Order?
   def self.or: ((::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)) -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
   def self.none: () -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
@@ -420,18 +420,18 @@ class ::Order::ActiveRecord_Relation < ::ActiveRecord::Relation
   def not_paid: (*untyped, **untyped) -> ::Order::ActiveRecord_Relation
   def shipped: (*untyped, **untyped) -> ::Order::ActiveRecord_Relation
   def not_shipped: (*untyped, **untyped) -> ::Order::ActiveRecord_Relation
-  def delete_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def each: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def find_each: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def find_in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def first: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def first!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def last: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def last!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def take: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def take!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def update_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
+  def delete_all: () -> ::Integer
+  def each: () { (::Order) -> void } -> ::Array[::Order] | () -> ::Enumerator[::Order, ::Array[::Order]]
+  def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Order) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Order, nil]
+  def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Order]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Order], nil]
+  def first: () -> ::Order? | (::Integer) -> ::Array[::Order]
+  def first!: () -> ::Order
+  def in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::Order::ActiveRecord_Relation) -> void } -> nil | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
+  def last: () -> ::Order? | (::Integer) -> ::Array[::Order]
+  def last!: () -> ::Order
+  def take: () -> ::Order? | (::Integer) -> ::Array[::Order]
+  def take!: () -> ::Order
+  def update_all: (untyped) -> ::Integer
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Order?
   def or: ((::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)) -> ::Order::ActiveRecord_Relation
   def none: () -> ::Order::ActiveRecord_Relation

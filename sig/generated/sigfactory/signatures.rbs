@@ -2395,6 +2395,17 @@ module Sigfactory
       # : () -> bool
       def extended_scope?: () -> bool
 
+      # Whether a file of the app defines all on the namespace, on itself or
+      # on its instances. A library's own all, as Active Record's in a module
+      # its base class extends, is the def the contracts read, so only one the
+      # app writes counts: of a namespace outside the app's code, the methods
+      # a file of the app defines there, and of the app's own, those no gem
+      # defines.
+      # @rbs namespace: Facts::Namespace
+      # @rbs singleton: bool
+      # : (Facts::Namespace, bool) -> bool
+      def writes_all?: (Facts::Namespace, bool) -> bool
+
       # Whether an association that holds the model may extend the
       # association relation it makes with one of the names: a scope of the
       # association or the model's default scope that is not shown to give a

@@ -220,17 +220,17 @@ class ::Customer < ::ApplicationRecord
   def self.has_one: (:last_order, ^() [self: ::Order::ActiveRecord_Relation] -> untyped, **untyped) -> void
                   | ...
   def self.newest_first: (*untyped, **untyped) -> (::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation)
-  def self.delete_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.find_each: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.find_in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.first: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.first!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.last: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.last!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.take: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.take!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def self.update_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
+  def self.delete_all: () -> ::Integer
+  def self.find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Customer) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Customer, nil]
+  def self.find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Customer]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Customer], nil]
+  def self.first: () -> ::Customer? | (::Integer) -> ::Array[::Customer]
+  def self.first!: () -> ::Customer
+  def self.in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { ((::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation)) -> void } -> nil | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
+  def self.last: () -> ::Customer? | (::Integer) -> ::Array[::Customer]
+  def self.last!: () -> ::Customer
+  def self.take: () -> ::Customer? | (::Integer) -> ::Array[::Customer]
+  def self.take!: () -> ::Customer
+  def self.update_all: (untyped) -> ::Integer
   def self.find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Customer?
   def self.or: ((::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation)) -> (::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation)
   def self.none: () -> (::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation)
@@ -345,18 +345,18 @@ class ::Customer::ActiveRecord_Relation < ::ActiveRecord::Relation
   include ::Enumerable[::Customer]
 
   def newest_first: (*untyped, **untyped) -> ::Customer::ActiveRecord_Relation
-  def delete_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def each: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def find_each: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def find_in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def first: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def first!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def last: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def last!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def take: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def take!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def update_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
+  def delete_all: () -> ::Integer
+  def each: () { (::Customer) -> void } -> ::Array[::Customer] | () -> ::Enumerator[::Customer, ::Array[::Customer]]
+  def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Customer) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Customer, nil]
+  def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Customer]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Customer], nil]
+  def first: () -> ::Customer? | (::Integer) -> ::Array[::Customer]
+  def first!: () -> ::Customer
+  def in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::Customer::ActiveRecord_Relation) -> void } -> nil | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
+  def last: () -> ::Customer? | (::Integer) -> ::Array[::Customer]
+  def last!: () -> ::Customer
+  def take: () -> ::Customer? | (::Integer) -> ::Array[::Customer]
+  def take!: () -> ::Customer
+  def update_all: (untyped) -> ::Integer
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Customer?
   def or: ((::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation)) -> ::Customer::ActiveRecord_Relation
   def none: () -> ::Customer::ActiveRecord_Relation

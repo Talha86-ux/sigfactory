@@ -4909,9 +4909,23 @@ module Sigfactory
           chain << found if found && !chain.include?(found)
         end
         chain.any? do |namespace|
-          namespace.defined_methods.any? { _1.singleton && _1.name == "all" } ||
-            namespace.extends.any? { |mod| @facts.namespace(mod)&.defined_methods&.any? { !_1.singleton && _1.name == "all" } }
+          writes_all?(namespace, true) || namespace.extends.any? { |name| (mod = @facts.namespace(name)) && writes_all?(mod, false) }
         end
+      end
+
+      # Whether a file of the app defines all on the namespace, on itself or
+      # on its instances. A library's own all, as Active Record's in a module
+      # its base class extends, is the def the contracts read, so only one the
+      # app writes counts: of a namespace outside the app's code, the methods
+      # a file of the app defines there, and of the app's own, those no gem
+      # defines.
+      # @rbs namespace: Facts::Namespace
+      # @rbs singleton: bool
+      #: (Facts::Namespace, bool) -> bool
+      def writes_all?(namespace, singleton)
+        outside = (@facts.outside || []).find { _1.namespace.name == namespace.name }
+        written = outside ? outside.app_methods : namespace.defined_methods.reject { namespace.gem_method?(_1) }
+        written.any? { _1.singleton == singleton && _1.name == "all" }
       end
 
       # Whether an association that holds the model may extend the

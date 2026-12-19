@@ -1,20 +1,26 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Lets several agents share a list of work on GitHub without two of them
-# taking the same item. An item is an open issue that carries a label the
-# caller names, such as a list of contracts to add, or a merged pull request
-# that still waits for its review after merge (`review: soundness` or
-# `review: runtime`, the list bin/review-pending reads).
+# Lets several agents share named lists of work on GitHub without two of
+# them taking the same item, so a work skill can loop: take the next item of
+# its queue, do it, finish it, take the next.
 #
-#   bin/claim list [QUEUE]                   every item, with who holds it
-#   bin/claim next [QUEUE] [--claim --as N]  the oldest item nobody holds
-#   bin/claim claim NUMBER --as N [--for 60] hold it for N minutes
-#   bin/claim done NUMBER --as N [--remove LABEL] [--close] [--note TEXT]
-#   bin/claim release NUMBER --as N [--note TEXT]
+#   bin/queue QUEUE list                          every item, with who holds it
+#   bin/queue QUEUE next [--claim --as NAME]      the oldest item nobody holds
+#   bin/queue QUEUE claim NUMBER --as NAME [--for 60]
+#   bin/queue QUEUE done NUMBER --as NAME [--note TEXT]
+#   bin/queue QUEUE release NUMBER --as NAME [--note TEXT]
 #
-# QUEUE is `--label soundness`, `--label runtime` (both by default), or
-# `--issues LABEL`.
+# The queues (`bin/queue --queues` lists them):
+#
+#   soundness  merged pull requests labelled `review: soundness`; done takes the label off
+#   runtime    merged pull requests labelled `review: runtime`; done takes the label off
+#   review     both of those; done takes off the labels --remove names
+#   contract   open issues labelled `queue: contract`; done closes the issue
+#   NAME       any other name: open issues labelled `queue: NAME`; done closes the issue
+#
+# An item enters an issue queue when someone opens an issue with its label,
+# one issue per piece of work.
 #
 # The comments on the item are the record: a claim is a comment with a
 # marker that names the holder and the time it runs out, and a done or a
@@ -22,10 +28,10 @@
 # GitHub's lists, but only the comments decide, so a label left behind by an
 # agent that stopped holds nothing once the claim runs out. Two agents that
 # claim at once both post; the earlier comment wins, and the later one
-# deletes its own comment and fails, so the caller takes the next item.
+# deletes its own comment and fails, so `next --claim` takes the next item.
 #
 # It asks GitHub through the gh command, for the repository
-# GITHUB_REPOSITORY names or meganemura/sigfactory. CLAIM_FOOTER, or
+# GITHUB_REPOSITORY names or meganemura/sigfactory. QUEUE_FOOTER, or
 # --footer, is added under each comment it writes. It is a tool of this
 # repository and ships in no gem.
 
@@ -35,17 +41,31 @@ require "optparse"
 require "time"
 require "erb"
 
-module Claims
-  REVIEW_LABELS = { "soundness" => "review: soundness", "runtime" => "review: runtime" }.freeze
+module WorkQueue
+SOUNDNESS = "review: soundness"
+RUNTIME = "review: runtime"
+# What each named queue holds, and what done does to an item of it.
+QUEUES = {
+  "soundness" => { labels: [SOUNDNESS], remove: [SOUNDNESS] },
+  "runtime" => { labels: [RUNTIME], remove: [RUNTIME] },
+  "review" => { labels: [SOUNDNESS, RUNTIME], remove: [] }
+}.freeze
   CLAIMED = "claimed"
-  MARKER = %r{<!-- bin/claim (\{.*?\}) -->}
+  MARKER = %r{<!-- bin/queue (\{.*?\}) -->}
   DEFAULT_MINUTES = 60
 
   Hold = Struct.new(:by, :at, :until, :comment_id, keyword_init: true) do
     def active?(now) = self.until > now
   end
 
-  module_function
+module_function
+
+# A queue by name: a fixed one, or the open issues labelled `queue: NAME`.
+def queue(name)
+  raise ArgumentError, "a queue name is letters, digits, and dashes" unless name.match?(/\A[a-z0-9][a-z0-9-]*\z/)
+
+  QUEUES.fetch(name) { { issues: "queue: #{name}", remove: [], close: true } }
+end
 
   # One request through gh. A DELETE answers with no body, which reads as nil.
   def gh(*args)
@@ -129,14 +149,14 @@ module Claims
   def comments(repo, number) = pages("repos/#{repo}/issues/#{number}/comments")
 
   def comment(repo, number, event, text, footer)
-    body = +"<!-- bin/claim #{JSON.generate(event)} -->\n#{text}"
+    body = +"<!-- bin/queue #{JSON.generate(event)} -->\n#{text}"
     body << "\n\n#{footer}" if footer && !footer.empty?
     gh("-X", "POST", "repos/#{repo}/issues/#{number}/comments", "-f", "body=#{body}")
   end
 
   def clock(time) = time.utc.strftime("%H:%MZ")
 
-  # Claims the item for `by`, or raises when someone else holds it. The
+  # WorkQueue the item for `by`, or raises when someone else holds it. The
   # comments are read again after the claim is posted, since another agent
   # may have posted at the same moment.
   def claim(repo, number, by:, minutes: DEFAULT_MINUTES, now: Time.now, footer: nil)
@@ -185,77 +205,84 @@ module Claims
 end
 
 if $PROGRAM_NAME == __FILE__
-  command = ARGV.shift
-  options = { labels: Claims::REVIEW_LABELS.values, minutes: Claims::DEFAULT_MINUTES, remove: [], footer: ENV["CLAIM_FOOTER"] }
+  usage = "usage: bin/queue QUEUE list|next|claim|done|release [NUMBER] [options]  (bin/queue --queues lists the queues)"
+  if ARGV.first == "--queues"
+    WorkQueue::QUEUES.each { |name, q| puts "#{name}: merged pull requests labelled #{q[:labels].join(" or ")}" }
+    puts "contract, or any other NAME: open issues labelled `queue: NAME`"
+    exit
+  end
+  name = ARGV.shift or abort usage
+  command = ARGV.shift or abort usage
+  queue = begin
+    WorkQueue.queue(name)
+  rescue ArgumentError => e
+    abort e.message
+  end
+  options = { minutes: WorkQueue::DEFAULT_MINUTES, remove: queue[:remove].dup, close: queue[:close], footer: ENV["QUEUE_FOOTER"] }
   parser = OptionParser.new do |o|
-    o.banner = "usage: bin/claim list|next|claim|done|release [NUMBER] [options]"
-    o.on("--label KIND", "soundness or runtime (repeatable)") do |kind|
-      label = Claims::REVIEW_LABELS.fetch(kind) { abort "--label takes #{Claims::REVIEW_LABELS.keys.join(" or ")}" }
-      options[:labels] = (options[:picked] ? options[:labels] : []) | [label]
-      options[:picked] = true
-    end
-    o.on("--issues LABEL", "open issues with this label") { options[:issues] = _1 }
+    o.banner = usage
     o.on("--as NAME", "who takes the item") { options[:as] = _1 }
-    o.on("--for MINUTES", Integer, "how long a claim holds (default #{Claims::DEFAULT_MINUTES})") { options[:minutes] = _1 }
+    o.on("--for MINUTES", Integer, "how long a claim holds (default #{WorkQueue::DEFAULT_MINUTES})") { options[:minutes] = _1 }
     o.on("--claim", "with next: claim the item it finds") { options[:claim] = true }
-    o.on("--remove LABEL", "with done: take this label off (repeatable)") { options[:remove] << _1 }
-    o.on("--close", "with done: close the issue") { options[:close] = true }
+    o.on("--remove LABEL", "with done: also take this label off (repeatable)") { options[:remove] |= [_1] }
     o.on("--note TEXT", "with done or release: what was found") { options[:note] = _1 }
     o.on("--footer TEXT", "added under each comment") { options[:footer] = _1 }
     o.on("--json", "print JSON") { options[:json] = true }
   end
   parser.parse!
   repo = ENV.fetch("GITHUB_REPOSITORY", "meganemura/sigfactory")
-  queue = options[:issues] ? { issues: options[:issues] } : { labels: options[:labels] }
   need_name = -> { options[:as] or abort "#{command} needs --as NAME" }
   number = -> { Integer(ARGV.shift || abort("#{command} needs a NUMBER")) }
   show = lambda do |row|
-    held = row["holder"] ? "held by #{row["holder"].by} until #{Claims.clock(row["holder"].until)}" : "free"
+    held = row["holder"] ? "held by #{row["holder"].by} until #{WorkQueue.clock(row["holder"].until)}" : "free"
     "##{row["number"]} #{row["title"]} [#{row["labels"].join(", ")}] #{held} #{row["url"]}"
   end
 
   begin
     case command
     when "list"
-      rows = Claims.board(repo, queue)
+      rows = WorkQueue.board(repo, queue)
       if options[:json]
         puts JSON.pretty_generate(rows.map { |r| r.merge("holder" => r["holder"]&.then { { "by" => _1.by, "until" => _1.until.utc.iso8601 } }) })
       else
-        puts "#{rows.size} item#{"s" unless rows.size == 1}, #{rows.count { _1["holder"].nil? }} free"
+        puts "#{rows.size} item#{"s" unless rows.size == 1} in #{name}, #{rows.count { _1["holder"].nil? }} free"
         rows.each { puts "  #{show.(_1)}" }
       end
     when "next"
-      name = options[:as]
+      who = options[:as]
       need_name.() if options[:claim]
-      rows = Claims.board(repo, queue).select { _1["holder"].nil? || _1["holder"].by == name }
       taken = nil
-      rows.each do |row|
+      WorkQueue.board(repo, queue).select { _1["holder"].nil? || _1["holder"].by == who }.each do |row|
         unless options[:claim]
           taken = row
           break
         end
         begin
-          row["holder"] = Claims.claim(repo, row["number"], by: name, minutes: options[:minutes], footer: options[:footer])
+          row["holder"] = WorkQueue.claim(repo, row["number"], by: who, minutes: options[:minutes], footer: options[:footer])
           taken = row
           break
-        rescue Claims::Taken => e
+        rescue WorkQueue::Taken => e
           warn e.message
         end
       end
-      abort "nothing free in this queue" unless taken
+      unless taken
+        warn "nothing free in #{name}"
+        exit 3
+      end
       puts options[:json] ? JSON.generate(taken.merge("holder" => taken["holder"]&.by)) : show.(taken)
     when "claim"
       n = number.()
-      held = Claims.claim(repo, n, by: need_name.(), minutes: options[:minutes], footer: options[:footer])
-      puts "##{n} held by #{held.by} until #{Claims.clock(held.until)}"
+      held = WorkQueue.claim(repo, n, by: need_name.(), minutes: options[:minutes], footer: options[:footer])
+      puts "##{n} held by #{held.by} until #{WorkQueue.clock(held.until)}"
     when "done", "release"
       n = number.()
-      Claims.finish(repo, n, by: need_name.(), event: command, remove: options[:remove], close: options[:close], note: options[:note], footer: options[:footer])
+      done = command == "done"
+      WorkQueue.finish(repo, n, by: need_name.(), event: command, remove: done ? options[:remove] : [], close: done && options[:close], note: options[:note], footer: options[:footer])
       puts "##{n} #{command}"
     else
-      abort parser.banner
+      abort usage
     end
-  rescue Claims::Taken => e
+  rescue WorkQueue::Taken => e
     abort e.message
   end
 end

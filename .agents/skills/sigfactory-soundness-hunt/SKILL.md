@@ -1,6 +1,6 @@
 ---
 name: sigfactory-soundness-hunt
-description: Hunt for soundness holes in sigfactory, where the type it writes does not hold a value the code gives at run time, and keep each one as a case in test/probes. Use when you take a merged change labelled review: soundness, after a change that types a new shape has merged or before it merges, when you attack a typing rule's premises, or when you add or run bin/probe cases.
+description: Hunt for soundness holes in sigfactory, where the type it writes does not hold a value the code gives at run time, and keep each one as a case in test/probes. Use to work through the queue of merged changes labelled review: soundness, after a change that types a new shape has merged or before it merges, when you attack a typing rule's premises, or when you add or run bin/probe cases.
 ---
 
 # Hunt for soundness holes and keep them as probes
@@ -24,21 +24,21 @@ sigfactory's rule is that a type is exact or `untyped`, never close. A hole is a
 
 A union with `nil` is sound when the run gives `nil`. Read the value before you call a row a hole.
 
-## 0. Take a change to review
+## 0. Take the next change, and keep going
 
-A change that types a new shape merges on green CI and carries `review: soundness` until someone has hunted it. Take one with `bin/claim`, so two agents never review the same change:
-
-~~~sh
-ruby bin/claim next --label soundness --claim --as NAME
-~~~
-
-The hold lasts 60 minutes; run `ruby bin/claim claim NUMBER --as NAME` again to extend it, and `ruby bin/claim release NUMBER --as NAME` to hand it back undone. When the hunt ends, with each hole reported and kept as a case:
+A change that types a new shape merges on green CI and carries `review: soundness` until someone has hunted it. Work through that queue one change at a time with `bin/queue`, so two agents never review the same change:
 
 ~~~sh
-ruby bin/claim done NUMBER --as NAME --remove "review: soundness" --note "No new hole; cases in test/probes/KIND/."
+ruby bin/queue soundness next --claim --as NAME   # exits 3 when nothing is free
 ~~~
 
-Leave the label on while a hole the change made is not fixed: finish with `release` and a note that names the hole.
+Then run steps 1 to 5 on that change. The hold lasts 60 minutes; run `ruby bin/queue soundness claim NUMBER --as NAME` again to extend it. When the hunt ends, with each hole reported and kept as a case:
+
+~~~sh
+ruby bin/queue soundness done NUMBER --as NAME --note "No new hole; cases in test/probes/KIND/."
+~~~
+
+`done` takes the label off. Leave it on while a hole the change made is not fixed: hand the change back with `ruby bin/queue soundness release NUMBER --as NAME --note "..."`, naming the hole. Then take the next change. When `next` finds nothing free, hunt main as a whole (step 2 on the rules that merged last) and look at the queue again.
 
 ## 1. Read the change
 

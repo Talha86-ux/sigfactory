@@ -618,6 +618,10 @@ module Sigfactory
 
       @relation_forwards: bool
 
+      @namespaces_by_name: Hash[String, Facts::Namespace]?
+
+      @patches_by_name: Hash[String, Facts::Patch]?
+
       attr_reader files: Hash[String, String]
 
       attr_reader untyped: Array[[ String, Facts::Untyped ]]
@@ -753,6 +757,21 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> Model
       def model_of: (String) -> Model
+
+      # The first namespace of the facts with the name, nil when there is
+      # none. The writer asks for names thousands of times, and a walk of
+      # the list for each took a fifth of a check of the shop, so the list
+      # is read into an index once. The facts do not change after
+      # initialize sets them.
+      # @rbs name: String
+      # : (String) -> Facts::Namespace?
+      def namespace_named: (String) -> Facts::Namespace?
+
+      # The first patch of the facts with the name, nil when there is none,
+      # from an index as namespace_named keeps one.
+      # @rbs name: String
+      # : (String) -> Facts::Patch?
+      def patch_named: (String) -> Facts::Patch?
 
       # The namespace of the class or module named, or a bare class for a
       # model the autoloaded files do not define.

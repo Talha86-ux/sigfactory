@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - `sigfactory facts` reads a booted app in about half the time where the shipped contracts type many methods. Reflect walked every class and module of the process once for each typed method to find what answers its name ahead of the owner, and now walks them once for all of them. The facts it writes are the same.
+- `sigfactory rbs`, `check`, and the other commands that write the signatures take about a fifth less time. The writer looked each class and module up by name with a walk of the facts' list, thousands of times a run, and now reads the list into an index once.
 - In a plain project, a class method that calls another one on itself stays untyped where `singleton_class.define_method` with a name the text does not spell may replace the callee, as an extended module's method can for each class that extends it. Such a definition no longer makes every call in the project untyped: it reaches only the hosts of its module and their subclasses.
 - An instance variable that a model's `initialize` writes keeps nil in its type. Active Record builds a record it reads from the database without calling `initialize`, so `User.first.cache` read nil where `@cache` was typed as written.
 - `sigfactory facts` no longer fails on an app with a has_many :through whose through association the model does not have. Reading which associations may group a model's records asked Active Record for that association's class, which raises NoMethodError there. Such an association raises on every read, so it groups no model's records.

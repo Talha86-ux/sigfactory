@@ -241,6 +241,38 @@ class AssignedTest < Minitest::Test
     assert_equal ["@count", "@label"], variables.select(&:settled?).map(&:name)
   end
 
+  # Active Record makes a record it reads with allocate and init_with, so
+  # `User.first.cache` is nil even though initialize writes @cache.
+  def test_initialize_does_not_settle_a_record_that_active_record_loads
+    text = <<~RUBY
+      class ApplicationRecord < ActiveRecord::Base
+      end
+      class User < ApplicationRecord
+        def initialize(*)
+          super
+          @cache = {}
+        end
+        def cache = @cache
+      end
+      class Tag
+        def initialize = @cache = {}
+        def cache = @cache
+      end
+    RUBY
+    [{}, { models: ["User"] }].each do |models|
+      found = Sigfactory::Assigned.variables({ "app/models/user.rb" => text }, [], **models)
+      refute found.find { _1.owner == "::User" }.settled?
+      assert found.find { _1.owner == "::Tag" }.settled?
+    end
+    found = Sigfactory::Assigned.variables({ "app/models/user.rb" => text.sub(" < ApplicationRecord", "") }, [], models: ["User"])
+    refute found.find { _1.owner == "::User" }.settled?
+    # A gem's abstract class the texts do not define, and a class of the
+    # app between it and the model.
+    layered = "class Layer < Gem::Record\n  def initialize(*)\n    super\n    @cache = {}\n  end\n  def cache = @cache\nend\nclass User < Layer\nend\n"
+    found = Sigfactory::Assigned.variables({ "app/models/user.rb" => layered }, [], models: ["User"])
+    refute found.find { _1.owner == "::Layer" }.settled?
+  end
+
   # `@stops ||= []` reads an unset @stops only to write over it.
   def test_initialize_settles_a_read_and_so_does_a_first_read_by_or_assignment
     found = verdicts
@@ -315,5 +347,58 @@ end
       refute Sigfactory::Assigned.variables({ "lib/tray.rb" => text.sub("DEFINE", line) }, [], plain: true).first.settled?, line
     end
     assert Sigfactory::Assigned.variables({ "lib/tray.rb" => text.sub("DEFINE", "attr_writer :fail") }, [], plain: true).first.settled?
+  end
+
+  def test_a_generated_reader_can_run_before_the_first_write
+    ["attr_reader :label", "self.attr_accessor 'label'", "attr :label", "private attr_reader :label",
+     "attr_reader :other, :label", "attr_reader key", "attr_reader :label if enabled"].each do |declaration|
+      src = "class C; #{declaration}; def put; @label = 1; end; end"
+      refute Sigfactory::Assigned.variables({ "c.rb" => src }, []).fetch(0).settled?, declaration
+    end
+    ["alias title label", "alias_method :title, :label"].each do |rename|
+      src = "class C; attr_reader :label; #{rename}; def initialize; title; @label = 1; end; end"
+      refute Sigfactory::Assigned.variables({ "c.rb" => src }, []).fetch(0).settled?, rename
+    end
+    early = "class C; attr_reader :label; def initialize; label; @label = 1; end; end"
+    refute Sigfactory::Assigned.variables({ "c.rb" => early }, []).fetch(0).settled?
+    ["def initialize; inspect_label; @label = 1; end; def inspect_label = label",
+     "def initialize(value = label); @label = 1; end",
+     "def initialize; hand_off(self); @label = 1; end",
+     "def initialize; super; @label = 1; end"].each do |init|
+      src = "class C; attr_reader :label; #{init}; end"
+      refute Sigfactory::Assigned.variables({ "c.rb" => src }, []).fetch(0).settled?, init
+    end
+    child = "class C; attr_reader :label; def initialize; @label = 1; end; end; class D < C; def initialize; end; end"
+    refute Sigfactory::Assigned.variables({ "c.rb" => child }, []).fetch(0).settled?
+    ["class Child < C; attr_reader :label; end", "module M; attr_reader :label; end"].each do |extra|
+      src = "class C; def put; @label = 1; end; end; #{extra}"
+      refute Sigfactory::Assigned.variables({ "c.rb" => src }, []).fetch(0).settled?
+    end
+  end
+
+  def test_a_generated_reader_keeps_an_initialized_or_unrelated_field_settled
+    ["class C; attr_reader :label; def initialize; @label = 1; end; end",
+     "class C; attr_reader :label; def initialize(value); @label = value; label; end; end",
+     "class C; attr_writer :label; def put; @label = 1; end; end",
+     "class C; def put; @label = 1; end; end; class D; attr_reader :label; end"].each do |src|
+      assert Sigfactory::Assigned.variables({ "c.rb" => src }, []).fetch(0).settled?
+    end
+  end
+
+  def test_allocate_can_skip_the_constructor_write
+    src = 'class Hidden; attr_reader :label; def initialize; @label = "ok"; end; def read = @label; end; end'
+    ["class Hidden; def self.blank = allocate; end", "Hidden.allocate", "Hidden.send(:allocate)",
+     "class Hidden; def self.blank = public_method(:allocate).call; end",
+     "class Hidden; def self.blank = Class.instance_method(:allocate).bind_call(self); end",
+     "class Hidden; def self.blank = method('allocate').call; end",
+     "class Hidden; class << self; alias blank allocate; end; end",
+     "[Hidden].map(&:allocate)",
+     "class Child < Hidden; end; Child.allocate", "klass.allocate"].each do |path|
+      [true, false].each do |plain|
+        refute Sigfactory::Assigned.variables({ "c.rb" => src + "; " + path }, [], plain:).fetch(0).settled?, path
+      end
+    end
+    other = "class Other; def self.blank = allocate; end"
+    assert Sigfactory::Assigned.variables({ "c.rb" => src + "; " + other }, []).fetch(0).settled?
   end
 end

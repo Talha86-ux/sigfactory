@@ -9506,6 +9506,15 @@
       "gem": "activerecord",
       "version": "8.1.4.1",
       "path": "lib/active_record/callbacks.rb",
+      "key": "ActiveRecord::Callbacks#destroy@0",
+      "digest": "ad71c77653abc9da7035a0c5f5c2011573c2af6a5da8bec49593337e6fa7cc30",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/callbacks.rb",
       "key": "ActiveRecord::Callbacks#increment!@0",
       "digest": "6ec747481733305d80e526e5f1c82c222f5535712f5cc632e1a264e8c6ebd603",
       "state": "active",
@@ -9634,6 +9643,15 @@
       "path": "lib/active_record/core.rb",
       "key": "ActiveRecord::Core#blank?@0",
       "digest": "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/core.rb",
+      "key": "ActiveRecord::Core#freeze@0",
+      "digest": "151be76717c9ff6a5bba7dd1d358b39ebb211d336193ebe7153e04a37f4f18d6",
       "state": "active",
       "detail": null
     },
@@ -9958,6 +9976,24 @@
       "path": "lib/active_record/persistence.rb",
       "key": "ActiveRecord::Persistence#decrement@0",
       "digest": "d714b808263f5708724bd4c34c41088ad8fb599c03db7723eeaa20c829d585a0",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/persistence.rb",
+      "key": "ActiveRecord::Persistence#destroy!@0",
+      "digest": "54f91c7a936992726d2f7da848ce7eb48668294a6055c9806038d4dc383f5076",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/persistence.rb",
+      "key": "ActiveRecord::Persistence#destroy@0",
+      "digest": "6c843d46b6c9c65e9640486bf0674aa51404bc35e1348496a6a73d8fd1891b22",
       "state": "active",
       "detail": null
     },
@@ -10489,6 +10525,15 @@
       "path": "lib/active_record/test_fixtures.rb",
       "key": "ActiveRecord::TestFixtures::ClassMethods#setup_fixture_accessors@0",
       "digest": "fba072b874c1214d06200c639611c8eb5c2aa5c2bd8d1c90935f4cea8855fa44",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "activerecord",
+      "version": "8.1.4.1",
+      "path": "lib/active_record/transactions.rb",
+      "key": "ActiveRecord::Transactions#destroy@0",
+      "digest": "eb42eae4301a897c2be5b14b18e3178eae2861f435c8cb906f9c4d5dac70e64b",
       "state": "active",
       "detail": null
     },
@@ -12113,6 +12158,102 @@
           "touch"
         ]
       ]
+    },
+    {
+      "owner": "Comment",
+      "name": "destroy!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": []
+    },
+    {
+      "owner": "Coupon",
+      "name": "destroy!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": []
+    },
+    {
+      "owner": "Customer",
+      "name": "destroy!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": []
+    },
+    {
+      "owner": "GiftCoupon",
+      "name": "destroy!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": []
+    },
+    {
+      "owner": "LineItem",
+      "name": "destroy!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": []
+    },
+    {
+      "owner": "Order",
+      "name": "destroy!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": []
+    },
+    {
+      "owner": "Tracking::Scan",
+      "name": "destroy!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": []
+    },
+    {
+      "owner": "Tracking::Shipment",
+      "name": "destroy!",
+      "state": "defined",
+      "gem": "activerecord",
+      "path": "lib/active_record/persistence.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": [],
+      "parameters": []
     },
     {
       "owner": "Comment",

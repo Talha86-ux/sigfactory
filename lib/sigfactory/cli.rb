@@ -184,7 +184,7 @@ module Sigfactory
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
       project.implementing(known, self_of, instance_of)
       unsaved_code(project, facts)
-      settled = Assigned.variables(ruby_texts(project), facts.controllers, plain: facts.read_from == "text").select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
+      settled = Assigned.variables(ruby_texts(project), facts.controllers, plain: facts.read_from == "text", models: facts.models.map(&:name)).select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
       answering = project.answering_results
       done = @workspace.settle(answering, facts, declared, sources, settled: settled)
       said = [] #: Array[String]

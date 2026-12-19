@@ -43,7 +43,8 @@ Contracts::Conformance.run("record_persistence", database: :memory, plan: :requi
     increment: [ActiveRecord::Persistence, persistence], decrement: [ActiveRecord::Persistence, persistence],
     toggle: [ActiveRecord::Persistence, persistence], toggle!: [ActiveRecord::Persistence, persistence],
     increment!: [ActiveRecord::Callbacks, callbacks], decrement!: [ActiveRecord::Persistence, persistence],
-    save: [ActiveRecord::Suppressor, suppressor], save!: [ActiveRecord::Suppressor, suppressor]
+    save: [ActiveRecord::Suppressor, suppressor], save!: [ActiveRecord::Suppressor, suppressor],
+    destroy!: [ActiveRecord::Persistence, persistence]
   }
   answered.each do |name, (owner, file)|
     check.holds("a record answers #{name} with #{owner} of the locked file") do
@@ -65,7 +66,17 @@ Contracts::Conformance.run("record_persistence", database: :memory, plan: :requi
     end
   end
 
-  check.observing do
+check.holds("destroy runs Transactions, Callbacks, and Persistence") do
+  method = record.instance_method(:destroy)
+  owners = []
+  while method
+    owners << method.owner
+    method = method.super_method
+  end
+  owners == [ActiveRecord::Transactions, ActiveRecord::Callbacks, ActiveRecord::Persistence]
+end
+
+check.observing do
     kept = record.create!(label: "kept")
     check.holds("update gives true where the record saves") { kept.update(label: "renamed") == true && kept.reload.label == "renamed" }
     check.holds("update gives false where a validation fails") { kept.update(label: "") == false && kept.reload.label == "renamed" }
@@ -119,7 +130,40 @@ Contracts::Conformance.run("record_persistence", database: :memory, plan: :requi
       results = [held.save, held.save!, held.update(label: "x"), held.update!(label: "y"), held.toggle!(:open)]
       results.all?(&:nil?) && rolled.find(held.id).label == "held" && rolled.find(held.id).open == false
     end
-    check.holds("update_columns and update_column give false where no row is left") do
+check.holds("destroy! gives the record itself, frozen, and removes its row") do
+  doomed = record.create!(label: "doomed")
+  doomed.destroy!.equal?(doomed) && doomed.frozen? && !record.exists?(doomed.id)
+end
+# A callback that halts, and one that raises ActiveRecord::Rollback,
+# make destroy false or nil, so destroy! raises and the row stays.
+undestroyed = [["SigfactoryHaltedRecord", :before_destroy, -> { throw :abort }],
+               ["SigfactoryUndestroyedRecord", :after_destroy, -> { raise ActiveRecord::Rollback }]].map do |name, kind, body|
+  Class.new(ActiveRecord::Base) do
+    self.table_name = "sigfactory_persisted_records"
+    define_singleton_method(:name) { name }
+    public_send(kind, &body)
+  end
+end
+check.holds("destroy! raises and keeps the row where a callback halts or raises ActiveRecord::Rollback") do
+  undestroyed.all? do |model|
+    kept_row = model.create!(label: "kept row")
+    kept_row.destroy!
+    false
+  rescue ActiveRecord::RecordNotDestroyed
+    model.exists?(kept_row.id)
+  end
+end
+again = Class.new(ActiveRecord::Base) do
+  self.table_name = "sigfactory_persisted_records"
+  def self.name = "SigfactoryAgainRecord"
+  attr_accessor :inner
+  before_destroy { self.inner = destroy! }
+end
+check.holds("a destroy! that the record's own destroy callbacks run gives true") do
+  twice = again.create!(label: "twice")
+  twice.destroy!.equal?(twice) && twice.inner == true
+end
+check.holds("update_columns and update_column give false where no row is left") do
       gone = record.create!(label: "gone")
       record.where(id: gone.id).delete_all
       gone.update_columns(label: "x") == false && gone.update_column(:label, "y") == false

@@ -1,5 +1,4 @@
 feature: belongs_to associations
 calls: [belongs_to]
-# No Lean model: the old one was invoked by no certificate.
-lean: []
+lean: [AssociationMacros]
 checked_on: []

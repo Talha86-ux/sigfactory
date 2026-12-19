@@ -57,11 +57,12 @@ module Sigfactory
     # @rbs files: Hash[String, String]
     # @rbs controllers: Array[Facts::Controller]
     # @rbs plain: bool
-    #: (Hash[String, String], Array[Facts::Controller], ?plain: bool) -> Array[Variable]
-    def self.variables(files, controllers, plain: false)
+    # @rbs models: Array[String]
+    #: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String]) -> Array[Variable]
+    def self.variables(files, controllers, plain: false, models: [])
       code = Code.new(files)
       code.classes.keys.sort.flat_map do |owner|
-        code.written(owner).sort.map { |name| Verdict.new(code, controllers, owner, name).variable(plain) }
+        code.written(owner).sort.map { |name| Verdict.new(code, controllers, owner, name).variable(plain, models.to_set) }
       end
     end
 
@@ -155,6 +156,8 @@ module Sigfactory
 
       # @rbs @written: Hash[String, Set[Symbol]]
       # @rbs @defined: Set[Symbol]
+      # @rbs @allocations: Set[String?]
+      # @rbs @readers: Hash[String?, Set[Symbol]]
       # @rbs @fetched: Set[Symbol]
       # @rbs @fetches_any: bool
 
@@ -164,12 +167,15 @@ module Sigfactory
         @classes = {}
         @modules = {}
         @module_reads = Set.new
+        @allocations = Set.new
+        @readers = {}
         @fetched = Set.new
         @fetches_any = false
         files.sort.each do |path, text|
           tree = Prism.parse(text).value
           visit(tree, [], path, nil)
           fetches(tree)
+          allocations(tree, nil)
         end
         @written = {} #: Hash[String, Set[Symbol]]
         @defined = files.values.flat_map { Code.defined_names(Prism.parse(_1).value) }.to_set
@@ -303,12 +309,102 @@ module Sigfactory
         @written[owner] = names
       end
 
+      # A call to allocate can hand an instance to a reader without ever
+      # entering initialize. A factory inherited from a superclass can
+      # allocate any of its descendants. An unresolved receiver stays open.
+      #: (String) -> bool
+      def bypass?(owner)
+        @allocations.any? do |host|
+          next true unless host && @classes.key?(host)
+
+          @classes.each_key.any? do |candidate|
+            candidate.end_with?(host) && (descends?(owner, candidate) || descends?(candidate, owner))
+          end
+        end
+      end
+
+      #: (Prism::Node, String?) -> void
+      def allocations(node, host)
+        case node
+        when Prism::ClassNode
+          host = absolute(node.constant_path.slice, host ? [host] : [])
+        when Prism::ModuleNode, Prism::BlockNode, Prism::SingletonClassNode
+          host = nil
+        when Prism::DefNode
+          host = nil unless node.receiver.is_a?(Prism::SelfNode)
+        when Prism::SymbolNode, Prism::StringNode
+          # A method handle can travel to an unknown caller or bind to a
+          # different class. The name alone gives no reliable receiver.
+          @allocations << nil if node.unescaped == "allocate"
+        when Prism::CallNode
+          if node.name == :allocate
+            receiver = node.receiver
+            if receiver.nil? || receiver.is_a?(Prism::SelfNode)
+              @allocations << host
+            elsif receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
+              @allocations << absolute(receiver.slice, [])
+            else
+              @allocations << nil
+            end
+          end
+        end
+        node.compact_child_nodes.each { allocations(_1, host) }
+      end
+
+      # A visibility modifier, conditional or a loop can wrap a reader.
+      # A block may run with a different self.
+      #: (Prism::Node, String?) -> void
+      def readers(node, owner)
+        case node
+        when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode, Prism::DefNode then return
+        when Prism::BlockNode then owner = nil
+        when Prism::CallNode then reader(node, owner)
+        end
+        node.compact_child_nodes.each { readers(_1, owner) }
+      end
+
+      # These calls install methods whose bodies have no Prism read node.
+      # A module can supply such a method to more than one class.
+      #: (Prism::CallNode, String?) -> void
+      def reader(node, owner)
+        return unless %i[attr attr_reader attr_accessor].include?(node.name)
+
+        host = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) ? owner : nil
+        names = (@readers[host] ||= Set.new)
+        node.arguments&.arguments&.each do |arg|
+          case arg
+          when Prism::SymbolNode, Prism::StringNode then names << :"@#{arg.unescaped}"
+          when Prism::TrueNode, Prism::FalseNode then next
+          else names << :*
+          end
+        end
+      end
+
+      #: (String, Symbol) -> bool
+      def reader?(owner, name)
+        return false if @readers.empty?
+
+        @readers.any? do |host, names|
+          (names.include?(name) || names.include?(:*)) &&
+            (!host || descends?(owner, host) || descends?(host, owner))
+        end
+      end
+
       # The class and every class the texts derive from it.
       #: (String) -> Array[String]
       def family(owner) = @classes.keys.select { descends?(_1, owner) }
 
       #: (String, String) -> bool
       def descends?(name, owner) = chain(name).include?(owner)
+
+      # Whether a record can be made of the class or a subclass: it is a
+      # model the facts name, the texts write it under ActiveRecord::Base,
+      # or a model descends from it, as one under a gem's abstract class.
+      #: (String, Set[String]) -> bool
+      def record?(owner, models)
+        chain(owner).any? { |name| models.include?(name.delete_prefix("::")) || name == "::ActiveRecord::Base" } ||
+          family(owner).any? { models.include?(_1.delete_prefix("::")) }
+      end
 
       # The class and the classes above it that the texts define, nearest
       # first, up to the first that the texts do not define.
@@ -407,7 +503,7 @@ module Sigfactory
           name = inner.last.to_s
           body = (@classes[name] ||= Body.new)
           written = node.superclass&.slice
-          body.superclass ||= resolve(written, nesting) if written
+          body.superclass ||= resolve(written, nesting, name) if written
           statements(node.body, inner, path, name, body)
         when Prism::ModuleNode
           inner = [*nesting, absolute(node.constant_path.slice, nesting)]
@@ -422,6 +518,9 @@ module Sigfactory
               concern.defs[node.name] = Def.new(node:, path:, visibility: :public)
             end
           end
+        when Prism::CallNode
+          reader(node, nil) if owner.nil?
+          node.compact_child_nodes.each { visit(_1, nesting, path, owner) }
         else node.compact_child_nodes.each { visit(_1, nesting, path, owner) }
         end
       end
@@ -438,6 +537,7 @@ module Sigfactory
             body.defs[child.name] = Def.new(node: child, path:, visibility:)
             next
           end
+          readers(child, owner)
           if child.is_a?(Prism::CallNode) && child.receiver.nil? && %i[private protected public].include?(child.name)
             arguments = child.arguments&.arguments || []
             visibility = child.name if arguments.empty?
@@ -482,11 +582,11 @@ module Sigfactory
 
       # A superclass as written, by the nesting Ruby looks it up through,
       # among the classes the texts define, else from the top.
-      #: (String, Array[String]) -> String
-      def resolve(written, nesting)
+      #: (String, Array[String], String) -> String
+      def resolve(written, nesting, defining)
         return written if written.start_with?("::")
 
-        nesting.reverse.map { "#{_1}::#{written}" }.find { @classes.key?(_1) } || "::#{written}"
+        nesting.reverse.map { "#{_1}::#{written}" }.find { _1 != defining && @classes.key?(_1) } || "::#{written}"
       end
     end
 
@@ -512,14 +612,26 @@ module Sigfactory
 
       # A plain gem can have callers outside the checked files. Only its
       # constructor can establish a value for all those callers.
-      #: (bool) -> Variable
-      def variable(plain)
-        constructor = @code.find(@owner, :initialize)&.last
+      # Active Record builds a record it reads from the database with
+      # allocate and init_with, so initialize does not run for that record.
+      #: (bool, ?Set[String]) -> Variable
+      def variable(plain, models = Set.new)
+        constructor = @code.find(@owner, :initialize)&.last unless @code.record?(@owner, models)
         if constructor && Code.writes(constructor.node).include?(@name)
+          return verdict(nil, nil, "allocate can bypass initialize") if @code.bypass?(@owner)
+
           flow = Flow.new(self, @owner, @name, halts: false)
+          if reader?
+            # A descendant can expose the reader without running this initializer.
+            unless @code.family(@owner).all? { @code.find(_1, :initialize)&.last == constructor }
+              return verdict(nil, nil, "a subclass can skip the write in initialize")
+            end
+            flow.run(constructor.node.parameters, false)
+          end
           after = flow.run(constructor.node.body, false)
           return verdict(nil, nil, nil) if flow.unsettled.empty? && !flow.early_return && after == true
         end
+        return verdict(nil, nil, "a generated reader can run before a write") if @code.reader?(@owner, @name)
         return verdict(nil, nil, "initialize does not settle every read") if plain && !only_replaced?
 
         family = @code.family(@owner)
@@ -579,6 +691,9 @@ module Sigfactory
       # A call site of a def, with whether the variable is written there.
       #: ([String, Symbol], bool) -> void
       def called(key, written) = @calls[key] << written
+
+      #: () -> bool
+      def reader? = @code.reader?(@owner, @name)
 
       # Whether some text can fetch the value without a read the flow sees.
       #: () -> bool
@@ -792,6 +907,9 @@ module Sigfactory
         when Prism::BlockNode, Prism::LambdaNode
           step(node.body, state)
           state
+        when Prism::SelfNode, Prism::SuperNode, Prism::ForwardingSuperNode, Prism::YieldNode
+          @unsettled << node.location if !state && @verdict.reader?
+          node.compact_child_nodes.inject(state) { |at, child| step(child, at) }
         when Prism::DefNode then state
         when Prism::CallNode then call(node, state)
         else node.compact_child_nodes.inject(state) { |at, child| step(child, at) }
@@ -818,6 +936,8 @@ module Sigfactory
         return at unless on_self
         return :gone if node.receiver.nil? && @verdict.ends?(node.name, @halts)
 
+        # A helper can call the reader before the first write.
+        @unsettled << node.location if !at && @verdict.reader?
         key = @verdict.target(@klass, node.name) or return at
         @verdict.called(key, at == true)
         at == true || @verdict.writes?(@klass, node.name, @halts) ? true : at

@@ -33,8 +33,11 @@ module Sigfactory
   # page: an arm with no block, or a block that returns without
   # performing, still lets Rails render a template. A named-template
   # `render` in a method that is no action is typed only when every
-  # caller of that method is an action or a callback, and Assigned's
-  # flow shows the variable written before that call on every path. Any
+  # call of that name anywhere in the texts sits in a def of a class in
+  # the chain, that def is an action or an unconditional symbol
+  # callback, and Assigned's flow shows the variable written before
+  # that call on every path. A call in a class-body block, a module
+  # def, a lambda, or another class keeps the variable untyped. Any
   # other render outside an action stays untyped with the same reason.
   #
   # It is pure: the app's Ruby texts, the facts, the templates as Action
@@ -720,11 +723,13 @@ module Sigfactory
       end
 
       # Whether a named-template render outside an action is one the
-      # switch can type: every caller of the method is an action or a
-      # callback, and Assigned's flow shows the variable written before
-      # that call, or before the render when Rails itself calls the
-      # method as a callback. A shape the text does not settle stays
-      # untyped with today's reason.
+      # switch can type: every call of the name anywhere in the texts
+      # is a call in a def of a class in the chain, that def is an
+      # action or an unconditional symbol callback, and Assigned's
+      # flow shows the variable written before that call, or before
+      # the render when Rails itself calls the method as a callback.
+      # A call in a class-body block, a module def, a lambda, or
+      # another class stays untyped with today's reason.
       # @rbs site: Site
       # @rbs name: String
       # @rbs owner: String
@@ -745,7 +750,7 @@ module Sigfactory
         # that body is another site.
         return false if family(klass).any? { |other| other != klass && @code.classes[other]&.defs&.key?(method) }
 
-        callers = callers_of(klass, method)
+        callers = callers_of(method)
         callbacks = callback_hosts(method)
         return false if callers.empty? && callbacks.empty?
         return false if opaque_reach?(method)
@@ -753,6 +758,10 @@ module Sigfactory
         # A public method that is no callback can be an action Rails
         # routes, or a call from outside the texts.
         return false if found.visibility == :public && callbacks.empty?
+        # Every call of the name has to sit in a def of a class in the
+        # chain. A class-body block, a module def, a lambda, or another
+        # class can run before the write.
+        return false unless callers.all? { |caller| enumerated_caller?(caller, klass) }
 
         return false unless callbacks.all? { |controller, callback| callback_render_written?(controller, callback, found, site, name) }
         callers.all? { |caller| caller_written?(caller, name) }
@@ -795,42 +804,61 @@ module Sigfactory
         end
       end
 
-      # Direct calls of the method on self, each with the def that holds
-      # the call.
-      # @rbs klass: String
+      # Every call of the name in the texts, with the class or module
+      # and the instance def that hold it when the text shows those.
       # @rbs method: Symbol
-      #: (String, Symbol) -> Array[{ path: String, def_node: Prism::DefNode, call: Prism::CallNode, owner: String }]
-      def callers_of(klass, method)
-        found = [] #: Array[{ path: String, def_node: Prism::DefNode, call: Prism::CallNode, owner: String }]
-        family(klass).each do |owner|
-          body = @code.classes[owner] or next
-          body.defs.each_value do |defined|
-            calls_named(defined.node, method).each do |call|
-              found << { path: defined.path, def_node: defined.node, call:, owner: }
-            end
-          end
-        end
-        found
+      #: (Symbol) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
+      def callers_of(method)
+        @texts.sort.flat_map { |path, text| calls_in(path, Prism.parse(text).value, nil, nil, false, method) }
       end
 
-      # Calls of the name on self in a tree, without entering a nested def.
+      # Walk a tree for calls of the name, keeping the instance def and
+      # whether that def sits in a module.
+      # @rbs path: String
       # @rbs node: Prism::Node
+      # @rbs owner: String?
+      # @rbs def_node: Prism::DefNode?
+      # @rbs in_module: bool
       # @rbs method: Symbol
-      #: (Prism::Node, Symbol) -> Array[Prism::CallNode]
-      def calls_named(node, method)
-        found = [] #: Array[Prism::CallNode]
-        pending = [node] #: Array[Prism::Node]
-        until pending.empty?
-          child = pending.pop or break
-          next if child.is_a?(Prism::DefNode) && !child.equal?(node)
-
-          if child.is_a?(Prism::CallNode) && child.name == method &&
-             (child.receiver.nil? || child.receiver.is_a?(Prism::SelfNode))
-            found << child
-          end
-          pending.concat(child.compact_child_nodes)
+      # @rbs nesting: Array[String]
+      #: (String, Prism::Node, String?, Prism::DefNode?, bool, Symbol, ?Array[String]) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
+      def calls_in(path, node, owner, def_node, in_module, method, nesting = [])
+        case node
+        when Prism::ClassNode
+          written = node.constant_path.slice
+          name = written.start_with?("::") ? written : "#{nesting.last}::#{written}"
+          return node.compact_child_nodes.flat_map { calls_in(path, _1, name, nil, false, method, [*nesting, name]) }
+        when Prism::ModuleNode
+          written = node.constant_path.slice
+          name = written.start_with?("::") ? written : "#{nesting.last}::#{written}"
+          return node.compact_child_nodes.flat_map { calls_in(path, _1, name, nil, true, method, [*nesting, name]) }
+        when Prism::DefNode
+          inner = node.receiver ? nil : node
+          return node.compact_child_nodes.flat_map { calls_in(path, _1, owner, inner, in_module, method, nesting) }
+        when Prism::CallNode
+          found = [] #: Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
+          found << { path:, def_node:, call: node, owner:, module: in_module } if node.name == method
+          return found + node.compact_child_nodes.flat_map { calls_in(path, _1, owner, def_node, in_module, method, nesting) }
         end
-        found
+        node.compact_child_nodes.flat_map { calls_in(path, _1, owner, def_node, in_module, method, nesting) }
+      end
+
+      # Whether the call is on self, in an instance def of a class in
+      # the chain.
+      # @rbs caller: { path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }
+      # @rbs klass: String
+      #: ({ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }, String) -> bool
+      def enumerated_caller?(caller, klass)
+        return false if caller.fetch(:module)
+        node = caller.fetch(:def_node) or return false
+        owner = caller.fetch(:owner) or return false
+        return false unless family(klass).include?(owner)
+
+        call = caller.fetch(:call)
+        return false unless call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode)
+
+        found = @code.classes[owner]&.defs&.[](node.name)
+        !found.nil? && found.path == caller.fetch(:path) && found.node.location.start_offset == node.location.start_offset
       end
 
       # Controllers whose callbacks name the method, with that callback.
@@ -898,18 +926,19 @@ module Sigfactory
 
       # Whether the call sits in an action or a callback, and Assigned's
       # flow shows the variable written before it on every path.
-      # @rbs caller: { path: String, def_node: Prism::DefNode, call: Prism::CallNode, owner: String }
+      # @rbs caller: { path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }
       # @rbs name: String
-      #: ({ path: String, def_node: Prism::DefNode, call: Prism::CallNode, owner: String }, String) -> bool
+      #: ({ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }, String) -> bool
       def caller_written?(caller, name)
+        node = caller.fetch(:def_node) or return false
         host = family_controllers.find do |controller|
-          controller.defined[caller.fetch(:def_node).name.to_s] == Facts::Place.new(path: caller.fetch(:path), line: caller.fetch(:def_node).location.start_line)
+          controller.defined[node.name.to_s] == Facts::Place.new(path: caller.fetch(:path), line: node.location.start_line)
         end
         return false unless host
 
-        method = caller.fetch(:def_node).name
+        method = node.name
         if host.actions.include?(method.to_s)
-          return probed_written?(host, method.to_s, caller.fetch(:def_node), caller.fetch(:call), entered?(host, method.to_s, name), name)
+          return probed_written?(host, method.to_s, node, caller.fetch(:call), entered?(host, method.to_s, name), name)
         end
 
         callbacks = host.callbacks.select { _1.method == method.to_s }
@@ -919,7 +948,7 @@ module Sigfactory
           next true unless callbacks.any? { |callback| callback_applies?(callback, each) }
 
           start = written_before_callback?(host, method.to_s, each, name)
-          probed_written?(host, method.to_s, caller.fetch(:def_node), caller.fetch(:call), start, name)
+          probed_written?(host, method.to_s, node, caller.fetch(:call), start, name)
         end
       end
 

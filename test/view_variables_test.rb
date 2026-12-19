@@ -310,6 +310,50 @@ end
     end
   end
 
+  def drawing_show
+    PARCELS.sub("    @parcel = Parcel.find(params[:id])\n  end\n\n  def index",
+                "    @parcel = Parcel.find(params[:id])\n    draw_show\n  end\n\n  def index")
+          .sub("  def find_parcel\n", "  def draw_show\n    render :show\n  end\n\n  def find_parcel\n")
+  end
+
+  def test_with_the_switch_on_a_block_callback_that_calls_the_named_render_stays_untyped
+    text = drawing_show.sub("  before_action :find_parcel, only: [:edit]\n",
+                            "  before_action :find_parcel, only: [:edit]\n  before_action { draw_show if params[:early] }\n")
+    show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
+
+    with_render_callers(true) do
+      assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
+                   decide(show, text:).fetch([VIEW, "@parcel"]).last)
+    end
+  end
+
+  def test_with_the_switch_on_a_rescue_from_block_that_calls_the_named_render_stays_untyped
+    text = drawing_show.sub("  before_action :find_parcel, only: [:edit]\n",
+                            "  before_action :find_parcel, only: [:edit]\n  rescue_from RuntimeError do\n    draw_show\n  end\n")
+    show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
+
+    with_render_callers(true) do
+      assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
+                   decide(show, text:).fetch([VIEW, "@parcel"]).last)
+    end
+  end
+
+  def test_with_the_switch_on_a_module_def_that_calls_the_named_render_stays_untyped
+    drawing = drawing_show.sub("class ParcelsController < ApplicationController\n",
+                               "class ParcelsController < ApplicationController\n  include Drawing\n")
+    text = <<~RUBY + drawing
+      module Drawing
+        def draw_early = draw_show
+      end
+    RUBY
+    show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
+
+    with_render_callers(true) do
+      assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
+                   decide(show, text:).fetch([VIEW, "@parcel"]).last)
+    end
+  end
+
   def test_with_the_switch_on_a_named_render_whose_caller_has_not_written_stays_untyped
     text = PARCELS.sub("  def show\n    @parcel = Parcel.find(params[:id])\n  end",
                        "  def show\n    draw_show\n    @parcel = Parcel.find(params[:id])\n  end")

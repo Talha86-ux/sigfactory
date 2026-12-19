@@ -25,8 +25,11 @@ module Sigfactory
   # page: an arm with no block, or a block that returns without
   # performing, still lets Rails render a template. A named-template
   # `render` in a method that is no action is typed only when every
-  # caller of that method is an action or a callback, and Assigned's
-  # flow shows the variable written before that call on every path. Any
+  # call of that name anywhere in the texts sits in a def of a class in
+  # the chain, that def is an action or an unconditional symbol
+  # callback, and Assigned's flow shows the variable written before
+  # that call on every path. A call in a class-body block, a module
+  # def, a lambda, or another class keeps the variable untyped. Any
   # other render outside an action stays untyped with the same reason.
   #
   # It is pure: the app's Ruby texts, the facts, the templates as Action
@@ -325,11 +328,13 @@ module Sigfactory
       def in_action?: (Site, String) -> bool
 
       # Whether a named-template render outside an action is one the
-      # switch can type: every caller of the method is an action or a
-      # callback, and Assigned's flow shows the variable written before
-      # that call, or before the render when Rails itself calls the
-      # method as a callback. A shape the text does not settle stays
-      # untyped with today's reason.
+      # switch can type: every call of the name anywhere in the texts
+      # is a call in a def of a class in the chain, that def is an
+      # action or an unconditional symbol callback, and Assigned's
+      # flow shows the variable written before that call, or before
+      # the render when Rails itself calls the method as a callback.
+      # A call in a class-body block, a module def, a lambda, or
+      # another class stays untyped with today's reason.
       # @rbs site: Site
       # @rbs name: String
       # @rbs owner: String
@@ -358,18 +363,30 @@ module Sigfactory
       # : (Symbol, Assigned::Def) -> bool
       def family_action?: (Symbol, Assigned::Def) -> bool
 
-      # Direct calls of the method on self, each with the def that holds
-      # the call.
-      # @rbs klass: String
+      # Every call of the name in the texts, with the class or module
+      # and the instance def that hold it when the text shows those.
       # @rbs method: Symbol
-      # : (String, Symbol) -> Array[{ path: String, def_node: Prism::DefNode, call: Prism::CallNode, owner: String }]
-      def callers_of: (String, Symbol) -> Array[{ path: String, def_node: Prism::DefNode, call: Prism::CallNode, owner: String }]
+      # : (Symbol) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
+      def callers_of: (Symbol) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
 
-      # Calls of the name on self in a tree, without entering a nested def.
+      # Walk a tree for calls of the name, keeping the instance def and
+      # whether that def sits in a module.
+      # @rbs path: String
       # @rbs node: Prism::Node
+      # @rbs owner: String?
+      # @rbs def_node: Prism::DefNode?
+      # @rbs in_module: bool
       # @rbs method: Symbol
-      # : (Prism::Node, Symbol) -> Array[Prism::CallNode]
-      def calls_named: (Prism::Node, Symbol) -> Array[Prism::CallNode]
+      # @rbs nesting: Array[String]
+      # : (String, Prism::Node, String?, Prism::DefNode?, bool, Symbol, ?Array[String]) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
+      def calls_in: (String, Prism::Node, String?, Prism::DefNode?, bool, Symbol, ?Array[String]) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
+
+      # Whether the call is on self, in an instance def of a class in
+      # the chain.
+      # @rbs caller: { path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }
+      # @rbs klass: String
+      # : ({ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }, String) -> bool
+      def enumerated_caller?: ({ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }, String) -> bool
 
       # Controllers whose callbacks name the method, with that callback.
       # @rbs method: Symbol
@@ -391,10 +408,10 @@ module Sigfactory
 
       # Whether the call sits in an action or a callback, and Assigned's
       # flow shows the variable written before it on every path.
-      # @rbs caller: { path: String, def_node: Prism::DefNode, call: Prism::CallNode, owner: String }
+      # @rbs caller: { path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }
       # @rbs name: String
-      # : ({ path: String, def_node: Prism::DefNode, call: Prism::CallNode, owner: String }, String) -> bool
-      def caller_written?: ({ path: String, def_node: Prism::DefNode, call: Prism::CallNode, owner: String }, String) -> bool
+      # : ({ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }, String) -> bool
+      def caller_written?: ({ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }, String) -> bool
 
       # Whether a callback that holds the render writes the variable
       # before that render, for every action the callback runs for.

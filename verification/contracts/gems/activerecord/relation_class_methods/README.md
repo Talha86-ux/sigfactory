@@ -23,7 +23,16 @@ Its report, `models`, lists each model with delegated class methods and their na
 
 ## Why it is right
 
-These members are untyped skeletons for the model's own class methods, so there is no Lean model or certificate today. The conformance verifies scoped dispatch on a relation and supplies the reserved relation method names so relation methods keep their own signatures.
+These members are untyped skeletons for the model's own class methods. The conformance verifies scoped dispatch on a relation and supplies the reserved relation method names so relation methods keep their own signatures.
+
+## What Lean proves
+
+`RelationClassMethods.lean` models a relation's dispatch: its own method for a name it answers, else the model's public class method run in `scoping`, whose result it gives, else a raise.
+
+- `forwards_the_class_method`: for every app, a public class method whose name the relation does not answer is answered on the relation with the class method's own result, which is why the member forwards to it.
+- `relation_method_first`: a name the relation answers keeps the relation's own method, which is why such names get no member.
+- `private_is_not_answered`: a private class method is not answered through `public_send`.
+- `agrees_sound`: the checker that `certify` asks about one run holds each member written on a relation to a name the relation does not answer, and not `new`.
 
 ## What it assumes
 

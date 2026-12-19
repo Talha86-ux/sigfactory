@@ -69,6 +69,19 @@ forwards BY.first, by: BY
       page.note(models: rows)
     end
 
+    # RelationClassMethods.lean holds the members the run wrote on each
+    # relation to the model of dispatch: none is a name the relation
+    # answers itself, which keeps its own method, and a class method ran
+    # in the scoping of a relation.
+    def self.certify(lean, report, _signatures)
+      seen = report.fetch("observations")
+      flag = seen.fetch("class_method") == true ? "true" : "false"
+      reserved = lean.list(seen.fetch("reserved_relation_methods").map { lean.string(_1) })
+      members = lean.list(report.fetch("models", []).map { |row| lean.list(row.fetch("methods").map { lean.string(_1) }) })
+      lean.decide "agrees", flag, reserved, members,
+        about: "Each member written on a relation forwards a class method whose name the relation does not answer itself."
+    end
+
     class << self
       def methods_of(sheet, reserved)
         hidden = sheet.calls.select { _1.name == :private_class_method }

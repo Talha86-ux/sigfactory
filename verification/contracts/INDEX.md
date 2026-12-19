@@ -869,7 +869,7 @@ A model's public class methods called on its relation, run scoped to that relati
 - Conformance: runs on the gems that the conformances share
 - Takes for true: Ordinary Active Record relation scoping and class method forwarding
 - Takes for true: Public class methods declared in the model's own class body
-- Lean model: none
+- Lean model: [RelationClassMethods.lean](gems/activerecord/relation_class_methods/RelationClassMethods.lean)
 
 ### relation_iteration
 

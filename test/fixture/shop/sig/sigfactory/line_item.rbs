@@ -647,16 +647,16 @@ end
 class ::LineItem::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationRelation
   include ::Enumerable[::LineItem]
 
-  def each: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
+  def each: () { (::LineItem) -> void } -> ::Array[::LineItem] | () -> ::Enumerator[::LineItem, ::Array[::LineItem]]
+  def first: () -> ::LineItem? | (::Integer) -> ::Array[::LineItem]
+  def first!: () -> ::LineItem
+  def last: () -> ::LineItem? | (::Integer) -> ::Array[::LineItem]
+  def last!: () -> ::LineItem
+  def take: () -> ::LineItem? | (::Integer) -> ::Array[::LineItem]
+  def take!: () -> ::LineItem
   def find_each: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def first: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def first!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def last: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def last!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def take: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def take!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::LineItem?
   def or: ((::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation)) -> ::LineItem::ActiveRecord_AssociationRelation
   def none: () -> ::LineItem::ActiveRecord_AssociationRelation

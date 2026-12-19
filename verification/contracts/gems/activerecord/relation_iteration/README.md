@@ -1,6 +1,6 @@
 # Relation iteration
 
-`each` on a model's relation and on its collection.
+`each` on a model's relation, on a query through its collection (its association relation), and on its collection.
 
 ## What it writes
 
@@ -19,8 +19,8 @@ Its report, `models`, lists each model with whether it has a collection.
 
 ## What it stands on
 
-- Lines of the locked Active Record: the delegation of `each` to `records` on a relation, a relation's `records`, and a collection's `records`, which loads the target.
-- `relation_iteration_conformance.rb` runs in the bundle the conformances share, with tables of its own in memory. It checks that `each` is the delegation of the locked file, then iterates a relation, an empty relation, and a `has_many` collection: each yields its records to a block and returns the same records, gives an enumerator of them without a block, and refuses an argument.
+- Lines of the locked Active Record: the delegation of `each` to `records` on a relation, a relation's `records`, the association relation's `exec_queries`, which gives what the relation's gives, and a collection's `records`, which loads the target.
+- `relation_iteration_conformance.rb` runs in the bundle the conformances share, with tables of its own in memory. It checks that `each` is the delegation of the locked file, then iterates a relation, an empty relation, a `has_many` collection, and a query through it: each yields its records to a block and returns the same records, gives an enumerator of them without a block, and refuses an argument.
 - The contract puts nothing on a sheet when the conformance did not run, ran on other files, or when a line does not stand.
 
 ## Why it is right

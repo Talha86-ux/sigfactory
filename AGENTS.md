@@ -8,6 +8,7 @@ A procedure that recurs is a skill in `.agents/skills/<name>/SKILL.md`, which Co
 
 - [sigfactory-lean-verification](.agents/skills/sigfactory-lean-verification/SKILL.md): infer a Ruby or Rails contract, write a Lean model, measure generated RBS.
 - [sigfactory-ci-speed](.agents/skills/sigfactory-ci-speed/SKILL.md): make CI, the tests, or `sigfactory rbs` faster with the same results.
+- [sigfactory-rails-contracts](.agents/skills/sigfactory-rails-contracts/SKILL.md): type a method of Rails or another gem with a contract; the `contract wanted` issues are the list of where to start.
 - [sigfactory-soundness-hunt](.agents/skills/sigfactory-soundness-hunt/SKILL.md): find values a written type does not hold, and keep each as a case in `test/probes/`.
 
 Read the skill before a task it covers. After the task, improve the skill from what the run taught: correct a wrong or stale step, add a trap with its way out, remove a step that did not help ([Keep a skill current](.agents/skills/README.md#keep-a-skill-current)). Put that change in the work's pull request. A procedure you ran by hand that another agent will run again becomes a new skill, with a row here.

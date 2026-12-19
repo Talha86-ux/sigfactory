@@ -6,6 +6,7 @@ Each folder here holds one skill: a procedure that an agent runs from start to e
 |---|---|
 | [sigfactory-lean-verification](sigfactory-lean-verification/SKILL.md) | infer a Ruby or Rails contract, write a Lean model, measure generated RBS |
 | [sigfactory-ci-speed](sigfactory-ci-speed/SKILL.md) | make CI, the test suite, or `sigfactory rbs` faster with the same results |
+| [sigfactory-rails-contracts](sigfactory-rails-contracts/SKILL.md) | type a method of Rails or another gem with a contract, from its source to the slots it frees |
 | [sigfactory-soundness-hunt](sigfactory-soundness-hunt/SKILL.md) | find run-time values that a type sigfactory writes does not hold, and keep each as a case in `test/probes/` |
 
 ## Why here, and in this form

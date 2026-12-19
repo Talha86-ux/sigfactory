@@ -4,7 +4,8 @@ require "test_helper"
 
 # An alias copies the def its name holds when Ruby reads the alias. Where
 # another file defines that name or the alias's own name on the same
-# owner, which def that is depends on the order Ruby loads the files in.
+# owner, which def that is depends on the order Ruby loads the files in,
+# and where a module is prepended to the owner, Ruby finds its method first.
 class AliasFilesTest < Minitest::Test
   def test_an_alias_whose_names_another_file_defines_stays_untyped
     Dir.mktmpdir do |root|
@@ -50,9 +51,39 @@ class AliasFilesTest < Minitest::Test
     end
   end
 
+  def test_an_alias_in_a_class_a_module_is_prepended_to_stays_untyped
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      File.write(File.join(root, "probe.gemspec"), "Gem::Specification.new { |s| s.name = %(probe) }")
+      File.write(File.join(root, "lib/probe.rb"), <<~APP)
+        module Marked
+          def width = "m"
+        end
+        class Box
+          prepend Marked
+          def width = 1
+          alias breadth width
+        end
+        class Tray
+          def width = 1
+          alias breadth width
+        end
+        class Crate
+          def width = 1
+          alias breadth width
+        end
+        Crate.prepend(Marked)
+      APP
+      boxes = decided(root, "1", owner: "::Box")
+      assert_nil boxes.fetch("breadth")["type"], boxes.fetch("breadth").inspect
+      assert_equal "::Integer", decided(root, "1", owner: "::Tray").fetch("breadth")["type"]
+      assert_nil decided(root, "1", owner: "::Crate").fetch("breadth")["type"]
+    end
+  end
+
   private
 
-  def decided(root, switch)
+  def decided(root, switch, owner: "::Box")
     FileUtils.rm_rf(File.join(root, ".sigfactory"))
     previous = ENV["SIGFACTORY_OVERRIDES_ALIASES"]
     ENV["SIGFACTORY_OVERRIDES_ALIASES"] = switch
@@ -63,7 +94,7 @@ class AliasFilesTest < Minitest::Test
     end
     status, _, err = Shop.sigfactory(root, "rbs")
     assert_equal 0, status, err
-    JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods").select { _1["owner"] == "::Box" }.to_h { [_1["name"], _1] }
+    JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods").select { _1["owner"] == owner }.to_h { [_1["name"], _1] }
   ensure
     ENV["SIGFACTORY_OVERRIDES_ALIASES"] = previous
   end

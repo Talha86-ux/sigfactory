@@ -1154,8 +1154,12 @@ module Sigfactory
             namespace.defined_methods.each { |method| defined_in[["::#{namespace.name.delete_prefix("::")}", method.name, method.singleton]] |= [path] }
           end
         end
+        # An alias in a class some text prepends to may copy the prepended
+        # module's method (Outline.prepended).
+        prepended = texts.each_value.flat_map { Outline.prepended(_1) }.to_set
         texts.each_value do |text|
           Outline.aliases(text, hooks: HOOKS).each do |owner, name, singleton, copied|
+            next if prepended.include?(owner.split("::").last.to_s)
             next if defined_in.fetch([owner, name, singleton], []).size > 1 || defined_in.fetch([owner, copied, singleton], []).size > 1
 
             aliases[[owner, name, singleton]] = copied

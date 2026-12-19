@@ -549,6 +549,45 @@ module Sigfactory
       found.uniq.sort
     end
 
+    # The last names of the classes and modules the text may prepend a
+    # module to: one whose body calls prepend with no receiver, on self, or
+    # on its singleton class, including in `class << self`, and one the text calls prepend, an
+    # `_eval` or `_exec` method, or `send` and its kin on. An alias in such
+    # a class copies the method that Ruby finds first, which may be the
+    # prepended module's, so its own def does not settle what it returns.
+    # A last name stands for every class of that name.
+    # @rbs text: String
+    #: (String) -> Array[String]
+    def self.prepended(text)
+      return [] unless text.include?("prepend") || text.match?(/_eval|_exec|send/)
+
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      last = ->(node) { node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode) ? node.slice.split("::").last : nil }
+      found = [] #: Array[String]
+      queue = [[result.value, nil]] #: Array[[Prism::Node, String?]]
+      while (pair = queue.pop)
+        node, body_of = pair
+        inner = body_of
+        case node
+        when Prism::ClassNode, Prism::ModuleNode
+          inner = node.constant_path.slice.split("::").last.to_s
+        when Prism::CallNode
+          prepending = node.name == :prepend
+          receiver = node.receiver
+          own = receiver.nil? || receiver.is_a?(Prism::SelfNode) ||
+                (receiver.is_a?(Prism::CallNode) && receiver.name == :singleton_class && (receiver.receiver.nil? || receiver.receiver.is_a?(Prism::SelfNode)))
+          found << body_of if prepending && body_of && own
+          if (prepending || node.name.end_with?("_eval", "_exec") || %i[send public_send __send__].include?(node.name)) && (named = last.(node.receiver))
+            found << named
+          end
+        end
+        node.compact_child_nodes.each { queue << [_1, inner] }
+      end
+      found.uniq.sort
+    end
+
     # The modules a statement at the top of the text mixes into a class or
     # module named as a constant, as `Shop::Order.include Shop::Export`
     # does: each as the name the receiver is written with, `include` or

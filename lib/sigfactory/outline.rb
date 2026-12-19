@@ -481,7 +481,7 @@ module Sigfactory
           # A binding hands self to code the text does not show, such as a
           # template that ERB runs.
           found << [nil, line] if args.empty?
-        when *ATTRIBUTE_WRITERS
+        when :attr_writer, :attr_accessor, :attr
           found.concat(attribute_names(args, line)) unless node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
         when :to_proc
           receiver = node.receiver

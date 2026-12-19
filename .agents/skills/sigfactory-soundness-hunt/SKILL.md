@@ -1,6 +1,6 @@
 ---
 name: sigfactory-soundness-hunt
-description: Hunt for soundness holes in sigfactory, where the type it writes does not hold a value the code gives at run time, and keep each one as a case in test/probes. Use after a change that types a new shape has merged or before it merges, when you attack a typing rule's premises, or when you add or run bin/probe cases.
+description: Hunt for soundness holes in sigfactory, where the type it writes does not hold a value the code gives at run time, and keep each one as a case in test/probes. Use when you take a merged change labelled review: soundness, after a change that types a new shape has merged or before it merges, when you attack a typing rule's premises, or when you add or run bin/probe cases.
 ---
 
 # Hunt for soundness holes and keep them as probes
@@ -23,6 +23,22 @@ sigfactory's rule is that a type is exact or `untyped`, never close. A hole is a
 | `error` | sigfactory failed or wrote no such target |
 
 A union with `nil` is sound when the run gives `nil`. Read the value before you call a row a hole.
+
+## 0. Take a change to review
+
+A change that types a new shape merges on green CI and carries `review: soundness` until someone has hunted it. Take one with `bin/claim`, so two agents never review the same change:
+
+~~~sh
+ruby bin/claim next --label soundness --claim --as NAME
+~~~
+
+The hold lasts 60 minutes; run `ruby bin/claim claim NUMBER --as NAME` again to extend it, and `ruby bin/claim release NUMBER --as NAME` to hand it back undone. When the hunt ends, with each hole reported and kept as a case:
+
+~~~sh
+ruby bin/claim done NUMBER --as NAME --remove "review: soundness" --note "No new hole; cases in test/probes/KIND/."
+~~~
+
+Leave the label on while a hole the change made is not fixed: finish with `release` and a note that names the hole.
 
 ## 1. Read the change
 

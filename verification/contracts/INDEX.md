@@ -1000,7 +1000,7 @@ save, update, update!, assign_attributes, update_columns, update_column, increme
 - Stands on activemodel: 2 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!
-- Lean model: none
+- Lean model: [RecordPersistence.lean](gems/activerecord/record_persistence/RecordPersistence.lean)
 
 ### row_counts
 

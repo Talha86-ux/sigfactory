@@ -559,6 +559,25 @@ module Sigfactory
     # app's own signature files, the Steepfile and the collection's lock,
     # which say what the library signatures declare, every checked file,
     # and sigfactory's own code.
+    # The memoized helpers of the checked spec files (Outline.lets), each
+    # with its path, where tests are checked: what the method of each
+    # returns is what its block gives, where a shipped contract that
+    # forwards let stands in the app (rspec-core's bodies are read in the
+    # child that requires the test helper), and the reason it stays untyped
+    # where not.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> Array[[String, String, String, Integer, String?]]
+    def memoized: (Hash[String, String], Facts) -> Array[[ String, String, String, Integer, String? ]]
+
+    # The checker's value of each memoized helper's block as a result of
+    # the method the helper defines, and the reasons, keyed by path and
+    # line, of the ones that stay untyped.
+    # @rbs project: Project | ScarpProject
+    # @rbs lets: Array[[String, String, String, Integer, String?]]
+    # : (Project | ScarpProject, Array[[String, String, String, Integer, String?]]) -> [Array[Results::Result], Hash[[String, Integer], String]]
+    def let_results: (Project | ScarpProject, Array[[ String, String, String, Integer, String? ]]) -> [ Array[Results::Result], Hash[[ String, Integer ], String] ]
+
     # The member a contract types whose standing lets the call shapes of
     # CallShapes give their type: permit's result is what both shapes end in.
     SHAPED_MEMBER: [ String, String ]

@@ -4,6 +4,7 @@
 require "prism"
 require_relative "facts"
 require_relative "specs"
+require_relative "reassigned"
 
 module Sigfactory
   # The classes and modules a Ruby text defines, read from the text alone,
@@ -1270,6 +1271,70 @@ module Sigfactory
       reader.aliases
     end
 
+    # The memoized helpers whose method returns what their block gives:
+    # rspec-core's let, let!, subject, and subject! define a method that
+    # stores what the block written with the call gives on its first call
+    # and returns it. Each comes with the group's class, the method's name,
+    # the line of the call, and why its block is not read as the method's
+    # body, nil where it is. A block that leaves early (return, next,
+    # break, redo, retry) gives another value, and one that calls super or
+    # yields reaches what the text does not settle. Capybara's given is
+    # left out: no contract says what it does.
+    # @rbs text: String
+    # @rbs path: String
+    # @rbs hooks: Array[String]
+    #: (String, path: String, ?hooks: Array[String]) -> Array[[String, String, Integer, String?]]
+    def self.lets(text, path:, hooks: [])
+      return [] unless text.include?("let") || text.include?("subject")
+
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      reader = Reader.new(hooks, path)
+      reader.read(result.value)
+      reader.lets.map do |owner, name, node|
+        [owner.start_with?("::") ? owner : "::#{owner}", name, node.location.start_line, let_refused(node)]
+      end
+    end
+
+    # The memoized helpers of rspec-core whose block becomes the method.
+    MEMOIZED = %w[let let! subject subject!].freeze #: Array[String]
+
+    # Why a memoized helper's block is not read as its method's body.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> String?
+    def self.let_refused(node)
+      return "#{node.name} is no memoized helper of rspec-core" unless MEMOIZED.include?(node.name.to_s)
+
+      block = node.block
+      return "the block is passed, not written with the call" unless block.is_a?(Prism::BlockNode)
+
+      body = block.body or return nil
+      # Each part with how many blocks inside the let's block it is: a
+      # local deeper than that is the group body's, which the block reads
+      # when an example runs, after the body may have written it again,
+      # while the checker gives it the type it has where the block is
+      # written.
+      stack = [[body, 0]] #: Array[[Prism::Node, Integer]]
+      while (pair = stack.pop)
+        part, depth = pair
+        at = part.location.start_line
+        case part
+        when Prism::ReturnNode, Prism::NextNode, Prism::BreakNode, Prism::RedoNode, Prism::RetryNode
+          return "the block leaves early at line #{at}"
+        when Prism::SuperNode, Prism::ForwardingSuperNode, Prism::YieldNode
+          return "the block calls super or yields at line #{at}"
+        when Prism::LocalVariableReadNode, Prism::LocalVariableWriteNode, Prism::LocalVariableOperatorWriteNode,
+             Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableTargetNode
+          return "the block reads or writes `#{part.name}` of the group's body at line #{at}" if part.depth > depth
+        end
+        inner = part.is_a?(Prism::BlockNode) || part.is_a?(Prism::LambdaNode) ? depth + 1 : depth
+        part.compact_child_nodes.each { stack << [_1, inner] }
+      end
+      names = Reassigned.unfollowed_in(body)
+      "the block writes #{names.map { "`#{_1}`" }.join(", ")} again where the checker does not follow" unless names.empty?
+    end
+
     # Each instance method that Active Support's delegate makes and no
     # later def replaces: the owner, the method, the name it calls, the
     # target as written (`to:`), and whether it returns nil for a nil
@@ -1369,11 +1434,13 @@ module Sigfactory
       # @rbs @found: Hash[String, Builder]
       # @rbs @hooks: Array[String]
       # @rbs @path: String?
+      # @rbs @lets: Array[[Builder, String, Prism::CallNode, Object]]
 
       # @rbs hooks: Array[String]
       # @rbs path: String?
       def initialize(hooks, path = nil) #: void
         @attribute_writers = []
+        @lets = []
         @found = {} #: Hash[String, Builder]
         @hooks = hooks
         @path = path
@@ -1411,6 +1478,16 @@ module Sigfactory
             found
           end
         end.sort_by { _1.join(" ") }
+      end
+
+      # Each method a memoized helper defines that no later statement of
+      # its group replaces: the group's class, the name, and the call
+      # (Outline.lets).
+      #: () -> Array[[String, String, Prism::CallNode]]
+      def lets
+        @lets.filter_map do |builder, name, node, origin|
+          [builder.name, name, node] if builder.origins[[false, name]].equal?(origin)
+        end
       end
 
       # After read: the methods whose definition is a def written under
@@ -1539,7 +1616,11 @@ module Sigfactory
       def let(node, frame)
         named = literal(node.arguments&.arguments&.first)
         names = node.name.to_s.start_with?("subject") ? ["subject", named] : [named]
-        names.compact.uniq.each { put(frame.builder, false, _1, "public", [], Object.new) }
+        names.compact.uniq.each do |name|
+          origin = Object.new
+          put(frame.builder, false, name, "public", [], origin)
+          @lets << [frame.builder, name, node, origin]
+        end
       end
 
       # A call the caller says runs its block, such as a load hook. A

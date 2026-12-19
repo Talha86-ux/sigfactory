@@ -675,6 +675,41 @@ module Sigfactory
       checked_sources(paths).flat_map { source_results(_1) }
     end
 
+    # The value of the block of each call with no receiver whose name is
+    # among names, in the given files or in every file the Steepfile
+    # checks, as a Result at the line the call opens on, with the call's
+    # name as name and no owner: the caller says which method the block
+    # becomes, as RSpec's let makes a method of its block. Reuses the
+    # typing from an earlier check.
+    # @rbs paths: Array[String]
+    # @rbs names: Array[String]
+    #: (Array[String], Array[String]) -> Array[Results::Result]
+    def block_results(paths, names)
+      checked_sources(paths).flat_map do |path|
+        file = service.source_files.fetch(path)
+        typing = file.typing
+        root = file.node
+        next [] unless typing && root
+
+        parents = parents_of(root)
+        found = [] #: Array[Results::Result]
+        stack = [root] #: Array[untyped]
+        until stack.empty?
+          node = stack.pop
+          next unless node.is_a?(::Parser::AST::Node)
+
+          stack.concat(node.children.reverse)
+          next unless node.type == :block
+
+          call = node.children[0]
+          next unless call.type == :send && call.children[0].nil? && names.include?(call.children[1].to_s)
+
+          found << body_result(path.to_s, call.location.line, nil, call.children[1].to_s, false, node.children[2], typing, parents)
+        end
+        found
+      end
+    end
+
     # Every write to an instance variable Steep type checked in the given
     # files, or in every file the Steepfile checks, with the type of the
     # written value. Reuses the typing from an earlier check.
@@ -1470,29 +1505,44 @@ module Sigfactory
       typing.source_index.method_index.each do |method_name, entry|
         entry.definitions.each do |node|
           body_node = node.type == :def ? node.children[2] : node.children[3]
-          body = body_node ? body_type(body_node, typing, parents) : "nil"
-          body = "::String" if body == "untyped" && string_index_write?(body_node)
-          body = "untyped" if partial_result?(body_node, parents, ->(n, bottom) { bottom ? type_of(n, typing) == "bot" && !raising?(n, typing) : partial_call?(n, typing) }, ->(n) { untyped_value?(n, typing) })
-          input = if body == "untyped"
-                    unknown_input(body_node, ->(part) {
-                      call = %i[send csend].include?(part.type) ? part : part.children.first
-                      [untyped_value?(part, typing), !!call.children.first && untyped_value?(call.children.first, typing)]
-                    })
-                  end
           singleton = method_name.is_a?(Steep::SingletonMethodName) || node.type == :defs || in_sclass?(node, parents)
           entries << [
             node.location.expression.begin_pos,
-            Results::Result.new(
-              path: path.to_s, line: node.location.line, owner: method_name.type_name.to_s,
-              name: method_name.method_name.to_s, singleton: singleton, body: body,
-              body_text: body_text_of(body_node), input: input,
-              returns: return_types_of(body_node, typing, parents),
-              built: ends_built?(body_node)
-            )
+            body_result(path.to_s, node.location.line, method_name.type_name.to_s, method_name.method_name.to_s, singleton, body_node, typing, parents)
           ]
         end
       end
       entries.sort_by(&:first).map(&:last)
+    end
+
+    # What the checker gave a body: the value it ends with, untyped where
+    # part of it is unknown, with the input that made it so, and the values
+    # it returns.
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs owner: String?
+    # @rbs name: String
+    # @rbs singleton: bool
+    # @rbs body_node: untyped
+    # @rbs typing: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (String, Integer, String?, String, bool, untyped, untyped, Hash[untyped, untyped]) -> Results::Result
+    def body_result(path, line, owner, name, singleton, body_node, typing, parents)
+      body = body_node ? body_type(body_node, typing, parents) : "nil"
+      body = "::String" if body == "untyped" && string_index_write?(body_node)
+      body = "untyped" if partial_result?(body_node, parents, ->(n, bottom) { bottom ? type_of(n, typing) == "bot" && !raising?(n, typing) : partial_call?(n, typing) }, ->(n) { untyped_value?(n, typing) })
+      input = if body == "untyped"
+                unknown_input(body_node, ->(part) {
+                  call = %i[send csend].include?(part.type) ? part : part.children.first
+                  [untyped_value?(part, typing), !!call.children.first && untyped_value?(call.children.first, typing)]
+                })
+              end
+      Results::Result.new(
+        path: path, line: line, owner: owner, name: name, singleton: singleton, body: body,
+        body_text: body_text_of(body_node), input: input,
+        returns: return_types_of(body_node, typing, parents),
+        built: ends_built?(body_node)
+      )
     end
 
     # The methods whose bot says the call never returns: Kernel#raise and

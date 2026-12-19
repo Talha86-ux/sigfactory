@@ -252,4 +252,37 @@ class SpecsTest < Minitest::Test
     names = %w[be_paid be_an_item have_parts be_ready be_shiped have_none eq]
     assert_equal %w[be_an_item be_paid have_parts], Sigfactory::Specs.predicate_matchers(names, known).map { _1.fetch("accessor") }
   end
+  # Each memoized helper's method returns what its block gives, where the
+  # block is read as the method: one that leaves early, calls super, reads
+  # a local of the group's body, or writes a local again in a block is not,
+  # and neither is Capybara's given or a helper a later def replaces.
+  def test_each_memoized_helper_with_the_reason_its_block_is_not_read
+    text = <<~RUBY
+      RSpec.describe Order do
+        limit = 3
+        let(:price) { 3 }
+        subject(:order) { Order.new }
+        let(:early) { return 1 }
+        let(:called) { super() }
+        let(:outer) { limit }
+        let(:again) do
+          last = nil
+          [1].each { |n| last = n }
+          last
+        end
+        let(:inner) { [1].map { |n| n + 1 } }
+        given(:capybara) { 1 }
+        let(:replaced) { 1 }
+        def replaced = 2
+      end
+    RUBY
+    found = Sigfactory::Outline.lets(text, path: PATH).map { |owner, name, line, why| [owner == "::#{group(1)}", name, line, why] }
+    assert_equal [
+      [true, "price", 3, nil], [true, "subject", 4, nil], [true, "order", 4, nil],
+      [true, "early", 5, "the block leaves early at line 5"], [true, "called", 6, "the block calls super or yields at line 6"],
+      [true, "outer", 7, "the block reads or writes `limit` of the group's body at line 7"],
+      [true, "again", 8, "the block writes `last` again where the checker does not follow"],
+      [true, "inner", 13, nil], [true, "capybara", 14, "given is no memoized helper of rspec-core"]
+    ], found
+  end
 end

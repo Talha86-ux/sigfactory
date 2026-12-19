@@ -17846,6 +17846,99 @@
       "routed_tests": []
     },
     {
+      "name": "rspec-core/memoized_helpers: forwards RSpec::Core::MemoizedHelpers::ClassMethods#let",
+      "premises": [
+        {
+          "gem": "rspec-core",
+          "path": "lib/rspec/core/memoized_helpers.rb",
+          "key": "RSpec::Core::MemoizedHelpers::ClassMethods#let@0",
+          "bodies": [
+            "40dd5e2617feb75fb3d014c8c82d37c346aab75982c36fc8f50fd80b28865454"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rspec-core",
+          "path": "lib/rspec/core/memoized_helpers.rb",
+          "key": "RSpec::Core::MemoizedHelpers::ClassMethods#let!@0",
+          "bodies": [
+            "21e09fd233730a167b3b85a37a7b7637497f0e59b16f764f91e35af3ed998522"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rspec-core",
+          "path": "lib/rspec/core/memoized_helpers.rb",
+          "key": "RSpec::Core::MemoizedHelpers::ClassMethods#subject@0",
+          "bodies": [
+            "74a8f104e1dea68436f9e7a5a5c64120e95b594a34a04cdf42379fe9f7ecd67c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rspec-core",
+          "path": "lib/rspec/core/memoized_helpers.rb",
+          "key": "RSpec::Core::MemoizedHelpers::ClassMethods#subject!@0",
+          "bodies": [
+            "476e4ffa701003facefd8756fbf290a2696765d2db217416686da89e57a36ab2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rspec-core",
+          "path": "lib/rspec/core/memoized_helpers.rb",
+          "key": "RSpec::Core::MemoizedHelpers::ThreadsafeMemoized#fetch_or_store@0",
+          "bodies": [
+            "755fcbf288cfe4e0a00100c16a5049bf7c3bd9cbaf810fea1097481bb5a9675c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rspec-core",
+          "path": "lib/rspec/core/memoized_helpers.rb",
+          "key": "RSpec::Core::MemoizedHelpers::NonThreadSafeMemoized#fetch_or_store@0",
+          "bodies": [
+            "aca602b1622a7ffed05876cc524c97083bc5be9e49b7a66e5f4432fa8eda4ce7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rspec-core",
+          "path": "lib/rspec/core/memoized_helpers.rb",
+          "key": "RSpec::Core::MemoizedHelpers#__init_memoized@0",
+          "bodies": [
+            "cd3aead209c05cce110315a243b42fab9b75eea1b798a34a0a9cc496dc8dde97"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no example calls a memoized helper in a before(:context) or after(:context) hook, where rspec-core raises instead",
+        "no file of the application defines a method of the same name on the group again, other than with a memoized helper or a def the text shows"
+      ],
+      "string_ids": false,
+      "forwards": [
+        "RSpec::Core::MemoizedHelpers::ClassMethods#let"
+      ],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "rspec-expectations/custom_matchers: answers RSpec::Matchers#%{accessor}",
       "premises": [
         {

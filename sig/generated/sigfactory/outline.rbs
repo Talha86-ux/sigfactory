@@ -527,6 +527,29 @@ module Sigfactory
     # : (String, ?hooks: Array[String]) -> Array[[String, String, bool, String]]
     def self.aliases: (String, ?hooks: Array[String]) -> Array[[ String, String, bool, String ]]
 
+    # The memoized helpers whose method returns what their block gives:
+    # rspec-core's let, let!, subject, and subject! define a method that
+    # stores what the block written with the call gives on its first call
+    # and returns it. Each comes with the group's class, the method's name,
+    # the line of the call, and why its block is not read as the method's
+    # body, nil where it is. A block that leaves early (return, next,
+    # break, redo, retry) gives another value, and one that calls super or
+    # yields reaches what the text does not settle. Capybara's given is
+    # left out: no contract says what it does.
+    # @rbs text: String
+    # @rbs path: String
+    # @rbs hooks: Array[String]
+    # : (String, path: String, ?hooks: Array[String]) -> Array[[String, String, Integer, String?]]
+    def self.lets: (String, path: String, ?hooks: Array[String]) -> Array[[ String, String, Integer, String? ]]
+
+    # The memoized helpers of rspec-core whose block becomes the method.
+    MEMOIZED: Array[String]
+
+    # Why a memoized helper's block is not read as its method's body.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> String?
+    def self.let_refused: (Prism::CallNode) -> String?
+
     # Each instance method that Active Support's delegate makes and no
     # later def replaces: the owner, the method, the name it calls, the
     # target as written (`to:`), and whether it returns nil for a nil
@@ -605,6 +628,8 @@ module Sigfactory
       # A call of the writer can store a value the assignments in the file never show.
       attr_reader attribute_writers: Array[[ String, String ]]
 
+      @lets: Array[[ Builder, String, Prism::CallNode, Object ]]
+
       @path: String?
 
       @hooks: Array[String]
@@ -624,6 +649,12 @@ module Sigfactory
       # attribute's reader.
       # : () -> Array[[String, String, String]]
       def attribute_readers: () -> Array[[ String, String, String ]]
+
+      # Each method a memoized helper defines that no later statement of
+      # its group replaces: the group's class, the name, and the call
+      # (Outline.lets).
+      # : () -> Array[[String, String, Prism::CallNode]]
+      def lets: () -> Array[[ String, String, Prism::CallNode ]]
 
       # After read: the methods whose definition is a def written under
       # another name that still holds it.

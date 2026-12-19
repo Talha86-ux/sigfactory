@@ -83,6 +83,10 @@ jobs:
         # in this bundle, and with Steep anywhere else. A push or a pull
         # request has no inputs, so it runs scarp alone.
         checker: ${{ fromJSON(inputs.steep && '["scarp", "steep"]' || '["scarp"]') }}
+        # Most of the tests' time goes to booting the shop, and a machine
+        # runs four processes, so the tests are split between two machines
+        # (bin/test --shard). Each part runs half of every Ruby's tests.
+        shard: [0, 1]
     env:
       SIGFACTORY_CHECKER: ${{ matrix.checker }}
       SIGFACTORY_FIXTURE: required
@@ -99,8 +103,9 @@ jobs:
         run: bundle install
         env:
           BUNDLE_FROZEN: "true"
-      - run: bundle exec bin/test
+      - run: bundle exec bin/test --shard=${{ matrix.shard }}/2
       - run: bundle exec ruby verification/contracts/contracts_test.rb
+        if: matrix.shard == 0
 
   # What an installed RBS collection changes for the shop. The collection
   # of test/fixture/collection is installed there, the tests lay it over

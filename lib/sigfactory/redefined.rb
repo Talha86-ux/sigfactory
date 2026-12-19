@@ -166,8 +166,8 @@ module Sigfactory
       tables = tables(trees.map(&:last))
       # The methods that run text as code by a name other than eval's, as
       # runners: an alias or a method object of one runs code too.
-      templates = trees.any? { |_, tree| tree.slice.match?(TEMPLATES) }
-      code = CODE_RUNNERS + (templates ? TEMPLATE_RUNNERS : [])
+      templates = templates(trees)
+      code = CODE_RUNNERS + (templates.nil? || !templates.empty? ? TEMPLATE_RUNNERS : [])
       # A walk reads the aliases of runners the walk before it found, until
       # a walk finds no new one.
       aliases = {} #: Hash[Symbol | Regexp, Symbol]
@@ -347,9 +347,11 @@ module Sigfactory
     # name too. A require loads a library file once: one of the texts is
     # read where it is, and another is code outside the texts, which no
     # rule here reads.
+    # templates is what Redefined.templates gives: nil where any receiver
+    # may hold a template.
     # @rbs trees: Array[[String, Prism::Node]]
-    # @rbs templates: bool
-    #: (Array[[String, Prism::Node]], bool) -> Array[Definition]
+    # @rbs templates: Hash[String, Array[Symbol]]?
+    #: (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?) -> Array[Definition]
     def self.runners(trees, templates)
       found = [] #: Array[Definition]
       trees.each do |path, tree|
@@ -369,7 +371,7 @@ module Sigfactory
           end
           label = case name
                   when :eval then "eval of an instruction sequence" if arguments.empty? && node.receiver
-                  when :result, :run, :result_with_hash, :def_method, :def_class, :def_module then "#{name} of a template" if templates && node.receiver
+                  when :result, :run, :result_with_hash, :def_method, :def_class, :def_module then "#{name} of a template" if template?(node.receiver, templates, path)
                   when :load then "load of a computed path" if kernel?(node.receiver) && computed?(arguments.first)
                   end
           next unless label
@@ -377,6 +379,103 @@ module Sigfactory
           found << Definition.new(path:, offset: node.location.start_offset, line: node.location.start_line, owners: nil, singleton: nil,
                                   names: nil, label: "#{sent}#{label}", settled: false, def: false)
         end
+      end
+      found
+    end
+
+    # Whether a receiver may hold a template: any receiver where templates
+    # is nil, else a template made in place (`ERB.new(text)`) or a local
+    # of the file that only ever holds one.
+    # @rbs receiver: Prism::Node?
+    # @rbs templates: Hash[String, Array[Symbol]]?
+    # @rbs path: String
+    #: (Prism::Node?, Hash[String, Array[Symbol]]?, String) -> bool
+    def self.template?(receiver, templates, path)
+      return false if receiver.nil?
+      return true if templates.nil?
+
+      made?(receiver) || receiver.is_a?(Prism::LocalVariableReadNode) && (templates[path] || []).include?(receiver.name)
+    end
+
+    # Whether a node makes a template: `new` on a template class.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.made?(node)
+      node.is_a?(Prism::CallNode) && node.name == :new && !(receiver = node.receiver).nil? &&
+        TEMPLATE_CLASSES.include?(Outline.written(receiver).to_s.delete_prefix("::"))
+    end
+
+    # The calls on a template that hand it to no other code: its runners
+    # and the setters of where its text came from, directly or by a send
+    # of the literal name. Any other, as `dup` or `tap`, may pass it on.
+    TEMPLATE_USES = %i[filename= lineno= location= src encoding].freeze #: Array[Symbol]
+
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def self.template_use?(call)
+      name = call.name
+      if %i[send __send__ public_send].include?(name)
+        literal = literal_name(call.arguments&.arguments&.first)
+        return false unless literal
+
+        name = literal
+      end
+      (TEMPLATE_RUNNERS + TEMPLATE_USES).include?(name) && call.block.nil?
+    end
+
+    # The template classes whose objects run their text as Ruby.
+    TEMPLATE_CLASSES = %w[ERB Erubi::Engine Erubis::Eruby].freeze #: Array[String]
+
+    # Where the texts hold templates: for each file that makes one, the
+    # locals that hold one, or nil where a template may reach a receiver
+    # the texts do not follow. A file follows a template only where every
+    # name of a template class in it is ERB::Util, whose helpers escape
+    # text and run none, or a `new` whose template is the receiver of a
+    # call or the value of a local that is read only as the receiver of
+    # calls. Any other mention, as a subclass, a constant held in a value,
+    # or the class's name in a string or a comment, may hand a template to
+    # any receiver.
+    # @rbs trees: Array[[String, Prism::Node]]
+    #: (Array[[String, Prism::Node]]) -> Hash[String, Array[Symbol]]?
+    def self.templates(trees)
+      found = {} #: Hash[String, Array[Symbol]]
+      trees.each do |path, tree|
+        total = tree.slice.scan(TEMPLATES).size
+        next if total.zero?
+
+        seen = 0
+        locals = [] #: Array[Symbol]
+        reads = [] #: Array[[Prism::LocalVariableReadNode, Prism::Node?]]
+        stack = [[tree, nil, nil]] #: Array[[Prism::Node, Prism::Node?, Prism::Node?]]
+        while (entry = stack.pop)
+          node, parent, above = entry
+          reads << [node, parent] if node.is_a?(Prism::LocalVariableReadNode)
+          if (node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)) && !parent.is_a?(Prism::ConstantPathNode) &&
+             (written = Outline.written(node).to_s.delete_prefix("::")).match?(TEMPLATES)
+            seen += node.slice.scan(TEMPLATES).size
+            next if written == "ERB::Util" || written.start_with?("ERB::Util::")
+            return nil unless parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && made?(parent)
+
+            if above.is_a?(Prism::CallNode) && above.receiver.equal?(parent) && template_use?(above)
+              found[path] ||= []
+            elsif above.is_a?(Prism::LocalVariableWriteNode) && above.value.equal?(parent)
+              locals << above.name
+              found[path] ||= []
+            else
+              return nil
+            end
+            next
+          end
+          node.compact_child_nodes.each { stack << [_1, node, parent] }
+        end
+        # A name the walk did not account for is in a string or a comment.
+        return nil unless seen == total
+
+        reads.each do |read, parent|
+          next unless locals.include?(read.name)
+          return nil unless parent.is_a?(Prism::CallNode) && parent.receiver.equal?(read) && template_use?(parent)
+        end
+        (found[path] ||= []).concat(locals.uniq) unless locals.empty?
       end
       found
     end
@@ -1190,7 +1289,10 @@ end
               evaluated = called == :eval ? scope.with(settled: false) : scope.with(nesting: inner, singleton: side, settled: false, instance: false, own: nil, space: "module")
               place = @at || node
               # A string that loads or runs a template runs code too.
-              Redefined.runners([[@path, parsed.value]], @code.include?(:result)).each do |each|
+              # A string may read any local of the code around it, so where
+              # the texts make a template any receiver in it may hold one.
+              none = {} #: Hash[String, Array[Symbol]]
+              Redefined.runners([[@path, parsed.value]], @code.include?(:result) ? nil : none).each do |each|
                 @found << each.with(offset: place.location.start_offset, line: place.location.start_line)
               end
               Walk.new(@path, @tables, @found, @hierarchy, place, @aliases, @pairs, @prepends, @assigned, @code).visit(parsed.value, evaluated)

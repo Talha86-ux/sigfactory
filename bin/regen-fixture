@@ -1,0 +1,92 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Writes the shop fixture's committed facts and signatures again, as
+# AGENTS.md says a change to Reflect or Signatures must: the facts and
+# `sig/sigfactory/` from a copy of the shop with its database, and the
+# facts of the shop with an RBS collection. It is a research tool for this
+# repository and ships in no gem. It writes only those files of the
+# checkout, and leaves reading their diff to a person.
+#
+#   bundle exec bin/regen-fixture                 both, in temporary copies
+#   bundle exec bin/regen-fixture --keep DIR      keep the copies under DIR
+#   bundle exec bin/regen-fixture --no-collection the shop's files alone
+#
+# It needs the shop's bundle (test/fixture/shop, as AGENTS.md sets it up),
+# and for the collection's facts the installed collection; without it that
+# half is skipped with the command that installs it. A change to a shipped
+# contract rebuilds lib/sigfactory/contracts.json first, with
+# verification/contracts/shipped.rb.
+
+require "optparse"
+require "fileutils"
+require "tmpdir"
+
+options = { collection: true }
+OptionParser.new do |o|
+  o.banner = "usage: bundle exec bin/regen-fixture [--keep DIR] [--no-collection] [--any-ruby]"
+  o.on("--keep DIR", "keep the shop copies under DIR") { options[:keep] = File.expand_path(_1) }
+  o.on("--no-collection", "leave the collection's facts as they are") { options[:collection] = false }
+  o.on("--any-ruby", "write on a Ruby other than the one the facts name") { options[:any_ruby] = true }
+end.parse!
+
+ROOT = File.expand_path("..", __dir__)
+$LOAD_PATH.unshift File.join(ROOT, "lib"), File.join(ROOT, "test")
+# test_helper is where Shop knows how to copy the fixture with its database
+# and run the command in it; it also asks Minitest to run at exit, which a
+# script that defines no test does not want.
+require "minitest"
+def Minitest.autorun = nil
+require "test_helper"
+
+if (reason = Shop.missing)
+  abort "bin/regen-fixture: #{reason}"
+end
+committed = Shop.facts.ruby
+unless committed == Sigfactory::Inputs::RUBY || options[:any_ruby]
+  abort "bin/regen-fixture: the committed facts were written on Ruby #{committed}, and this is Ruby #{Sigfactory::Inputs::RUBY}. " \
+        "Run it under Ruby #{committed}, or pass --any-ruby to move the facts to this one."
+end
+# A copy says that this Ruby wrote its facts, so a test can read it on any
+# Ruby; facts written to be committed say what Ruby wrote them already.
+def Shop.written_here(_dir) = nil
+
+work = options[:keep] || Dir.mktmpdir("regen-fixture")
+FileUtils.mkdir_p(work)
+installed = File.directory?(Shop::Collection::INSTALLED)
+warn "bin/regen-fixture: the collection is not installed, so its facts stay as they are " \
+     "(cd test/fixture/collection && BUNDLE_GEMFILE=../../../Gemfile bundle exec rbs collection install --frozen)" if options[:collection] && !installed
+
+def run(dir, *commands)
+  commands.each do |command|
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    status, out, err = Shop.sigfactory(dir, command)
+    abort "bin/regen-fixture: `sigfactory #{command}` failed in #{dir}\n#{out}#{err}" unless status.zero?
+    puts format("%-40s sigfactory %-5s %3.0f s", dir, command, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started)
+  end
+end
+
+shop = File.join(work, "shop")
+collection = File.join(work, "collection")
+[shop, collection].each { FileUtils.rm_rf(_1) }
+# The two copies share nothing, so they run at once; the database is
+# loaded once, before either starts.
+FileUtils.mkdir_p(shop)
+Shop.copy(shop, database: true)
+jobs = [Thread.new { run(shop, "facts", "rbs") }]
+if options[:collection] && installed
+  FileUtils.mkdir_p(collection)
+  Shop.copy(collection, database: true, collection: true)
+  jobs << Thread.new { run(collection, "facts") }
+end
+jobs.each(&:join)
+
+facts = Sigfactory::Workspace::FACTS
+FileUtils.cp(File.join(shop, facts), File.join(Shop::DIR, facts))
+FileUtils.rm_rf(File.join(Shop::DIR, "sig/sigfactory"))
+FileUtils.cp_r(File.join(shop, "sig/sigfactory"), File.join(Shop::DIR, "sig/sigfactory"))
+FileUtils.cp(File.join(collection, facts), File.join(Shop::Collection::DIR, "facts.json")) if jobs.size > 1
+FileUtils.rm_rf(work) unless options[:keep]
+
+puts "", "Read the diff before committing:"
+system("git", "-C", ROOT, "diff", "--stat", "--", "test/fixture")

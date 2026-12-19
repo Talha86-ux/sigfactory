@@ -85943,6 +85943,24 @@
       "gem": "actionpack",
       "version": "8.1.4.1",
       "path": "lib/action_controller/metal/strong_parameters.rb",
+      "key": "ActionController::Parameters#merge@0",
+      "digest": "d6cdeba614473a036bb730d96ecb936bc379ed9784055003f7a90046759e4f55",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/strong_parameters.rb",
+      "key": "ActionController::Parameters#new_instance_with_inherited_permitted_status@0",
+      "digest": "dc917fc48ceee9c98322f7b388fad866c83a9b4c7a4e89557d60d009b333dfc9",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/strong_parameters.rb",
       "key": "ActionController::Parameters#permit!@0",
       "digest": "87fa8ff52b8f507259f91369f3e309cac51a3667a7cca4df08977d411086c08b",
       "state": "active",
@@ -85990,6 +86008,15 @@
       "path": "lib/action_controller/metal/strong_parameters.rb",
       "key": "ActionController::Parameters#require@0",
       "digest": "f6769d8468f275e6a7f8b6cdc35e7d71afb2c73cd4d603d259fc4d7a3a20caf1",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionpack",
+      "version": "8.1.4.1",
+      "path": "lib/action_controller/metal/strong_parameters.rb",
+      "key": "ActionController::Parameters#reverse_merge@0",
+      "digest": "f51b4ca867460576996884c1c6d7a972d7f2064de177781aab9d7106fde97d87",
       "state": "active",
       "detail": null
     },
@@ -96601,7 +96628,29 @@
     },
     {
       "owner": "ActionController::Parameters",
+      "name": "merge",
+      "state": "defined",
+      "gem": "actionpack",
+      "path": "lib/action_controller/metal/strong_parameters.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActionController::Parameters",
       "name": "permit",
+      "state": "defined",
+      "gem": "actionpack",
+      "path": "lib/action_controller/metal/strong_parameters.rb",
+      "defined_as": "def",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActionController::Parameters",
+      "name": "reverse_merge",
       "state": "defined",
       "gem": "actionpack",
       "path": "lib/action_controller/metal/strong_parameters.rb",

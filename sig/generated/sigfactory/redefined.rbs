@@ -260,10 +260,51 @@ module Sigfactory
     # name too. A require loads a library file once: one of the texts is
     # read where it is, and another is code outside the texts, which no
     # rule here reads.
+    # templates is what Redefined.templates gives: nil where any receiver
+    # may hold a template.
     # @rbs trees: Array[[String, Prism::Node]]
-    # @rbs templates: bool
-    # : (Array[[String, Prism::Node]], bool) -> Array[Definition]
-    def self.runners: (Array[[ String, Prism::Node ]], bool) -> Array[Definition]
+    # @rbs templates: Hash[String, Array[Symbol]]?
+    # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?) -> Array[Definition]
+    def self.runners: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?) -> Array[Definition]
+
+    # Whether a receiver may hold a template: any receiver where templates
+    # is nil, else a template made in place (`ERB.new(text)`) or a local
+    # of the file that only ever holds one.
+    # @rbs receiver: Prism::Node?
+    # @rbs templates: Hash[String, Array[Symbol]]?
+    # @rbs path: String
+    # : (Prism::Node?, Hash[String, Array[Symbol]]?, String) -> bool
+    def self.template?: (Prism::Node?, Hash[String, Array[Symbol]]?, String) -> bool
+
+    # Whether a node makes a template: `new` on a template class.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.made?: (Prism::Node?) -> bool
+
+    # The calls on a template that hand it to no other code: its runners
+    # and the setters of where its text came from, directly or by a send
+    # of the literal name. Any other, as `dup` or `tap`, may pass it on.
+    TEMPLATE_USES: Array[Symbol]
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.template_use?: (Prism::CallNode) -> bool
+
+    # The template classes whose objects run their text as Ruby.
+    TEMPLATE_CLASSES: Array[String]
+
+    # Where the texts hold templates: for each file that makes one, the
+    # locals that hold one, or nil where a template may reach a receiver
+    # the texts do not follow. A file follows a template only where every
+    # name of a template class in it is ERB::Util, whose helpers escape
+    # text and run none, or a `new` whose template is the receiver of a
+    # call or the value of a local that is read only as the receiver of
+    # calls. Any other mention, as a subclass, a constant held in a value,
+    # or the class's name in a string or a comment, may hand a template to
+    # any receiver.
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (Array[[String, Prism::Node]]) -> Hash[String, Array[Symbol]]?
+    def self.templates: (Array[[ String, Prism::Node ]]) -> Hash[String, Array[Symbol]]?
 
     # Whether a call on receiver reaches Kernel#load, which is private:
     # with no receiver, on self, or on Kernel itself. Marshal's, YAML's,

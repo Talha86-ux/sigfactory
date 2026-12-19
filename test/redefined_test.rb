@@ -216,7 +216,8 @@ class RedefinedTest < Minitest::Test
     "send of a literal local" => "class Box\n  def x = 1\n  def pick(key, exact)\n    finder = exact ? :[] : :assoc\n    @row.public_send(finder, key)\n  end\nend\n",
     "require of a literal path" => "class Box\n  def x = 1\nend\nrequire \"json\"\n",
     "result with no template" => "class Box\n  def x = 1\nend\nreport.result\n",
-    "load of data" => "class Box\n  def x = 1\nend\nMarshal.load(data)\n"
+    "load of data" => "class Box\n  def x = 1\nend\nMarshal.load(data)\n",
+    "run of an example beside a template escape" => "class Box\n  def x = 1\nend\nERB::Util.html_escape(text)\naround { |example| example.run }\n"
   }.freeze
 
   # A receiver the text does not name may hold any class: a hook's
@@ -277,7 +278,13 @@ class RedefinedTest < Minitest::Test
     "alias of load" => "class Box\n  def x = 1\nend\nmodule Kernel\n  alias_method :ld, :load\nend\nld(path)\n",
     "alias of a template result" => "class Box\n  def x = 1\nend\nclass ERB\n  alias_method :go, :result\nend\nERB.new(code).go\n",
     "method object of load" => "class Box\n  def x = 1\nend\nmethod(:load).call(path)\n",
-    "load in a string a class_eval runs" => "class Box\n  def x = 1\nend\nCrate.class_eval(\"load(path)\")\n"
+    "load in a string a class_eval runs" => "class Box\n  def x = 1\nend\nCrate.class_eval(\"load(path)\")\n",
+    "result of a template in a local" => "class Box\n  def x = 1\nend\ndef go(code)\n  t = ERB.new(code)\n  t.result(binding)\nend\n",
+    "result of a template held in an instance variable" => "class Box\n  def x = 1\nend\n@t = ERB.new(code)\ndef go = @t.result\n",
+    "result of a template a local hands on" => "class Box\n  def x = 1\nend\nt = ERB.new(code)\nkeep(t)\ndef go(other) = other.result\n",
+    "result of a template copied" => "class Box\n  def x = 1\nend\nt = ERB.new(code).dup\nt.result\n",
+    "result where a template class is a value" => "class Box\n  def x = 1\nend\nk = Erubi::Engine\nrender_with(k).run\n",
+    "result where a string names a template class" => "class Box\n  def x = 1\nend\nObject.const_get(\"ERB\").new(code)\nview.result\n"
   }.freeze
 
   def test_a_receiver_the_text_does_not_name_may_hold_any_class
@@ -404,5 +411,12 @@ class RedefinedTest < Minitest::Test
     refute_includes places("class Box\n  def x = 1\nend\nclass Lib::Crate\n  prepend Helpers\nend\n").keys, [PATH, 2]
     refute_includes places("class Box\n  def x = 1\nend\nCrate.prepend(Module.new { def y = 2 })\n").keys, [PATH, 2]
     assert_includes places("class Box\n  def x = 1\nend\nobj.prepend(Module.new { def x = 2 })\n").keys, [PATH, 2]
+  end
+
+  # A run on a receiver that cannot hold a template the texts made runs
+  # no template, beside one that does.
+  def test_only_a_receiver_that_holds_a_template_runs_one
+    labels = Sigfactory::Redefined.definitions({ PATH => "ERB.new(code).result\naround { |example| example.run }\n" }).map(&:label)
+    assert_equal ["result of a template"], labels.grep(/template/)
   end
 end

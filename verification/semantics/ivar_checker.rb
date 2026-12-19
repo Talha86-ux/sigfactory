@@ -14,6 +14,9 @@
 # non-literal RHS expressions are treated as unknown unless an external
 # type oracle (representing Steep's hypothesis Γ) is supplied.
 
+require "json"
+require "open3"
+require "tempfile"
 require_relative "translator"
 require_relative "../../lib/sigfactory/receivers"
 
@@ -33,9 +36,214 @@ module Sigfactory
         @expr_oracle = expr_oracle
       end
 
+      LEAN_RUN = File.expand_path("../../bin/lean-run", __dir__)
+      LEAN_CHECKER = File.expand_path("../lean/CoreRubyCheck.lean", __dir__)
+
       def check_source(source)
         program = Translator.new.translate(source)
         check_program(program)
+      end
+
+      # Builds the JSON plan consumed by verification/lean/CoreRubyCheck.lean,
+      # which evaluates Sigfactory.CoreRuby.inferIvarType — the exact same
+      # function proved sound by Sigfactory.CoreRuby.inferIvarType_sound.
+      def build_plan(program)
+        defined_names = (
+          program.classes.map(&:name) +
+          program.modules.map(&:name) +
+          IMPLICIT_CLASSES.to_a +
+          IMPLICIT_MODULES.to_a
+        ).to_set
+
+        uf = {}
+        find = lambda do |n|
+          uf[n] = n unless uf.key?(n)
+          uf[n] = find.call(uf[n]) while uf[n] != n && uf[uf[n]] != uf[n]
+          uf[n]
+        end
+        unite = lambda do |a, b|
+          ra = find.call(a)
+          rb = find.call(b)
+          uf[ra] = rb if ra != rb
+        end
+
+        extra_havocs = []
+        program.const_aliases.each do |ca|
+          if defined_names.include?(ca.target)
+            unite.call(ca.name, ca.target)
+          else
+            extra_havocs << Havoc.new(
+              reason: "unresolved_const_alias:#{ca.name}=#{ca.target}",
+              node_class: "Prism::ConstantWriteNode",
+              line: 0
+            )
+          end
+        end
+
+        all_havocs = program.havocs + extra_havocs
+
+        obj_c = find.call("Object")
+        basic_c = find.call("BasicObject")
+        kernel_c = find.call("Kernel")
+
+        parents = { obj_c => basic_c, basic_c => nil }
+        modules = Set[kernel_c]
+        mixins = Hash.new { |h, k| h[k] = [] }
+        mixins[obj_c] << kernel_c
+
+        program.modules.each { |mod| modules << find.call(mod.name) }
+        program.classes.each do |cls|
+          c = find.call(cls.name)
+          next if c == obj_c || c == basic_c
+
+          sup = cls.superclass
+          parents[c] = sup.nil? ? obj_c : find.call(sup)
+        end
+        program.mixins.each do |m|
+          next if m.kind == :extend
+
+          mixins[find.call(m.host)] << find.call(m.target)
+        end
+
+        hierarchy = Sigfactory::Receivers.hierarchy(
+          parents: parents,
+          modules: modules,
+          mixins: mixins,
+          closed: parents.keys.to_set,
+          open: Set.new
+        )
+
+        writes_by_owner = Hash.new { |h, k| h[k] = Hash.new { |h2, k2| h2[k2] = [] } }
+        program.classes.each do |cls|
+          owner = find.call(cls.name)
+          cls.methods.each { |m| collect_writes(m.body, writes_by_owner[owner]) }
+          cls.body_exprs.each { |e| collect_writes(e, writes_by_owner[owner]) }
+        end
+        program.modules.each do |mod|
+          owner = find.call(mod.name)
+          mod.methods.each { |m| collect_writes(m.body, writes_by_owner[owner]) }
+          mod.body_exprs.each { |e| collect_writes(e, writes_by_owner[owner]) }
+        end
+
+        all_owners = writes_by_owner.keys
+        reach = {}
+        queries = []
+        program.classes.each do |cls|
+          canon = find.call(cls.name)
+          reach[canon] ||= all_owners.select { |w| reaches?(hierarchy, canon, w) }
+          writes_by_owner[canon].each_key do |ivar_name|
+            queries << { "klass" => cls.name, "canon" => canon, "ivar" => ivar_name }
+          end
+        end
+
+        lean_classes = []
+        program.classes.each do |cls|
+          methods = cls.methods.map { |m| { "name" => m.name.to_s, "body" => expr_to_json(m.body) } }
+          unless cls.body_exprs.empty?
+            methods << { "name" => "__body__", "body" => expr_to_json(Seq.new(exprs: cls.body_exprs)) }
+          end
+          lean_classes << {
+            "name" => find.call(cls.name),
+            "superclass" => cls.superclass ? find.call(cls.superclass) : nil,
+            "methods" => methods
+          }
+        end
+        program.modules.each do |mod|
+          methods = mod.methods.map { |m| { "name" => m.name.to_s, "body" => expr_to_json(m.body) } }
+          unless mod.body_exprs.empty?
+            methods << { "name" => "__body__", "body" => expr_to_json(Seq.new(exprs: mod.body_exprs)) }
+          end
+          lean_classes << {
+            "name" => find.call(mod.name),
+            "superclass" => nil,
+            "methods" => methods
+          }
+        end
+
+        top_level = program.top_level.map { |e| expr_to_json(e) }
+        all_havocs.each do |h|
+          top_level << { "tag" => "havoc", "reason" => h.reason.to_s }
+        end
+
+        {
+          "program" => { "classes" => lean_classes, "top_level" => top_level },
+          "reach" => reach,
+          "queries" => queries
+        }
+      end
+
+      def check_program_lean(program)
+        plan = build_plan(program)
+        return {} if plan["queries"].empty?
+
+        out = self.class.run_lean_json(plan)
+        parse_lean_results(out["results"])
+      end
+
+      def self.run_lean_batch(id_to_plan)
+        payload = { "plans" => id_to_plan.map { |id, plan| plan.merge("id" => id.to_s) } }
+        out = run_lean_json(payload)
+        out["plans"].each_with_object({}) do |entry, acc|
+          acc[entry["id"]] = entry["results"].each_with_object({}) do |r, h|
+            h[[r["klass"], r["ivar"]]] = r["types"]&.map(&:to_sym)
+          end
+        end
+      end
+
+      def self.run_lean_json(payload)
+        Tempfile.create(["coreruby-plan", ".json"]) do |f|
+          f.write(JSON.generate(payload))
+          f.flush
+          stdout, stderr, status = Open3.capture3("ruby", LEAN_RUN, LEAN_CHECKER, f.path)
+          raise "CoreRubyCheck failed: #{stderr}" unless status.success?
+
+          JSON.parse(stdout)
+        end
+      end
+
+      def parse_lean_results(rows)
+        rows.each_with_object({}) do |r, acc|
+          acc[[r["klass"], r["ivar"]]] = IvarResult.new(
+            klass: r["klass"],
+            name: r["ivar"],
+            types: r["types"]&.map(&:to_sym),
+            havocs: []
+          )
+        end
+      end
+
+      def expr_to_json(expr)
+        case expr
+        when Lit
+          { "tag" => "lit", "ty" => expr.ty.to_s }
+        when IvarRead
+          { "tag" => "ivar_read", "name" => expr.name }
+        when IvarWrite
+          { "tag" => "ivar_write", "name" => expr.name, "rhs" => expr_to_json(expr.rhs) }
+        when Seq
+          { "tag" => "seq", "exprs" => expr.exprs.map { |e| expr_to_json(e) } }
+        when Branch
+          {
+            "tag" => "branch",
+            "cond" => expr_to_json(expr.cond),
+            "then" => expr_to_json(expr.then_branch),
+            "else" => expr_to_json(expr.else_branch)
+          }
+        when Loop
+          { "tag" => "loop", "cond" => expr_to_json(expr.cond), "body" => expr_to_json(expr.body) }
+        when Call
+          {
+            "tag" => "call",
+            "recv" => expr.recv ? expr_to_json(expr.recv) : nil,
+            "name" => expr.name.to_s,
+            "args" => expr.args.map { |a| expr_to_json(a) },
+            "blk" => expr.blk ? expr_to_json(expr.blk) : nil
+          }
+        when Havoc
+          { "tag" => "havoc", "reason" => expr.reason.to_s }
+        else
+          { "tag" => "havoc", "reason" => "unknown_expr:#{expr.class}" }
+        end
       end
 
       def check_program(program)

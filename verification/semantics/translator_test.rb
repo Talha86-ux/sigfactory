@@ -216,4 +216,25 @@ class SemanticsTranslatorTest < Minitest::Test
     refute res.untyped?
     assert_equal [:int, :str], res.types
   end
+
+  def test_lean_checker_matches_ruby_checker
+    sources = [
+      "class Box; def initialize; @x = 1; end; end\nclass Other; def f; @x = 's'; end; end",
+      "class Box; def initialize; @x = 1; end; end\nclass Sub < Box; def f; @x = 's'; end; end",
+      "module M; def f; @x = 's'; end; end\nclass Box; include M; def initialize; @x = 1; end; end",
+      "class Box; def initialize; @x = 1; end; def f; eval('@x = \"s\"'); end; end",
+      "class Box; def initialize; @x = 1; end; def self.f; @x = 's'; end; end"
+    ]
+    translator = Sigfactory::Semantics::Translator.new
+    checker = Sigfactory::Semantics::IvarChecker.new
+    plans = {}
+    ruby_maps = {}
+    sources.each_with_index do |src, i|
+      prog = translator.translate(src)
+      plans[i.to_s] = checker.build_plan(prog)
+      ruby_maps[i.to_s] = checker.check_program(prog).transform_values(&:types)
+    end
+    lean_maps = Sigfactory::Semantics::IvarChecker.run_lean_batch(plans)
+    assert_equal ruby_maps, lean_maps
+  end
 end

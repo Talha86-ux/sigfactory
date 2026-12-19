@@ -1,0 +1,1 @@
+- The parameters of an `initialize` stay untyped where a subclass defines its own `new` or `allocate`, or where the class, a superclass, or a subclass extends a module, since that `new` hands `initialize` what it passes to `super`, which need not be what the caller of `new` passed.

@@ -527,7 +527,7 @@ The request and the response of a controller inside a request: env is the Rack e
 - Conformance: runs on the gems that the conformances share
 - Takes for true: standard Rails request dispatch: the controller runs inside a request
 - Takes for true: the response's headers are Rack's Headers, as on Rack 3
-- Lean model: none
+- Lean model: [RequestAndResponse.lean](gems/actionpack/request_and_response/RequestAndResponse.lean)
 
 ### current_attributes
 

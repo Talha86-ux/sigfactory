@@ -665,7 +665,13 @@ module Sigfactory
       # @rbs outlines: Array[Outline::Namespace]
       # @rbs contracts: Array[Contracts::Contract]
       # @rbs decisions: Results::Decisions
-      def initialize: (Facts facts, Declarations declared, ?Array[Outline::Namespace] outlines, ?Array[Contracts::Contract] contracts, ?Results::Decisions decisions, ?written: untyped, ?calls: untyped) -> void
+      # With files false, the writer writes no file: files is empty and
+      # untyped holds only what the facts and the contracts leave untyped.
+      # The callers that ask what the signatures know, which guards they
+      # write, or what the contracts assume read none of the files, and
+      # writing them took most of the time such a writer took.
+      # @rbs files: bool
+      def initialize: (Facts facts, Declarations declared, ?Array[Outline::Namespace] outlines, ?Array[Contracts::Contract] contracts, ?Results::Decisions decisions, ?written: untyped, ?calls: untyped, ?files: bool) -> void
 
       # Whether the signatures the app reads, sigfactory's own among them,
       # know the class or module.

@@ -886,7 +886,9 @@ end
         # the texts do not settle may run any of them.
         original = Redefined.lookup(@aliases, name)
         if original
-          if original == Redefined::WILD || !(Redefined::DEFINERS + %i[define_singleton_method module_function] + Redefined::SENDS).include?(original)
+          # An alias of a method-object maker is read as the maker, which
+          # hands out a callable of Module's that may be bound to any module.
+          if original == Redefined::WILD || !(Redefined::DEFINERS + %i[define_singleton_method module_function] + Redefined::SENDS + Redefined::METHOD_OBJECTS).include?(original)
             # An alias of an eval runs a string, which may reopen any class.
             owners = (original == Redefined::WILD || Redefined::EVALS.include?(original)) && Redefined.code?(arguments) ? nil : (on_self ? Redefined.here(scope.nesting) : owners_of(receiver, scope))
             add(node, scope, owners, nil, nil, "#{name}, an alias of a definer")

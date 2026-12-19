@@ -1,0 +1,88 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Unpacks the source of gems into a cache folder, one folder per name and
+# version with a gemspec in it, so sigfactory reads each as a plain project
+# (bin/typediff, `sigfactory rbs`) and a script can read its Ruby. Fetching
+# the gems of an app's lock took minutes each time a session needed them;
+# a cache on storage that outlives the container is filled once. It is a
+# research tool for this repository and ships in no gem.
+#
+#   bin/gem-src Gemfile.lock [--into DIR] [-j N]   every gem the lock pins
+#   bin/gem-src rexml-3.4.4 puma-8.1.4 [--into DIR]
+#
+# DIR defaults to $SIGFACTORY_GEM_SRC, else ~/.cache/sigfactory/gems. It
+# prints each gem's folder, and a gem it cannot fetch with the reason.
+
+require "optparse"
+require "fileutils"
+require "open3"
+require "tmpdir"
+require "etc"
+
+options = { into: ENV["SIGFACTORY_GEM_SRC"] || File.join(Dir.home, ".cache/sigfactory/gems"), jobs: Etc.nprocessors }
+args = OptionParser.new do |o|
+  o.banner = "usage: bin/gem-src LOCKFILE | NAME-VERSION... [--into DIR] [-j N]"
+  o.on("--into DIR", "the cache folder") { options[:into] = File.expand_path(_1) }
+  o.on("-j N", Integer, "gems fetched at once") { options[:jobs] = _1 }
+end.parse(ARGV)
+abort "usage: bin/gem-src LOCKFILE | NAME-VERSION..." if args.empty?
+
+Spec = Struct.new(:name, :version, :platform)
+specs =
+  if args.size == 1 && File.file?(args.first)
+    require "bundler"
+    Bundler::LockfileParser.new(File.read(args.first)).specs
+                           .select { _1.source.is_a?(Bundler::Source::Rubygems) }
+                           .map { Spec.new(_1.name, _1.version.to_s, _1.platform.to_s) }
+  else
+    args.map do
+      found = _1.match(/\A(.+)-(\d[^-]*)\z/) or abort "bin/gem-src: #{_1} is not NAME-VERSION"
+      name, version = found.captures
+      Spec.new(name, version, "ruby")
+    end
+  end
+specs = specs.uniq { [_1.name, _1.version] }
+
+FileUtils.mkdir_p(options[:into])
+work = Queue.new
+specs.each { work << _1 }
+work.close
+lock = Mutex.new
+failed = []
+Array.new([options[:jobs], 1].max) do
+  Thread.new do
+    while (spec = work.pop)
+      dir = File.join(options[:into], "#{spec.name}-#{spec.version}")
+      if File.exist?(File.join(dir, "#{spec.name}.gemspec"))
+        lock.synchronize { puts dir }
+        next
+      end
+
+      Dir.mktmpdir("gem-src") do |tmp|
+        # The source is the same on every platform for a gem written in
+        # Ruby; one with a native part is fetched for the platform the lock
+        # names, which has the Ruby files too.
+        platform = spec.platform == "ruby" ? [] : ["--platform", spec.platform]
+        out, status = Open3.capture2e("gem", "fetch", spec.name, "-v", spec.version, *platform, chdir: tmp)
+        gem = Dir[File.join(tmp, "*.gem")].first
+        unless status.success? && gem
+          lock.synchronize { failed << "#{spec.name}-#{spec.version}: #{out.lines.last.to_s.strip}" }
+          next
+        end
+        # Unpacked under tmp first and moved, so a cut-off run leaves no
+        # half folder that a later run would take as done.
+        Open3.capture2e("gem", "unpack", gem, "--target", tmp)
+        unpacked = Dir[File.join(tmp, "*")].find { File.directory?(_1) }
+        spec_text, = Open3.capture2("gem", "spec", gem, "--ruby")
+        File.write(File.join(unpacked, "#{spec.name}.gemspec"), spec_text)
+        FileUtils.rm_rf(dir)
+        FileUtils.mv(unpacked, dir)
+        lock.synchronize { puts dir }
+      end
+    end
+  end
+end.each(&:join)
+
+failed.each { warn "bin/gem-src: not fetched: #{_1}" }
+exit(failed.empty? ? 0 : 1)

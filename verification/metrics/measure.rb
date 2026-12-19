@@ -48,14 +48,29 @@ module Metrics
 
   # The dashboard only needs the totals. Reading each stage also loads
   # the contract implementations, which can need the checker.
+  THEOREM = /^\s*(?:private\s+)?(?:theorem|lemma)\s/
+
   def self.lean_totals(models)
     bodies = models.map { File.read(_1, encoding: "UTF-8") }
     {
       models: models.size,
-      theorems: bodies.sum { _1.scan(/^\s*(?:private\s+)?(?:theorem|lemma)\s/).size },
+      theorems: bodies.sum { _1.scan(THEOREM).size },
       sorry: bodies.sum { _1.scan(/\bsorry\b/).size },
       axioms: bodies.sum { _1.scan(/^\s*axiom\s/).size }
     }
+  end
+
+  # The theorems of each part of verification/: the rules of the pipeline
+  # (`lean`), each gem's contracts (`contracts/gems/<gem>`), the rules on
+  # Ruby's own shapes (`contracts/shapes`), and the definitions they share
+  # (`contracts/shared`). The project page draws a bar for each part, so a
+  # reader sees which libraries the proofs cover.
+  def self.lean_theorems_by_part(root, models)
+    models.each_with_object(Hash.new(0)) do |path, parts|
+      folders = File.dirname(File.expand_path(path)).delete_prefix("#{File.expand_path(root)}/").split("/")
+      part = folders.first == "contracts" ? folders.first(folders[1] == "gems" ? 3 : 2).join("/") : folders.first
+      parts[part] += File.read(path, encoding: "UTF-8").scan(THEOREM).size
+    end.sort.to_h
   end
 
   # The stage of each model of a folder contract, by its path. No script

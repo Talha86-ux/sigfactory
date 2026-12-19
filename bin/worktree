@@ -1,0 +1,49 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Makes a worktree of this repository that can run the whole test suite at
+# once: the checkout of a ref, the shop's bundle settings pointing at the
+# bundle this checkout already installed, and the installed RBS collection.
+# Git ignores both, so a fresh worktree had neither and each took an
+# install of its own. It is a research tool for this repository and ships
+# in no gem.
+#
+#   bin/worktree REF [DIR]   DIR defaults to ../sigfactory-<ref>
+#
+# It installs nothing: what this checkout lacks, the worktree lacks too,
+# and it says which.
+
+require "fileutils"
+require "open3"
+
+ROOT = File.expand_path("..", __dir__)
+ref, dir = ARGV
+abort "usage: bin/worktree REF [DIR]" unless ref
+dir = File.expand_path(dir || File.join(ROOT, "..", "sigfactory-#{ref.split("/").last}"))
+abort "bin/worktree: #{dir} exists" if File.exist?(dir)
+
+out, status = Open3.capture2e("git", "-C", ROOT, "worktree", "add", "--detach", dir, ref)
+abort "bin/worktree: #{out}" unless status.success?
+puts "checked out #{ref} at #{dir}"
+
+# The shop's settings name the folder its gems are in, which every
+# worktree can share; they are frozen, so no worktree changes the bundle.
+settings = File.join(ROOT, "test/fixture/shop/.bundle/config")
+if File.exist?(settings)
+  FileUtils.mkdir_p(File.join(dir, "test/fixture/shop/.bundle"))
+  FileUtils.cp(settings, File.join(dir, "test/fixture/shop/.bundle/config"))
+  puts "shop bundle: #{File.read(settings)[/BUNDLE_PATH: "?([^"\n]+)/, 1] || "as this checkout sets it"}"
+else
+  puts "shop bundle: not set up here either (AGENTS.md, Commands)"
+end
+
+# A copy, not a link: Git ignores the folder by a pattern that a link to
+# it does not match. It is a few megabytes of RBS.
+installed = File.join(ROOT, "test/fixture/collection/.gem_rbs_collection")
+if File.directory?(installed)
+  FileUtils.cp_r(installed, File.join(dir, "test/fixture/collection"))
+  puts "collection: copied"
+else
+  puts "collection: not installed here either (AGENTS.md, Commands)"
+end
+puts "next: cd #{dir} && bundle exec bin/test"

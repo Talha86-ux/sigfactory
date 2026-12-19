@@ -2,9 +2,9 @@ name: Pages
 
 # Draws the KPIs of docs/metrics.md on the project's page, with the
 # README's badges: after each Targets run on main, once a day, and by
-# hand, with docs/roadmap.html beside it. The numbers live in kpi.jsonl on the targets branch, which
+# hand, under the roadmap in docs/roadmap.html. The numbers live in kpi.jsonl on the targets branch, which
 # keep_runs.rb writes; nothing is committed to main.
-# verification/metrics/dashboard.rb builds the page from that file alone.
+# verification/metrics/dashboard.rb builds the page from that file and the roadmap.
 on:
   workflow_run:
     workflows: [Targets]
@@ -41,9 +41,7 @@ jobs:
           fi
           wc -l "$RUNNER_TEMP/kpi.jsonl"
       - name: Build the page
-        run: |
-          ruby verification/metrics/dashboard.rb "$RUNNER_TEMP/kpi.jsonl" "$RUNNER_TEMP/site"
-          cp docs/roadmap.html "$RUNNER_TEMP/site/roadmap.html"
+        run: ruby verification/metrics/dashboard.rb "$RUNNER_TEMP/kpi.jsonl" "$RUNNER_TEMP/site"
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
         with:
           path: ${{ runner.temp }}/site

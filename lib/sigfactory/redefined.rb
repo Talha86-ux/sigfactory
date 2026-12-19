@@ -51,6 +51,46 @@ module Sigfactory
       name.is_a?(Regexp) ? every.any? { name.match?(_1) } : every.include?(name)
     end
 
+    # Whether an argument list may hand an eval a string of code: any
+    # argument but a literal that is not a string. A local, a call, or a
+    # constant may hold a string.
+    # @rbs arguments: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> bool
+    def self.code?(arguments)
+      arguments.any? do |argument|
+        !(argument.is_a?(Prism::SymbolNode) || argument.is_a?(Prism::IntegerNode) || argument.is_a?(Prism::FloatNode) ||
+          argument.is_a?(Prism::NilNode) || argument.is_a?(Prism::TrueNode) || argument.is_a?(Prism::FalseNode) || own_text?(argument))
+      end
+    end
+
+    # Whether a literal string, run as code, can reach no class but the
+    # one it runs on: it parses, and names no constant, opens no class or
+    # module, defines on no named object, calls nothing on a receiver, and
+    # calls no runner, which could take a name or a string of its own.
+    # @rbs argument: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.own_text?(argument)
+      return false unless argument.is_a?(Prism::StringNode)
+
+      parsed = Prism.parse(argument.unescaped)
+      return false unless parsed.success?
+
+      nodes = [parsed.value] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode, Prism::ConstantReadNode, Prism::ConstantPathNode,
+             Prism::XStringNode, Prism::InterpolatedXStringNode, Prism::ForwardingSuperNode, Prism::SuperNode, Prism::YieldNode
+          return false
+        when Prism::DefNode
+          return false if node.receiver
+        when Prism::CallNode
+          return false if node.receiver || runs?(node.name.to_s) || node.block.is_a?(Prism::BlockArgumentNode)
+        end
+      end
+      true
+    end
+
     # Marks in a nesting for any owner and for none.
     ANY = "*" #: String
     NONE = "?" #: String
@@ -692,7 +732,10 @@ module Sigfactory
               evaluated = called == :eval ? scope.with(settled: false) : scope.with(nesting: inner, singleton: called == :instance_eval, settled: false, instance: false, own: nil, space: "module")
               Walk.new(@path, @tables, @found, @hierarchy, @at || node, @aliases, @pairs).visit(parsed.value, evaluated)
             else
-              add(node, scope, owners, nil, nil, "#{called} of a string")
+              # Any other string may reopen any class (`class ::Other`) or
+              # define on a named one (`def Other.x`), so it counts on every
+              # owner, not only where it runs.
+              add(node, scope, nil, nil, nil, "#{called} of a string")
             end
           end
           if Redefined::BODIES.include?(called) && block
@@ -744,7 +787,9 @@ module Sigfactory
         original = Redefined.lookup(@aliases, name)
         if original
           if original == Redefined::WILD || !(Redefined::DEFINERS + %i[define_singleton_method module_function] + Redefined::SENDS).include?(original)
-            add(node, scope, on_self ? Redefined.here(scope.nesting) : owners_of(receiver, scope), nil, nil, "#{name}, an alias of a definer")
+            # An alias of an eval runs a string, which may reopen any class.
+            owners = (original == Redefined::WILD || Redefined::EVALS.include?(original)) && Redefined.code?(arguments) ? nil : (on_self ? Redefined.here(scope.nesting) : owners_of(receiver, scope))
+            add(node, scope, owners, nil, nil, "#{name}, an alias of a definer")
             return
           end
           name = original
@@ -764,7 +809,9 @@ module Sigfactory
           literal = arguments.first.is_a?(Prism::SymbolNode) || arguments.first.is_a?(Prism::StringNode)
           if sent && !(literal && sent.all? { (Redefined::BODIES + Redefined::EVALS).map(&:to_s).include?(_1) }) &&
              sent.any? { |each| each.is_a?(Regexp) ? runners.any? { each.match?(_1) } : runners.include?(each) }
-            owners = owners_of(receiver, scope)
+            # The name may be an eval of a string the text does not show,
+            # which may reopen any class.
+            owners = Redefined.code?(arguments.drop(1)) ? nil : owners_of(receiver, scope)
             add(node, scope, owners, nil, nil, "#{name} of an eval or a send")
             return
           end
@@ -787,7 +834,8 @@ module Sigfactory
               return
             end
 
-            owners = owners_of(receiver, scope)
+            # The name may be an eval, which runs a string on any class.
+            owners = defined.nil? && Redefined.code?(arguments.drop(1)) ? nil : owners_of(receiver, scope)
             # The name may be alias_method, which may make a runner of another.
             @pairs << [names(arguments[1], scope), names(arguments[2], scope)] if arguments.size > 2
             add(node, scope, owners, nil, defined, "#{name} of a computed name")
@@ -804,7 +852,9 @@ module Sigfactory
           if held.nil? || held.any? { Redefined.runs?(_1) }
             # A method object of alias_method may make a runner of any name.
             @pairs << [nil, nil] if held.nil? || held.include?("alias_method")
-            add(node, scope, name == :instance_method ? nil : owners_of(receiver, scope), nil, nil, "#{name} of a definer")
+            # A method object of an eval runs a string on any class.
+            evals = held.nil? || held.any? { |each| Redefined::EVALS.map(&:to_s).include?(each) || each.is_a?(Regexp) && Redefined::EVALS.any? { each.match?(_1.to_s) } }
+            add(node, scope, name == :instance_method || evals ? nil : owners_of(receiver, scope), nil, nil, "#{name} of a definer")
           end
           return
         end

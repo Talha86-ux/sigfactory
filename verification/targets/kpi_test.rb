@@ -184,6 +184,9 @@ class KpiTest < Minitest::Test
     trust = Kpi.trust(Numbers::ROOT)
     assert_operator trust["shipped_contracts"], :>, 0
     assert_operator trust["lean_theorems"], :>, 0
+    assert_equal trust["shipped_contracts"], trust["shipped_contracts_by_gem"].values.sum, "each shipped contract names its gem"
+    assert_equal trust["lean_theorems"], trust["lean_theorems_by_part"].values.sum, "each theorem is in one part"
+    assert_includes trust["lean_theorems_by_part"].keys, "lean"
     assert_equal %w[marker unclaimed undeclared unobserved], trust["premises"].keys
   end
 end

@@ -18,6 +18,9 @@ require "fileutils"
 
 module Dashboard
   REPOSITORY = "https://github.com/meganemura/sigfactory"
+  # The roadmap is prose the owner edits, kept as HTML beside the docs, so
+  # one page shows where the project is going and what it measures now.
+  ROADMAP = File.read(File.expand_path("../../docs/roadmap.html", __dir__))
   # Each target keeps its color on every chart, in the order of
   # docs/goals.md, so a color names one app wherever it is.
   TARGETS = %w[codetriage lobsters writebook campfire].freeze
@@ -26,10 +29,26 @@ module Dashboard
   DAY = 24 * 60 * 60
 
   # One chart: where its number is in a target's KPIs, and how to say it.
-  Chart = Data.define(:id, :title, :note, :value, :format, :goal, :shared)
+  # `parts` splits the latest value into a count for each part, drawn as a
+  # list of bars under the chart.
+  Chart = Data.define(:id, :title, :note, :value, :format, :goal, :shared, :parts)
 
-  def self.chart(id, title, note, value:, format: :count, goal: nil, shared: false) =
-    Chart.new(id:, title:, note:, value:, format:, goal:, shared:)
+  def self.chart(id, title, note, value:, format: :count, goal: nil, shared: false, parts: nil) =
+    Chart.new(id:, title:, note:, value:, format:, goal:, shared:, parts:)
+
+  # Where the counts of the parts are in the KPIs, the heading of the list,
+  # and how to name a part.
+  Parts = Data.define(:group, :key, :heading, :name)
+
+  # A part of verification/ as a reader knows it: a gem by its name.
+  def self.part_name(part)
+    case part
+    when "lean" then "Rules of the pipeline"
+    when "contracts/shapes" then "Rules on Ruby's own shapes"
+    when "contracts/shared" then "Definitions the contracts share"
+    else part.delete_prefix("contracts/gems/")
+    end
+  end
 
   # The value of a group's key, or nil with the reason the KPIs give.
   def self.at(group, key)
@@ -45,7 +64,8 @@ module Dashboard
       found = kpi[group] || {}
       a = found[part]
       b = found[whole]
-      next [a.to_f / b, nil] if a && b&.positive?
+      # The counts go with the share, so a reader sees how many it is of.
+      next [a.to_f / b, nil, [a, b]] if a && b&.positive?
 
       [nil, found.dig("reasons", a.nil? ? part : whole) || "the run wrote no #{group}.#{part}"]
     end
@@ -88,9 +108,11 @@ module Dashboard
     ]],
     ["Evidence", "What the types stand on. These numbers are the same for every target.", [
       chart("trust-shipped", "Shipped contracts", "Types of library methods that the gem ships, each checked against the library's code.",
-            shared: true, value: at("trust", "shipped_contracts")),
+            shared: true, value: at("trust", "shipped_contracts"),
+            parts: Parts.new(group: "trust", key: "shipped_contracts_by_gem", heading: "By gem", name: :itself.to_proc)),
       chart("trust-theorems", "Lean theorems", "Theorems that prove the rules the contracts stand on. The count of sorry and axioms stays at 0.",
-            shared: true, value: at("trust", "lean_theorems"))
+            shared: true, value: at("trust", "lean_theorems"),
+            parts: Parts.new(group: "trust", key: "lean_theorems_by_part", heading: "By gem or rule", name: method(:part_name)))
     ]]
   ].freeze
 
@@ -122,8 +144,11 @@ module Dashboard
   end
 
   # The points of one series: each run with the value, or the reason it
-  # has none, and whether the run failed.
-  Point = Data.define(:run, :value, :reason, :failed)
+  # has none, and whether the run failed. `counts` is the part and the
+  # whole of a share.
+  Point = Data.define(:run, :value, :reason, :failed, :counts) do
+    def initialize(run:, value:, reason:, failed:, counts: nil) = super
+  end
 
   def self.series(runs, chart, target)
     runs.filter_map do |run|
@@ -131,8 +156,8 @@ module Dashboard
       failed = !row["status"].to_i.zero?
       next Point.new(run:, value: nil, reason: "the run failed (exit #{row['status']})", failed: true) if failed
 
-      value, reason = chart.value.call(row["kpi"] || {})
-      Point.new(run:, value:, reason: value.nil? ? reason : nil, failed: false)
+      value, reason, counts = chart.value.call(row["kpi"] || {})
+      Point.new(run:, value:, reason: value.nil? ? reason : nil, failed: false, counts:)
     end
   end
 
@@ -185,18 +210,47 @@ module Dashboard
       <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>sigfactory KPIs</title>
+      <title>sigfactory: roadmap and KPIs</title>
       <style>#{STYLE}</style>
       </head>
       <body>
       <main class="viz-root">
-      <h1>sigfactory KPIs</h1>
+      <h1>sigfactory</h1>
+      <p><a href="#{REPOSITORY}">#{REPOSITORY.delete_prefix("https://")}</a></p>
+      #{ROADMAP}
+      <h2 id="kpis">KPIs</h2>
       <p class="note">sigfactory writes RBS for a Rails app from the booted app. These charts show how much of each target app it types, whether its check tells the truth, and what the types stand on. The numbers come from the scheduled runs of the Targets workflow on main, as <a href="#{REPOSITORY}/blob/main/docs/metrics.md">docs/metrics.md</a> defines them. A missing number shows its reason. It is never shown as 0.</p>
       #{body}
+      #{related}
       </main>
       </body>
       </html>
     HTML
+  end
+
+  # The projects that work with sigfactory, each with what it does and how
+  # it meets sigfactory. Only public repositories go here, since the page is
+  # public.
+  RELATED = [
+    ["tydy", "https://github.com/meganemura/tydy",
+     "Refactors Ruby code and RBS signatures together, where the types prove that the change is safe. The rename goal measures what it can rename with sigfactory's signatures."],
+    ["scarp", "https://github.com/meganemura/scarp",
+     "A Ruby type checker in Rust that reports what Steep 2.1.0 reports. sigfactory uses it in place of Steep where it is installed."],
+    ["sigtap", "https://github.com/meganemura/sigtap",
+     "Checks real calls against a project's RBS signatures while the code runs. It runs the target apps' tests against the types sigfactory derives."],
+    ["typegap", "https://github.com/meganemura/typegap",
+     "Finds where a Ruby project's RBS types and its code disagree, with the type-aware rules of typescript-eslint on the types Steep infers."],
+    ["sigmold", "https://github.com/meganemura/sigmold",
+     "Shapes a Ruby class first in RBS signatures and tests, then checks the code poured into it."],
+    ["rbs-lean", "https://github.com/meganemura/rbs-lean",
+     "A Lean 4 checker for RBS types. It proves when one record type can replace another, and gives a counterexample when it cannot."],
+    ["hegel-ruby", "https://github.com/meganemura/hegel-ruby",
+     "Property-based testing for Ruby (the hegeltest gem). sigfactory's property tests use it."]
+  ].freeze
+
+  def self.related
+    items = RELATED.map { |name, url, what| "<li><a href=\"#{h(url)}\">#{h(name)}</a>: #{h(what)}</li>" }
+    "<section id=\"related\"><h2>Related projects</h2><ul class=\"related\">#{items.join}</ul></section>"
   end
 
   def self.summary(run, targets)
@@ -219,7 +273,9 @@ module Dashboard
         point = current(series(runs, chart, target))
         number = if point.nil? then "<span class=\"dim\">–</span>"
                  elsif point.value.nil? then "<span class=\"why\">not measured: #{h(point.reason)}</span>"
-                 else "<span class=\"big\">#{link(point, target, say(point.value, chart.format))}</span>"
+                 else
+                   counts = point.counts ? " <span class=\"dim\">#{h(point.counts.join(' of '))}</span>" : ""
+                   "<span>#{counts} <span class=\"big\">#{link(point, target, say(point.value, chart.format))}</span></span>"
                  end
         "<div class=\"tile\"><span class=\"name\">#{swatch(targets, target)}#{h(NAMES.fetch(target, target))}</span>#{number}</div>"
       end
@@ -253,7 +309,7 @@ module Dashboard
     lines = lines(runs, targets, chart)
     "<figure id=\"#{chart.id}\"><figcaption><strong>#{h(chart.title)}</strong>" \
       "<span class=\"what\">#{h(chart.note)}</span></figcaption>" \
-      "#{svg(runs, targets, chart, lines)}#{latest(targets, chart, lines)}</figure>"
+      "#{svg(runs, targets, chart, lines)}#{latest(targets, chart, lines)}#{parts(runs, targets, chart)}</figure>"
   end
 
   WIDTH = 480
@@ -333,7 +389,7 @@ module Dashboard
         value = if point.nil? then "–"
                 elsif point.failed then "failed"
                 elsif point.value.nil? then "not measured"
-                else say(point.value, chart.format)
+                else said(point, chart.format)
                 end
         "#{NAMES.fetch(target, target)}: #{value}"
       end
@@ -350,19 +406,45 @@ module Dashboard
   # its time, since the runs after it failed on that target.
   def self.latest(targets, chart, lines)
     newest = lines.values.filter_map { current(_1)&.run&.at }.max
+    # A share has a column for the counts it is made of.
+    counted = lines.values.any? { current(_1)&.counts }
     rows = lines.filter_map do |target, points|
       point = current(points) or next
       cell = if point.value.nil?
-               "<td colspan=\"2\" class=\"why\">not measured: #{h(point.reason)}</td>"
+               "<td colspan=\"#{counted ? 3 : 2}\" class=\"why\">not measured: #{h(point.reason)}</td>"
              else
                day = points.reverse.find { !_1.failed && _1.run.at <= point.run.at - DAY && _1.value }
                old = point.run.at == newest ? "" : " <span class=\"dim\">(#{h(day(point.run.at))})</span>"
-               "<td class=\"num\">#{link(point, target, say(point.value, chart.format))}#{old}</td>" \
+               count = counted ? "<td class=\"num\">#{h(point.counts&.join(' of '))}</td>" : ""
+               "<td class=\"num\">#{link(point, target, say(point.value, chart.format))}#{old}</td>#{count}" \
                  "<td class=\"num\">#{change(point, day, chart.format)}</td>"
              end
       "<tr><th scope=\"row\">#{swatch(targets, target)}#{h(NAMES.fetch(target, target))}</th>#{cell}</tr>"
     end
-    "<table><thead><tr><th></th><th class=\"num\">latest</th><th class=\"num\">in a day</th></tr></thead><tbody>#{rows.join}</tbody></table>"
+    count = counted ? "<th class=\"num\">count</th>" : ""
+    "<table><thead><tr><th></th><th class=\"num\">latest</th>#{count}<th class=\"num\">in a day</th></tr></thead><tbody>#{rows.join}</tbody></table>"
+  end
+
+  # The latest value split into its parts, largest first, a bar for each.
+  # The parts come from the newest run that wrote them. Runs before the
+  # split was kept wrote only the total, so until one does there is no list.
+  def self.parts(runs, targets, chart)
+    return "" unless chart.parts
+
+    found, run = runs.reverse_each.lazy.filter_map do |each|
+      split = targets.filter_map { each.targets.dig(_1, "kpi", chart.parts.group, chart.parts.key) }.first
+      [split, each] if split
+    end.first
+    return "" unless found
+
+    top = found.values.max.to_f
+    rows = found.sort_by { |part, count| [-count, part] }.map do |part, count|
+      name = chart.parts.name.call(part)
+      "<tr title=\"#{h("#{name}: #{count}")}\"><th scope=\"row\">#{h(name)}</th>" \
+        "<td class=\"bar\"><span style=\"width: #{(count / top * 100).round(1)}%\"></span></td><td class=\"num\">#{count}</td></tr>"
+    end
+    "<details class=\"parts\" open><summary>#{h(chart.parts.heading)} <span class=\"dim\">(#{h(day(run.at))})</span></summary>" \
+      "<table><tbody>#{rows.join}</tbody></table></details>"
   end
 
   def self.link(point, target, text)
@@ -443,6 +525,8 @@ module Dashboard
     end
   end
 
+  def self.said(point, format) = point.counts ? "#{say(point.value, format)} (#{point.counts.join(' of ')})" : say(point.value, format)
+
   def self.trim(number) = number.round(1).then { _1 == _1.round ? _1.round.to_s : _1.to_s }
 
   def self.day(time) = time.utc.strftime("%m-%d %H:%M UTC")
@@ -514,6 +598,13 @@ module Dashboard
     .tile .why { text-align: right; }
     .big { font-size: 1.8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
     .big a { text-decoration: none; }
+    .related { padding-left: 20px; margin: 8px 0 0; }
+    .related li { margin: 4px 0; }
+    .parts { margin-top: 8px; }
+    .parts summary { font-size: 0.9rem; }
+    .parts th[scope=row] { width: 40%; }
+    td.bar { width: 50%; vertical-align: middle; }
+    td.bar span { display: block; height: 10px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--text-secondary); }
   CSS
 end
 

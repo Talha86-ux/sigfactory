@@ -37,6 +37,17 @@ class DashboardTest < Minitest::Test
     assert_includes found, "+10 pt</td>"
   end
 
+  def test_a_share_shows_the_counts_it_is_made_of
+    page = Dashboard.page(Dashboard.runs(history))
+    found = chart(page, "Methods with a type")
+
+    assert_includes found, %(<th class="num">count</th>)
+    assert_includes found, %(parcels.json">50%</a></td><td class="num">50 of 100</td>)
+    assert_includes found, "parcels: 50% (50 of 100)", "the hover says the counts too"
+    assert_includes page[0, page.index('id="types-methods"')], %(<span class="dim">50 of 100</span>), "and the tile at the top"
+    refute_includes page[page.index(%(id="check-false"))..][0, 3000], %(<th class="num">count</th>), "a count has no column of counts"
+  end
+
   def test_a_failed_run_keeps_the_value_of_the_run_before
     page = Dashboard.page(Dashboard.runs(history))
     found = chart(page, "Methods with a type")
@@ -76,6 +87,30 @@ class DashboardTest < Minitest::Test
       assert_equal "40%", JSON.parse(File.read("#{dir}/badge-rename.json"))["message"]
       assert_equal "12", JSON.parse(File.read("#{dir}/badge-theorems.json"))["message"]
       assert File.file?("#{dir}/index.html")
+    end
+  end
+
+  def test_the_evidence_splits_into_parts_from_the_newest_run_that_has_them
+    split = { "lean_theorems" => 12, "lean_theorems_by_part" => { "lean" => 3, "contracts/gems/activerecord" => 9 },
+              "shipped_contracts" => 4, "shipped_contracts_by_gem" => { "devise" => 1, "activerecord" => 3 } }
+    page = Dashboard.page(Dashboard.runs(history + line("2026-12-16T0100Z-ddddddd", "parcels" => { "status" => 0, "kpi" => { "trust" => split } }) +
+                                         line("2026-12-16T0900Z-eeeeeee", "parcels" => { "status" => 0, "kpi" => kpi(50) })))
+    theorems = page[page.index('id="trust-theorems"')..]
+    contracts = page[page.index('id="trust-shipped"')...page.index('id="trust-theorems"')]
+
+    assert_includes theorems, "By gem or rule <span class=\"dim\">(12-16 01:00 UTC)</span>"
+    assert_operator theorems.index(">activerecord<"), :<, theorems.index(">Rules of the pipeline<"), "the largest part comes first"
+    assert_includes theorems, %(<span style="width: 33.3%"></span></td><td class="num">3</td>)
+    assert_includes contracts, %(title="devise: 1")
+    refute_includes Dashboard.page(Dashboard.runs(history)), "By gem", "a run that wrote only the total shows no list"
+  end
+
+  def test_the_page_ends_with_the_related_projects
+    [Dashboard.page([]), Dashboard.page(Dashboard.runs(history))].each do |page|
+      related = page[page.index('id="related"')..]
+
+      assert_includes related, %(<a href="https://github.com/meganemura/tydy">tydy</a>: )
+      refute_includes related, "<section", "nothing comes after it"
     end
   end
 

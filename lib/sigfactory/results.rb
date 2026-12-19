@@ -539,8 +539,12 @@ module Sigfactory
     # variable takes the writes of the modules that can land on it too.
     # Without it, a module's variable stays untyped.
     # @rbs hosted: Receivers::Hierarchy?
-    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?hosted: Receivers::Hierarchy?) -> Array[Variable]
-    def self.variables(assignments, declared: [], modules: [], settled: [], related: {}, attributes: [], reads: [], before: [], unchecked: {}, ancestors: nil, hosted: nil)
+    # mixins, where the caller gives it, says which modules each class mixes
+    # in: a def of such a module, or of a module it mixes in, writes on the
+    # class's objects, so a class's variable takes those writes too.
+    # @rbs mixins: Receivers::Hierarchy?
+    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?hosted: Receivers::Hierarchy?, ?mixins: Receivers::Hierarchy?) -> Array[Variable]
+    def self.variables(assignments, declared: [], modules: [], settled: [], related: {}, attributes: [], reads: [], before: [], unchecked: {}, ancestors: nil, hosted: nil, mixins: nil)
       known = declared.to_set
       within = modules.to_set
       external = attributes.to_set
@@ -595,6 +599,14 @@ module Sigfactory
           # A host may read a module's variable before any write.
           family ||= in_module
           in_module = false
+        end
+        if mixins && !hosted && !in_module
+          lineage = [owner, *related.fetch(owner, [])].map { _1.delete_prefix("::") }
+          mixed = mixed_modules(mixins, lineage)
+          landing = assignments.select { |write| write.name == name && within.include?(write.owner.to_s) && mixed.include?(write.owner.to_s.delete_prefix("::")) }
+          writes = (writes + landing).uniq
+          # An attribute writer of such a module stores other values too.
+          writer = mixed.map { "::#{_1}" }.find { external.include?([_1, name]) }
         end
         writer ||= [owner, *related.fetch(owner, [])].find { external.include?([_1, name]) }
         # A file the checker gave no answer for may write it with any value.

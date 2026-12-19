@@ -550,6 +550,84 @@ module Sigfactory
       end
     end
 
+    MIXERS = %i[include extend prepend].freeze #: Array[Symbol]
+    TRANSPLANTS = %i[instance_method public_instance_method].freeze #: Array[Symbol]
+    HOOKED = %i[append_features prepend_features extend_object].freeze #: Array[Symbol]
+
+    # The modules whose methods may run on an object of a class no static
+    # mixin names, each as written, or nil when the text does not give the
+    # module, with its line: an include, extend, or prepend on another
+    # receiver, in a def or a block, by send, or in a string an eval runs
+    # (a statement of a class or module body is the static one Outline
+    # reads), and a method taken out of a module (instance_method, then
+    # bind, bind_call, or define_method with it; unbind of any method).
+    # @rbs text: String
+    #: (String) -> Array[[String?, Integer]]
+    def self.dynamic_mixins(text)
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      dynamic_mixins_in(result.value, false)
+    end
+
+    # @rbs tree: Prism::Node
+    # @rbs nested: bool
+    #: (Prism::Node, bool) -> Array[[String?, Integer]]
+    def self.dynamic_mixins_in(tree, nested)
+      found = [] #: Array[[String?, Integer]]
+      modules = ->(args, line) { args.each { found << [_1.is_a?(Prism::ConstantReadNode) || _1.is_a?(Prism::ConstantPathNode) ? written(_1) : nil, line] } } #: ^(Array[Prism::Node], Integer) -> void
+      bodies = Set.new #: Set[Prism::Node]
+      queue = [[tree, false]] #: Array[[Prism::Node, bool]]
+      while (pair = queue.shift)
+        node, statement = pair
+        inside = nested || !statement
+        if node.is_a?(Prism::CallNode)
+          args = node.arguments&.arguments || []
+          line = node.location.start_line
+          first = args.first
+          name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped.to_sym : nil
+          receiver = node.receiver
+          on_self = receiver.nil? || receiver.is_a?(Prism::SelfNode)
+          if MIXERS.include?(node.name) && (inside || !on_self || node.name == :prepend)
+            # A prepend is read as no static mixin.
+            modules.(args, line)
+          elsif MIXERS.include?(node.name) && args.any? { !_1.is_a?(Prism::ConstantReadNode) && !_1.is_a?(Prism::ConstantPathNode) }
+            # A statement that mixes in what the text does not name, as
+            # `include(*list)` or `include const_get(:N)`, may be any module.
+            found << [nil, line]
+          elsif TRANSPLANTS.include?(node.name)
+            found << [receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode) ? written(receiver) : nil, line]
+          elsif HOOKED.include?(node.name)
+            # The hooks that include, prepend, and extend call mix in their
+            # receiver; import_methods copies its arguments into a refinement.
+            found << [receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode) ? written(receiver) : nil, line]
+          elsif node.name == :import_methods
+            modules.(args, line)
+          elsif node.name == :unbind
+            found << [nil, line]
+          elsif %i[send public_send __send__].include?(node.name)
+            if HOOKED.include?(name)
+              found << [receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode) ? written(receiver) : nil, line]
+            elsif name.nil? || MIXERS.include?(name) || name == :import_methods
+              modules.(args.drop(1), line)
+            elsif TRANSPLANTS.include?(name) || name == :unbind
+              found << [nil, line]
+            end
+          elsif %i[instance_eval class_eval module_eval eval].include?(node.name) && first
+            code = first.is_a?(Prism::StringNode) ? Prism.parse(first.unescaped) : nil
+            code&.success? ? found.concat(dynamic_mixins_in(code.value, true).map { [_1[0], line] }) : found << [nil, line]
+          end
+        end
+        # Only a statement of a class or module body is static.
+        if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+          body = node.body
+          bodies << body if body
+        end
+        node.compact_child_nodes.each { queue << [_1, bodies.include?(node)] }
+      end
+      found
+    end
+
     # The lines where the text writes an instance variable with a value
     # that reads the same variable, such as `@rows = @rows.where(...)` or
     # `@count += 1`, each with the variable's name. The checker types

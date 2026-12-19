@@ -64,7 +64,8 @@ module Dashboard
       found = kpi[group] || {}
       a = found[part]
       b = found[whole]
-      next [a.to_f / b, nil] if a && b&.positive?
+      # The counts go with the share, so a reader sees how many it is of.
+      next [a.to_f / b, nil, [a, b]] if a && b&.positive?
 
       [nil, found.dig("reasons", a.nil? ? part : whole) || "the run wrote no #{group}.#{part}"]
     end
@@ -143,8 +144,11 @@ module Dashboard
   end
 
   # The points of one series: each run with the value, or the reason it
-  # has none, and whether the run failed.
-  Point = Data.define(:run, :value, :reason, :failed)
+  # has none, and whether the run failed. `counts` is the part and the
+  # whole of a share.
+  Point = Data.define(:run, :value, :reason, :failed, :counts) do
+    def initialize(run:, value:, reason:, failed:, counts: nil) = super
+  end
 
   def self.series(runs, chart, target)
     runs.filter_map do |run|
@@ -152,8 +156,8 @@ module Dashboard
       failed = !row["status"].to_i.zero?
       next Point.new(run:, value: nil, reason: "the run failed (exit #{row['status']})", failed: true) if failed
 
-      value, reason = chart.value.call(row["kpi"] || {})
-      Point.new(run:, value:, reason: value.nil? ? reason : nil, failed: false)
+      value, reason, counts = chart.value.call(row["kpi"] || {})
+      Point.new(run:, value:, reason: value.nil? ? reason : nil, failed: false, counts:)
     end
   end
 
@@ -243,7 +247,9 @@ module Dashboard
         point = current(series(runs, chart, target))
         number = if point.nil? then "<span class=\"dim\">–</span>"
                  elsif point.value.nil? then "<span class=\"why\">not measured: #{h(point.reason)}</span>"
-                 else "<span class=\"big\">#{link(point, target, say(point.value, chart.format))}</span>"
+                 else
+                   counts = point.counts ? " <span class=\"dim\">#{h(point.counts.join(' of '))}</span>" : ""
+                   "<span>#{counts} <span class=\"big\">#{link(point, target, say(point.value, chart.format))}</span></span>"
                  end
         "<div class=\"tile\"><span class=\"name\">#{swatch(targets, target)}#{h(NAMES.fetch(target, target))}</span>#{number}</div>"
       end
@@ -357,7 +363,7 @@ module Dashboard
         value = if point.nil? then "–"
                 elsif point.failed then "failed"
                 elsif point.value.nil? then "not measured"
-                else say(point.value, chart.format)
+                else said(point, chart.format)
                 end
         "#{NAMES.fetch(target, target)}: #{value}"
       end
@@ -374,19 +380,23 @@ module Dashboard
   # its time, since the runs after it failed on that target.
   def self.latest(targets, chart, lines)
     newest = lines.values.filter_map { current(_1)&.run&.at }.max
+    # A share has a column for the counts it is made of.
+    counted = lines.values.any? { current(_1)&.counts }
     rows = lines.filter_map do |target, points|
       point = current(points) or next
       cell = if point.value.nil?
-               "<td colspan=\"2\" class=\"why\">not measured: #{h(point.reason)}</td>"
+               "<td colspan=\"#{counted ? 3 : 2}\" class=\"why\">not measured: #{h(point.reason)}</td>"
              else
                day = points.reverse.find { !_1.failed && _1.run.at <= point.run.at - DAY && _1.value }
                old = point.run.at == newest ? "" : " <span class=\"dim\">(#{h(day(point.run.at))})</span>"
-               "<td class=\"num\">#{link(point, target, say(point.value, chart.format))}#{old}</td>" \
+               count = counted ? "<td class=\"num\">#{h(point.counts&.join(' of '))}</td>" : ""
+               "<td class=\"num\">#{link(point, target, say(point.value, chart.format))}#{old}</td>#{count}" \
                  "<td class=\"num\">#{change(point, day, chart.format)}</td>"
              end
       "<tr><th scope=\"row\">#{swatch(targets, target)}#{h(NAMES.fetch(target, target))}</th>#{cell}</tr>"
     end
-    "<table><thead><tr><th></th><th class=\"num\">latest</th><th class=\"num\">in a day</th></tr></thead><tbody>#{rows.join}</tbody></table>"
+    count = counted ? "<th class=\"num\">count</th>" : ""
+    "<table><thead><tr><th></th><th class=\"num\">latest</th>#{count}<th class=\"num\">in a day</th></tr></thead><tbody>#{rows.join}</tbody></table>"
   end
 
   # The latest value split into its parts, largest first, a bar for each.
@@ -488,6 +498,8 @@ module Dashboard
     else value.is_a?(Float) && value != value.round ? value.round(1).to_s : value.round.to_s
     end
   end
+
+  def self.said(point, format) = point.counts ? "#{say(point.value, format)} (#{point.counts.join(' of ')})" : say(point.value, format)
 
   def self.trim(number) = number.round(1).then { _1 == _1.round ? _1.round.to_s : _1.to_s }
 

@@ -61,6 +61,18 @@ module Contracts
       "ActionController::Parameters#permit_value: elsif explicit_arrays # Declaration { user: { address: ... } } or { user: [:name, ...] } (only allows hash value)",
       "ActionController::Parameters#permit_hash: return unless value.is_a?(Parameters)"
     ]
+    # merge and reverse_merge build a new Parameters of their own class from
+    # the merged hash, as permit does, so a shape may end in either.
+    stands_on "actionpack", "lib/action_controller/metal/strong_parameters.rb" => [
+      "ActionController::Parameters#merge: @parameters.merge(other_hash.to_h)",
+      "ActionController::Parameters#reverse_merge: other_hash.to_h.merge(@parameters)",
+      "ActionController::Parameters#new_instance_with_inherited_permitted_status: self.class.new(hash, @logging_context).tap do |new_instance|"
+    ]
+    MERGE = "(untyped) -> ::ActionController::Parameters"
+    gives "ActionController::Parameters#merge", MERGE,
+      by: %w[merge new_instance_with_inherited_permitted_status].map { "ActionController::Parameters##{_1}" }
+    gives "ActionController::Parameters#reverse_merge", MERGE,
+      by: %w[reverse_merge new_instance_with_inherited_permitted_status].map { "ActionController::Parameters##{_1}" }
     PERMIT = "(*untyped) -> ::ActionController::Parameters"
     # The type itself reads permit, permit_filters, and permit!. The call
     # shapes stand on this member, so it also names the methods they read:
@@ -89,6 +101,7 @@ module Contracts
       probe.accepts "p[:value]", p: PARAMETERS, as: "::ActionController::parameter_value"
       probe.accepts "v.presence", v: "::String", as: "::String?"
       probe.accepts "p.permit(:note, :status)", p: PARAMETERS, as: PARAMETERS
+      probe.accepts "p.merge(note: 1)", p: PARAMETERS, as: PARAMETERS
       probe.refuses "p.expect(:value)", p: PARAMETERS, as: "::String"
       probe.refuses "p[:value]", p: PARAMETERS, as: "::ActionController::scalar_parameter"
       probe.refuses "v.presence", v: "::String", as: "::String"
@@ -130,6 +143,8 @@ module Contracts
           def expect: (::Symbol) -> ::ActionController::scalar_parameter
                       | (::Hash[::Symbol, ::Array[::Symbol]]) -> untyped
           def permit: #{PERMIT}
+          def merge: #{MERGE}
+          def reverse_merge: #{MERGE}
         end
         class ::ActionController::Base
           def params: #{PARAMS}

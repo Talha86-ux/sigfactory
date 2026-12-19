@@ -76,6 +76,17 @@ module TypeDiff
       out.puts "", "lost, by reason:"
       lost.map { |_, new| family(new&.reason || "row gone") }.tally.sort_by { -_2 }.each { out.puts format("%5d  %s", _2, _1) }
     end
+    # A side that typed no method at all is mostly one rule; naming it
+    # saves a second run with --reasons.
+    [["base", before], ["head", after]].each do |side, rows|
+      methods = rows.values.select { _1.kind == "method" }
+      next if methods.empty? || methods.any? { typed?(_1) }
+
+      top, count = methods.map { family(_1.reason || "no reason recorded") }.tally.max_by { _2 }
+      out.puts "", "#{side} typed no method; #{count} of #{methods.size} are untyped for: #{top}"
+      sites = methods.select { family(_1.reason || "no reason recorded") == top }.filter_map { _1.reason.to_s[/\S+\.rb:\d+/] }.tally.max_by(3) { _2 }
+      out.puts "  at #{sites.map { |site, n| "#{site} (#{n})" }.join(", ")}" unless sites.empty?
+    end
     gained.size + lost.size + changed.size
   end
 
@@ -116,6 +127,11 @@ module TypeDiff
   def run(project, sigfactory, into, config:, env:)
     FileUtils.cp_r(project, into)
     %w[.git .sigfactory sig/sigfactory].each { FileUtils.rm_rf(File.join(into, _1)) }
+    # A folder from `gem unpack` has no gemspec, and sigfactory reads a
+    # folder as a plain project only by its one gemspec.
+    if Dir[File.join(into, "*.gemspec")].empty?
+      File.write(File.join(into, "#{File.basename(project)}.gemspec"), %(Gem::Specification.new { |s| s.name = #{File.basename(project).sub(/-[\d.]+\z/, "").inspect} }\n))
+    end
     command = [RbConfig.ruby, "-I", File.join(sigfactory, "lib"), File.join(sigfactory, "exe/sigfactory")]
     unless File.exist?(File.join(into, "Steepfile"))
       out, status = Open3.capture2e(env, *command, "init", chdir: into)

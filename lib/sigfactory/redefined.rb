@@ -103,9 +103,10 @@ module Sigfactory
         pairs = [] #: Array[[Array[String | Regexp]?, Array[String | Regexp]?]]
         trees.each { |path, tree| Walk.new(path, tables, found, nil, aliases, pairs).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false)) }
         seen = alias_map(pairs)
-        break if seen == aliases || walks == 4
+        break if seen == aliases || walks == 5
 
-        aliases = seen
+        # Aliases of aliases that four walks did not settle may be any.
+        aliases = walks == 4 ? { WILD => WILD } : seen
       end
       reasons = {} #: Hash[[String, Integer], String]
       found.select(&:def).each do |mine|

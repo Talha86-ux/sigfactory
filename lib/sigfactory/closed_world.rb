@@ -7,9 +7,18 @@ module Sigfactory
   # whether a method or a variable is closed reads from here. A rule that
   # keeps its own list answers the same question with another list, and
   # the place where the lists disagree is a hole in one of them, so each
-  # list here is the union of what the rules read. It knows no Prism, no
-  # checker, and no file.
+  # list here is the union of what the rules read. It reads texts and knows
+  # no checker and no file.
+  #
+  # For a method it answers through Redefined, which reads how the texts
+  # define each name. No proof stands behind that answer yet: that the def
+  # the texts show is the one that answers is a premise of every type
+  # written from a def body (METHOD_PREMISE), recorded as such.
   module ClosedWorld
+    # What a type from a def body takes for granted where the texts show no
+    # other definition of the name on its owner.
+    METHOD_PREMISE = "a def that no other definition in the checked texts may replace is the method a call reaches" #: String
+
     # Calls that run their first argument as a method name on the receiver.
     SENDS = %i[send public_send __send__].freeze #: Array[Symbol]
     # Calls that return a callable of the method they name, which may be
@@ -21,5 +30,15 @@ module Sigfactory
     # Calls that run a string as Ruby, with the receiver as self where
     # there is one.
     STRING_EVALS = %i[class_eval module_eval instance_eval eval].freeze #: Array[Symbol]
+
+    # The defs of the texts that another definition may replace, by path and
+    # line, each with the reason. A def not listed is closed under
+    # METHOD_PREMISE.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[[String, Integer], String]
+    def self.replaceable_defs(texts) = Redefined.places(texts)
   end
 end
+
+# Redefined reads these lists at load, so it comes after them.
+require_relative "redefined"

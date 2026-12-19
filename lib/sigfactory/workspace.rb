@@ -527,8 +527,10 @@ module Sigfactory
       empty = [] #: Array[String]
       extra = facts.route_extensions.empty? ? empty : facts.inputs.files.keys.select { _1.end_with?(".rb") && facts.inputs.autoloaded?(_1) } - facts.unloaded
       mixed = [] #: Array[[String, String, Outline::Reference]]
+      prepended = [] #: Array[String]
       found = (checked | extra).sort.flat_map do |path|
         text = File.read(File.join(@root, path), encoding: "UTF-8")
+        prepended.concat(Outline.prepended(text))
         tags.concat(Outline.tags(text)) if checking.include?(path)
         if checking.include?(path) && text.include?("configure")
           program = Prism.parse(text).value
@@ -572,6 +574,14 @@ module Sigfactory
       end
       included = included.reject(&:type) if derived
       found = mixed_at_top(found, mixed) unless mixed.empty?
+      # A module prepended to a class comes before its attribute writer,
+      # and before the one an alias copies (Outline.prepended), in any file.
+      unless prepended.empty?
+        found = found.map do |space|
+          kept = prepended.include?(space.name.split("::").last.to_s) ? space.defined_methods.map { _1.attribute_writer ? _1.with(attribute_writer: false) : _1 } : space.defined_methods
+          space.with(defined_methods: kept)
+        end
+      end
       # A test library's module joins every group where no file chose
       # another framework for it.
       tested = facts.test_modules.reject { others.include?(Specs::FRAMEWORKS.fetch(_1, :none)) }.map { Specs::Included.new(path: _1, type: nil) }

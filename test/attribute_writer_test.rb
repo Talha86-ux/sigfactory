@@ -191,17 +191,38 @@ class AttributeWriterTest < Minitest::Test
               nil
             end
           end
+
+          module Stamp
+            def parcel=(value)
+              nil
+            end
+          end
+
+          class Tray
+            prepend Stamp
+            attr_accessor :parcel
+          end
+
+          class Bin
+            attr_accessor :parcel
+            alias_method :copy=, :parcel=
+          end
         end
       RUBY
+      File.write(File.join(root, "lib/crate_stamps.rb"), "Crate::Bin.prepend(Crate::Stamp)\n")
       results = [nil, "1"].map do |flag|
         ENV["SIGFACTORY_ATTRIBUTE_WRITER"] = flag
         status, out, err = Shop.sigfactory(root, flag ? "rbs" : "init")
         assert_equal 0, status, [out, err].join
-        File.read(File.join(root, "sig/sigfactory/crate/box.rbs"))
+        Dir[File.join(root, "sig/sigfactory/**/*.rbs")].sort.map { File.read(_1) }.join("\n")
       end
       refute_includes results.first, "[Value]"
       assert_includes results.last, "def parcel=: [Value] (Value) ?{ (?) -> untyped } -> Value"
       refute_includes results.last, "def note=: [Value]"
+      # A module prepended to the class, in its body or in another file,
+      # comes before Ruby's writer and before the one an alias copies.
+      assert_equal 1, results.last.scan("def parcel=: [Value]").size
+      refute_includes results.last, "def copy=: [Value]"
     end
   end
 end

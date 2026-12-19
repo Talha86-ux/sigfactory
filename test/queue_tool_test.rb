@@ -3,6 +3,8 @@
 require "test_helper"
 require "time"
 require "uri"
+require "tmpdir"
+require "fileutils"
 
 load File.expand_path("../bin/queue", __dir__)
 
@@ -138,6 +140,74 @@ end
     with_github do |comments|
       WorkQueue.claim("o/r", 7, by: "r6", now: T0, footer: "---\nfoot")
       assert comments.last["body"].end_with?("\n\n---\nfoot")
+    end
+  end
+  def test_fill_adds_the_library_rows_of_every_table_largest_first
+    one = { "causes" => [{ "cause" => "library method with no type: cache", "untyped" => 20, "freed_alone" => 19 },
+                         { "cause" => "render outside an action", "untyped" => 99, "freed_alone" => 99 }] }
+    two = { "kpi" => { "slots" => { "causes" => [{ "cause" => "library method with no type: cache", "untyped" => 2, "freed_alone" => 2 },
+                                                 { "cause" => "library method with no type: params", "untyped" => 30, "freed_alone" => 30 }] } } }
+    assert_equal [["params", { "untyped" => 30, "freed_alone" => 30, "tables" => 1 }], ["cache", { "untyped" => 22, "freed_alone" => 21, "tables" => 2 }]],
+                 WorkQueue.contract_wants([one, two])
+  end
+
+  def test_nearby_contracts_are_the_folders_that_name_the_method
+    Dir.mktmpdir do |dir|
+      root = File.join(dir, "verification/contracts")
+      FileUtils.mkdir_p("#{root}/gems/g/one")
+      FileUtils.mkdir_p("#{root}/gems/g/two")
+      File.write("#{root}/README.md", "Owner#cache")
+      File.write("#{root}/gems/g/one/contract.rb", %("Store#cache: 3"))
+      File.write("#{root}/gems/g/two/contract.rb", %("Store#cached: 3"))
+      assert_equal ["verification/contracts/gems/g/one"], WorkQueue.nearby_contracts("cache", root: root)
+    end
+  end
+
+  def test_the_contract_issue_names_the_method_and_its_slots
+    title, body = WorkQueue.contract_issue("cache", { "untyped" => 22, "freed_alone" => 21, "tables" => 2 }, [])
+    assert_equal "Contract wanted: cache", title
+    assert_includes body, "22 slots in the measured apps (2 cause tables), 21 of them held by this cause alone."
+    assert_includes body, "No contract names `#cache` yet."
+  end
+
+  def test_add_opens_an_issue_once_per_title
+    issues = [{ "number" => 4, "title" => "Contract wanted: cache", "state" => "closed" }]
+    original = WorkQueue.method(:gh)
+    WorkQueue.define_singleton_method(:gh) do |*args|
+      if args.include?("POST")
+        issue = { "number" => 9, "title" => args.find { _1.start_with?("title=") }.delete_prefix("title="), "labels" => args.grep(/\Alabels/) }
+        issues << issue
+        issue
+      else
+        issues.dup
+      end
+    end
+    queue = WorkQueue.queue("contract")
+    found, fresh = WorkQueue.add("o/r", queue, title: "Contract wanted: cache", body: "b")
+    assert_equal [4, false], [found["number"], fresh]
+    made, fresh = WorkQueue.add("o/r", queue, title: "Contract wanted: params", body: "b")
+    assert_equal [9, true, ["labels[]=queue: contract"]], [made["number"], fresh, made["labels"]]
+    assert_raises(ArgumentError) { WorkQueue.add("o/r", WorkQueue.queue("soundness"), title: "t", body: "b") }
+  ensure
+    WorkQueue.define_singleton_method(:gh, original)
+  end
+  def test_a_contributor_without_write_access_still_claims_and_finishes
+    with_github(comments: [], labels: []) do |comments|
+      original = WorkQueue.method(:gh)
+      WorkQueue.define_singleton_method(:gh) do |*args|
+        raise "gh api: Resource not accessible by integration (HTTP 403)" if args.any? { _1.include?("/labels") } || args.include?("PATCH")
+
+        original.call(*args)
+      end
+      _, err = capture_io do
+        assert_equal "fork", WorkQueue.claim("o/r", 7, by: "fork", now: T0).by
+        WorkQueue.finish("o/r", 7, by: "fork", event: "done", remove: ["review: soundness"], close: true, now: T0 + 60)
+      end
+      assert_match(/not allowed to label #7 claimed; the comment stands/, err)
+      assert_match(/not allowed to close #7/, err)
+      assert_nil WorkQueue.holder(comments, T0 + 61)
+    ensure
+      WorkQueue.define_singleton_method(:gh, original)
     end
   end
 end

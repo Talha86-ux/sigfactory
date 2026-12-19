@@ -1505,4 +1505,4 @@ The validate, validation, save, create, and update callbacks before the write, a
 - Conformance: runs on the gems that the conformances share
 - Takes for true: A call on self reaches the method that the booted copy says the model defines: code that sends a computed name, or a method that a module adds after the boot, is not followed
 - Takes for true: A callback whose filter is another object, such as a validator, runs its own code with the record as an argument; the walk does not follow it
-- Lean model: none
+- Lean model: [UnsavedCallbacks.lean](gems/activerecord/unsaved_callbacks/UnsavedCallbacks.lean)

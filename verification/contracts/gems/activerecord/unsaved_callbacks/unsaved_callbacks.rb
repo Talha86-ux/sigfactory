@@ -51,6 +51,19 @@ module Contracts
     assumes "A call on self reaches the method that the booted copy says the model defines: code that sends a computed name, or a method that a module adds after the boot, is not followed",
       "A callback whose filter is another object, such as a validator, runs its own code with the record as an argument; the walk does not follow it"
 
+    CHAINS = %w[initialize validation validate save create update].freeze
+    KINDS = %w[before around after].freeze
+
+    # Lean decides the chains the conformance saw run before the write
+    # against the model of the save. A chain or kind the model does not
+    # hold is decoded as `.other`, which Lean refuses.
+    def self.certify(lean, report, _signatures)
+      seen = report.fetch("observations").fetch("chains").map do |chain, kind|
+        lean.tuple(CHAINS.include?(chain) ? ".#{chain}" : ".other", KINDS.include?(kind) ? ".#{kind}" : ".other")
+      end
+      lean.decide "agrees", lean.list(seen), about: "The callbacks seen before the write are the validation callbacks, the initialize callbacks, and the before and around callbacks of save, create, and update."
+    end
+
     def self.write(page)
       models = page.report.fetch(:models).select { _1[:hooks] }
       return if models.empty?

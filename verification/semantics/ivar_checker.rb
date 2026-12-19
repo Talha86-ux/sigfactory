@@ -1,17 +1,21 @@
 # frozen_string_literal: true
 
-# Core Ruby instance-variable type checker matching verification/lean/CoreRuby.lean.
+# Core Ruby instance-variable type checker matching verification/lean/CoreRuby.lean
+# and verification/lean/CoreRubyPrecision.lean.
 #
 # Responsibility: given translated Core Ruby programs, decide whether each
-# instance variable @x can be typed as the union of its write RHS types across
-# the entire program (matching Program.writesTo in CoreRuby.lean) or must be
-# left untyped due to havoc or unknown RHS types.
+# instance variable @x can be typed as the union of its reachable write RHS
+# types (using receiver reachability from lib/sigfactory/receivers.rb, including
+# Ruby's implicit ancestors Object/Kernel/BasicObject and unified constant
+# aliases) or must be left untyped due to havoc, unresolved class aliases, or
+# unknown RHS types.
 #
 # Boundary: does not invoke Steep; literal types are inferred directly and
 # non-literal RHS expressions are treated as unknown unless an external
 # type oracle (representing Steep's hypothesis Γ) is supplied.
 
 require_relative "translator"
+require_relative "../../lib/sigfactory/receivers"
 
 module Sigfactory
   module Semantics
@@ -22,59 +26,146 @@ module Sigfactory
     end
 
     class IvarChecker
+      IMPLICIT_CLASSES = %w[Object BasicObject].to_set.freeze
+      IMPLICIT_MODULES = %w[Kernel].to_set.freeze
+
       def initialize(expr_oracle: nil)
         @expr_oracle = expr_oracle
       end
 
-      # Check a single Ruby source string and return a Hash of
-      # [klass, ivar_name] => IvarResult.
       def check_source(source)
         program = Translator.new.translate(source)
         check_program(program)
       end
 
       def check_program(program)
-        # Program-wide writes, aligned with Program.writesTo in CoreRuby.lean:
-        # writes in subclasses, modules, refine blocks, or top-level all count.
-        all_writes = Hash.new { |h, k| h[k] = [] }
-        program.classes.each do |klass|
-          klass.methods.each { |m| collect_writes(m.body, all_writes) }
-          klass.body_exprs.each { |e| collect_writes(e, all_writes) }
+        defined_names = (
+          program.classes.map(&:name) +
+          program.modules.map(&:name) +
+          IMPLICIT_CLASSES.to_a +
+          IMPLICIT_MODULES.to_a
+        ).to_set
+
+        # Unify constant aliases (e.g. M2 = N, B2 = Base, Box = Crate) into one
+        # canonical node so reopening or including an alias reaches the same node.
+        uf = {}
+        find = lambda do |n|
+          uf[n] = n unless uf.key?(n)
+          uf[n] = find.call(uf[n]) while uf[n] != n && uf[uf[n]] != uf[n]
+          uf[n]
         end
-        program.top_level.each { |e| collect_writes(e, all_writes) }
+        unite = lambda do |a, b|
+          ra = find.call(a)
+          rb = find.call(b)
+          uf[ra] = rb if ra != rb
+        end
+
+        extra_havocs = []
+        program.const_aliases.each do |ca|
+          if defined_names.include?(ca.target)
+            unite.call(ca.name, ca.target)
+          else
+            extra_havocs << Havoc.new(
+              reason: "unresolved_const_alias:#{ca.name}=#{ca.target}",
+              node_class: "Prism::ConstantWriteNode",
+              line: 0
+            )
+          end
+        end
+
+        all_havocs = program.havocs + extra_havocs
+
+        # Build receiver hierarchy with Ruby's implicit ancestors:
+        # every class descends from Object < BasicObject, and Object includes Kernel.
+        obj_c = find.call("Object")
+        basic_c = find.call("BasicObject")
+        kernel_c = find.call("Kernel")
+
+        parents = { obj_c => basic_c, basic_c => nil }
+        modules = Set[kernel_c]
+        mixins = Hash.new { |h, k| h[k] = [] }
+        mixins[obj_c] << kernel_c
+
+        program.modules.each do |mod|
+          modules << find.call(mod.name)
+        end
+        program.classes.each do |cls|
+          c = find.call(cls.name)
+          next if c == obj_c || c == basic_c
+
+          sup = cls.superclass
+          parents[c] = sup.nil? ? obj_c : find.call(sup)
+        end
+        program.mixins.each do |m|
+          next if m.kind == :extend
+
+          mixins[find.call(m.host)] << find.call(m.target)
+        end
+
+        hierarchy = Sigfactory::Receivers.hierarchy(
+          parents: parents,
+          modules: modules,
+          mixins: mixins,
+          closed: parents.keys.to_set,
+          open: Set.new
+        )
+
+        # Collect instance-method writes per canonical owner.
+        writes_by_owner = Hash.new { |h, k| h[k] = Hash.new { |h2, k2| h2[k2] = [] } }
+        program.classes.each do |cls|
+          owner = find.call(cls.name)
+          cls.methods.each { |m| collect_writes(m.body, writes_by_owner[owner]) }
+          cls.body_exprs.each { |e| collect_writes(e, writes_by_owner[owner]) }
+        end
+        program.modules.each do |mod|
+          owner = find.call(mod.name)
+          mod.methods.each { |m| collect_writes(m.body, writes_by_owner[owner]) }
+          mod.body_exprs.each { |e| collect_writes(e, writes_by_owner[owner]) }
+        end
+
+        top_writes = Hash.new { |h, k| h[k] = [] }
+        program.top_level.each { |e| collect_writes(e, top_writes) }
 
         results = {}
-        program.classes.each do |klass|
-          own_names = Hash.new { |h, k| h[k] = [] }
-          klass.methods.each { |m| collect_writes(m.body, own_names) }
-          klass.body_exprs.each { |e| collect_writes(e, own_names) }
-
-          own_names.each_key do |ivar_name|
-            rhss = all_writes[ivar_name]
-            if !program.havocs.empty?
-              results[[klass.name, ivar_name]] = IvarResult.new(
-                klass: klass.name,
+        program.classes.each do |cls|
+          canon = find.call(cls.name)
+          own_names = writes_by_owner[canon].keys
+          own_names.each do |ivar_name|
+            if !all_havocs.empty?
+              results[[cls.name, ivar_name]] = IvarResult.new(
+                klass: cls.name,
                 name: ivar_name,
                 types: nil,
-                havocs: program.havocs
+                havocs: all_havocs
+              )
+              next
+            end
+
+            rhss = []
+            writes_by_owner.each do |writer, ivar_map|
+              next unless ivar_map.key?(ivar_name)
+
+              if reaches?(hierarchy, canon, writer)
+                rhss.concat(ivar_map[ivar_name])
+              end
+            end
+            rhss.concat(top_writes[ivar_name])
+
+            tys = rhss.map { |rhs| infer_expr_ty(rhs) }
+            if tys.any?(&:nil?)
+              results[[cls.name, ivar_name]] = IvarResult.new(
+                klass: cls.name,
+                name: ivar_name,
+                types: nil,
+                havocs: []
               )
             else
-              tys = rhss.map { |rhs| infer_expr_ty(rhs) }
-              if tys.any?(&:nil?)
-                results[[klass.name, ivar_name]] = IvarResult.new(
-                  klass: klass.name,
-                  name: ivar_name,
-                  types: nil,
-                  havocs: []
-                )
-              else
-                results[[klass.name, ivar_name]] = IvarResult.new(
-                  klass: klass.name,
-                  name: ivar_name,
-                  types: tys.uniq.sort_by(&:to_s),
-                  havocs: []
-                )
-              end
+              results[[cls.name, ivar_name]] = IvarResult.new(
+                klass: cls.name,
+                name: ivar_name,
+                types: tys.uniq.sort_by(&:to_s),
+                havocs: []
+              )
             end
           end
         end
@@ -82,6 +173,20 @@ module Sigfactory
       end
 
       private
+
+      def reaches?(hierarchy, reader, writer, seen = Set.new)
+        return true if writer == reader
+        return false unless seen.add?(writer)
+
+        if hierarchy.modules.include?(writer)
+          hosts = hierarchy.hosts.fetch(writer, [])
+          return false if hosts.empty?
+
+          return hosts.any? { |h| reaches?(hierarchy, reader, h, seen.dup) }
+        end
+
+        Sigfactory::Receivers.shared?(hierarchy, reader, writer)
+      end
 
       def collect_writes(expr, out)
         case expr

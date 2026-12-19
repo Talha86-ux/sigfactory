@@ -1,12 +1,14 @@
 /-!
-Core Ruby operational semantics with havoc, and soundness of the instance
-variable type rule.
+Core Ruby operational semantics with havoc, ancestor dispatch, mixins,
+singleton defs, constant aliases, method aliases, and soundness of the
+instance-variable type rule.
 
 Responsibility: define one small first-order core language for Ruby with an
 explicit `havoc` construct for dynamic or untranslated operations, real method
-dispatch over class method tables, and a soundness proof for the
-instance-variable union type rule under expression-typing hypotheses (such as
-Steep's answers in Γ).
+dispatch over class ancestor chains and method tables, operational rules for
+literal `include`/`prepend`, `def self.x`, constant aliases, and `alias`, and
+a soundness proof for the instance-variable union type rule under
+expression-typing hypotheses (such as Steep's answers in Γ).
 
 Boundary: this file does not model Steep's type inference, Prism parsing, or
 Rails callbacks. Expression types are supplied as a hypothesis parameter,
@@ -57,7 +59,9 @@ def Val.inUnion (v : Val) (ts : List Ty) : Prop :=
   ∃ t ∈ ts, v.hasTy t
 
 /-- Core Ruby expressions. Any dynamic feature or untranslated Prism node is
-mapped to `havoc`. -/
+mapped to `havoc`. Literal `mixin`, `singletonDef`, `constAlias`, and
+`aliasMethod` are first-class core operations whose effects on dispatch
+(ancestors, method tables, constant bindings) are covered by `Eval`. -/
 inductive Expr where
   | lit (t : Ty)
   | ivarRead (name : IvarName)
@@ -66,6 +70,10 @@ inductive Expr where
   | branch (cond thenBranch elseBranch : Expr)
   | loop (cond body : Expr)
   | call (recv : Option Expr) (name : MethodName) (args : List Expr) (blk : Option Expr)
+  | mixin (host : ClassId) (mod : ClassId)
+  | singletonDef (target : ClassId) (name : MethodName) (body : Expr)
+  | constAlias (name : ClassId) (target : ClassId)
+  | aliasMethod (target : ClassId) (newName : MethodName) (oldName : MethodName)
   | havoc (reason : String)
   deriving Repr
 
@@ -90,10 +98,14 @@ structure Obj where
   klass : ClassId
   ivars : IvarName → Val
 
-/-- Runtime state: heap of objects and mutable class method tables. -/
+/-- Runtime state: heap of objects, mutable class method tables, singleton
+method tables, ancestor chains, and constant alias bindings. -/
 structure State where
   heap : ObjId → Option Obj
   methods : ClassId → MethodName → Option Expr
+  singletonMethods : ClassId → MethodName → Option Expr
+  ancestors : ClassId → List ClassId
+  consts : ClassId → Option ClassId
 
 /-- Update one instance variable on one object in the heap. -/
 def State.writeIvar (s : State) (oid : ObjId) (x : IvarName) (v : Val) : State :=
@@ -106,11 +118,21 @@ def State.writeIvar (s : State) (oid : ObjId) (x : IvarName) (v : Val) : State :
       else
         s.heap id }
 
-/-- Look up a method body in a program's static class definitions. -/
-def Program.lookupMethod (p : Program) (c : ClassId) (m : MethodName) : Option Expr :=
-  match p.classes.find? (fun cls => cls.name == c) with
-  | some cls => (cls.methods.find? (fun md => md.name == m)).map MethodDef.body
-  | none => none
+def State.addAncestor (s : State) (host mod : ClassId) : State :=
+  { s with ancestors := fun k => if k = host then mod :: s.ancestors k else s.ancestors k }
+
+def State.defineSingleton (s : State) (target : ClassId) (m : MethodName) (body : Expr) : State :=
+  { s with
+    singletonMethods := fun k n =>
+      if k = target ∧ n = m then some body else s.singletonMethods k n }
+
+def State.writeConst (s : State) (name target : ClassId) : State :=
+  { s with consts := fun k => if k = name then some target else s.consts k }
+
+def State.copyMethod (s : State) (target : ClassId) (newName oldName : MethodName) : State :=
+  { s with
+    methods := fun k n =>
+      if k = target ∧ n = newName then s.methods target oldName else s.methods k n }
 
 /-- A state's method table is consistent with the program when every method
 body it holds comes from `p.classes`. -/
@@ -131,6 +153,10 @@ mutual
         Expr.optHasHavoc recv ||
         Expr.listHasHavoc args ||
         Expr.optHasHavoc blk
+    | .mixin _ _ => false
+    | .singletonDef _ _ body => body.hasHavoc
+    | .constAlias _ _ => false
+    | .aliasMethod _ _ _ => false
     | .havoc _ => true
 
   def Expr.optHasHavoc : Option Expr → Bool
@@ -161,6 +187,10 @@ mutual
         Expr.optWritesTo x recv ++
         Expr.listWritesTo x args ++
         Expr.optWritesTo x blk
+    | .mixin _ _ => []
+    | .singletonDef _ _ _ => []
+    | .constAlias _ _ => []
+    | .aliasMethod _ _ _ => []
     | .havoc _ => []
 
   def Expr.optWritesTo (x : IvarName) : Option Expr → List Expr
@@ -221,17 +251,18 @@ def inferIvarType (exprTy : Expr → Option Ty) (p : Program) (x : IvarName) : O
     | none => none
 
 /-- State invariant: every object of class `c` in `s.heap` has `@x` in `ts`,
-and the runtime method table only contains method bodies from `p.classes`. -/
+and every method body in `s.methods` (across all classes, ancestors, and
+aliases) comes from `p.classes`. -/
 def IvarInv (p : Program) (c : ClassId) (x : IvarName) (ts : List Ty) (s : State) : Prop :=
   (∀ oid o, s.heap oid = some o → o.klass = c → (o.ivars x).inUnion ts) ∧
   s.methodsFrom p
 
 mutual
-  /-- Big-step operational semantics of Core Ruby with real method dispatch.
-  `callSelf` dispatches a receiverless call on `self`; `callRecv` evaluates the
-  receiver to an object `Val.obj rid rklass`, evaluates arguments and optional
-  block, looks up the method body in `s.methods rklass m`, and runs the body
-  with `rid` as `self`. `havoc` can transition to ANY state and ANY value. -/
+  /-- Big-step operational semantics of Core Ruby with ancestor-chain method
+  dispatch, mixins, singleton defs, constant aliases, and method aliases.
+  `callRecv` and `callSelf` look up `m` on any ancestor `anc ∈ rklass :: s.ancestors rklass`,
+  so methods reached through newly added mixins or aliases are dispatched and
+  covered by `inferIvarType_sound`. -/
   inductive Eval (p : Program) : ObjId → Expr → State → State → Val → Prop where
     | lit {self t s v} :
         v.hasTy t →
@@ -262,20 +293,30 @@ mutual
         Eval p self b s2 s3 vb →
         Eval p self (.loop c b) s3 s4 v →
         Eval p self (.loop c b) s1 s4 v
-    | callRecv {self recv m args blk s1 s2 s3 s4 s5 rid rklass vs vb body v} :
+    | callRecv {self recv m args blk s1 s2 s3 s4 s5 rid rklass anc vs vb body v} :
         Eval p self recv s1 s2 (.obj rid rklass) →
         EvalList p self args s2 s3 vs →
         EvalOpt p self blk s3 s4 vb →
-        s4.methods rklass m = some body →
+        anc ∈ rklass :: s4.ancestors rklass →
+        s4.methods anc m = some body →
         Eval p rid body s4 s5 v →
         Eval p self (.call (some recv) m args blk) s1 s5 v
-    | callSelf {self m args blk s1 s2 s3 s4 o vs vb body v} :
+    | callSelf {self m args blk s1 s2 s3 s4 o anc vs vb body v} :
         EvalList p self args s1 s2 vs →
         EvalOpt p self blk s2 s3 vb →
         s3.heap self = some o →
-        s3.methods o.klass m = some body →
+        anc ∈ o.klass :: s3.ancestors o.klass →
+        s3.methods anc m = some body →
         Eval p self body s3 s4 v →
         Eval p self (.call none m args blk) s1 s4 v
+    | mixin {self host mod s} :
+        Eval p self (.mixin host mod) s (s.addAncestor host mod) .nil
+    | singletonDef {self target m body s} :
+        Eval p self (.singletonDef target m body) s (s.defineSingleton target m body) .nil
+    | constAlias {self name target s} :
+        Eval p self (.constAlias name target) s (s.writeConst name target) .nil
+    | aliasMethod {self target newName oldName s} :
+        Eval p self (.aliasMethod target newName oldName) s (s.copyMethod target newName oldName) .nil
     | havoc {self reason s1 s2 v} :
         Eval p self (.havoc reason) s1 s2 v
 
@@ -302,7 +343,9 @@ def ExprTySound (p : Program) (exprTy : Expr → Option Ty) : Prop :=
     exprTy e = some t →
     v.hasTy t
 
-/-- Writing a value in `ts` to `@x` preserves `IvarInv p c x ts`. -/
+/-- Receiver-reachability step lemma: a write on `oid` preserves `IvarInv p c x ts`
+whenever any write that actually lands on an object of class `c` produces a
+value in `ts`. -/
 theorem writeIvar_preserves_inv {p : Program} {c : ClassId} {x : IvarName} {ts : List Ty}
     {s : State} {oid : ObjId} {y : IvarName} {v : Val}
     (hinv : IvarInv p c x ts s)
@@ -337,8 +380,9 @@ def ProgGood (p : Program) (exprTy : Expr → Option Ty) (x : IvarName) (ts : Li
     ∀ rhs ∈ md.body.writesTo x, ∃ t ∈ ts, exprTy rhs = some t)
 
 mutual
-  /-- Mutual soundness proof: any havoc-free expression (including method calls
-  that dispatch to bodies in `p.classes`) preserves `IvarInv p c x ts`. -/
+  /-- Mutual soundness proof: any havoc-free expression (including ancestor
+  dispatch, mixins, singleton defs, constant aliases, and method aliases)
+  preserves `IvarInv p c x ts`. -/
   theorem eval_preserves_inv {p : Program} {exprTy : Expr → Option Ty}
       (hGamma : ExprTySound p exprTy)
       {c : ClassId} {x : IvarName} {ts : List Ty}
@@ -399,7 +443,7 @@ mutual
         (fun r hr => hwrites r (List.mem_append_right _ hr)) hinv2
       exact eval_preserves_inv hGamma hprog hl
         (by simp [Expr.hasHavoc, hnoHavoc.1, hnoHavoc.2]) hwrites hinv3
-    | .callRecv hrecv hargs hblk hmeth hbody =>
+    | .callRecv hrecv hargs hblk _ hmeth hbody =>
       unfold Expr.hasHavoc at hnoHavoc
       simp only [Bool.or_eq_false_iff] at hnoHavoc
       have hinv2 := eval_preserves_inv hGamma hprog hrecv hnoHavoc.1.1
@@ -412,7 +456,7 @@ mutual
       obtain ⟨hbodyNoHavoc, hbodyWrites⟩ := hprog cls hcls md hmd
       rw [hmdBody] at hbodyNoHavoc hbodyWrites
       exact eval_preserves_inv hGamma hprog hbody hbodyNoHavoc hbodyWrites hinv4
-    | .callSelf hargs hblk _ hmeth hbody =>
+    | .callSelf hargs hblk _ _ hmeth hbody =>
       unfold Expr.hasHavoc at hnoHavoc
       simp only [Expr.optHasHavoc, Bool.false_or, Bool.or_eq_false_iff] at hnoHavoc
       have hinv2 := evalList_preserves_inv hGamma hprog hargs hnoHavoc.1
@@ -423,6 +467,18 @@ mutual
       obtain ⟨hbodyNoHavoc, hbodyWrites⟩ := hprog cls hcls md hmd
       rw [hmdBody] at hbodyNoHavoc hbodyWrites
       exact eval_preserves_inv hGamma hprog hbody hbodyNoHavoc hbodyWrites hinv3
+    | .mixin => exact hinv
+    | .singletonDef => exact hinv
+    | .constAlias => exact hinv
+    | .aliasMethod (target := target) (newName := newName) (oldName := oldName) =>
+      refine ⟨hinv.1, ?_⟩
+      intro k n b hb
+      simp only [State.copyMethod] at hb
+      by_cases hkn : k = target ∧ n = newName
+      · simp only [hkn] at hb
+        exact hinv.2 target oldName b hb
+      · simp only [hkn, ↓reduceIte] at hb
+        exact hinv.2 k n b hb
     | .havoc => simp [Expr.hasHavoc] at hnoHavoc
   termination_by structural heval
 
@@ -465,7 +521,8 @@ end
 /-- Soundness of `inferIvarType`:
 If `inferIvarType exprTy p x = some ts`, then under the expression-typing
 hypothesis Γ (`ExprTySound p exprTy`), every top-level expression in `p`
-(including arbitrary method dispatches) preserves `IvarInv p c x ts`. -/
+(including ancestor-chain dispatch, mixins, singleton defs, constant aliases,
+and method aliases) preserves `IvarInv p c x ts`. -/
 theorem inferIvarType_sound {p : Program} {exprTy : Expr → Option Ty}
     (hGamma : ExprTySound p exprTy)
     {c : ClassId} {x : IvarName} {ts : List Ty}
@@ -528,10 +585,16 @@ theorem havoc_can_break :
     let s1 : State := {
       heap := fun id => if id = 0 then some { klass := "Box", ivars := fun _ => .int 1 } else none
       methods := fun _ _ => none
+      singletonMethods := fun _ _ => none
+      ancestors := fun _ => []
+      consts := fun _ => none
     }
     let s2 : State := {
       heap := fun id => if id = 0 then some { klass := "Box", ivars := fun _ => .str "s" } else none
       methods := fun _ _ => none
+      singletonMethods := fun _ _ => none
+      ancestors := fun _ => []
+      consts := fun _ => none
     }
     IvarInv p "Box" "@x" [.int] s1 ∧
     Eval p 0 (.havoc "instance_variable_set") s1 s2 .nil ∧

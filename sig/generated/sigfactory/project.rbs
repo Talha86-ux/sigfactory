@@ -938,6 +938,12 @@ module Sigfactory
     # : (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool, ?^(untyped) -> bool) -> bool
     def partial_result?: (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool, ?^(untyped) -> bool) -> bool
 
+    # @rbs body: untyped
+    # @rbs pending: Array[untyped]
+    # @rbs untyped: ^(untyped) -> bool
+    # : (untyped, Array[untyped], ^(untyped) -> bool) -> Array[untyped]
+    def open_literals: (untyped, Array[untyped], ^(untyped) -> bool) -> Array[untyped]
+
     # Follow only values that can supply a write. A captured local may
     # refer to any of its writes, including ones in a sibling block.
     # @rbs value: untyped
@@ -956,7 +962,7 @@ module Sigfactory
     # @rbs node: untyped
     # @rbs check: ^(untyped) -> bool
     # @rbs member: bool
-    # @rbs untyped: ^(untyped) -> bool -- whether the checker typed a call untyped
+    # @rbs open: ^(untyped) -> bool -- whether an array literal leaves nothing out
     # : (untyped, ^(untyped) -> bool, ?bool, ?^(untyped) -> bool) -> bool
     def partial_exit?: (untyped, ^(untyped) -> bool, ?bool, ?^(untyped) -> bool) -> bool
 

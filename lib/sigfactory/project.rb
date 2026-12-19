@@ -2095,14 +2095,58 @@ module Sigfactory
           end
         end
       end
+      # Every member a call the checker typed untyped joins to an untyped
+      # element, so such a literal leaves nothing out, as `[val[0]]`. Any
+      # join around it drops it again: `c ? [u] : [1]` is
+      # `::Array[::Integer]`. So only a literal that is the one exit itself,
+      # through statements alone, or the one write of a local read once,
+      # there, is open.
+      opened = open_literals(body, pending, untyped)
+      open = ->(node) { opened.any? { _1.equal?(node) } }
       follow = ->(part) {
         pending.concat(writes.delete(part.children.first) || []) if %i[lvar ivar gvar].include?(part.type)
         check.call(part, false)
       }
       until pending.empty?
-        return true if partial_exit?(pending.pop, follow, false, untyped)
+        return true if partial_exit?(pending.pop, follow, false, open)
       end
       false
+    end
+
+    # @rbs body: untyped
+    # @rbs pending: Array[untyped]
+    # @rbs untyped: ^(untyped) -> bool
+    #: (untyped, Array[untyped], ^(untyped) -> bool) -> Array[untyped]
+    def open_literals(body, pending, untyped)
+      return [] unless pending.one?
+
+      tail = body
+      tail = tail.children.last while tail.is_a?(::Parser::AST::Node) && %i[begin kwbegin].include?(tail.type)
+      return [] unless tail.is_a?(::Parser::AST::Node)
+
+      if tail.type == :lvar
+        # One write, a statement of the body itself, and one read: no
+        # branch, loop, or other write joins anything into the local.
+        name = tail.children.first
+        nodes = [body] #: Array[untyped]
+        reads = 0
+        written = [] #: Array[untyped]
+        nodes.each do |node|
+          next unless node.is_a?(::Parser::AST::Node)
+
+          reads += 1 if node.type == :lvar && node.children.first == name
+          written << node if node.type == :lvasgn && node.children.first == name
+          nodes.concat(node.children)
+        end
+        write = written.first
+        return [] unless written.one? && reads == 1 && body.type == :begin && body.children.any? { _1.equal?(write) }
+
+        tail = write.children[1]
+      end
+      return [] unless tail.is_a?(::Parser::AST::Node) && tail.type == :array && !tail.children.empty?
+      return [] unless tail.children.all? { %i[send csend].include?(_1.type) && untyped.call(_1) }
+
+      [tail]
     end
 
     # Follow only values that can supply a write. A captured local may
@@ -2183,9 +2227,9 @@ module Sigfactory
     # @rbs node: untyped
     # @rbs check: ^(untyped) -> bool
     # @rbs member: bool
-    # @rbs untyped: ^(untyped) -> bool -- whether the checker typed a call untyped
+    # @rbs open: ^(untyped) -> bool -- whether an array literal leaves nothing out
     #: (untyped, ^(untyped) -> bool, ?bool, ?^(untyped) -> bool) -> bool
-    def partial_exit?(node, check, member = false, untyped = ->(_) { false })
+    def partial_exit?(node, check, member = false, open = ->(_) { false })
       return false unless node.is_a?(::Parser::AST::Node)
 
       parts = node.children
@@ -2209,10 +2253,8 @@ module Sigfactory
         parts = [parts[1]]
       when :ivasgn, :gvasgn then parts = [parts[1]]
       when :array
-        # Every member a call the checker typed untyped joins to an untyped
-        # element, so nothing is left out of the literal's type, as in
-        # `[val[0]]`. One typed member beside them is what the join keeps.
-        return false if !parts.empty? && parts.all? { %i[send csend].include?(_1.type) && untyped.call(_1) }
+        # A literal partial_result? found open leaves nothing out.
+        return false if open.call(node)
 
         member = true
       when :splat then member = true
@@ -2230,7 +2272,7 @@ module Sigfactory
       when :send, :csend then return check.call(node)
       else return member && node.type == :cvar && check.call(node)
       end
-      parts.any? { partial_exit?(_1, check, member, untyped) }
+      parts.any? { partial_exit?(_1, check, member, open) }
     end
 
     # @rbs node: untyped

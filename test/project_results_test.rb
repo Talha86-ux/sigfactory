@@ -249,7 +249,7 @@
       FileUtils.mkdir_p(File.join(dir, "app/models"))
       FileUtils.mkdir_p(File.join(dir, "sig"))
       File.write(File.join(dir, "Steepfile"), "target :app do\n  check %(app)\n  signature %(sig)\nend\n")
-      File.write(File.join(dir, "sig/probe_list.rbs"), "class ProbeList\n  def wrapped: (untyped) -> untyped\n  def mixed: (untyped) -> untyped\n  def refused: (::Integer) -> untyped\nend\n")
+      File.write(File.join(dir, "sig/probe_list.rbs"), "class ProbeList\n  def wrapped: (untyped) -> untyped\n  def mixed: (untyped) -> untyped\n  def refused: (::Integer) -> untyped\n  def chosen: (untyped, untyped) -> untyped\n  def branched: (untyped, untyped) -> untyped\n  def nested: (untyped, untyped) -> untyped\n  def returned: (untyped, untyped) -> untyped\n  def read_twice: (untyped, untyped) -> untyped\n  def given: (untyped, untyped, untyped) -> untyped\nend\n")
       File.write(File.join(dir, PATH), <<~CODE)
         class ProbeList
           def wrapped(val)
@@ -262,6 +262,32 @@
           def refused(n)
             [n.no_such_method]
           end
+          def chosen(c, val)
+            c ? [val[0]] : [1]
+          end
+          def branched(c, val)
+            if c
+              [val[0]]
+            else
+              [1]
+            end
+          end
+          def nested(c, val)
+            [c ? [val[0]] : [1]]
+          end
+          def returned(c, val)
+            return [1] if c
+            [val[0]]
+          end
+          def read_twice(c, val)
+            x = [val[0]]
+            return (c ? x : [1]) if c
+            x
+          end
+          def given(c, val, result)
+            result = [val[0]]
+            result
+          end
         end
       CODE
       checkers = [Sigfactory::Project]
@@ -270,7 +296,8 @@
         project = checker.new(dir)
         project.reading([])
         bodies = project.results([PATH]).to_h { [_1.name, _1.body] }
-        assert_equal({ "wrapped" => "::Array[untyped]", "mixed" => "untyped", "refused" => "::Array[untyped]" }, bodies.slice("wrapped", "mixed", "refused"), checker.name)
+        held = %w[mixed chosen branched nested returned read_twice].to_h { [_1, "untyped"] }
+        assert_equal({ "wrapped" => "::Array[untyped]", "refused" => "::Array[untyped]", "given" => "::Array[untyped]", **held }, bodies.slice("wrapped", "refused", "given", *held.keys), checker.name)
       end
     end
   end

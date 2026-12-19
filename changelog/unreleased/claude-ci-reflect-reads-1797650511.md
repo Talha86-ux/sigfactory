@@ -1,0 +1,1 @@
+- `sigfactory facts` reads a booted app about a fifth faster where the shipped contracts stand on many methods of a library. Reflect parsed a gem's file again for each typed method in it, digested every def of a file where one was asked about, and asked the file system for the real path of every gem's folder for each method. The facts it writes are the same.

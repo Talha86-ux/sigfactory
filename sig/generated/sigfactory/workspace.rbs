@@ -455,6 +455,21 @@ module Sigfactory
     # : (Array[Results::Variable]) -> Array[Results::Variable]
     def foreign_writes: (Array[Results::Variable]) -> Array[Results::Variable]
 
+    # The checker reads no write of instance_variable_set, and the call may
+    # be on any object, so a variable such a call names gets no type on any
+    # class, and a call whose name the text does not give leaves every
+    # variable untyped (Outline.variable_sets).
+    # @rbs variables: Array[Results::Variable]
+    # @rbs sets: [Hash[String, String], String?]
+    # : (Array[Results::Variable], [Hash[String, String], String?]) -> Array[Results::Variable]
+    def self.set_writes: (Array[Results::Variable], [ Hash[String, String], String? ]) -> Array[Results::Variable]
+
+    # Each variable the texts write by instance_variable_set, with the first
+    # place, and the first place of a call that may write any variable.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> [Hash[String, String], String?]
+    def self.variable_sets: (Hash[String, String]) -> [ Hash[String, String], String? ]
+
     # Research, for the closed-world rule: each word of the app's files
     # whose calls the rounds do not weigh (templates, and code files the
     # check does not read), with the first path that holds it.
@@ -530,6 +545,28 @@ module Sigfactory
     # app's own signature files, the Steepfile and the collection's lock,
     # which say what the library signatures declare, every checked file,
     # and sigfactory's own code.
+    # The member a contract types whose standing lets the call shapes of
+    # CallShapes give their type: permit's result is what both shapes end in.
+    SHAPED_MEMBER: [ String, String ]
+
+    SHAPED_TYPE: ::String
+
+    # The defs of the checked files whose one exit is a call shape, keyed by
+    # path and line, where SIGFACTORY_CALL_SHAPES=1 and a shipped contract
+    # that types permit stands in the app.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> Hash[[String, Integer], CallShapes::Found]
+    def call_shapes: (Hash[String, String], Facts) -> Hash[[ String, Integer ], CallShapes::Found]
+
+    # A body the checker left untyped takes the shape's type where every
+    # call the checker saw at the shape's start has a Parameters receiver.
+    # @rbs results: Array[Results::Result]
+    # @rbs shapes: Hash[[String, Integer], CallShapes::Found]
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Results::Result], Hash[[String, Integer], CallShapes::Found], Array[Parameters::Call]) -> Array[Results::Result]
+    def shaped: (Array[Results::Result], Hash[[ String, Integer ], CallShapes::Found], Array[Parameters::Call]) -> Array[Results::Result]
+
     # @rbs facts: Facts
     # @rbs checked: Array[String]
     # : (Facts, Array[String]) -> String

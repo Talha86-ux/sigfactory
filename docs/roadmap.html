@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sigfactory roadmap</title>
+<style>
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 1rem; color: #1f2328; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #d0d7de; padding: .4rem .6rem; vertical-align: top; text-align: left; }
+th { background: #f6f8fa; }
+.note { color: #59636e; }
+</style>
+</head>
+<body>
+<h1>Roadmap</h1>
+<p><a href="./">Measurements</a> · <a href="https://github.com/meganemura/sigfactory">Repository</a></p>
+<p>Goal: type every method of an ordinary Rails app from the booted app and its source, with no hand-written app signatures, and never print a wrong type. Then use those types for safe refactoring.</p>
+<p>Every derived type is a conditional theorem: it records the assumptions it stands on. Refuting an assumption withdraws exactly the types that depend on it.</p>
+<h2>Layers</h2>
+<ol start="0">
+<li>L0 axioms: the RBS of Ruby's core and standard library, and specs of C extensions and runtime-defined methods.</li>
+<li>L1 Rails, as hypotheses.</li>
+<li>L2 other gems, derived leaf-first along the lock's dependency graph under L1.</li>
+<li>L3 the app, from boot facts and source.</li>
+<li>L4 discharge: prove the Rails hypotheses from Rails' own code.</li>
+</ol>
+<h2>Phases</h2>
+<p class="note">A phase advances when its gate holds, not by date. Targets marked (proposed) are not settled. The apps are Lobsters, Writebook, and CodeTriage.</p>
+<table>
+<tr><th>Phase</th><th>Work</th><th>Gate</th><th>Now</th></tr>
+<tr><td>0 Re-type</td><td>Restore types withdrawn by the redefinition rule, keeping it sound</td><td>Lobsters ≥ 504/1353 type slots; 0 run-time contradictions</td><td>504/1353 (37.3%) on <a href="https://github.com/meganemura/sigfactory/commit/1f0c526b">1f0c526b</a>; later main is being re-measured</td></tr>
+<tr><td>1 Gems (L0–L2)</td><td>Derive every gem of the three apps' locks</td><td>Every gem in the ledger, 0 checker stops, 0 contradictions</td><td>Measurement not yet published</td></tr>
+<tr><td>2 Apps (L3)</td><td>Classify what stays untyped and add the Rails contracts and rules that type the most</td><td>Each app ≥ 70% of type slots (proposed); 0 untyped without a reason</td><td>Lobsters 37.3% on 1f0c526b; Writebook and CodeTriage not yet published</td></tr>
+<tr><td>3 Conditional 100%</td><td>Type the rest under the Rails hypotheses</td><td>0 untyped slots in the three apps</td><td>Lobsters 849 slots left on 1f0c526b</td></tr>
+<tr><td>4 Discharge</td><td>Prove each Rails hypothesis</td><td>0 open Rails hypotheses, each discharge a Lean theorem</td><td>Not yet measured</td></tr>
+<tr><td>5 Refactor</td><td>Safe rename and move with tydy on real apps</td><td>Net gain in safely renamable names, 0 wrong edits</td><td>Not yet measured</td></tr>
+</table>
+<h2>Run-time check</h2>
+<p>The apps' test suites run under <a href="https://github.com/meganemura/sigtap">sigtap</a>, which compares real arguments and results with the derived types. Lobsters and CodeTriage: 0 contradictions of a derived type on 1f0c526b.</p>
+</body>
+</html>

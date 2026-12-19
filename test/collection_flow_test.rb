@@ -469,4 +469,24 @@ class CollectionFlowTest < Minitest::Test
       end
     end
   end
+
+  # A string of bytes that are not valid UTF-8, such as an image's magic
+  # number, names no method; reading it as a name raised EncodingError.
+  def test_binary_string_literals
+    text = <<~'RUBY'
+      class Sniff
+        JPEG = "\xFF\xD8\xFF".b
+        def initialize
+          @seen = { jpeg: false }
+        end
+        def jpeg?(head) = head.start_with?(JPEG)
+        def other(head) = head.__send__("\xFF")
+      end
+    RUBY
+    named = Sigfactory::CollectionFlow.named([text])
+    assert_includes named, "\xFF"
+    held, = Sigfactory::CollectionFlow.held_hashes([text.sub(/^  def other.*\n/, "")])
+    assert_includes held, "@seen"
+    assert_empty Sigfactory::CollectionFlow.reflected([text])
+  end
 end

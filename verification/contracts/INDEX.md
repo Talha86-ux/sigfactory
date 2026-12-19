@@ -489,7 +489,7 @@ A controller's helper method: helper_method writes into the controller's HelperM
 - Conformance: runs on the gems that the conformances share
 - Takes for true: a controller's HelperMethods module is mixed only into the views of that controller and its subclasses
 - Takes for true: no file of the application defines a method of the same name on the HelperMethods module again
-- Lean model: none
+- Lean model: [HelperMethods.lean](gems/actionpack/helper_methods/HelperMethods.lean)
 
 ### model_errors
 

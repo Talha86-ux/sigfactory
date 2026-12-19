@@ -60,6 +60,16 @@ module Sigfactory
     # : (Array[String]) -> Set[String]
     def self.named: (Array[String]) -> Set[String]
 
+    # Adds the names a def of a module, or code outside every class, calls
+    # with no receiver: a module can be mixed into any object, and code at
+    # the top runs on main, whose private methods every object answers, so
+    # such a call can reach a private method of any class.
+    # @rbs node: Prism::Node
+    # @rbs in_class: bool
+    # @rbs found: Set[String]
+    # : (Prism::Node, bool, Set[String]) -> void
+    def self.module_calls: (Prism::Node, bool, Set[String]) -> void
+
     # In exposed, the variables of every owner.
     ANY_OWNER: String
 

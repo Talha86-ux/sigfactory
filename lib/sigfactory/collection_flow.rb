@@ -118,7 +118,26 @@ module Sigfactory
           end
         end
       end
+      texts.each { |text| module_calls(Prism.parse(text).value, false, found) }
       found
+    end
+
+    # Adds the names a def of a module, or code outside every class, calls
+    # with no receiver: a module can be mixed into any object, and code at
+    # the top runs on main, whose private methods every object answers, so
+    # such a call can reach a private method of any class.
+    # @rbs node: Prism::Node
+    # @rbs in_class: bool
+    # @rbs found: Set[String]
+    #: (Prism::Node, bool, Set[String]) -> void
+    def self.module_calls(node, in_class, found)
+      inner = case node
+              when Prism::ClassNode then true
+              when Prism::ModuleNode then false
+              else in_class
+              end
+      found << node.name.to_s if node.is_a?(Prism::CallNode) && node.receiver.nil? && !in_class
+      node.compact_child_nodes.each { module_calls(_1, inner, found) }
     end
 
     # In exposed, the variables of every owner.

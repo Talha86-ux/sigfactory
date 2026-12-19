@@ -1,0 +1,220 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Runs soundness probes: small plain projects, each with a run-time
+# expression, through `sigfactory rbs` with each checker, and says for each
+# whether the type sigfactory wrote holds the value the expression returns.
+# It is a research tool for this repository and ships in no gem. It reads
+# no app and writes only under its own temporary folders.
+#
+#   bin/probe CASES.rb [CASES.rb ...]   files that set CASES
+#   bin/probe DIR                        every *cases*.rb under DIR
+#   bin/probe -e 'class Q; def get = 1; end' -x 'Q.new.get'
+#   bin/probe --ref origin/research/r2-x CASES.rb   the cases on a branch
+#
+# A case is [name, source, expression], [name, source, expression, target],
+# or [name, source, expression, owner, method].
+# The source is the text of lib/probe.rb, or a Hash of paths under lib/ to
+# texts. The target is "Owner#method" (the return type) or "Owner@ivar"; it
+# defaults to "Q#get", as the gate's cases write it. The expression runs in
+# a fresh Ruby after the source is loaded, and its value is checked against
+# the type with RBS's own run-time type check, the one sigtap uses, so a
+# union, a generic, and nil count as RBS means them.
+#
+# Verdicts: ok (the type holds the value), HOLE (it does not), typed (no
+# expression to check it with), untyped
+# (nothing to check), raised (the expression raised, so no value), error
+# (sigfactory failed or wrote no such target).
+
+require "optparse"
+require "open3"
+require "tmpdir"
+require "json"
+require "etc"
+
+module ProbeTool
+  ROOT = File.expand_path("..", __dir__)
+  SELF = File.expand_path(__FILE__)
+  Case = Struct.new(:name, :source, :expression, :target, keyword_init: true)
+  Row = Struct.new(:name, :checker, :verdict, :type, :value, :detail, keyword_init: true)
+
+  module_function
+
+  def cases_from(files, source, expression, target)
+    return [Case.new(name: "inline", source: source, expression: expression, target: target)] if source
+
+    files.flat_map do |file|
+      # Each file is evaluated in a module of its own, so two files that
+      # both set CASES do not overwrite each other.
+      holder = Module.new
+      holder.module_eval(File.read(file), file)
+      holder.const_get(:CASES).map do |name, src, expr, tgt, member|
+        # The gate also writes [name, source, expression, owner, method].
+        tgt = "#{tgt}##{member}" if member
+        Case.new(name: files.size > 1 ? "#{File.basename(File.dirname(file))}/#{File.basename(file, ".rb")}/#{name}" : name, source: src, expression: expr, target: tgt || target)
+      end
+    end
+  end
+
+  def run(kase, checker, sigfactory:, config:, env:)
+    Dir.mktmpdir("probe") do |root|
+      sources = kase.source.is_a?(Hash) ? kase.source : { "probe.rb" => kase.source }
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      File.write(File.join(root, "probe.gemspec"), %(Gem::Specification.new { |s| s.name = "probe" }\n))
+      sources.each do |path, text|
+        full = File.join(root, "lib", path)
+        FileUtils.mkdir_p(File.dirname(full))
+        File.write(full, text)
+      end
+      command_env = env.merge("SIGFACTORY_CHECKER" => checker)
+      out, status = sigfactory_run(root, sigfactory, command_env, "init")
+      return Row.new(name: kase.name, checker: checker, verdict: "error", detail: out.lines.last.to_s.strip) unless status.success?
+
+      File.write(File.join(root, "config/sigfactory.rb"), (["Sigfactory.types_from_bodies = true"] + config).join("\n") + "\n")
+      out, status = sigfactory_run(root, sigfactory, command_env, "rbs")
+      return Row.new(name: kase.name, checker: checker, verdict: "error", detail: out.lines.last.to_s.strip) unless status.success?
+
+      row = verdict(kase, checker, root, sources.keys)
+      row.detail ||= reason(root, kase.target) if row.verdict == "untyped"
+      row
+    end
+  end
+
+  # A git ref is checked out once into a worktree under tmp and kept, so
+  # a second run on the same commit starts at once. The worktree runs with
+  # this checkout's bundle: a research branch rarely changes the Gemfile.
+  def checkout(ref)
+    sha, status = Open3.capture2("git", "-C", ROOT, "rev-parse", "--verify", "#{ref}^{commit}")
+    abort "bin/probe: no commit #{ref}" unless status.success?
+    dir = File.join(Dir.tmpdir, "sigfactory-probe-#{sha.strip[0, 12]}")
+    return dir if File.exist?(File.join(dir, "exe/sigfactory"))
+
+    _, status = Open3.capture2e("git", "-C", ROOT, "worktree", "add", "--detach", dir, sha.strip)
+    abort "bin/probe: could not check out #{ref}" unless status.success?
+    dir
+  end
+
+  # Why a target stayed untyped, as the rounds recorded it, so an untyped
+  # row says what kept the type away without a second run.
+  def reason(root, target)
+    owner, separator, member = target.partition(/[#@]/)
+    owner = "::#{owner.delete_prefix("::")}"
+    results = JSON.parse(File.read(File.join(root, ".sigfactory/results.json")))
+    rows = separator == "#" ? results["methods"].select { _1["name"] == member && !_1["singleton"] } : results["variables"].select { _1["name"] == "@#{member}" }
+    rows.find { _1["owner"] == owner }&.fetch("reason")
+  rescue StandardError
+    nil
+  end
+
+  def sigfactory_run(root, sigfactory, env, command)
+    Open3.capture2e(env, RbConfig.ruby, "-I", File.join(sigfactory, "lib"), File.join(sigfactory, "exe/sigfactory"), command, chdir: root)
+  end
+
+  # The check runs in a child, since the source defines classes that would
+  # clash between cases, and may do anything at load.
+  def verdict(kase, checker, root, paths)
+    input = JSON.generate("root" => root, "paths" => paths, "expression" => kase.expression, "target" => kase.target)
+    out, err, = Open3.capture3(RbConfig.ruby, SELF, "--check-value", stdin_data: input, chdir: root)
+    row = JSON.parse(out.lines.last.to_s) rescue { "verdict" => "error", "detail" => err.lines.last.to_s.strip }
+    Row.new(name: kase.name, checker: checker, verdict: row["verdict"], type: row["type"], value: row["value"], detail: row["detail"])
+  end
+
+  # Child side: load the source, run the expression, and check its value
+  # against the type the signatures give the target.
+  def check_value
+    input = JSON.parse($stdin.read)
+    root = input["root"]
+    require "rbs"
+    require "rbs/test"
+    loader = RBS::EnvironmentLoader.new
+    loader.add(path: Pathname(File.join(root, "sig")))
+    env = RBS::Environment.from_loader(loader).resolve_type_names
+    builder = RBS::DefinitionBuilder.new(env: env)
+    owner, separator, member = input["target"].partition(/[#@]/)
+    type_name = RBS::TypeName.parse(owner.start_with?("::") ? owner : "::#{owner}")
+    definition = builder.build_instance(type_name)
+    types =
+      if separator == "#"
+        method = definition.methods[member.to_sym] or return emit("error", detail: "no method #{input["target"]} in the signatures")
+        method.method_types.map { _1.type.return_type }
+      else
+        variable = definition.instance_variables[:"@#{member}"] or return emit("error", detail: "no variable #{input["target"]} in the signatures")
+        [variable.type]
+      end
+    printed = types.map(&:to_s).uniq.join(" | ")
+    return emit("untyped", type: printed) if types.any? { _1.is_a?(RBS::Types::Bases::Any) }
+
+    # An empty expression asks for the type alone.
+    return emit("typed", type: printed) if input["expression"].to_s.strip.empty?
+
+    input["paths"].each { load File.join(root, "lib", _1) }
+    value =
+      begin
+        TOPLEVEL_BINDING.eval(input["expression"])
+      rescue Exception => e # rubocop:disable Lint/RescueException
+        return emit("raised", type: printed, detail: "#{e.class}: #{e.message[0, 80]}")
+      end
+    checker = RBS::Test::TypeCheck.new(self_class: Object, builder: builder, sample_size: 100, unchecked_classes: [])
+    holds = types.any? { checker.value(value, _1) }
+    emit(holds ? "ok" : "HOLE", type: printed, value: value.inspect[0, 60])
+  rescue StandardError, ScriptError => e
+    emit("error", detail: "#{e.class}: #{e.message.lines.first.to_s.strip[0, 120]}")
+  end
+
+  def emit(verdict, type: nil, value: nil, detail: nil)
+    puts JSON.generate("verdict" => verdict, "type" => type, "value" => value, "detail" => detail)
+  end
+end
+
+if ARGV.first == "--check-value"
+  ProbeTool.check_value
+  exit
+end
+
+require "fileutils"
+options = { checkers: %w[steep scarp], jobs: Etc.nprocessors, target: "Q#get", config: [], env: {}, sigfactory: ProbeTool::ROOT, holes_only: false }
+parser = OptionParser.new do |o|
+  o.banner = "usage: bin/probe [options] CASES.rb... | bin/probe -e SOURCE -x EXPRESSION"
+  o.on("-e SOURCE", "the text of lib/probe.rb") { options[:source] = _1 }
+  o.on("-x EXPRESSION", "the run-time expression") { options[:expression] = _1 }
+  o.on("-t TARGET", "Owner#method or Owner@ivar (default Q#get)") { options[:target] = _1 }
+  o.on("--checker LIST", "steep,scarp (default both)") { options[:checkers] = _1.split(",") }
+  o.on("--sigfactory DIR", "the checkout to run (default this one)") { options[:sigfactory] = File.expand_path(_1) }
+  o.on("--ref REF", "a git ref of this repository to run instead") { options[:sigfactory] = ProbeTool.checkout(_1) }
+  o.on("--config LINE", "a line for config/sigfactory.rb, repeatable") { options[:config] << _1 }
+  o.on("--env K=V", "an environment variable for sigfactory, repeatable") { k, v = _1.split("=", 2); options[:env][k] = v }
+  o.on("-j N", Integer, "cases at once (default #{Etc.nprocessors})") { options[:jobs] = _1 }
+  o.on("--holes", "print only HOLE and error rows") { options[:holes_only] = true }
+end
+# A folder stands for every cases file under it, as the gate keeps them.
+files = parser.parse(ARGV).flat_map { File.directory?(_1) ? Dir[File.join(_1, "**/*cases*.rb")].sort : [_1] }
+abort parser.banner if files.empty? && !(options[:source] && options[:expression])
+
+cases = ProbeTool.cases_from(files, options[:source], options[:expression], options[:target])
+work = Queue.new
+cases.each { |kase| options[:checkers].each { work << [kase, _1] } }
+work.close
+rows = []
+lock = Mutex.new
+Array.new([options[:jobs], 1].max) do
+  Thread.new do
+    while (item = work.pop)
+      row = ProbeTool.run(*item, sigfactory: options[:sigfactory], config: options[:config], env: options[:env])
+      lock.synchronize { rows << row }
+    end
+  end
+end.each(&:join)
+
+order = cases.map(&:name)
+rows.sort_by! { [order.index(_1.name), options[:checkers].index(_1.checker)] }
+rows.each do |row|
+  next if options[:holes_only] && !%w[HOLE error].include?(row.verdict)
+
+  line = format("%-7s %-5s %s: %s", row.verdict, row.checker, row.name, row.type)
+  line += "  (run time: #{row.value})" if row.value
+  line += "  #{row.detail}" if row.detail
+  puts line
+end
+counts = rows.group_by(&:verdict).transform_values(&:size)
+puts counts.sort.map { "#{_1} #{_2}" }.join(", ")
+exit(counts.key?("HOLE") || counts.key?("error") ? 1 : 0)

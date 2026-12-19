@@ -392,6 +392,11 @@ end
     assert x.(box.sub("@x\n", "@y\n").then { format(_1, "peek") }).settled?
     sub = "class Base\n  def initialize\n    @y = peek\n  end\nend\nclass Box < Base\n  def initialize\n    super\n    @x = 1\n  end\n  def peek = @x\nend\n"
     refute x.(sub).settled?
+    # A Kernel name that a text gives a method of its own is not Kernel's.
+    [["puts.peek", "alias puts tap"], ["srand { _1.peek }", "module Kernel\n  def srand(*) = yield(self)\nend"],
+     ["rand.peek", "class Object\n  def rand = self\nend"], ["raise.peek", "Object.send(:define_method, :raise) { |*| self }"]].each do |expr, extra|
+      refute x.(format(box, expr) + extra).settled?, extra
+    end
     nested = "class Box\n  def initialize\n    prepare\n    @x = 1\n  end\n  def prepare = @y = peek\n  def peek = @x\nend\n"
     refute x.(nested).settled?
     # An override in a class derived from the owner runs in its objects.

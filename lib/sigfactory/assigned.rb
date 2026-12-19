@@ -162,6 +162,8 @@ module Sigfactory
       # @rbs @readers: Hash[String?, Set[Symbol]]
       # @rbs @fetched: Set[Symbol]
       # @rbs @fetches_any: bool
+      # @rbs @files: Hash[String, String]
+      # @rbs @definitions: Array[Redefined::Definition]?
       # @rbs @loud: bool
       # @rbs @opened: Set[String]
       # @rbs @hooked: Set[String]
@@ -197,19 +199,32 @@ module Sigfactory
         trees.each { |tree| opens(tree, nil, nil) }
         @written = {} #: Hash[String, Set[Symbol]]
         @defined = files.values.flat_map { Code.defined_names(Prism.parse(_1).value) }.to_set
+        @files = files
       end
 
       # Whether a call of the name with no receiver ends the path. raise and
       # fail end it, and render and the redirects end a before_action's,
-      # only as the library defines them: a def of the name anywhere in the
-      # app's texts may be the one the call reaches, and it may return.
+      # only as the library defines them: a definition of the name anywhere in
+      # the app's texts, by any way ClosedWorld reads, may be the one the
+      # call reaches, and it may return.
       #: (Symbol, bool) -> bool
-      def ends?(name, halts) = (halts ? HALTS : ENDS).include?(name) && !defines?(name)
+      def ends?(name, halts) = (halts ? HALTS : ENDS).include?(name) && !may_define?(name)
 
       # Whether a text of the app defines a method of the name anywhere, or
       # defines one under a name the text does not spell.
       #: (Symbol) -> bool
       def defines?(name) = @defined.include?(name) || @defined.include?(UNKNOWN)
+
+      # Whether any definition of the texts, on any owner, by any way
+      # ClosedWorld reads (a def, an alias, a definer, a send of one, a
+      # string of code), may give a method the name.
+      #: (Symbol) -> bool
+      def may_define?(name)
+        return true if defines?(name)
+
+        definitions = (@definitions ||= Redefined.definitions(@files))
+        ClosedWorld.may_define?(@files, name.to_s, definitions:)
+      end
 
       # What defined_names gives for a method defined under a name the text
       # does not spell, which may be any name.
@@ -945,6 +960,9 @@ module Sigfactory
       #: () -> bool
       def module_read? = @code.module_reads.include?(@name)
 
+      #: (Symbol) -> bool
+      def may_define?(name) = @code.may_define?(name)
+
       # Each def a call on self of the name may reach from an object of the
       # class or of a class the texts derive from it.
       #: (String, Symbol) -> Array[[String, Def]]
@@ -1259,8 +1277,9 @@ module Sigfactory
         reached = @verdict.reached(@klass, node.name)
         # A method the texts do not define may yield self or return it, as
         # tap, then, and itself do, and the read comes first through it.
-        # Only the methods of Kernel known to do neither keep the variable.
-        unresolved = reached.empty? && !NEITHER_YIELD_NOR_RETURN_SELF.include?(node.name)
+        # Only the methods of Kernel known to do neither keep the variable,
+        # and only while no text gives the name a method of its own.
+        unresolved = reached.empty? && !(NEITHER_YIELD_NOR_RETURN_SELF.include?(node.name) && !@verdict.may_define?(node.name))
         @unsettled << node.location if unresolved && @verdict.read_anywhere?
         @unsettled << node.location if reached.empty? && @verdict.module_read?
         reached.each { |klass, found| inline_def(klass, found.node, inline) }

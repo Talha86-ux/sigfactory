@@ -43,11 +43,13 @@ module Sigfactory
     # Whether a definition of the texts, by a def or another way, on any
     # owner and either side, may give the name a body of the texts own,
     # as one of instance_variable_set may send a write elsewhere.
+    # A caller that asks about many names hands the definitions it read once.
     # @rbs texts: Hash[String, String]
     # @rbs name: String
-    #: (Hash[String, String], String) -> bool
-    def self.may_define?(texts, name)
-      Redefined.definitions(texts).any? do |definition|
+    # @rbs definitions: Array[Redefined::Definition]
+    #: (Hash[String, String], String, ?definitions: Array[Redefined::Definition]) -> bool
+    def self.may_define?(texts, name, definitions: Redefined.definitions(texts))
+      definitions.any? do |definition|
         names = definition.names
         names.nil? || names.any? { |each| each.is_a?(Regexp) ? each.match?(name) : each == name }
       end

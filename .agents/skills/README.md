@@ -22,7 +22,7 @@ Each folder here holds one skill: a procedure that an agent runs from start to e
 
 ## Work a queue
 
-A skill whose work comes as items names its queue of `bin/queue`, such as `soundness`, `contract`, or `rule`, and runs in a loop: take the next item, hold it, do the work, end the hold, and take the next one, until the queue is empty. The hold keeps two agents off one item, and an item given back with a note lets the next agent go on from there.
+A skill whose work comes as items names its queue of `bin/queue`, such as `soundness`, `contract`, or `rule`, and runs in a loop: take the next item, hold it, do the work, end the hold, and take the next one, until the queue is empty. Keep one open pull request at a time: put each item's work on it as its own commits, list every issue it closes in its description (`Closes #N`), and open the next pull request only after it merges. The hold keeps two agents off one item, and an item given back with a note lets the next agent go on from there.
 
 ## Keep a skill current
 

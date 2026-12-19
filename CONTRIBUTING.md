@@ -43,12 +43,13 @@ Where the question is what RBS itself means, such as how a constant is looked up
 
 Each kind of work below is a skill in [`.agents/skills/`](.agents/skills/README.md) and a list of issues to take from.
 Paste one of these prompts into a coding agent (Claude Code, Codex, Grok Build, or another that reads `AGENTS.md`) in a clone of this repository.
-The agent takes an issue, does the work with the skill, opens a pull request, and takes the next one, until the list is empty or it gets stuck.
+The agent takes an issue, does the work with the skill, adds it to one open pull request, and takes the next one, until the list is empty or it gets stuck.
 
 Before you start:
 
 - Install the GitHub CLI and sign in (`gh auth login`), and run `bundle install` at the root and in `test/fixture/shop` (see [AGENTS.md](AGENTS.md#commands)).
-- Fork the repository if you cannot push branches to it. The pull requests then come from your fork.
+- Fork the repository if you cannot push branches to it. The pull request then comes from your fork.
+- Keep one open pull request at a time. Each issue's work goes onto it as its own commits, and its description lists every issue it closes. Open the next one after it merges.
 - Leave a comment on an issue before you start on it, so nobody does the same work. `bin/queue` writes that comment for you: it says who took the issue and until when, and the earlier comment wins when two people take one at once. You need no approval to start.
   If you have no write access, the comment is all you need, and the pull request closes the issue when it merges.
 
@@ -60,10 +61,10 @@ Issues labelled `queue: contract`, largest gain first.
 
 ~~~text
 Use the skill .agents/skills/sigfactory-rails-contracts/SKILL.md in this repository.
-Work the `contract` queue in a loop: run `ruby bin/queue contract next --claim --as <your login>`, do the work the skill describes for that issue, open one pull request for it that says "Closes #<number>" with the slots it frees, and then take the next one.
+Work the `contract` queue in a loop: run `ruby bin/queue contract next --claim --as <your login>`, do the work the skill describes for that issue, put it on your one open pull request as its own commits (open the pull request with the first issue), add "Closes #<number>" and the slots it frees to its description, and then take the next one. Open a new pull request only after that one merges.
 Stop when `bin/queue contract next` exits 3. If you get stuck on an issue, release it with a note on where you stopped (`ruby bin/queue contract release <number> --as <your login> --note "..."`) and take the next.
 Follow AGENTS.md: English only, invented names only, no code or names from a real app.
-Before each pull request, improve the skill from what this issue taught, as the skill's last section says.
+Before you push each item's work, improve the skill from what this issue taught, as the skill's last section says.
 ~~~
 
 ### Add a typing rule as an allowlist
@@ -72,10 +73,10 @@ Issues labelled `queue: rule`: a shape of an app's own code that keeps many slot
 
 ~~~text
 Use the skill .agents/skills/sigfactory-allowlist-rule/SKILL.md in this repository.
-Work the `rule` queue in a loop: run `ruby bin/queue rule next --claim --as <your login>`, group the sites of that issue's cause and post the grouping on the issue, write the rule as an allowlist behind a default-off switch, attack it with bin/probe-variants, measure the slots with the switch off and on, open one pull request that says "Closes #<number>" with those numbers and the next cause the freed slots stop at, and then take the next one.
+Work the `rule` queue in a loop: run `ruby bin/queue rule next --claim --as <your login>`, group the sites of that issue's cause and post the grouping on the issue, write the rule as an allowlist behind a default-off switch, attack it with bin/probe-variants, measure the slots with the switch off and on, put it on your one open pull request as its own commits, add "Closes #<number>" with those numbers and the next cause the freed slots stop at to its description, and then take the next one. Open a new pull request only after that one merges.
 Stop when `bin/queue rule next` exits 3. If you get stuck, release the issue with a note and take the next.
 Follow AGENTS.md: English only, invented names only, no code or names from a real app.
-Before each pull request, improve the skill from what this issue taught, as the skill's last section says.
+Before you push each item's work, improve the skill from what this issue taught, as the skill's last section says.
 ~~~
 
 ### Hunt for soundness holes
@@ -84,10 +85,10 @@ Merged pull requests labelled `review: soundness`: each typed a new shape, and n
 
 ~~~text
 Use the skill .agents/skills/sigfactory-soundness-hunt/SKILL.md in this repository.
-Work the `soundness` queue in a loop: run `ruby bin/queue soundness next --claim --as <your login>`, attack the change that pull request made, keep every counterexample you find as a case in test/probes/, open one pull request with the new cases, say on the merged pull request what you found, and then take the next one.
-When the queue is empty (exit 3), attack main itself as the skill says, and open a pull request for each family of new cases.
+Work the `soundness` queue in a loop: run `ruby bin/queue soundness next --claim --as <your login>`, attack the change that pull request made, keep every counterexample you find as a case in test/probes/, add the new cases to your one open pull request, say on the merged pull request what you found, and then take the next one.
+When the queue is empty (exit 3), attack main itself as the skill says, and add each family of new cases to the same open pull request.
 Follow AGENTS.md: English only, invented names only, no code or names from a real app.
-Before each pull request, improve the skill from what this hunt taught, as the skill's last section says.
+Before you push each item's work, improve the skill from what this hunt taught, as the skill's last section says.
 ~~~
 
 Only a maintainer can take the label off a merged pull request. Without write access, say "no new hole" in a comment on it, and a maintainer ends the review.
@@ -98,7 +99,7 @@ No queue: the slowest job is the next item.
 
 ~~~text
 Use the skill .agents/skills/sigfactory-ci-speed/SKILL.md in this repository.
-Find the slowest CI job or test file of the latest runs on main, as the skill says, make it faster with every result the same, prove the sameness, and open one pull request with the times before and after.
+Find the slowest CI job or test file of the latest runs on main, as the skill says, make it faster with every result the same, prove the sameness, and add it to your one open pull request with the times before and after.
 Then measure again and take the next slowest, until a speed-up would save less than 10% of that job.
 Follow AGENTS.md: English only.
 Before each pull request, improve the skill from what this run taught, as the skill's last section says.

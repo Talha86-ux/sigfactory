@@ -61,7 +61,7 @@ Follow the README: one folder under `verification/contracts/gems/<gem>/<contract
 ## 7. Hand it on
 
 - A contract that changes the default output, such as a new `gives`, changes what users get: it adds a file under `changelog/unreleased/`, and the review that follows a merge checks it at run time.
-- Close the issue from the pull request, with the gain in slots and the run URLs.
+- Keep one open pull request at a time. Put this issue's work on it as its own commits, and add `Closes #NUMBER` with the gain in slots and the run URLs to its description. Open a new pull request only after it merges.
 
 ## 8. Take the next one
 

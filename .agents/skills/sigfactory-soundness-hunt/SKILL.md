@@ -1,6 +1,6 @@
 ---
 name: sigfactory-soundness-hunt
-description: Hunt for soundness holes in sigfactory, where the type it writes does not hold a value the code gives at run time, and keep each one as a case in test/probes. Use to work through the queue of merged changes labelled review: soundness, after a change that types a new shape has merged or before it merges, when you attack a typing rule's premises, or when you add or run bin/probe cases.
+description: Hunt for soundness holes in sigfactory, where the type it writes does not hold a value the code gives at run time, and keep each one as a case in test/probes. Use to work through the soundness queue of merged changes, after a change that types a new shape has merged or before it merges, when you attack a typing rule's premises, or when you add or run bin/probe cases.
 ---
 
 # Hunt for soundness holes and keep them as probes
@@ -26,7 +26,7 @@ A union with `nil` is sound when the run gives `nil`. Read the value before you 
 
 ## 0. Take the next change, and keep going
 
-A change that types a new shape merges on green CI and carries `review: soundness` until someone has hunted it. Work through that queue one change at a time with `bin/queue`, so two agents never review the same change:
+A change merges on green CI. When it gave, changed, or took away a type, the Reviews workflow opens a `queue: soundness` issue for it, which stays open until someone has hunted it. Work through that queue one change at a time with `bin/queue`, so two agents never review the same change:
 
 ~~~sh
 ruby bin/queue soundness next --claim --as NAME   # exits 3 when nothing is free
@@ -38,7 +38,7 @@ Then run steps 1 to 5 on that change. The hold lasts 60 minutes; run `ruby bin/q
 ruby bin/queue soundness done NUMBER --as NAME --note "No new hole; cases in test/probes/KIND/."
 ~~~
 
-`done` takes the label off. Leave it on while a hole the change made is not fixed: hand the change back with `ruby bin/queue soundness release NUMBER --as NAME --note "..."`, naming the hole. Then take the next change. When `next` finds nothing free, hunt main as a whole (step 2 on the rules that merged last) and look at the queue again.
+`done` closes the issue. Leave it open while a hole the change made is not fixed: hand the change back with `ruby bin/queue soundness release NUMBER --as NAME --note "..."`, naming the hole. Then take the next change. When `next` finds nothing free, hunt main as a whole (step 2 on the rules that merged last) and look at the queue again.
 
 ## 1. Read the change
 

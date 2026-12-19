@@ -1,0 +1,135 @@
+name: Reviews
+
+# Each push to main is read for what it did to the types sigfactory writes,
+# and the reviews it asks for after the merge become issues of the review
+# queues (bin/queue): a change that gives or changes a type gets a soundness
+# and a run-time review, one that only takes types away gets a soundness
+# review, and one that changes no type gets none. No person or agent chooses
+# the risk, so none can forget it. A release waits while any such issue is
+# open (bin/review-pending).
+#
+# It runs on every push, with no concurrency group, since a group keeps one
+# pending run and drops the rest, and a dropped push would merge unreviewed.
+# It compares the push's own range (before..after), so a push of several
+# commits is read whole. It never runs code from a pull request: it runs on
+# main's push alone, after the merge.
+on:
+  push:
+    branches:
+      - main
+
+permissions: {}
+
+jobs:
+  # A push that changes nothing sigfactory reads to write types needs no
+  # probes. Everything else is read.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      types: ${{ steps.diff.outputs.types }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if git diff --quiet "$BEFORE" HEAD -- lib exe Gemfile.lock test/fixture/shop/sig/sigfactory test/fixture/collection/facts.json; then
+            echo "types=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "types=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # The known cases on the push and on the commit before it, as CI's probes
+  # job runs them, with every row whose verdict or type changed written out.
+  probes:
+    needs: changes
+    if: needs.changes.outputs.types == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    env:
+      SIGFACTORY_PROBE_CACHE: ${{ github.workspace }}/../probe-cache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
+        with:
+          ruby-version: "4.0"
+          bundler-cache: true
+      - name: Install the fixture's bundle
+        working-directory: test/fixture/shop
+        run: bundle install
+        env:
+          BUNDLE_FROZEN: "true"
+      # CI's probes job on main saves its rows under the pushed commit's
+      # code, which is the base of the next push, so the base side is read
+      # from there.
+      - id: key
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          trees=$(for path in lib exe Gemfile.lock; do git rev-parse "$BEFORE:$path"; done | sha256sum | cut -c1-16)
+          echo "trees=$trees" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
+          key: probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-${{ github.event.before }}
+          restore-keys: |
+            probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-
+            probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-
+      # A new HOLE fails CI's own job; here every change is read, so the
+      # exit status is not what decides.
+      - env:
+          BEFORE: ${{ github.event.before }}
+        run: bundle exec bin/probe --checker scarp -j 4 --base "$BEFORE" --shard ${{ matrix.shard }}/4 --changes "$RUNNER_TEMP/changes-${{ matrix.shard }}.json" test/probes || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: review-changes-${{ matrix.shard }}
+          path: ${{ runner.temp }}/changes-${{ matrix.shard }}.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Opens the review issues. A shard whose file is missing counts as a
+  # change that gives a type, so a broken run asks for a review rather than
+  # letting the push through unread.
+  open:
+    needs: [changes, probes]
+    if: always() && needs.changes.outputs.types == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
+        with:
+          ruby-version: "4.0"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: review-changes-*
+          path: ${{ runner.temp }}/changes
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          CHANGES: ${{ runner.temp }}/changes
+        run: |
+          ruby bin/queue review open --base "$BEFORE" --head "$AFTER" \
+            --changes "$CHANGES/changes-0.json" --changes "$CHANGES/changes-1.json" \
+            --changes "$CHANGES/changes-2.json" --changes "$CHANGES/changes-3.json"

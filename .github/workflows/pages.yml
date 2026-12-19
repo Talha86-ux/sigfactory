@@ -16,7 +16,7 @@ on:
 
 permissions:
   contents: read
-  # bin/review-pending searches the merged pull requests by label.
+  # bin/review-pending reads the open review issues and the pull requests they refer to.
   issues: read
   pull-requests: read
 

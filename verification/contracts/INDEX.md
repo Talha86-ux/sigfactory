@@ -1401,7 +1401,7 @@ The route helpers of a test of Action Dispatch: an integration test, and any cla
 - Takes for true: the test app is the Rails application, as the Action Dispatch railtie sets it
 - Takes for true: no file of the application defines the methods below again, or method_missing in a test
 - Takes for true: a class that includes the runner defines no method_missing that comes before the runner's
-- Lean model: none
+- Lean model: [RoutedTests.lean](gems/actionpack/routed_tests/RoutedTests.lean)
 
 ### rule_blocks
 

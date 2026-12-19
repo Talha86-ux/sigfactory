@@ -168,6 +168,30 @@ class DashboardTest < Minitest::Test
     assert_operator found.index("5 more causes"), :<, found.index(">cause 16<")
   end
 
+  # A run whose commit holds a merged change still awaiting review is
+  # preliminary: the official value stays in front, the preliminary one
+  # stands beside it, and the chart draws it dashed and hollow.
+  def test_a_run_after_a_change_awaiting_review_is_preliminary
+    runs = Dashboard.runs(history + line("2026-12-16T0100Z-ddddddd", "parcels" => { "status" => 0, "kpi" => kpi(70) }))
+    pending = [{ "merge_commit_sha" => "m1", "merged_at" => "2026-12-15T23:00:00Z" },
+               { "merge_commit_sha" => "m2", "merged_at" => "2026-12-15T23:30:00Z" }]
+    # m1 is known to be in no run's commit; m2's place is unknown, so its merge time decides.
+    ancestor = ->(sha, _commit) { sha == "m1" ? false : nil }
+    marked = Dashboard.standing(runs, pending, ancestor:)
+    assert_equal [0, 0, 0, 1], marked.map(&:pending)
+
+    page = Dashboard.page(marked)
+    found = chart(page, "Methods with a type")
+    assert_includes found, %(parcels.json">50%</a>), "the official value leads"
+    assert_includes found, "preliminary <a"
+    assert_includes found, "(1 awaiting review)"
+    assert_includes found, %(class="line early s2")
+    assert_includes found, %(class="dot early s2")
+    assert_includes page, "Its commit holds 1 merged change awaiting review, so its numbers are preliminary"
+    assert_equal [0, 0, 0, 0], Dashboard.standing(runs, [], ancestor:).map(&:pending), "nothing pending, all official"
+    refute_includes Dashboard.page(runs), "preliminary", "without the list every run is official"
+  end
+
   def test_the_page_ends_with_the_related_projects
     [Dashboard.page([]), Dashboard.page(Dashboard.runs(history))].each do |page|
       related = page[page.index('id="related"')..]

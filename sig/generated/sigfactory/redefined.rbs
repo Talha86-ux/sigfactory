@@ -202,6 +202,33 @@ module Sigfactory
       # : (Prism::CallNode) -> [Symbol, Array[Prism::Node]]
       def sent: (Prism::CallNode) -> [ Symbol, Array[Prism::Node] ]
 
+      # The names a definer may define from the arguments a call passes it:
+      # every argument that may be a name, as `attr_accessor` and
+      # `undef_method` take each, with the writer `attr_writer` makes of it.
+      # A value that is no name (a number, nil, a literal array or hash)
+      # defines none, and nil means any name: a splat, forwarded
+      # arguments, a value the text does not settle, a string, which
+      # `class_eval` and its kin run as code, or a block, which they run.
+      # @rbs arguments: Array[Prism::Node]
+      # @rbs scope: Scope
+      # : (Array[Prism::Node], Scope) -> Array[String | Regexp]?
+      def passed_names: (Array[Prism::Node], Scope) -> Array[String | Regexp]?
+
+      # The locals of a def that only ever hold literal names: each write of
+      # the local in the def, its blocks included, is a symbol (a string may
+      # be code that `class_eval` runs),
+      # or a condition whose arms are. A local any other node writes (a
+      # parameter, a multiple or operator write, a rescue, a match), or a def
+      # that may write locals by name (binding, eval), binds nothing.
+      # @rbs node: Prism::DefNode
+      # : (Prism::DefNode) -> Hash[Symbol, Array[String]]
+      def literal_locals: (Prism::DefNode) -> Hash[Symbol, Array[String]]
+
+      # The names a value may be, where every value it ends with is a literal.
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> Array[String]?
+      def literal_values: (Prism::Node?) -> Array[String]?
+
       # The literal table a receiver holds: a literal array, or a constant
       # written once to one.
       # @rbs receiver: Prism::Node?

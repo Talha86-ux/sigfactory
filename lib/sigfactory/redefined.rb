@@ -226,7 +226,7 @@ module Sigfactory
                                    owners:, singleton: receiver.nil? ? scope.singleton : true,
                                    names: [node.name.to_s], label: @at ? "a def in a string" : "def", settled: scope.settled, def: @at.nil?)
           body = node.body
-          visit(body, scope.with(singleton: false, settled: false, bound: {}, instance: receiver.nil? && !scope.singleton)) if body
+          visit(body, scope.with(singleton: false, settled: false, bound: literal_locals(node), instance: receiver.nil? && !scope.singleton)) if body
           return
         when Prism::AliasMethodNode
           add(node, scope, Redefined.here(nesting), scope.singleton, names(node.new_name, scope), "alias")
@@ -299,9 +299,13 @@ module Sigfactory
 
           method = sent&.one? ? sent.first : nil
           unless method.is_a?(String)
-            # A name the text does not settle may call any of the definers.
+            # A name the text does not settle may call any of the definers,
+            # which define only the names the call passes them.
+            defined = node.block ? nil : passed_names(arguments.drop(1), scope)
+            return if defined&.empty?
+
             owners = on_self ? Redefined.here(scope.nesting) : owners_of(receiver, scope.nesting)
-            add(node, scope, owners, nil, nil, "#{name} of a computed name")
+            add(node, scope, owners, nil, defined, "#{name} of a computed name")
             return
           end
           name = method.to_sym
@@ -442,6 +446,84 @@ module Sigfactory
         return [node.name, given] unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
 
         [first.unescaped.to_sym, given.drop(1)]
+      end
+
+      # The names a definer may define from the arguments a call passes it:
+      # every argument that may be a name, as `attr_accessor` and
+      # `undef_method` take each, with the writer `attr_writer` makes of it.
+      # A value that is no name (a number, nil, a literal array or hash)
+      # defines none, and nil means any name: a splat, forwarded
+      # arguments, a value the text does not settle, a string, which
+      # `class_eval` and its kin run as code, or a block, which they run.
+      # @rbs arguments: Array[Prism::Node]
+      # @rbs scope: Scope
+      #: (Array[Prism::Node], Scope) -> Array[String | Regexp]?
+      def passed_names(arguments, scope)
+        found = [] #: Array[String | Regexp]
+        arguments.each do |argument|
+          case argument
+          when Prism::IntegerNode, Prism::FloatNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::ArrayNode,
+               Prism::HashNode, Prism::KeywordHashNode, Prism::LambdaNode, Prism::RegularExpressionNode
+            next
+          when Prism::StringNode, Prism::InterpolatedStringNode, Prism::XStringNode, Prism::InterpolatedXStringNode, Prism::BlockArgumentNode
+            return nil
+          end
+          written = names(argument, scope) or return nil
+          found.concat(written.flat_map { |each| each.is_a?(String) ? [each, "#{each}="] : [each, Regexp.new("#{each.source.delete_suffix("\\z")}=\\z")] })
+        end
+        found
+      end
+
+      # The locals of a def that only ever hold literal names: each write of
+      # the local in the def, its blocks included, is a symbol (a string may
+      # be code that `class_eval` runs),
+      # or a condition whose arms are. A local any other node writes (a
+      # parameter, a multiple or operator write, a rescue, a match), or a def
+      # that may write locals by name (binding, eval), binds nothing.
+      # @rbs node: Prism::DefNode
+      #: (Prism::DefNode) -> Hash[Symbol, Array[String]]
+      def literal_locals(node)
+        bound = {} #: Hash[Symbol, Array[String]]
+        unsettled = Set.new #: Set[Symbol]
+        nodes = [node.parameters, node.body].compact #: Array[Prism::Node]
+        nodes.each do |each|
+          case each
+          when Prism::DefNode then next
+          when Prism::CallNode
+            return {} if %i[binding eval local_variable_set].include?(each.name)
+          when Prism::LocalVariableWriteNode
+            values = literal_values(each.value)
+            values ? (bound[each.name] = (bound[each.name] || []) | values) : unsettled << each.name
+          when Prism::LocalVariableTargetNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode,
+               Prism::LocalVariableAndWriteNode, Prism::RequiredParameterNode, Prism::OptionalParameterNode,
+               Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode, Prism::BlockLocalVariableNode
+            unsettled << each.name
+          when Prism::RestParameterNode, Prism::KeywordRestParameterNode, Prism::BlockParameterNode
+            name = each.name
+            unsettled << name if name
+          end
+          nodes.concat(each.compact_child_nodes)
+        end
+        bound.reject { unsettled.include?(_1) }
+      end
+
+      # The names a value may be, where every value it ends with is a literal.
+      # @rbs node: Prism::Node?
+      #: (Prism::Node?) -> Array[String]?
+      def literal_values(node)
+        case node
+        when Prism::SymbolNode then [node.unescaped]
+        when Prism::ParenthesesNode
+          body = node.body
+          body.is_a?(Prism::StatementsNode) && body.body.one? ? literal_values(body.body.first) : nil
+        when Prism::IfNode, Prism::UnlessNode
+          arms = [node.statements, node.is_a?(Prism::IfNode) ? node.subsequent : node.else_clause]
+          values = arms.map do |arm|
+            arm = arm.statements if arm.is_a?(Prism::ElseNode)
+            arm.is_a?(Prism::StatementsNode) && arm.body.one? ? literal_values(arm.body.first) : (arm.is_a?(Prism::IfNode) ? literal_values(arm) : nil)
+          end
+          values.all? ? values.flatten.uniq : nil
+        end
       end
 
       # The literal table a receiver holds: a literal array, or a constant

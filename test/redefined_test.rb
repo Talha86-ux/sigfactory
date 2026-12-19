@@ -165,7 +165,12 @@ class RedefinedTest < Minitest::Test
     # In an instance method self is an object, so a definer it calls on
     # self is the object's own method.
     "definer in an instance method" => "class Box\n  def x = 1\n  def build = define_method(:x)\n  def define_method(name) = name\nend\n",
-    "computed send in an instance method" => "class Box\n  def x = 1\n  def relay(name) = send(name)\nend\n"
+    "computed send in an instance method" => "class Box\n  def x = 1\n  def relay(name) = send(name)\nend\n",
+    # A computed send defines at most the names it passes.
+    "computed send with no argument" => "class Box\n  def x = 1\n  def relay(name) = other.__send__(name)\nend\n",
+    "computed send of other names" => "class Box\n  def x = 1\n  def relay(name) = other.public_send(name, :y, 1, nil)\nend\n",
+    # A local that only holds literal names sends one of them.
+    "send of a literal local" => "class Box\n  def x = 1\n  def pick(key)\n    finder = key.is_a?(Integer) ? :[] : :assoc\n    @row.public_send(finder, key)\n  end\nend\n"
   }.freeze
 
   # A receiver the text does not name may hold any class: a hook's
@@ -175,7 +180,13 @@ class RedefinedTest < Minitest::Test
     "hook argument" => "class Box\n  def x = 1\nend\nmodule Hook\n  def self.included(base) = base.define_method(:x) { 2 }\nend\n",
     "local" => "class Box\n  def x = 1\nend\nk = Box\nk.define_method(:x) { 2 }\n",
     "parameter sent a definer" => "class Box\n  def x = 1\nend\ndef patch(k) = k.send(:define_method, :x) { 2 }\n",
-    "computed send on an object" => "class Box\n  def x = 1\n  def relay(name) = other.__send__(name)\nend\n",
+    "computed send on an object" => "class Box\n  def x = 1\n  def relay(name, *rest) = other.__send__(name, *rest)\nend\n",
+    "computed send of a computed argument" => "class Box\n  def x = 1\n  def relay(name, value) = other.public_send(name, value)\nend\n",
+    "computed send of a string" => "class Box\n  def x = 1\nend\ndef pt(m) = Box.send(m, \"def x = 2\")\n",
+    "computed send of an interpolated string" => "class Box\n  def x = 1\nend\ndef pt(m, k) = Box.send(m, \"y_\#{k}\")\n",
+    "computed send with a block" => "class Box\n  def x = 1\nend\ndef pt(m) = Box.send(m) { define_method(:x) { 2 } }\n",
+    "computed send with a block argument" => "class Box\n  def x = 1\nend\ndef pt(m, b) = Box.send(m, &b)\n",
+    "literal local holding a string" => "class Box\n  def x = 1\nend\ndef pt(m)\n  code = \"def x = 2\"\n  Box.send(m, code)\nend\n",
     "definer on an instance variable" => "class Box\n  def x = 1\n  def build = @builder.undef_method(:x)\nend\n",
     "block on a parameter" => "class Box\n  def x = 1\nend\ndef hook(klass) = klass.instance_eval { alias_method :x, :to_s }\n",
     "class_eval block on a parameter" => "class Box\n  def x = 1\nend\ndef hook(klass) = klass.class_eval { define_method(:x) { 2 } }\n",
@@ -183,6 +194,8 @@ class RedefinedTest < Minitest::Test
     "const_get" => "class Box\n  def x = 1\nend\nObject.const_get(:Box).alias_method(:x, :to_s)\n",
     "def on a local" => "class Box\n  def self.x = 1\n  def self.wrap(type)\n    def type.x = 2\n  end\nend\n",
     "send of class_eval with a def in a block" => "class Box\n  def x = 1\nend\nBox.send(:class_eval) { def x = 2 }\n",
+    "send of a local written twice" => "class Box\n  def x = 1\n  def pick(key)\n    finder = :assoc\n    finder = key\n    @row.public_send(finder, key)\n  end\nend\n",
+    "send of a local a block parameter shadows" => "class Box\n  def x = 1\n  def pick(keys)\n    finder = :assoc\n    keys.each { |finder| @row.public_send(finder, keys) }\n  end\nend\n",
     "eval at the top" => "class Box\n  def x = 1\nend\neval(\"class Box; def x = 2; end\")\n"
   }.freeze
 

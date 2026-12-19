@@ -612,6 +612,8 @@ module Sigfactory
 
       @parameters: Hash[[ String, String ], Hash[String, String]]
 
+      @writer_chains: Array[[ Array[String], Array[String] ]]?
+
       @record_hosts: Set[String]?
 
       @column_tags: Hash[bool, Hash[String, Integer]]
@@ -625,6 +627,10 @@ module Sigfactory
       @string_ids: bool
 
       @relation_forwards: bool
+
+      @namespaces_by_name: Hash[String, Facts::Namespace]?
+
+      @patches_by_name: Hash[String, Facts::Patch]?
 
       attr_reader files: Hash[String, String]
 
@@ -659,7 +665,13 @@ module Sigfactory
       # @rbs outlines: Array[Outline::Namespace]
       # @rbs contracts: Array[Contracts::Contract]
       # @rbs decisions: Results::Decisions
-      def initialize: (Facts facts, Declarations declared, ?Array[Outline::Namespace] outlines, ?Array[Contracts::Contract] contracts, ?Results::Decisions decisions, ?written: untyped, ?calls: untyped) -> void
+      # With files false, the writer writes no file: files is empty and
+      # untyped holds only what the facts and the contracts leave untyped.
+      # The callers that ask what the signatures know, which guards they
+      # write, or what the contracts assume read none of the files, and
+      # writing them took most of the time such a writer took.
+      # @rbs files: bool
+      def initialize: (Facts facts, Declarations declared, ?Array[Outline::Namespace] outlines, ?Array[Contracts::Contract] contracts, ?Results::Decisions decisions, ?written: untyped, ?calls: untyped, ?files: bool) -> void
 
       # Whether the signatures the app reads, sigfactory's own among them,
       # know the class or module.
@@ -761,6 +773,21 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> Model
       def model_of: (String) -> Model
+
+      # The first namespace of the facts with the name, nil when there is
+      # none. The writer asks for names thousands of times, and a walk of
+      # the list for each took a fifth of a check of the shop, so the list
+      # is read into an index once. The facts do not change after
+      # initialize sets them.
+      # @rbs name: String
+      # : (String) -> Facts::Namespace?
+      def namespace_named: (String) -> Facts::Namespace?
+
+      # The first patch of the facts with the name, nil when there is none,
+      # from an index as namespace_named keeps one.
+      # @rbs name: String
+      # : (String) -> Facts::Patch?
+      def patch_named: (String) -> Facts::Patch?
 
       # The namespace of the class or module named, or a bare class for a
       # model the autoloaded files do not define.
@@ -1035,6 +1062,13 @@ module Sigfactory
       # @rbs seen: Set[String]
       # : (Array[String], ?Set[String]) -> Array[String]
       def lineage: (Array[String], ?Set[String]) -> Array[String]
+
+      # A writer's answer describes the body Ruby installed, never another
+      # implementation that a call on the same nominal type can reach.
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String) -> bool
+      def sole_writer?: (String, String) -> bool
 
       # Whether the class or module itself gives its instances the method:
       # the booted app reports it there, or a signature declares it.

@@ -88,7 +88,11 @@ module Sigfactory
     # method of the name overrides this one or is overridden by it, and
     # library the owner of a method of the name this one overrides that a
     # signature declares, or that sigfactory writes from elsewhere than
-    # the method's body.
+    # the method's body. bounds holds, where the caller read the library's
+    # declaration (a switch, `SIGFACTORY_OVERRIDES_ALIASES=1`, off by default),
+    # the arms of the result of each of its overloads, as Steep prints
+    # them; nil where it did not, or where an overload's result names
+    # what the arms cannot hold, such as self or a type parameter.
     Method = Data.define(
       :owner, #: String
       :name, #: String
@@ -96,8 +100,22 @@ module Sigfactory
       :overloaded, #: bool
       :declared, #: bool
       :family, #: Array[String]
-      :library #: String?
+      :library, #: String?
+      :bounds #: Array[Array[String]]?
     )
+
+    class Method
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs singleton: bool
+      # @rbs overloaded: bool
+      # @rbs declared: bool
+      # @rbs family: Array[String]
+      # @rbs library: String?
+      # @rbs bounds: Array[Array[String]]?
+      #: (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?bounds: Array[Array[String]]?) -> void
+      def initialize(owner:, name:, singleton:, overloaded:, declared:, family:, library:, bounds: nil) = super
+    end
 
     # A method that Active Support's delegate makes: on owner, name calls
     # method on the target that `to:` names, and returns what it returns.
@@ -208,8 +226,14 @@ module Sigfactory
     # @rbs undelegated: String?
     # @rbs nil_answers: Set[String]
     # @rbs written: Hash[[String, String], String]
-    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String]) -> Array[Decision]
-    def self.decide(methods, results, in_blocks: [], unfollowed: [], readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {})
+    #
+    # aliases maps a method that an alias makes, by owner, name, and
+    # whether it is a singleton method, to the name of the def of its owner
+    # it copies, where the text settles that (Outline.aliases). It has no
+    # def for the checker to read, and returns what that def returns.
+    # @rbs aliases: Hash[[String, String, bool], String]
+    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String]) -> Array[Decision]
+    def self.decide(methods, results, in_blocks: [], unfollowed: [], readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {})
       read = results.group_by { [_1.owner, _1.name, _1.singleton] }
       held = variables.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
       blocks = in_blocks.to_set
@@ -232,11 +256,30 @@ module Sigfactory
 
         decision.with(type: nil, reason: "the methods of its family (#{family.join(", ")}) do not all get one result type, so sigfactory leaves its result untyped")
       end #: Array[Decision]
-      return kept if forwards.empty? && unforwarded.empty? && class_forwards.empty? && class_unforwarded.empty? && delegations.empty?
+      return kept if forwards.empty? && unforwarded.empty? && class_forwards.empty? && class_unforwarded.empty? && delegations.empty? && aliases.empty?
 
       final = kept.to_h { [[_1.owner, _1.name, _1.singleton], _1] } #: Hash[[String, String, bool], Decision]
+      # An alias returns what the def it copies returns. That def is a def
+      # of the same owner, so its decision is already final here, family
+      # included; an alias of an alias names the def itself.
+      # An alias that overrides a method a signature declares keeps that
+      # method's reason: the declared result was not checked against the
+      # def's.
+      overriding = methods.select(&:library).to_set { [_1.owner, _1.name, _1.singleton] }
+      aliased = kept.map do |decision|
+        key = [decision.owner, decision.name, decision.singleton] #: [String, String, bool]
+        copied = aliases[key]
+        next decision if copied.nil? || read.key?(key) || overriding.include?(key)
+
+        target = final.fetch([decision.owner, copied, decision.singleton], nil)
+        next decision.with(type: nil, reason: "it is an alias of #{copied}, for which sigfactory decides no type, so sigfactory leaves its result untyped") unless target
+        next decision.with(type: target.type, reason: nil, pure: target.pure) if target.type
+
+        decision.with(type: nil, reason: "it is an alias of #{copied}, which stays untyped: #{target.reason}")
+      end #: Array[Decision]
+      final = aliased.to_h { [[_1.owner, _1.name, _1.singleton], _1] } #: Hash[[String, String, bool], Decision]
       made = delegations.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Delegation]
-      followed = kept.map do |decision|
+      followed = aliased.map do |decision|
         key = [decision.owner, decision.name]
         next decision if decision.singleton || read.key?([decision.owner, decision.name, false]) || made.key?(key)
 
@@ -392,7 +435,20 @@ module Sigfactory
     def self.verdict(method, defs, blocks, readers: {}, variables: {}, unfollowed: Set.new)
       left = "so sigfactory leaves its result untyped"
       if method.library
-        return [nil, "it overrides #{method.library}#{method.singleton ? "." : "#"}#{method.name}, whose result a signature or a shipped contract gives, #{left}"]
+        overridden = "#{method.library}#{method.singleton ? "." : "#"}#{method.name}"
+        bounds = method.bounds
+        return [nil, "it overrides #{overridden}, whose result a signature or a shipped contract gives, #{left}"] unless bounds
+
+        # A caller that reaches the method through the library's type gets
+        # what the declaration says, and one that reaches it through the
+        # app's class gets what the body gives. Both hold when every arm
+        # of the body's type is one the declaration's result holds, for
+        # each overload a caller may pick.
+        type, reason = verdict(method.with(library: nil, bounds: nil), defs, blocks, readers:, variables:, unfollowed:)
+        return [type, reason] unless type
+        return [type, nil] if bounds.all? { fits?(type, _1) }
+
+        return [nil, "its result would be `#{type}`, which the result of #{overridden} does not hold for every overload, #{left}"]
       end
       return reader(method, readers.fetch([method.owner, method.name]), variables) if defs.empty? && !method.singleton && readers.key?([method.owner, method.name])
       return [nil, "the checker read no def of it, as with define_method or a file the check does not read, #{left}"] if defs.empty?
@@ -483,8 +539,12 @@ module Sigfactory
     # variable takes the writes of the modules that can land on it too.
     # Without it, a module's variable stays untyped.
     # @rbs hosted: Receivers::Hierarchy?
-    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?hosted: Receivers::Hierarchy?) -> Array[Variable]
-    def self.variables(assignments, declared: [], modules: [], settled: [], related: {}, attributes: [], reads: [], before: [], unchecked: {}, ancestors: nil, hosted: nil)
+    # mixins, where the caller gives it, says which modules each class mixes
+    # in: a def of such a module, or of a module it mixes in, writes on the
+    # class's objects, so a class's variable takes those writes too.
+    # @rbs mixins: Receivers::Hierarchy?
+    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?hosted: Receivers::Hierarchy?, ?mixins: Receivers::Hierarchy?) -> Array[Variable]
+    def self.variables(assignments, declared: [], modules: [], settled: [], related: {}, attributes: [], reads: [], before: [], unchecked: {}, ancestors: nil, hosted: nil, mixins: nil)
       known = declared.to_set
       within = modules.to_set
       external = attributes.to_set
@@ -539,6 +599,14 @@ module Sigfactory
           # A host may read a module's variable before any write.
           family ||= in_module
           in_module = false
+        end
+        if mixins && !hosted && !in_module
+          lineage = [owner, *related.fetch(owner, [])].map { _1.delete_prefix("::") }
+          mixed = mixed_modules(mixins, lineage)
+          landing = assignments.select { |write| write.name == name && within.include?(write.owner.to_s) && mixed.include?(write.owner.to_s.delete_prefix("::")) }
+          writes = (writes + landing).uniq
+          # An attribute writer of such a module stores other values too.
+          writer = mixed.map { "::#{_1}" }.find { external.include?([_1, name]) }
         end
         writer ||= [owner, *related.fetch(owner, [])].find { external.include?([_1, name]) }
         # A file the checker gave no answer for may write it with any value.
@@ -878,6 +946,63 @@ module Sigfactory
       end
       arms << text[start..].to_s.strip
       arms.flat_map { _1 == text ? [_1] : arms(_1) }
+    end
+
+    # Whether each arm of the type is one the arms of a declared result
+    # hold: the same arm, true or false where it holds bool, bool where it
+    # holds both, a literal where it holds the literal's class, or a
+    # generic class where it holds the class with each argument the same
+    # or untyped. A
+    # declared untyped holds anything. A subclass is not looked up, so an
+    # Integer under a Numeric does not count.
+    # @rbs type: String
+    # @rbs bound: Array[String]
+    #: (String, Array[String]) -> bool
+    def self.fits?(type, bound)
+      return true if bound.include?("untyped")
+
+      arms(type).map { _1.gsub(LOGIC, "bool") }.all? do |arm|
+        next true if bound.include?(arm)
+        next bound.include?("bool") if %w[true false].include?(arm)
+        next bound.include?("true") && bound.include?("false") if arm == "bool"
+
+        literal = LITERAL_CLASSES.find { |pattern, _| arm.match?(pattern) }
+        next bound.include?(literal[1]) if literal
+
+        name = arm[/\A(::[\w:]+)\[/, 1]
+        next false unless name
+
+        given = arms_of_arguments(arm)
+        bound.any? do |held|
+          next false unless held.start_with?("#{name}[")
+
+          wanted = arms_of_arguments(held)
+          wanted.size == given.size && wanted.zip(given).all? { |want, got| want == "untyped" || want == got }
+        end
+      end
+    end
+
+    # The class of a literal type, by its text.
+    LITERAL_CLASSES = [[/\A-?\d+\z/, "::Integer"], [/\A"(?:[^"\\]|\\.)*"\z/, "::String"], [/\A:\w+[?!=]?\z/, "::Symbol"]].freeze #: Array[[Regexp, String]]
+
+    # The type arguments of a generic class's text, split where a comma
+    # stands outside brackets.
+    # @rbs text: String
+    #: (String) -> Array[String]
+    def self.arms_of_arguments(text)
+      inner = text[(text.index("[").to_i + 1)...-1].to_s
+      found = [] #: Array[String]
+      depth = 0
+      start = 0
+      inner.each_char.with_index do |char, index|
+        depth += 1 if "([{".include?(char)
+        depth -= 1 if ")]}".include?(char)
+        next unless char == "," && depth.zero?
+
+        found << inner[start...index].to_s.strip
+        start = index + 1
+      end
+      found << inner[start..].to_s.strip
     end
 
     # Whether one pair of parentheses holds the whole text.

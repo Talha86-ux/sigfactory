@@ -1,0 +1,1 @@
+- `sigfactory check`, `assumed`, and `untyped` take about a quarter less time. Each built the signature files three times, twice only to ask what the signatures know, which guards they write, and what the shipped contracts assume, and none of those reads the files. They now build the files once.

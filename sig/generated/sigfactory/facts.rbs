@@ -162,15 +162,25 @@ module Sigfactory
 
       attr_reader parameters(): Array[Parameter]
 
-      def self.new: (String name, bool singleton, String visibility, Array[Parameter] parameters) -> instance
-                  | (name: String, singleton: bool, visibility: String, parameters: Array[Parameter]) -> instance
+      attr_reader attribute_writer(): bool
 
-      def self.members: () -> [ :name, :singleton, :visibility, :parameters ]
+      def self.new: (String name, bool singleton, String visibility, Array[Parameter] parameters, bool attribute_writer) -> instance
+                  | (name: String, singleton: bool, visibility: String, parameters: Array[Parameter], attribute_writer: bool) -> instance
 
-      def members: () -> [ :name, :singleton, :visibility, :parameters ]
+      def self.members: () -> [ :name, :singleton, :visibility, :parameters, :attribute_writer ]
+
+      def members: () -> [ :name, :singleton, :visibility, :parameters, :attribute_writer ]
     end
 
     class Method
+      # @rbs name: String
+      # @rbs singleton: bool
+      # @rbs visibility: String
+      # @rbs parameters: Array[Parameter]
+      # @rbs attribute_writer: bool
+      # : (name: String, singleton: bool, visibility: String, parameters: Array[Parameter], ?attribute_writer: bool) -> void
+      def initialize: (name: String, singleton: bool, visibility: String, parameters: Array[Parameter], ?attribute_writer: bool) -> void
+
       # The method as facts.json writes it, each parameter as
       # Method#parameters gives it.
       # : () -> Hash[Symbol, untyped]

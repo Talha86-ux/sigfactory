@@ -168,8 +168,19 @@ module Sigfactory
     # @rbs owner: Module
     # @rbs name: Symbol
     # @rbs answering: Module
-    # : (Module, Symbol, ?Module) -> Array[Hash[Symbol, String?]]
-    def self.ahead: (Module, Symbol, ?Module) -> Array[Hash[Symbol, String?]]
+    # holders are the modules that have the owner among their ancestors,
+    # as below gives them.
+    # @rbs holders: Array[Module]
+    # : (Module, Symbol, ?Module, ?Array[Module]) -> Array[Hash[Symbol, String?]]
+    def self.ahead: (Module, Symbol, ?Module, ?Array[Module]) -> Array[Hash[Symbol, String?]]
+
+    # Each of the modules that has the owner among its ancestors, the
+    # owner itself among them. Every class and module the process holds is
+    # asked unless the caller lists them.
+    # @rbs owner: Module
+    # @rbs modules: Enumerable[Module]
+    # : (Module, ?Enumerable[Module]) -> Array[Module]
+    def self.below: (Module, ?Enumerable[Module]) -> Array[Module]
 
     # The class or module whose own object a singleton class is, nil for
     # any other module, or for the singleton of an object that is no
@@ -198,6 +209,13 @@ module Sigfactory
     # : (String) -> untyped
     def self.constant: (String) -> untyped
 
+    self.@resolved: Hash[String, String]?
+
+    self.@parsed: Hash[String, Prism::ParseResult]?
+
+    # The real path of a file, nil where there is none, kept for the rest
+    # of the process where it resolves: each answer asks it of the folder
+    # of every gem in the bundle.
     # @rbs path: String
     # : (String) -> String?
     def self.real: (String) -> String?

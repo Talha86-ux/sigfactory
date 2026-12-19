@@ -145,6 +145,8 @@ module Sigfactory
 
     # One walk of one text.
     class Walk
+      @objects: Set[Symbol]
+
       @at: Prism::Node?
 
       @found: Array[Definition]
@@ -201,6 +203,19 @@ module Sigfactory
       # @rbs node: Prism::CallNode
       # : (Prism::CallNode) -> [Symbol, Array[Prism::Node]]
       def sent: (Prism::CallNode) -> [ Symbol, Array[Prism::Node] ]
+
+      # The literals that are never a module: a definer called on one is
+      # the object's own method, which it does not have.
+      LITERALS: Array[singleton(Prism::Node)]
+
+      # The locals of a def that only ever hold a literal: each write of the
+      # local in the def, its blocks included, is one. A local any other node
+      # writes (a parameter, a multiple or operator write, a rescue, a
+      # match), or a def that may write locals by name (binding, eval),
+      # holds none.
+      # @rbs node: Prism::DefNode
+      # : (Prism::DefNode) -> Set[Symbol]
+      def objects: (Prism::DefNode) -> Set[Symbol]
 
       # The literal table a receiver holds: a literal array, or a constant
       # written once to one.

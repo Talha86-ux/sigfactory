@@ -177,6 +177,7 @@ module Sigfactory
       # @rbs @tables: Hash[Symbol, Prism::ArrayNode]
       # @rbs @found: Array[Definition]
       # @rbs @at: Prism::Node?
+      # @rbs @objects: Set[Symbol]
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
@@ -190,6 +191,7 @@ module Sigfactory
         @tables = tables
         @found = found
         @at = at
+        @objects = Set.new
       end
 
       # @rbs node: Prism::Node
@@ -226,7 +228,12 @@ module Sigfactory
                                    owners:, singleton: receiver.nil? ? scope.singleton : true,
                                    names: [node.name.to_s], label: @at ? "a def in a string" : "def", settled: scope.settled, def: @at.nil?)
           body = node.body
-          visit(body, scope.with(singleton: false, settled: false, bound: {}, instance: receiver.nil? && !scope.singleton)) if body
+          if body
+            saved = @objects
+            @objects = objects(node)
+            visit(body, scope.with(singleton: false, settled: false, bound: {}, instance: receiver.nil? && !scope.singleton))
+            @objects = saved
+          end
           return
         when Prism::AliasMethodNode
           add(node, scope, Redefined.here(nesting), scope.singleton, names(node.new_name, scope), "alias")
@@ -444,6 +451,47 @@ module Sigfactory
         [first.unescaped.to_sym, given.drop(1)]
       end
 
+      # The literals that are never a module: a definer called on one is
+      # the object's own method, which it does not have.
+      LITERALS = [
+        Prism::ArrayNode, Prism::HashNode, Prism::StringNode, Prism::InterpolatedStringNode, Prism::XStringNode,
+        Prism::SymbolNode, Prism::InterpolatedSymbolNode, Prism::IntegerNode, Prism::FloatNode, Prism::RationalNode,
+        Prism::ImaginaryNode, Prism::RangeNode, Prism::RegularExpressionNode, Prism::InterpolatedRegularExpressionNode,
+        Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::LambdaNode
+      ].freeze #: Array[singleton(Prism::Node)]
+
+      # The locals of a def that only ever hold a literal: each write of the
+      # local in the def, its blocks included, is one. A local any other node
+      # writes (a parameter, a multiple or operator write, a rescue, a
+      # match), or a def that may write locals by name (binding, eval),
+      # holds none.
+      # @rbs node: Prism::DefNode
+      #: (Prism::DefNode) -> Set[Symbol]
+      def objects(node)
+        held = Set.new #: Set[Symbol]
+        other = Set.new #: Set[Symbol]
+        nodes = [node.parameters, node.body].compact #: Array[Prism::Node]
+        nodes.each do |each|
+          case each
+          when Prism::DefNode then next
+          when Prism::CallNode
+            return Set.new if %i[binding eval local_variable_set].include?(each.name)
+          when Prism::LocalVariableWriteNode
+            value = each.value
+            LITERALS.any? { value.is_a?(_1) } ? held << each.name : other << each.name
+          when Prism::LocalVariableTargetNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode,
+               Prism::LocalVariableAndWriteNode, Prism::RequiredParameterNode, Prism::OptionalParameterNode,
+               Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode, Prism::BlockLocalVariableNode
+            other << each.name
+          when Prism::RestParameterNode, Prism::KeywordRestParameterNode, Prism::BlockParameterNode
+            name = each.name
+            other << name if name
+          end
+          nodes.concat(each.compact_child_nodes)
+        end
+        held - other
+      end
+
       # The literal table a receiver holds: a literal array, or a constant
       # written once to one.
       # @rbs receiver: Prism::Node?
@@ -511,6 +559,8 @@ module Sigfactory
           return Redefined.here(nesting)
         end
 
+        # A local that only ever holds a literal holds no module.
+        return [] if receiver.is_a?(Prism::LocalVariableReadNode) && @objects.include?(receiver.name)
         # A receiver the text does not name may hold any class: a hook's
         # argument, a local, a parameter, or what a call returns.
         name = Outline.written(receiver) or return nil

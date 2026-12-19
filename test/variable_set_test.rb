@@ -121,6 +121,10 @@ class VariableSetTest < Minitest::Test
     [
       ["include N", "::Integer | ::String"],
       ["include M", "::Integer | ::String"],
+      ["include O", nil],
+      ["prepend N", nil],
+      ["include(*[N])", nil],
+      ["include const_get(:N)", nil],
       ["", "::Integer"]
     ].each do |mixin, expected|
       Dir.mktmpdir do |root|
@@ -133,6 +137,10 @@ class VariableSetTest < Minitest::Test
 
           module M
             include N
+          end
+
+          module O
+            attr_writer :x
           end
 
           class Box
@@ -148,7 +156,7 @@ class VariableSetTest < Minitest::Test
         assert_equal 0, status, err
         decisions = JSON.parse(File.read(File.join(root, ".sigfactory/results.json")))
         v = decisions.fetch("methods").find { _1["owner"] == "::Box" && _1["name"] == "v" }
-        assert_equal expected, v["type"], [mixin, v].inspect
+        expected ? assert_equal(expected, v["type"], [mixin, v].inspect) : assert_nil(v["type"], [mixin, v].inspect)
       end
     end
   end

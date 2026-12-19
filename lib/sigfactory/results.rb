@@ -605,6 +605,8 @@ module Sigfactory
           mixed = mixed_modules(mixins, lineage)
           landing = assignments.select { |write| write.name == name && within.include?(write.owner.to_s) && mixed.include?(write.owner.to_s.delete_prefix("::")) }
           writes = (writes + landing).uniq
+          # An attribute writer of such a module stores other values too.
+          writer = mixed.map { "::#{_1}" }.find { external.include?([_1, name]) }
         end
         writer ||= [owner, *related.fetch(owner, [])].find { external.include?([_1, name]) }
         # A file the checker gave no answer for may write it with any value.

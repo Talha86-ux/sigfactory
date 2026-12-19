@@ -588,8 +588,13 @@ module Sigfactory
           name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped.to_sym : nil
           receiver = node.receiver
           on_self = receiver.nil? || receiver.is_a?(Prism::SelfNode)
-          if MIXERS.include?(node.name) && (inside || !on_self)
+          if MIXERS.include?(node.name) && (inside || !on_self || node.name == :prepend)
+            # A prepend is read as no static mixin.
             modules.(args, line)
+          elsif MIXERS.include?(node.name) && args.any? { !_1.is_a?(Prism::ConstantReadNode) && !_1.is_a?(Prism::ConstantPathNode) }
+            # A statement that mixes in what the text does not name, as
+            # `include(*list)` or `include const_get(:N)`, may be any module.
+            found << [nil, line]
           elsif TRANSPLANTS.include?(node.name)
             found << [receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode) ? written(receiver) : nil, line]
           elsif HOOKED.include?(node.name)

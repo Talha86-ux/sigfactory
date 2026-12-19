@@ -11,6 +11,9 @@
 # Boundary: unit tests only; does not invoke Lean or Steep.
 
 require "minitest/autorun"
+require "json"
+require "open3"
+require "tempfile"
 require_relative "translator"
 require_relative "ivar_checker"
 
@@ -462,5 +465,25 @@ class SemanticsTranslatorTest < Minitest::Test
       assert_nil c.check_program(prog)[["Box", "@x"]].types, source
       assert_nil c.check_program_lean(prog)[["Box", "@x"]].types, source
     end
+  end
+  # The real Lean gate on a write whose type the checker gives (H_checker_site):
+  # the site's type comes back, and without the hypothesis the write is refused.
+  def test_gate_binary_takes_a_given_site_type
+    gate = File.expand_path("../../bin/core-ruby-ivar-gate", __dir__)
+    src = "class DomainsController\n  def show\n    @domain = Domain.new\n  end\n  def clear\n    @domain = nil\n  end\nend\n"
+    run = lambda do |hyps|
+      Tempfile.create(["gate", ".json"]) do |f|
+        f.write(JSON.generate({ "files" => { "app/controllers/domains_controller.rb" => src }, "hypotheses" => hyps,
+                                "site_types" => { "app/controllers/domains_controller.rb:3:@domain" => "::Domain" } }))
+        f.close
+        out, status = Open3.capture2(gate, f.path)
+        assert status.success?
+        JSON.parse(out)["results"].find { _1["klass"] == "DomainsController" && _1["ivar"] == "@domain" }
+      end
+    end
+    with = run.call(%w[H_lib_ivar_frame H_checker_site])
+    assert_includes with["types"], "::Domain"
+    assert_includes with["provenance"]["hypotheses"], "H_checker_site"
+    assert_nil run.call(%w[H_lib_ivar_frame])["types"]
   end
 end

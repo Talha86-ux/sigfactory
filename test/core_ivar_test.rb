@@ -129,30 +129,47 @@ class CoreIvarTest < Minitest::Test
     ENV["SIGFACTORY_CORE_HYPOTHESES"] = prev_hyps
   end
 
-  def test_gate_accepts_given_site_types_and_records_h_checker_site
+  # The gate hands the rounds' write-site types to the checker only under
+  # H_checker_site, and keeps a named type the checker returns. The test job has
+  # no Lean, so a stand-in checker answers with the site types it was handed;
+  # verification/semantics/translator_test.rb runs the real one on the same case.
+  def test_gate_hands_site_types_under_h_checker_site_and_records_it
     prev_checker = ENV["SIGFACTORY_CORE_CHECKER"]
     prev_hyps = ENV["SIGFACTORY_CORE_HYPOTHESES"]
-    ENV["SIGFACTORY_CORE_CHECKER"] = File.expand_path("../bin/core-ruby-ivar-gate", __dir__)
-    ENV["SIGFACTORY_CORE_HYPOTHESES"] = "H_lib_ivar_frame,H_checker_site"
+    Tempfile.create(["fake-checker-sites", ".rb"]) do |f|
+      f.write(<<~CHECKER)
+        #!/usr/bin/env ruby
+        require "json"
+        payload = JSON.parse(File.read(ARGV[0]))
+        sites = payload.fetch("site_types", {})
+        types = sites.empty? ? nil : sites.values.uniq + ["nil"]
+        hyps = payload.fetch("hypotheses", [])
+        puts JSON.generate({ "results" => [{ "klass" => "DomainsController", "ivar" => "@domain", "types" => types, "provenance" => { "hypotheses" => hyps } }] })
+      CHECKER
+      f.close
+      File.chmod(0o755, f.path)
+      ENV["SIGFACTORY_CORE_CHECKER"] = f.path
+      vars = [Sigfactory::Results::Variable.new(owner: "::DomainsController", name: "@domain", type: "::Domain | nil", reason: nil)]
+      texts = { "app/controllers/domains_controller.rb" => "class DomainsController\n  def show\n    @domain = Domain.new\n  end\nend\n" }
+      sites = { "app/controllers/domains_controller.rb:3:@domain" => "::Domain" }
 
-    src = "class DomainsController\n  def show\n    @domain = Domain.new\n  end\n  def clear\n    @domain = nil\n  end\nend\n"
-    vars = [Sigfactory::Results::Variable.new(owner: "::DomainsController", name: "@domain", type: "::Domain | nil", reason: nil)]
-    used = {}
-    out = Sigfactory::CoreIvar.gate(
-      vars,
-      { "app/controllers/domains_controller.rb" => src },
-      site_types: { "app/controllers/domains_controller.rb:3:@domain" => "::Domain" },
-      used_hypotheses: used
-    )
-    assert_nil out.first.reason
-    assert_equal "::Domain | nil", out.first.type
-    assert_includes used["v:::DomainsController@domain"], "hypothesis:H_checker_site"
+      ENV["SIGFACTORY_CORE_HYPOTHESES"] = "H_lib_ivar_frame"
+      without = Sigfactory::CoreIvar.gate(vars, texts, site_types: sites)
+      assert_nil without.first.type
 
-    require "sigfactory/ledger"
-    decisions = Sigfactory::Results::Decisions.new(methods: [], variables: out, parameters: [])
-    rows = Sigfactory::Ledger.rows(decisions: decisions, results: [], calls: [], assignments: [], texts: {}, hypotheses: used)
-    vrow = rows.find { |r| r.id == "v:::DomainsController@domain" }
-    assert_includes vrow.assumes, "hypothesis:H_checker_site"
+      ENV["SIGFACTORY_CORE_HYPOTHESES"] = "H_lib_ivar_frame,H_checker_site"
+      used = {}
+      out = Sigfactory::CoreIvar.gate(vars, texts, site_types: sites, used_hypotheses: used)
+      assert_nil out.first.reason
+      assert_equal "::Domain | nil", out.first.type
+      assert_includes used["v:::DomainsController@domain"], "hypothesis:H_checker_site"
+
+      require "sigfactory/ledger"
+      decisions = Sigfactory::Results::Decisions.new(methods: [], variables: out, parameters: [])
+      rows = Sigfactory::Ledger.rows(decisions: decisions, results: [], calls: [], assignments: [], texts: {}, hypotheses: used)
+      vrow = rows.find { |r| r.id == "v:::DomainsController@domain" }
+      assert_includes vrow.assumes, "hypothesis:H_checker_site"
+    end
   ensure
     ENV["SIGFACTORY_CORE_CHECKER"] = prev_checker
     ENV["SIGFACTORY_CORE_HYPOTHESES"] = prev_hyps

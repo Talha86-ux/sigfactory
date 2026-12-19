@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "literal"
 require "prism"
 require "set"
 require_relative "diagnosis"
@@ -223,7 +224,7 @@ module Sigfactory
       #: (Prism::Node, Set[Symbol]) -> void
       def gather_readers(node, readers)
         if node.is_a?(Prism::CallNode) && node.receiver.nil? && %i[attr_reader attr_accessor].include?(node.name)
-          node.arguments&.arguments&.each { readers << _1.unescaped.to_sym if _1.is_a?(Prism::SymbolNode) }
+          node.arguments&.arguments&.each { readers << Literal.symbol(_1.unescaped) if _1.is_a?(Prism::SymbolNode) }
         end
         node.compact_child_nodes.each { gather_readers(_1, readers) }
       end
@@ -389,7 +390,7 @@ module Sigfactory
         when Prism::DefNode then defined << node.name
         when Prism::CallNode
           if node.receiver.nil? && %i[attr_reader attr_accessor].include?(node.name)
-            node.arguments&.arguments&.each { named << _1.unescaped.to_sym if _1.is_a?(Prism::SymbolNode) }
+            node.arguments&.arguments&.each { named << Literal.symbol(_1.unescaped) if _1.is_a?(Prism::SymbolNode) }
           end
         end
         node.compact_child_nodes.each { gather(_1, named, defined) }

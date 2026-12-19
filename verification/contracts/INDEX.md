@@ -426,7 +426,7 @@ A class that includes the integration runner answers requests and reads through 
 - Stands on actionpack: 4 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: a class that includes the runner does not intercept the forwarded names before it
-- Lean model: none
+- Lean model: [IntegrationReaders.lean](gems/actionpack/integration_readers/IntegrationReaders.lean)
 
 ### cookies
 
@@ -489,7 +489,7 @@ A controller's helper method: helper_method writes into the controller's HelperM
 - Conformance: runs on the gems that the conformances share
 - Takes for true: a controller's HelperMethods module is mixed only into the views of that controller and its subclasses
 - Takes for true: no file of the application defines a method of the same name on the HelperMethods module again
-- Lean model: none
+- Lean model: [HelperMethods.lean](gems/actionpack/helper_methods/HelperMethods.lean)
 
 ### model_errors
 
@@ -527,7 +527,7 @@ The request and the response of a controller inside a request: env is the Rack e
 - Conformance: runs on the gems that the conformances share
 - Takes for true: standard Rails request dispatch: the controller runs inside a request
 - Takes for true: the response's headers are Rack's Headers, as on Rack 3
-- Lean model: none
+- Lean model: [RequestAndResponse.lean](gems/actionpack/request_and_response/RequestAndResponse.lean)
 
 ### current_attributes
 
@@ -563,7 +563,7 @@ The mail of a mailbox: inbound_email is the ActionMailbox::InboundEmail the mail
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: Action Mailbox makes each mailbox with the inbound email it routes
 - Takes for true: no file of the application defines mail or inbound_email again on a mailbox or an inbound email
-- Lean model: none
+- Lean model: [MailboxMail.lean](gems/actionmailbox/mailbox_mail/MailboxMail.lean)
 
 ### redirect_assertions
 
@@ -596,8 +596,8 @@ The mail of a mailer action: message is the Mail::Message the mailer made with M
 
 - Folder: [gems/actionmailer/mailer_mail](gems/actionmailer/mailer_mail/)
 - Reads the signatures after: `mailbox_mail`
-- Stands on actionmailer: 4 lines of 1 file
-- Stands on mail: 1 line of 1 file
+- Stands on actionmailer: 1 line of 1 file
+- Stands on mail: 2 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: a mailer's mail and message are read inside its action, while process runs it
 - Takes for true: no file of the application defines mail or message again on a mailer
@@ -624,7 +624,7 @@ A missing class method named by action_methods builds a delivery for the instanc
 - Stands on actionpack: 1 line of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: The mailer keeps Rails dispatch and its view paths after boot
-- Lean model: none
+- Lean model: [MailerActions.lean](gems/actionmailer/mailer_actions/MailerActions.lean)
 
 ### definitions
 
@@ -875,11 +875,11 @@ A model's public class methods called on its relation, run scoped to that relati
 
 ### relation_iteration
 
-each on a model's relation and collection: with a block it yields the model's records and returns them as an array, and without one it gives an enumerator of them.
+each on a model's relation, association relation, and collection: with a block it yields the model's records and returns them as an array, and without one it gives an enumerator of them.
 
 - Folder: [gems/activerecord/relation_iteration](gems/activerecord/relation_iteration/)
 - Reads the signatures after: `model_members`
-- Stands on activerecord: 10 lines of 4 files
+- Stands on activerecord: 11 lines of 5 files
 - Stands on activesupport: 2 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: Ordinary Active Record relation delegation and record loading
@@ -982,11 +982,11 @@ A record's [] reads each known column, enum, or alias with its attribute type (a
 
 ### record_finders
 
-first, last, and take on a model, its relation, and its collection: one record of the model or nil, and with a count an Array of the model's records. Their forms ending in ! return one record or raise.
+first, last, and take on a model, its relation, its association relation, and its collection: one record of the model or nil, and with a count an Array of the model's records. Their forms ending in ! return one record or raise.
 
 - Folder: [gems/activerecord/record_finders](gems/activerecord/record_finders/)
 - Reads the signatures after: `relation_batches`
-- Stands on activerecord: 25 lines of 5 files
+- Stands on activerecord: 26 lines of 6 files
 - Stands on activesupport: 2 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; the gem withholds the type where the app holds another
@@ -1336,6 +1336,18 @@ The helper a test of Action View tests: a direct subclass of ActionView::TestCas
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: the test does not set helper_class itself, and calls `tests` with a constant written in its body or not at all
 - Takes for true: no file of the application defines the methods below again
+- Lean model: none
+
+### memoized_helpers
+
+RSpec's memoized helpers: let, let!, subject, and subject! define a method of the example group that stores what the block written with the call gives on the method's first call in an example, and returns it then and after.
+
+- Folder: [gems/rspec-core/memoized_helpers](gems/rspec-core/memoized_helpers/)
+- Reads the signatures after: `with_application`
+- Stands on rspec-core: 7 lines of 1 file
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: no example calls a memoized helper in a before(:context) or after(:context) hook, where rspec-core raises instead
+- Takes for true: no file of the application defines a method of the same name on the group again, other than with a memoized helper or a def the text shows
 - Lean model: none
 
 ### migrations

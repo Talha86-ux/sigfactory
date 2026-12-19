@@ -443,6 +443,28 @@ module Sigfactory
       # : () -> bool
       def reader?: () -> bool
 
+      # Whether a def of the class's family or ancestors, a module, a
+      # generated reader, or a fetch by name may read the variable.
+      # : () -> bool
+      def read_anywhere?: () -> bool
+
+      # : () -> bool
+      def module_read?: () -> bool
+
+      # Each def a call on self of the name may reach from an object of the
+      # class or of a class the texts derive from it.
+      # : (String, Symbol) -> Array[[String, Def]]
+      def reached: (String, Symbol) -> Array[[ String, Def ]]
+
+      # The def of the name above the class, where super goes.
+      # : (String, Symbol) -> [String, Def]?
+      def above: (String, Symbol) -> [ String, Def ]?
+
+      # The name of the def whose body holds the node, read from the
+      # family's defs.
+      # : (Prism::Node) -> Symbol?
+      def enclosing: (Prism::Node) -> Symbol?
+
       # Whether some text can fetch the value without a read the flow sees.
       # : () -> bool
       def fetched?: () -> bool
@@ -503,6 +525,10 @@ module Sigfactory
 
       attr_reader probed: Hash[Integer, state]
 
+      @at: String
+
+      @inline: Set[Prism::DefNode]?
+
       @probes: Set[Integer]
 
       @halts: bool
@@ -513,8 +539,13 @@ module Sigfactory
 
       @verdict: Verdict
 
-      # : (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer]) -> void
-      def initialize: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer]) -> void
+      # With inline, the flow follows every call on self that runs while the
+      # variable is unset into each def it may reach, and counts that def's
+      # reads at the state of the call: the constructor settles the variable
+      # only when nothing it runs before the write reads it. `at` is the
+      # class whose body holds the def the flow reads, where super starts.
+      # : (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?) -> void
+      def initialize: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?) -> void
 
       # : (Prism::Node?, bool) -> state
       def run: (Prism::Node?, bool) -> state
@@ -532,6 +563,25 @@ module Sigfactory
 
       # : (Prism::CallNode, state) -> state
       def call: (Prism::CallNode, state) -> state
+
+      # The calls on self that reach a method by a name the text does not
+      # give, hand out a callable of one, run a string, or fetch the variable
+      # itself. Each is read as reaching every def of the class.
+      DYNAMIC: Set[Symbol]
+
+      # Counts the reads of each def a call on self may reach while the
+      # variable is unset, at that state. A block handed over by a variable
+      # to a call that runs it with the object as self can be any code.
+      # : (Prism::CallNode) -> void
+      def inline_call: (Prism::CallNode) -> void
+
+      # super in the constructor, or in a def the constructor runs, reaches
+      # the def of the same name above the class that holds it.
+      # : (Prism::Node, state) -> void
+      def inline_super: (Prism::Node, state) -> void
+
+      # : (String, Prism::DefNode, Set[Prism::DefNode]) -> void
+      def inline_def: (String, Prism::DefNode, Set[Prism::DefNode]) -> void
     end
   end
 end

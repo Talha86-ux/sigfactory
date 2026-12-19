@@ -127,6 +127,19 @@ class GuardedTest < Minitest::Test
     refute_includes notes([block]).map { _1.first(2) }, ["parcels.rb", 4]
   end
 
+# Between a guard and a read, a call that can reach a writer in a way the
+# text does not settle ends the guard: a method object, a string run as
+# Ruby, binding, a block held elsewhere run with self, and self handed on.
+# A method object of a method that writes nothing keeps it.
+def test_a_call_that_can_reach_a_writer_by_another_way_ends_the_guard
+  tray = "class Tray\n  def go\n    return 0 unless @x\n    %s\n    @x.size\n  end\n\n  private\n\n  def reset = @x = nil\n  def peek = 1\nend\n"
+  noted = ->(stmt) { !Sigfactory::Guarded.notes({ "tray.rb" => format(tray, stmt) }, [], [["::Tray", "@x", "::String | nil"]]).empty? }
+  ["method(:reset).call", "public_method(:reset).call", "singleton_method(:reset).call", "instance_method(name)",
+   "instance_eval('@x = nil')", "eval('@x = nil')", "binding.eval('@x = nil')", "binding.receiver.send(:reset)",
+   "instance_exec(&HOOK)", "Helper.new(self).run"].each { refute noted.(_1), _1 }
+  ["1", "method(:peek).call", "Helper.new(1).run"].each { assert noted.(_1), _1 }
+end
+
   def test_a_taken_line_moves_the_note_to_a_statement_of_the_body
     assert_includes notes(taken: { "parcels.rb" => Set[4] }), ["parcels.rb", 5, "@parcel", "::Parcel"]
   end

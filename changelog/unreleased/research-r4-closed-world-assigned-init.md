@@ -1,0 +1,1 @@
+- An instance variable that `initialize` writes is no longer settled when a method that `initialize` runs before the write reads it: directly, in a block, by a computed name, through `super`, or on `self` handed on. Such a read saw nil while the variable was typed without it.

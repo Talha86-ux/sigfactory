@@ -24,4 +24,13 @@ What a controller reads from the request and the response of the request it runs
 - Standard Rails request dispatch: the controller runs inside a request. `request` and `response` are nil before dispatch sets them.
 - The response's headers are Rack's `Headers`, as on Rack 3.
 
-The contract has no Lean model: every type it writes is a class name that the conformance sees, a String or a bool that a body gives, or `untyped`.
+## What Lean proves
+
+`RequestAndResponse.lean` models the bodies the types stand on: `path` and `fullpath` from the env's script name, path, and query string, `xhr?` as a match of one header, `user_agent` as one read of the env, a request header at `env_name` of its name, and a response header lowercased on each write and read.
+
+- `path_is_the_concatenation` and `fullpath_shape`: both are Strings built from Strings, for every request.
+- `request_header_reads_its_write`: a request header reads what was written at the same name.
+- `response_header_any_case`: any case of a response header's name reads what was written.
+- `agrees_sound`: the checker that `certify` asks about one run replays the conformance's requests in the model, and holds the class of each reader the conformance saw to the class the written signature names.
+
+`user_agent` and the values of the env and the headers stay `untyped`: the model keeps them as whatever the server or a middleware put there.

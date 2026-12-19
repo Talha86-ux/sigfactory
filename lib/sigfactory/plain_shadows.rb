@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "literal"
 require "prism"
 require_relative "closed_world"
 require "set"
@@ -81,7 +82,7 @@ module Sigfactory
             # any receiver, with any name.
             if REFLECTS.include?(called)
               name = args.first
-              literal = name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? name.unescaped.to_sym : nil
+              literal = name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? Literal.symbol(name.unescaped) : nil
               if literal.nil? || (DEFINERS + EVALS + SENDS + %i[eval]).include?(literal)
                 wildcard = ["*", nil] #: [String, String?]
                 @names[wildcard] = [@names.fetch(wildcard, nil), "#{called} at #{path}:#{node.location.start_line}"].compact.join(", ")
@@ -163,7 +164,7 @@ module Sigfactory
       return [node.name, args] unless SENDS.include?(node.name)
 
       first, *rest = args
-      return [first.unescaped.to_sym, rest] if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+      return [Literal.symbol(first.unescaped), rest] if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
 
       [:define_method, []]
     end

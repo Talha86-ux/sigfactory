@@ -1,0 +1,1 @@
+- The shipped contracts type a mailer's `headers` called with no argument: it gives the mailer's `Mail::Message`. With an argument it stays untyped, since it gives back whatever the argument's `each_pair` returns.

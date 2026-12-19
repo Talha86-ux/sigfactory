@@ -18,7 +18,7 @@ require_relative "../../../contract"
 
 module Contracts
   class RelationIteration < Contract
-    about "each on a model's relation and collection: with a block it yields the model's records and returns them as an array, and without one it gives an enumerator of them."
+    about "each on a model's relation, association relation, and collection: with a block it yields the model's records and returns them as an array, and without one it gives an enumerator of them."
     # It needs only the model's name, and puts its members on every sheet.
     after "model_members"
 
@@ -29,6 +29,7 @@ module Contracts
         "ActiveRecord::Relation#load: @records = exec_queries(&block)",
         "ActiveRecord::Relation#exec_queries: records = instantiate_records(rows, &block)",
         "ActiveRecord::Relation#instantiate_records: model._load_from_sql(rows, &block).freeze"],
+      "lib/active_record/association_relation.rb" => ["ActiveRecord::AssociationRelation#exec_queries: super do |record|"],
       "lib/active_record/associations/collection_proxy.rb" => ["class CollectionProxy < Relation",
         "ActiveRecord::Associations::CollectionProxy#records: load_target",
         "ActiveRecord::Associations::CollectionProxy#load_target: @association.load_target"],
@@ -51,6 +52,12 @@ module Contracts
     gives "%{model}::ActiveRecord_Relation#each", TYPE, defined_by: EACH, shape: "(*untyped, **untyped)",
       expands: "models", answered_by: "ActiveRecord::Delegation",
       by: [*DELEGATE, "ActiveRecord::Relation#records", "ActiveRecord::Relation#load",
+        "ActiveRecord::Relation#exec_queries", "ActiveRecord::Relation#instantiate_records"]
+    # A query through an association is an association relation, whose
+    # exec_queries gives what the relation's gives.
+    gives "%{model}::ActiveRecord_AssociationRelation#each", TYPE, defined_by: EACH, shape: "(*untyped, **untyped)",
+      expands: "models", answered_by: "ActiveRecord::Delegation",
+      by: [*DELEGATE, "ActiveRecord::Relation#records", "ActiveRecord::Relation#load", "ActiveRecord::AssociationRelation#exec_queries",
         "ActiveRecord::Relation#exec_queries", "ActiveRecord::Relation#instantiate_records"]
     gives "%{model}::ActiveRecord_Associations_CollectionProxy#each", TYPE, defined_by: EACH, shape: "(*untyped, **untyped)",
       expands: "models", answered_by: "ActiveRecord::Delegation",

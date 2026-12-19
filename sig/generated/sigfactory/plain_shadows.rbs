@@ -12,10 +12,31 @@ module Sigfactory
 
     @ends: Hash[[ String, Integer ], Integer]
 
+    # The calls that change which body answers a name of their receiver,
+    # under the name of their first argument.
+    DEFINERS: Array[Symbol]
+
+    # The calls whose block runs with the receiver as self, or whose string
+    # runs as code there.
+    EVALS: Array[Symbol]
+
+    # The calls that call the method their first argument names.
+    SENDS: Array[Symbol]
+
+    # A text that names none of these defines nothing PlainShadows reads.
+    MENTIONS: Regexp
+
     # @rbs texts: Hash[String, String]
     # @rbs hierarchy: Receivers::Hierarchy
     # : (Hash[String, String], Receivers::Hierarchy) -> void
     def initialize: (Hash[String, String], Receivers::Hierarchy) -> void
+
+    # The method a call reaches and its arguments, through send by a
+    # literal name. A send by a name the text does not spell may reach
+    # define_method, with a name the text does not spell either.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> [Symbol, Array[Prism::Node]]
+    def called: (Prism::CallNode) -> [ Symbol, Array[Prism::Node] ]
 
     # A relative constant in a nested scope may resolve outside that
     # namespace. Keep its selector for every host until lookup is known.

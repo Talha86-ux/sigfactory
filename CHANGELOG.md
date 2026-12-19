@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- In a plain project, body inference also leaves a result untyped where `send` or `public_send` reaches `define_method`, a block of `instance_eval` or `instance_exec` defines a method, a string a `class_eval` or `eval` runs may define one, or `define_singleton_method`, `remove_method`, or `undef_method` changes which body answers. A definition on a class now also reaches calls typed as one of its ancestors, whose object may be the class's.
 - A record's `destroy!` returns the model, or `true` where the record's own destroy callbacks call it again; it raises where a callback halts or raises `ActiveRecord::Rollback`. It was untyped.
 - In a plain project, a class method that calls another one on itself stays untyped where `singleton_class.define_method` with a name the text does not spell may replace the callee, as an extended module's method can for each class that extends it. Such a definition no longer makes every call in the project untyped: it reaches only the hosts of its module and their subclasses.
 - An instance variable that a model's `initialize` writes keeps nil in its type. Active Record builds a record it reads from the database without calling `initialize`, so `User.first.cache` read nil where `@cache` was typed as written.

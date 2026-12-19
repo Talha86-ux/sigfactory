@@ -20,6 +20,7 @@ require_relative "reassigned"
 require_relative "parameters"
 require_relative "plain"
 require_relative "plain_shadows"
+require_relative "redefined"
 require_relative "rake_files"
 require_relative "receivers"
 require_relative "replaced"
@@ -1102,6 +1103,10 @@ module Sigfactory
     # @rbs settled: Array[[String, String]]
     #: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) -> Settled
     def settle(project, facts, declared, outlines, settled: [])
+      # A plain project's type comments are its author's claims, which the
+      # checker takes as given: the rounds read the text without them
+      # (Asserted), so a body gives only the type its code gives.
+      project.plain_inference(true) if plain?
       checked = project.checked_files.select { _1.end_with?(".rb") }
       key = results_key(facts, checked + project.dependency_signatures)
       writes = written_variables(project.checked_files, facts)
@@ -1149,6 +1154,34 @@ module Sigfactory
       readers_written = written_readers(facts, declared)
       readers = checked.flat_map { |path| Outline.attribute_readers(File.read(File.join(@root, path), encoding: "UTF-8"), hooks: HOOKS) }
                        .to_h { |owner, name, variable| [[owner, name], variable] } #: Hash[[String, String], String]
+      # Off by default until it is measured, with declared overrides
+      # (SIGFACTORY_OVERRIDES_ALIASES=1): a method an alias makes returns
+      # what the def it copies returns (Outline.aliases).
+      aliases = {} #: Hash[[String, String, bool], String]
+      if ENV["SIGFACTORY_OVERRIDES_ALIASES"] == "1"
+        # One text settles which def an alias copies only where no other
+        # text defines the alias's name or the copied name on the same
+        # owner: the result decided for a name is the union of every def
+        # of it, and which text Ruby loads last is not in the text.
+        texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
+        defined_in = Hash.new { |hash, key| hash[key] = [] } #: Hash[[String, String, bool], Array[String]]
+        texts.each do |path, text|
+          Outline.of(text, hooks: HOOKS).each do |namespace|
+            namespace.defined_methods.each { |method| defined_in[["::#{namespace.name.delete_prefix("::")}", method.name, method.singleton]] |= [path] }
+          end
+        end
+        # An alias in a class some text prepends to may copy the prepended
+        # module's method (Outline.prepended).
+        prepended = texts.each_value.flat_map { Outline.prepended(_1) }.to_set
+        texts.each_value do |text|
+          Outline.aliases(text, hooks: HOOKS).each do |owner, name, singleton, copied|
+            next if prepended.include?(Outline::ANY_CLASS) || prepended.include?(owner.split("::").last.to_s)
+            next if defined_in.fetch([owner, name, singleton], []).size > 1 || defined_in.fetch([owner, copied, singleton], []).size > 1
+
+            aliases[[owner, name, singleton]] = copied
+          end
+        end
+      end
       in_blocks = checked.flat_map { |path| Outline.block_defs(File.read(File.join(@root, path), encoding: "UTF-8"), once: RUNS_ONCE).map { "#{path}:#{_1}" } }
       # The checker keeps a local at the type of its first write past a
       # write it does not follow (Reassigned): the defs that read one stay
@@ -1159,6 +1192,9 @@ module Sigfactory
       texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
       hierarchy = receivers(texts.values, facts)
       shadows = PlainShadows.new(texts, hierarchy) if plain?
+      # A def whose name the texts define again on its owner is not
+      # evidence of what a call returns: Ruby keeps the last definition.
+      redefined = Redefined.places(texts)
       code = Assigned::Code.new(texts)
       collections = CollectionFlow.new(code)
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
@@ -1177,15 +1213,25 @@ module Sigfactory
         project.reread_signatures(changed)
         literal_exits = Set.new #: Set[String]
         results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits) : project.results(typed)
+        # The same switch: an override of a method a signature declares
+        # takes its body's type where the declaration's
+        # result holds it (Results.fits?), so it reads what that result is.
+        # The checker reads the project's own signature files only once it
+        # has checked, so this waits for the first round's results.
+        if rounds.zero? && ENV["SIGFACTORY_OVERRIDES_ALIASES"] == "1"
+          methods = methods.map { |method| (library = method.library) ? method.with(bounds: project.declared_bounds(library, method.name, method.singleton)) : method }
+        end
         results = results.map do |row|
           collections.defs.include?([row.path, row.line]) ? row.with(body: "untyped", input: "mutable array") : row
         end
         unfollowed, unfollowed_lines = unfollowed_locals(project, reassigned, typed, literal_exits)
         unfollowed_lines.merge(collections.lines)
         observed = project.calls(typed)
-        reasons = {} #: Hash[[String, Integer], String]
+        reasons = redefined.dup
+        results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 } unless reasons.empty?
         if shadows
-          reasons, affected = shadows.affected(results, observed)
+          shadowed, affected = shadows.affected(results, observed)
+          reasons = shadowed.merge(reasons)
           unfollowed_lines.merge(affected)
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
         end
@@ -1213,7 +1259,7 @@ module Sigfactory
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, in_blocks: in_blocks, unfollowed: unfollowed, readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
-                                   delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written) +
+                                   delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, aliases: aliases) +
                    CurrentAttributes.decide(current, reached, names, unchecked, read_only: hash_reads),
           variables: variables,
           parameters: Parameters.decide(takers, reached, names, unchecked: unchecked) +
@@ -1249,6 +1295,7 @@ module Sigfactory
       Settled.new(decisions: decisions, rounds: rounds, touched: touched.sort, bounded: bounded)
     ensure
       project.returning_nil(false)
+      project.plain_inference(false) if plain?
     end
 
     # The defs that read a local the checker does not follow, as
@@ -1348,7 +1395,7 @@ module Sigfactory
     # leave a kept decision of the other setting in place.
     KEYED_SWITCHES = %w[
       SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FOREIGN_IVARS
-      SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LAST_STATEMENT SIGFACTORY_LITERAL_EXIT SIGFACTORY_MODULE_VARIABLES
+      SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LAST_STATEMENT SIGFACTORY_LITERAL_EXIT SIGFACTORY_MODULE_VARIABLES SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RESPOND_TO SIGFACTORY_TEST_SELF
       SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM
     ].freeze #: Array[String]

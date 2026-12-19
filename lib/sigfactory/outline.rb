@@ -906,6 +906,22 @@ module Sigfactory
       reader.attribute_readers
     end
 
+    # Each method an alias or alias_method makes of a def the text writes
+    # in the same class or module, where the def still holds its name:
+    # the owner, the alias, whether both are singleton methods, and the
+    # name of the def it copies. An alias is the def as it was, so where
+    # the name was written again after it, the alias is left out.
+    # @rbs text: String
+    # @rbs hooks: Array[String]
+    #: (String, ?hooks: Array[String]) -> Array[[String, String, bool, String]]
+    def self.aliases(text, hooks: [])
+      return [] unless text.include?("alias")
+
+      reader = Reader.new(hooks)
+      reader.read(Prism.parse(text).value)
+      reader.aliases
+    end
+
     # Each instance method that Active Support's delegate makes and no
     # later def replaces: the owner, the method, the name it calls, the
     # target as written (`to:`), and whether it returns nil for a nil
@@ -1047,6 +1063,22 @@ module Sigfactory
             found
           end
         end.sort_by { _1.join(" ") }
+      end
+
+      # After read: the methods whose definition is a def written under
+      # another name that still holds it.
+      #: () -> Array[[String, String, bool, String]]
+      def aliases
+        @found.values.flat_map do |builder|
+          builder.origins.filter_map do |key, origin|
+            singleton, name = key
+            next unless origin.is_a?(Array) && origin[0] == :def && origin[1] == singleton && origin[2] != name
+            next unless builder.origins[[singleton, origin[2]]].equal?(origin)
+
+            found = ["::#{builder.name}", name, singleton, origin[2].to_s] #: [String, String, bool, String]
+            found
+          end
+        end.sort_by { [_1[0], _1[1], _1[2] ? 1 : 0] }
       end
 
       # After read: the instance methods whose definition is still a
@@ -1368,7 +1400,9 @@ module Sigfactory
           elsif !singleton && ALWAYS_PRIVATE.include?(name) then "private"
           else frame.visibility
           end
-        origin = Object.new
+        # Each def is its own, and keeps the name it was written with, so an
+        # alias of it can say which def it copies (Outline.aliases).
+        origin = [:def, singleton, name, Object.new]
         put(frame.builder, singleton, name, visibility, parameters, origin)
         # A module function is also a public method of the module itself.
         put(frame.builder, true, name, "public", parameters, origin) if frame.module_function && !singleton

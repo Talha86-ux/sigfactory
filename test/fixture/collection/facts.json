@@ -22275,6 +22275,9 @@
         "model": "Tracking::Shipment"
       }
     ],
+    "plain_renderers": [
+      {}
+    ],
     "rails_application": [
       {
         "application": "Shop::Application"
@@ -37493,6 +37496,14 @@
     {
       "name": "action_cable_connection",
       "base": "ActionCable::Connection::Base"
+    },
+    {
+      "name": "action_controller_api",
+      "base": "ActionController::API"
+    },
+    {
+      "name": "action_controller_base",
+      "base": "ActionController::Base"
     },
     {
       "name": "action_dispatch_request",

@@ -18,7 +18,9 @@ The type has two overloads: the first, for a render that passes only the options
 
 ## What it assumes
 
-- No app or gem adds a renderer with `ActionController.add_renderer` under a key the first overload takes, and no module defines `render` ahead of Action Pack's.
+- No module defines `render` ahead of Action Pack's.
+
+The booted app answers whether a renderer was added with `ActionController.add_renderer` under a key the first overload takes (`ActionController::Renderers::RENDERERS`, read after Action Controller's base classes load). Where one was, the gem leaves `render` as the skeleton writes it.
 
 ## What Lean proves
 

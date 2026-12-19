@@ -16,9 +16,10 @@
 # reaches the second overload, which gives untyped, and sigfactory
 # keeps the value of a call with an untyped argument only where both
 # overloads agree.
-# What is left to take for true is that no renderer is added under a
-# key the first overload takes, and that no module answers render
-# ahead of Action Pack's. README.md beside this file says what it
+# The booted app says whether a renderer is added under a key the
+# first overload takes (the plain_renderers gate); where one is, render
+# keeps the skeleton's type. What is left to take for true is that no
+# module answers render ahead of Action Pack's. README.md beside this file says what it
 # stands on.
 #
 # Boundary: this file writes no signature of its own: the gem ships the
@@ -55,7 +56,8 @@ module Contracts
       "lib/action_view/rendering.rb" => [
         "ActionView::Rendering#render_to_body: _render_template(options)"
       ]
-    at_run_time "ActionController::Renderers::RENDERERS", assumed: "no renderer is added under a key the first overload takes, so a render through it reaches no renderer"
+    at_run_time "ActionController::Renderers::RENDERERS", guarded: "the booted app holds no renderer under a key the first overload takes " \
+      "(the plain_renderers gate), so a render through it reaches no renderer; where it holds one, render keeps the skeleton's type"
     observed_by "controller_renders_conformance"
     assumes "no module defines render ahead of Action Pack's in a controller where the booted app cannot see it"
 
@@ -72,7 +74,8 @@ module Contracts
     gives "ActionController::Instrumentation#render", TYPE,
       by: ["ActionController::Instrumentation#render", "ActionController::Rendering#render", "AbstractController::Rendering#render",
            "ActionController::Rendering#render_to_body", "ActionController::Renderers#render_to_body", "ActionView::Rendering#render_to_body",
-           "ActionView::Rendering#_render_template", "ActionController::Streaming#_render_template"]
+           "ActionView::Rendering#_render_template", "ActionController::Streaming#_render_template"],
+      expands: "plain_renderers"
 
     # What the conformance must see: the class of what each render gave,
     # and whether it is the body of the response.

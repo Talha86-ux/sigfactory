@@ -875,8 +875,14 @@ def self.spec_constants = @spec_constants
       "factory_called_back" => %w[model names strategy],
       "factory_called_back_traited" => %w[model names strategy],
       "migration_statements" => %w[statement],
-      "migration_tables" => %w[definition table]
+      "migration_tables" => %w[definition table],
+      "plain_renderers" => [] #: Array[String]
     }.freeze #: Hash[String, Array[String]]
+
+    # The keys the first overload of a controller's render takes, as the
+    # controller renders contract writes them, and the template it names
+    # first.
+    RENDER_KEYS = %w[action template partial plain html inline body status layout formats content_type locals location].freeze #: Array[String]
 
     # The values a template of a shipped contract is filled with, by the
     # name the template gives (its `expands`), each read from the booted
@@ -987,7 +993,27 @@ def self.spec_constants = @spec_constants
       # method_missing, and create_table and change_table yield what that
       # connection makes (Migrations).
       "migration_statements" => -> { Migrations.statements },
-      "migration_tables" => -> { Migrations.tables }
+      "migration_tables" => -> { Migrations.tables },
+      # A controller's render hands its options to the renderer of each
+      # key it holds that ActionController.add_renderer added
+      # (Renderers#_render_to_body_with_renderer). The controller renders
+      # contract types the render whose keys are RENDER_KEYS, so it holds
+      # where no renderer is added under one of them. The base classes are
+      # named first, since a gem adds its renderer in their load hooks.
+      # The value is a gate: one empty value where it holds, none where it
+      # does not.
+      "plain_renderers" => lambda do
+        next [] unless Object.const_defined?(:ActionController)
+
+        controller = Object.const_get(:ActionController) #: untyped
+        next [] unless controller.const_defined?(:Renderers)
+
+        %i[Base API].each { controller.const_get(_1) if controller.const_defined?(_1) }
+        added = controller.const_get(:Renderers).const_get(:RENDERERS).map(&:to_s) #: Array[String]
+        (added & RENDER_KEYS).empty? ? [{}] : [] #: Array[Hash[String, String]]
+      rescue NameError
+        [] #: Array[Hash[String, String]]
+      end
     }.freeze #: Hash[String, ^() -> Array[Hash[String, String]]]
 
     # Whether a model is a concrete class with a table in the app's

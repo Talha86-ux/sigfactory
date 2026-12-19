@@ -581,7 +581,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "plain_renderers",
           "answered_by": null,
           "by": [
             "ActionController::Instrumentation#render",
@@ -601,7 +601,6 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "no renderer is added under a key the first overload takes, so a render through it reaches no renderer",
         "no module defines render ahead of Action Pack's in a controller where the booted app cannot see it"
       ],
       "string_ids": false,

@@ -99533,6 +99533,9 @@
         "model": "Tracking::Shipment"
       }
     ],
+    "plain_renderers": [
+      {}
+    ],
     "rails_application": [
       {
         "application": "Shop::Application"

@@ -974,10 +974,9 @@ end
       def expansions
         fetch("expansions", Hash).keys.to_h do |name|
           values = self["expansions"].each(name) do |value|
-            keys = value.fetch_keys
-            raise Invalid, "#{value.at}: a value fills no key" if keys.empty?
-
-            keys.to_h do |key|
+            # A value that fills no key is a gate's: it says that the
+            # app holds what a member needs, and names nothing.
+            value.fetch_keys.to_h do |key|
               form = EXPANSION_KEYS.fetch(key) { raise Invalid, "#{value.at}.#{key}: no template is filled with #{key}" }
               text = value.fetch(key, String)
               raise Invalid, "#{value.at}.#{key}: #{text.inspect} is no #{key}" unless text.match?(form)

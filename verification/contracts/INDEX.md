@@ -1322,7 +1322,7 @@ The application runs its configure block on itself and passes itself as the argu
 - Stands on railties: 1 line of 1 file
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: The application keeps the same configure and instance_eval methods from configuration through boot.
-- Lean model: none
+- Lean model: [ConfigureBlock.lean](gems/railties/configure_block/ConfigureBlock.lean)
 
 ### custom_matchers
 

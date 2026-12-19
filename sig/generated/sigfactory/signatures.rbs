@@ -331,8 +331,9 @@ module Sigfactory
     # @rbs decisions: Results::Decisions
     # @rbs written: Hash[String, String]
     # @rbs calls: Hash[String, Array[String]?]?
-    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Hash[String, String]
-    def self.of: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Hash[String, String]
+    # @rbs hypotheses: Array[String]
+    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?hypotheses: Array[String]) -> Hash[String, String]
+    def self.of: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?hypotheses: Array[String]) -> Hash[String, String]
 
     # What the signatures leave untyped that the facts cannot know, because
     # it depends on the declarations: each entry with the class or module it
@@ -608,6 +609,8 @@ module Sigfactory
 
       @module_calls: Hash[String, Array[String]?]?
 
+      @hypotheses: Array[String]
+
       @results: Hash[[ String, bool, String ], Results::Decision]
 
       @variables: Hash[String, Array[Results::Variable]]
@@ -677,7 +680,8 @@ module Sigfactory
       # write, or what the contracts assume read none of the files, and
       # writing them took most of the time such a writer took.
       # @rbs files: bool
-      def initialize: (Facts facts, Declarations declared, ?Array[Outline::Namespace] outlines, ?Array[Contracts::Contract] contracts, ?Results::Decisions decisions, ?written: untyped, ?calls: untyped, ?files: bool) -> void
+      # @rbs hypotheses: Array[String]
+      def initialize: (Facts facts, Declarations declared, ?Array[Outline::Namespace] outlines, ?Array[Contracts::Contract] contracts, ?Results::Decisions decisions, ?written: untyped, ?calls: untyped, ?files: bool, ?hypotheses: Array[String]) -> void
 
       # Whether the signatures the app reads, sigfactory's own among them,
       # know the class or module.
@@ -878,6 +882,14 @@ module Sigfactory
       # @rbs method: Facts::Method
       # : (String, Facts::Method) -> String?
       def result_type: (String, Facts::Method) -> String?
+
+      # The hypotheses a method's result type stands on, as an annotation:
+      # every type of a run that took one stands on it, since a body's
+      # type reads what the methods it calls return.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String
+      def hypotheses_of: (String, Facts::Method) -> String
 
       # Record only the first hop. A proxy may have a separate proof
       # that its method forwards to a class method.

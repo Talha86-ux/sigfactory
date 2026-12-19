@@ -236,10 +236,15 @@ module Kpi
   def self.trust(root)
     require_relative "../metrics/measure"
     verification = File.join(root, "verification")
-    lean = Metrics.lean_totals(Metrics.lean_models(verification))
-    { "shipped_contracts" => JSON.parse(File.read(File.join(root, "lib/sigfactory/contracts.json"))).fetch("contracts").size,
+    models = Metrics.lean_models(verification)
+    lean = Metrics.lean_totals(models)
+    shipped = JSON.parse(File.read(File.join(root, "lib/sigfactory/contracts.json"))).fetch("contracts")
+    { "shipped_contracts" => shipped.size,
+      # A shipped contract's name starts with its gem: "activerecord/record_finders: ...".
+      "shipped_contracts_by_gem" => shipped.map { _1.fetch("name")[%r{\A[^/]+}] }.tally.sort.to_h,
       "contracts" => File.read(File.join(verification, "contracts/INDEX.md")).scan(/^- Folder: /).size,
       "lean_models" => lean.fetch(:models), "lean_theorems" => lean.fetch(:theorems),
+      "lean_theorems_by_part" => Metrics.lean_theorems_by_part(verification, models),
       "lean_sorry" => lean.fetch(:sorry), "lean_axioms" => lean.fetch(:axioms),
       "premises" => JSON.parse(File.read(File.join(verification, "metrics/premises.ratchet.json"))) }
   end

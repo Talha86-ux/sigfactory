@@ -7,6 +7,7 @@ require_relative "facts"
 require_relative "assigned"
 require_relative "results"
 require_relative "templates"
+require_relative "closed_world"
 
 module Sigfactory
   # Decides the type of each instance variable a template reads, from the
@@ -96,9 +97,6 @@ module Sigfactory
     # Visibility macros whose symbol argument only changes who can call
     # the method, and does not itself call it.
     VISIBILITY = %i[private protected public].to_set.freeze #: Set[Symbol]
-
-    # Calls that can reach a method by a name the text may not settle.
-    SENDS = %i[send __send__ public_send].to_set.freeze #: Set[Symbol]
 
     # Calls that end an arm of `respond_to` without a template, as the
     # library defines them.
@@ -365,9 +363,9 @@ module Sigfactory
       return false unless first.is_a?(Prism::KeywordHashNode) || first.is_a?(Prism::HashNode)
 
       keys = first.elements.filter_map do |element|
-        element.key.unescaped.to_sym if element.is_a?(Prism::AssocNode) && element.key.is_a?(Prism::SymbolNode)
+        element.key.unescaped if element.is_a?(Prism::AssocNode) && element.key.is_a?(Prism::SymbolNode)
       end
-      keys.any? { NO_TEMPLATE.include?(_1) } && !keys.include?(:partial)
+      keys.any? { |key| NO_TEMPLATE.any? { |name| name.to_s == key } } && keys.none? { |key| key == "partial" }
     end
 
     # The instance variables a text reads and writes.
@@ -864,7 +862,7 @@ module Sigfactory
 
         assoc = keys.first
         return false unless assoc.is_a?(Prism::AssocNode) && assoc.key.is_a?(Prism::SymbolNode)
-        return false unless %i[template action].include?(assoc.key.unescaped.to_sym)
+        return false unless %w[template action].include?(assoc.key.unescaped)
 
         value = assoc.value
         value.is_a?(Prism::LocalVariableReadNode) && names.include?(value.name)
@@ -989,8 +987,11 @@ module Sigfactory
         return "#{place} renders #{template.path} outside an action of #{owner.delete_prefix("::")}" if caller.fetch(:module)
         return "#{place} renders #{template.path} outside an action of #{owner.delete_prefix("::")}" unless family(owner).include?(host_owner)
 
-        host = @controllers[host_owner]
-        return "#{place} renders #{template.path} outside an action of #{owner.delete_prefix("::")}" unless host
+        # The family is read from the texts, and a class of that family
+        # need not be a controller the facts hold, so the lookup can miss.
+        return "#{place} renders #{template.path} outside an action of #{owner.delete_prefix("::")}" unless @controllers.key?(host_owner)
+
+        host = @controllers.fetch(host_owner)
         return "#{place} renders #{template.path} outside an action of #{owner.delete_prefix("::")}" unless host.actions.include?(node.name.to_s)
 
         written = probed_written?(host, node.name.to_s, node, call, entered?(host, node.name.to_s, name), name)
@@ -1203,10 +1204,10 @@ module Sigfactory
           next unless child.is_a?(Prism::CallNode)
           next if view_send && !(child.receiver.nil? || child.receiver.is_a?(Prism::SelfNode))
 
-          if SENDS.include?(child.name) || child.name == :method
+          if ClosedWorld::SENDS.include?(child.name) || ClosedWorld::METHOD_OBJECTS.include?(child.name)
             first = child.arguments&.arguments&.first
             return true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
-            return true if first.unescaped.to_sym == method
+            return true if first.unescaped == method.to_s
           end
         end
         false
@@ -1224,10 +1225,10 @@ module Sigfactory
           pending = [Prism.parse(text).value] #: Array[Prism::Node]
           until pending.empty?
             child = pending.pop or break
-            named += 1 if child.is_a?(Prism::SymbolNode) && child.unescaped.to_sym == method
+            named += 1 if child.is_a?(Prism::SymbolNode) && child.unescaped == method.to_s
             if child.is_a?(Prism::CallNode) && (CALLBACK_MACROS.include?(child.name) || VISIBILITY.include?(child.name))
               child.arguments&.arguments&.each do |argument|
-                argued += 1 if argument.is_a?(Prism::SymbolNode) && argument.unescaped.to_sym == method
+                argued += 1 if argument.is_a?(Prism::SymbolNode) && argument.unescaped == method.to_s
               end
             end
             pending.concat(child.compact_child_nodes)
@@ -1308,9 +1309,10 @@ module Sigfactory
           flow = Assigned::Flow.new(verdict, controller.name, name.to_sym, halts: false)
           return true if flow.run(constructor.last.node.body, false).equal?(true) && !flow.early_return
         end
-        controller.callbacks.each do |callback|
+        # Stop at this callback: a later one has not run yet. take_while
+        # keeps the value of the walk an Array, which a bare break would not.
+        controller.callbacks.take_while { |callback| callback.method != method }.each do |callback|
           called = callback.method
-          break if called == method
           next unless called && !callback.conditional && callback_applies?(callback, action)
 
           return true if verdict.writes?(controller.name, called.to_sym, true)

@@ -83,9 +83,6 @@ module Sigfactory
     # the method, and does not itself call it.
     VISIBILITY: Set[Symbol]
 
-    # Calls that can reach a method by a name the text may not settle.
-    SENDS: Set[Symbol]
-
     # Calls that end an arm of `respond_to` without a template, as the
     # library defines them.
     ARM_HALTS: Set[Symbol]

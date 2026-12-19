@@ -35,7 +35,7 @@ class RelationIterationTest < Minitest::Test
       model = tc.draw(sampled_from(models))
       original, withheld = outputs.map { _1.fetch(Sigfactory::Signatures.path_of(model)) }
       type = "def each: () { (::#{model}) -> void }"
-      assert_equal 2, original.scan(type).size
+      assert_equal 3, original.scan(type).size
       assert_includes original.split("class ::#{model}::ActiveRecord_Relation ").last.split("\nend").first, type
       assert_equal 1, withheld.scan(type).size
       assert_includes withheld.split("class ::#{model}::ActiveRecord_Associations_CollectionProxy ").last.split("\nend").first, type
@@ -52,7 +52,8 @@ class RelationIterationTest < Minitest::Test
       Shop.facts.models.each do |model|
         text = files.fetch(Sigfactory::Signatures.path_of(model.name))
         type = "def each: () { (::#{model.name}) -> void }"
-        assert_equal 1, text.scan(type).size, key
+        # The relation and the association relation load their own records.
+        assert_equal 2, text.scan(type).size, key
         assert_includes text.split("class ::#{model.name}::ActiveRecord_Relation ").fetch(1).split("\nend").first, type
       end
     end

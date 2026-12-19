@@ -62,8 +62,9 @@ module Sigfactory
     # @rbs files: Hash[String, String]
     # @rbs controllers: Array[Facts::Controller]
     # @rbs plain: bool
-    # : (Hash[String, String], Array[Facts::Controller], ?plain: bool) -> Array[Variable]
-    def self.variables: (Hash[String, String], Array[Facts::Controller], ?plain: bool) -> Array[Variable]
+    # @rbs models: Array[String]
+    # : (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String]) -> Array[Variable]
+    def self.variables: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String]) -> Array[Variable]
 
     # A module alone has no one receiver. The booted controller gives
     # both the effective callback chain and the def reached by a symbol.
@@ -243,6 +244,12 @@ module Sigfactory
       # : (String, String) -> bool
       def descends?: (String, String) -> bool
 
+      # Whether a record can be made of the class or a subclass: it is a
+      # model the facts name, the texts write it under ActiveRecord::Base,
+      # or a model descends from it, as one under a gem's abstract class.
+      # : (String, Set[String]) -> bool
+      def record?: (String, Set[String]) -> bool
+
       # The class and the classes above it that the texts define, nearest
       # first, up to the first that the texts do not define.
       # : (String, ?Array[String]) -> Array[String]
@@ -313,8 +320,10 @@ module Sigfactory
 
       # A plain gem can have callers outside the checked files. Only its
       # constructor can establish a value for all those callers.
-      # : (bool) -> Variable
-      def variable: (bool) -> Variable
+      # Active Record builds a record it reads from the database with
+      # allocate and init_with, so initialize does not run for that record.
+      # : (bool, ?Set[String]) -> Variable
+      def variable: (bool, ?Set[String]) -> Variable
 
       # Whether the def that a call on self reaches from the class writes
       # the variable on every path that returns. With halts, a path that

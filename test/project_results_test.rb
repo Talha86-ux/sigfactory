@@ -1,208 +1,303 @@
 # frozen_string_literal: true
 
-require "test_helper"
-require "sigfactory/reassigned"
+  require "test_helper"
+  require "sigfactory/reassigned"
 
-# Project#results and Project#assignments answer with the types the checker
-# gave each checked def body, each return value, and each write to an
-# instance variable, from Steep and from scarp alike.
-class ProjectResultsTest < Minitest::Test
-  def test_one_rejected_call_keeps_the_hold_in_either_order
-    Dir.mktmpdir do |dir|
-      File.write(File.join(dir, "a.rb"), "def total; count; end\n")
-      File.write(File.join(dir, "Steepfile"), "target :app do\n  check 'a.rb'\nend\n")
-      project = Sigfactory::ScarpProject.new(dir)
-      project.reading([])
-      root = Steep::Source.new_parser.parse(Parser::Source::Buffer.new("a.rb", 1, source: File.read(File.join(dir, "a.rb"))))
-      parents = project.send(:parents_of, root)
-      typed = { "method_name" => "count", "kind" => "typed", "return_type" => "::Integer",
-                "start" => { "line" => 1, "column" => 11 }, "end" => { "line" => 1, "column" => 16 } }
-      refused = typed.merge("kind" => "error")
-      held = ->(*calls) {
-        project.send(:body_ends_in, { "calls" => calls }, root, parents).last.include?([1, "total", false])
-      }
-      refute held.call(typed)
-      assert held.call(typed, refused)
-      assert held.call(refused, typed)
-      assert held.call
-      refute held.call(typed, refused.merge("method_name" => "other"))
+  # Project#results and Project#assignments answer with the types the checker
+  # gave each checked def body, each return value, and each write to an
+  # instance variable, from Steep and from scarp alike.
+  class ProjectResultsTest < Minitest::Test
+    def test_one_rejected_call_keeps_the_hold_in_either_order
+      Dir.mktmpdir do |dir|
+        File.write(File.join(dir, "a.rb"), "def total; count; end\n")
+        File.write(File.join(dir, "Steepfile"), "target :app do\n  check 'a.rb'\nend\n")
+        project = Sigfactory::ScarpProject.new(dir)
+        project.reading([])
+        root = Steep::Source.new_parser.parse(Parser::Source::Buffer.new("a.rb", 1, source: File.read(File.join(dir, "a.rb"))))
+        parents = project.send(:parents_of, root)
+        typed = { "method_name" => "count", "kind" => "typed", "return_type" => "::Integer",
+                  "start" => { "line" => 1, "column" => 11 }, "end" => { "line" => 1, "column" => 16 } }
+        refused = typed.merge("kind" => "error")
+        held = ->(*calls) {
+          project.send(:body_ends_in, { "calls" => calls }, root, parents).last.include?([1, "total", false])
+        }
+        refute held.call(typed)
+        assert held.call(typed, refused)
+        assert held.call(refused, typed)
+        assert held.call
+        refute held.call(typed, refused.merge("method_name" => "other"))
+      end
     end
-  end
 
-  def test_partial_results
+    def test_partial_results
+      Dir.mktmpdir do |dir|
+        FileUtils.mkdir_p(File.join(dir, "app/models"))
+        FileUtils.mkdir_p(File.join(dir, "sig"))
+        File.write(File.join(dir, "Steepfile"), "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write(File.join(dir, PATH), <<~CODE)
+          class ProbeLoose
+            def eigen(x)
+              class << x; self; end
+            end
+            def looping(b)
+              b ? 1 : loop { break "other" }
+            end
+            def self.superclass_metadata
+              @superclass_metadata ||= superclass.respond_to?(:metadata) ? superclass.metadata : nil
+            end
+            def refused(b)
+              b ? nil : choose("bad")
+            end
+            def copied(x, b)
+              h = b ? choose("bad") : 1
+              other = h
+              return other if b
+              nil
+            end
+            def early(x, b)
+              return choose("bad") if b
+              1
+            end
+            def prior
+              @prior ||= 1
+            end
+            def falsey
+              @flag &&= 1
+            end
+            def local(x)
+              x ||= 1
+              x
+            end
+            def each(&block)
+              return enum_for(:each) unless block
+              loop do
+                yield @items.next
+              end
+              self
+            end
+            def fold(items)
+              app = items.reverse.inject(1) { |a, e| e[a].tap { |x| x.freeze } }
+              app
+            end
+            def copied_join(x,b)
+              value = b ? x : 1
+              other = value
+              other
+            end
+            def restored(x,b)
+              value = b ? x : 1
+              copy = value
+              value = 1
+              value = copy
+              value
+            end
+            def known_join(b)
+              value = b ? "s" : 1
+              other = value
+              other
+            end
+            def state(x)
+              @state ||= (x.value if x)
+            end
+            def matched(b, x)
+              while b
+                begin
+                  break(x) if yield(x)
+                ensure
+                  b = false
+                end
+              end
+            end
+            def copied_loop(b)
+              result = until b
+                break 1, 2
+              end
+              result
+            end
+            def indirect(b, x)
+              z = while b
+                break x
+              end
+              y = z
+              @other = y
+              @group = (while b; break x; end)
+              @branch = b ? (while b; break x; end) : 1
+              @copy ||= z
+              @independent = 2
+              1
+            end
+            def forwarded_loop
+              x = while true; break "s"; end
+              consume(x, 2, key: x)
+              @forwarded = x.itself
+            end
+            def sent_loop
+              x = while true; break "s"; end
+              x.itself
+            end
+            def nested_loop(b)
+              while b
+                [1].each { break 1 }
+                break
+              end
+            end
+            def discarded_loop(b)
+              @loop_value = while b
+                break 1
+              end
+              1
+            end
+            def known
+              discarded = choose("bad")
+              isolated = -> { return choose("bad") }
+              { a: 1, b: 2 }
+            end
+          end
+        CODE
+        File.write(File.join(dir, "sig/probe_result.rbs"), <<~SIG)
+          class ProbeLoose
+            def eigen: (untyped) -> untyped
+            def looping: (bool) -> untyped
+            def self.superclass_metadata: () -> untyped
+            def refused: (bool) -> untyped
+            def choose: (Integer) -> Integer
+            def consume: (untyped, Integer, key: untyped) -> void
+            def copied: (untyped, bool) -> untyped
+            def early: (untyped, bool) -> untyped
+            @prior: (String | Integer)?
+            @flag: (false | Integer)
+            def prior: () -> untyped
+            def falsey: () -> untyped
+            def local: (untyped) -> untyped
+            def each: () ?{ (untyped) -> untyped } -> untyped
+            def fold: (Array[untyped]) -> untyped
+            def copied_join: (untyped, bool) -> untyped
+            def restored: (untyped, bool) -> untyped
+            def known_join: (bool) -> untyped
+            def state: (untyped) -> untyped
+            def matched: (bool, untyped) { (untyped) -> bool } -> untyped
+            def copied_loop: (bool) -> untyped
+            def indirect: (bool, untyped) -> untyped
+            def forwarded_loop: () -> untyped
+            def sent_loop: () -> untyped
+            def nested_loop: (bool) -> untyped
+            def discarded_loop: (bool) -> untyped
+            def known: () -> untyped
+          end
+        SIG
+        checkers = [Sigfactory::Project]
+        checkers << Sigfactory::ScarpProject if Sigfactory::ScarpProject.results_supported?
+        checkers.each do |checker|
+          project = checker.new(dir)
+          project.reading([])
+          rows = project.results([PATH])
+          state = project.assignments([PATH]).find { _1.name == "@state" }
+          assert_equal "untyped", state.type, checker.name
+          loop_value = project.assignments([PATH]).find { _1.name == "@loop_value" }
+          assert_equal "untyped", loop_value.type, checker.name
+          writes = project.assignments([PATH]).to_h { |w| [w.name, w.type] }
+          assert_equal ["untyped"] * 4, writes.values_at("@other", "@group", "@branch", "@copy"), checker.name
+          assert_equal "untyped", writes["@forwarded"], checker.name
+          consume = project.calls([PATH]).find { _1.name == "consume" }
+          assert_equal ["untyped", "::Integer"], consume.arguments.map(&:last), checker.name
+          assert_equal "untyped", consume.keywords.fetch("key"), checker.name
+          assert_equal "::Integer", writes["@independent"], checker.name
+          assert_equal ["untyped"] * 13 + ["(::String | ::Integer)", "untyped", "untyped", "untyped", "::Integer", "untyped", "untyped", "nil", "::Integer", "::Hash[::Symbol, ::Integer]"], rows.map(&:body), checker.name
+        end
+      end
+    end
+
+  # Kernel#raise never returns, so a guard that raises hides no value of
+  # the body, while a loop typed bot still can end and give one.
+  def test_a_raise_hides_no_value_and_a_loop_still_does
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "app/models"))
       FileUtils.mkdir_p(File.join(dir, "sig"))
-      File.write(File.join(dir, "Steepfile"), "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  check %(app)\n  signature %(sig)\nend\n")
+      File.write(File.join(dir, "sig/probe_guard.rbs"), "class ProbeGuard\n  def guarded: (untyped) -> untyped\n  def failed: (untyped) -> untyped\n  def looped: () -> untyped\nend\n")
       File.write(File.join(dir, PATH), <<~CODE)
-        class ProbeLoose
-          def eigen(x)
-            class << x; self; end
-          end
-          def looping(b)
-            b ? 1 : loop { break "other" }
-          end
-          def self.superclass_metadata
-            @superclass_metadata ||= superclass.respond_to?(:metadata) ? superclass.metadata : nil
-          end
-          def refused(b)
-            b ? nil : choose("bad")
-          end
-          def copied(x, b)
-            h = b ? choose("bad") : 1
-            other = h
-            return other if b
-            nil
-          end
-          def early(x, b)
-            return choose("bad") if b
-            1
-          end
-          def prior
-            @prior ||= 1
-          end
-          def falsey
-            @flag &&= 1
-          end
-          def local(x)
-            x ||= 1
-            x
-          end
-          def each(&block)
-            return enum_for(:each) unless block
-            loop do
-              yield @items.next
+        class ProbeGuard
+          def guarded(x)
+            if x != 1
+              raise ArgumentError, "not one: \#{x}"
             end
-            self
+            true
           end
-          def fold(items)
-            app = items.reverse.inject(1) { |a, e| e[a].tap { |x| x.freeze } }
-            app
+          def failed(x)
+            fail "no" unless x
+            :ok
           end
-          def copied_join(x,b)
-            value = b ? x : 1
-            other = value
-            other
-          end
-          def restored(x,b)
-            value = b ? x : 1
-            copy = value
-            value = 1
-            value = copy
-            value
-          end
-          def known_join(b)
-            value = b ? "s" : 1
-            other = value
-            other
-          end
-          def state(x)
-            @state ||= (x.value if x)
-          end
-          def matched(b, x)
-            while b
-              begin
-                break(x) if yield(x)
-              ensure
-                b = false
-              end
-            end
-          end
-          def copied_loop(b)
-            result = until b
-              break 1, 2
-            end
-            result
-          end
-          def indirect(b, x)
-            z = while b
-              break x
-            end
-            y = z
-            @other = y
-            @group = (while b; break x; end)
-            @branch = b ? (while b; break x; end) : 1
-            @copy ||= z
-            @independent = 2
-            1
-          end
-          def forwarded_loop
-            x = while true; break "s"; end
-            consume(x, 2, key: x)
-            @forwarded = x.itself
-          end
-          def sent_loop
-            x = while true; break "s"; end
-            x.itself
-          end
-          def nested_loop(b)
-            while b
-              [1].each { break 1 }
-              break
-            end
-          end
-          def discarded_loop(b)
-            @loop_value = while b
-              break 1
-            end
-            1
-          end
-          def known
-            discarded = choose("bad")
-            isolated = -> { return choose("bad") }
-            { a: 1, b: 2 }
+          def looped
+            loop { }
+            true
           end
         end
       CODE
-      File.write(File.join(dir, "sig/probe_result.rbs"), <<~SIG)
-        class ProbeLoose
-          def eigen: (untyped) -> untyped
-          def looping: (bool) -> untyped
-          def self.superclass_metadata: () -> untyped
-          def refused: (bool) -> untyped
-          def choose: (Integer) -> Integer
-          def consume: (untyped, Integer, key: untyped) -> void
-          def copied: (untyped, bool) -> untyped
-          def early: (untyped, bool) -> untyped
-          @prior: (String | Integer)?
-          @flag: (false | Integer)
-          def prior: () -> untyped
-          def falsey: () -> untyped
-          def local: (untyped) -> untyped
-          def each: () ?{ (untyped) -> untyped } -> untyped
-          def fold: (Array[untyped]) -> untyped
-          def copied_join: (untyped, bool) -> untyped
-          def restored: (untyped, bool) -> untyped
-          def known_join: (bool) -> untyped
-          def state: (untyped) -> untyped
-          def matched: (bool, untyped) { (untyped) -> bool } -> untyped
-          def copied_loop: (bool) -> untyped
-          def indirect: (bool, untyped) -> untyped
-          def forwarded_loop: () -> untyped
-          def sent_loop: () -> untyped
-          def nested_loop: (bool) -> untyped
-          def discarded_loop: (bool) -> untyped
-          def known: () -> untyped
-        end
-      SIG
       checkers = [Sigfactory::Project]
       checkers << Sigfactory::ScarpProject if Sigfactory::ScarpProject.results_supported?
       checkers.each do |checker|
         project = checker.new(dir)
         project.reading([])
-        rows = project.results([PATH])
-        state = project.assignments([PATH]).find { _1.name == "@state" }
-        assert_equal "untyped", state.type, checker.name
-        loop_value = project.assignments([PATH]).find { _1.name == "@loop_value" }
-        assert_equal "untyped", loop_value.type, checker.name
-        writes = project.assignments([PATH]).to_h { |w| [w.name, w.type] }
-        assert_equal ["untyped"] * 4, writes.values_at("@other", "@group", "@branch", "@copy"), checker.name
-        assert_equal "untyped", writes["@forwarded"], checker.name
-        consume = project.calls([PATH]).find { _1.name == "consume" }
-        assert_equal ["untyped", "::Integer"], consume.arguments.map(&:last), checker.name
-        assert_equal "untyped", consume.keywords.fetch("key"), checker.name
-        assert_equal "::Integer", writes["@independent"], checker.name
-        assert_equal ["untyped"] * 13 + ["(::String | ::Integer)", "untyped", "untyped", "untyped", "::Integer", "untyped", "untyped", "nil", "::Integer", "::Hash[::Symbol, ::Integer]"], rows.map(&:body), checker.name
+        bodies = project.results([PATH]).to_h { [_1.name, _1.body] }
+        assert_equal({ "guarded" => "bool", "failed" => "::Symbol", "looped" => "untyped" }, bodies.slice("guarded", "failed", "looped"), checker.name)
+      end
+    end
+  end
+
+  def test_a_literal_of_only_untyped_calls_leaves_nothing_out
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "app/models"))
+      FileUtils.mkdir_p(File.join(dir, "sig"))
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  check %(app)\n  signature %(sig)\nend\n")
+      File.write(File.join(dir, "sig/probe_list.rbs"), "class ProbeList\n  def wrapped: (untyped) -> untyped\n  def mixed: (untyped) -> untyped\n  def refused: (::Integer) -> untyped\n  def chosen: (untyped, untyped) -> untyped\n  def branched: (untyped, untyped) -> untyped\n  def nested: (untyped, untyped) -> untyped\n  def returned: (untyped, untyped) -> untyped\n  def read_twice: (untyped, untyped) -> untyped\n  def given: (untyped, untyped, untyped) -> untyped\nend\n")
+      File.write(File.join(dir, PATH), <<~CODE)
+        class ProbeList
+          def wrapped(val)
+            result = [val[0], val.last]
+            result
+          end
+          def mixed(val)
+            [1, val[0]]
+          end
+          def refused(n)
+            [n.no_such_method]
+          end
+          def chosen(c, val)
+            c ? [val[0]] : [1]
+          end
+          def branched(c, val)
+            if c
+              [val[0]]
+            else
+              [1]
+            end
+          end
+          def nested(c, val)
+            [c ? [val[0]] : [1]]
+          end
+          def returned(c, val)
+            return [1] if c
+            [val[0]]
+          end
+          def read_twice(c, val)
+            x = [val[0]]
+            return (c ? x : [1]) if c
+            x
+          end
+          def given(c, val, result)
+            result = [val[0]]
+            result
+          end
+        end
+      CODE
+      checkers = [Sigfactory::Project]
+      checkers << Sigfactory::ScarpProject if Sigfactory::ScarpProject.results_supported?
+      checkers.each do |checker|
+        project = checker.new(dir)
+        project.reading([])
+        bodies = project.results([PATH]).to_h { [_1.name, _1.body] }
+        held = %w[mixed chosen branched nested returned read_twice].to_h { [_1, "untyped"] }
+        assert_equal({ "wrapped" => "::Array[untyped]", "refused" => "::Array[untyped]", "given" => "::Array[untyped]", **held }, bodies.slice("wrapped", "refused", "given", *held.keys), checker.name)
       end
     end
   end

@@ -736,6 +736,11 @@ module Sigfactory
     # : (Pathname) -> Array[Results::Result]
     def source_results: (Pathname) -> Array[Results::Result]
 
+    # The methods whose bot says the call never returns: Kernel#raise and
+    # its alias fail raise in every case, so nothing after one runs and it
+    # gives no value. Other bot calls, such as loop, can end and give one.
+    RAISING: Array[String]
+
     # The kinds of call Steep's typing records, as Parameters names them.
     CALL_KINDS: Hash[String, String]
 
@@ -936,14 +941,28 @@ module Sigfactory
     # : (untyped, untyped) -> String
     def type_of: (untyped, untyped) -> String
 
+    # Whether the checker reached only Kernel#raise or fail with the call
+    # (RAISING), which never returns.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # : (untyped, untyped) -> bool
+    def raising?: (untyped, untyped) -> bool
+
     # Start at each exit and follow only local reads supplying its value.
     # Pool writes across branches and shadowing. Rebinding can cost precision,
     # but a later write must not clear a risk on another path.
     # @rbs body: untyped
     # @rbs check: ^(untyped, bool) -> bool
     # @rbs parents: Hash[untyped, untyped]
-    # : (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool) -> bool
-    def partial_result?: (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool) -> bool
+    # @rbs untyped: ^(untyped) -> bool -- whether the checker typed a call untyped
+    # : (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool, ?^(untyped) -> bool) -> bool
+    def partial_result?: (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool, ?^(untyped) -> bool) -> bool
+
+    # @rbs body: untyped
+    # @rbs pending: Array[untyped]
+    # @rbs untyped: ^(untyped) -> bool
+    # : (untyped, Array[untyped], ^(untyped) -> bool) -> Array[untyped]
+    def open_literals: (untyped, Array[untyped], ^(untyped) -> bool) -> Array[untyped]
 
     # Follow only values that can supply a write. A captured local may
     # refer to any of its writes, including ones in a sibling block.
@@ -963,8 +982,9 @@ module Sigfactory
     # @rbs node: untyped
     # @rbs check: ^(untyped) -> bool
     # @rbs member: bool
-    # : (untyped, ^(untyped) -> bool, ?bool) -> bool
-    def partial_exit?: (untyped, ^(untyped) -> bool, ?bool) -> bool
+    # @rbs open: ^(untyped) -> bool -- whether an array literal leaves nothing out
+    # : (untyped, ^(untyped) -> bool, ?bool, ?^(untyped) -> bool) -> bool
+    def partial_exit?: (untyped, ^(untyped) -> bool, ?bool, ?^(untyped) -> bool) -> bool
 
     # @rbs node: untyped
     # @rbs typing: untyped

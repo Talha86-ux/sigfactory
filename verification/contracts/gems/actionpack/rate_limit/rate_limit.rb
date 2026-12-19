@@ -33,6 +33,11 @@ module Contracts
     stands_on "activesupport",
       "lib/active_support/cache/memory_store.rb" => [
         "ActiveSupport::Cache::MemoryStore#increment: modify_value(name, amount, **options)"
+      ],
+      # MemoryStore prepends LocalCache, whose increment answers first and
+      # hands on what MemoryStore#increment returns.
+      "lib/active_support/cache/strategy/local_cache.rb" => [
+        "ActiveSupport::Cache::Strategy::LocalCache#increment: return super unless local_cache"
       ]
     at_run_time "the controller's cache_store",
       free: "the store can be any ActiveSupport::Cache::Store; the contract types it as untyped"

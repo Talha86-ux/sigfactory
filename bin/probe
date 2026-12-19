@@ -101,21 +101,31 @@ module ProbeTool
 
   # A row is kept by that code, the case, the checker, and the switches,
   # so a base such as main is run once and every later gate reads it.
+  # Base and head often share that code, so two threads of one run reach
+  # the same key: one runs it while the other waits, and the file is
+  # written under a name of its own before it is moved into place, since
+  # another run may be writing the same key.
+  KEYS = Hash.new { |locks, key| locks[key] = Mutex.new }
+  KEYS_LOCK = Mutex.new
+
   def cached(kase, checker, sigfactory:, commit:, config:, env:)
     return run(kase, checker, sigfactory: sigfactory, config: config, env: env) unless commit
 
     key = Digest::SHA256.hexdigest(JSON.generate([commit, kase.source, kase.expression, kase.target, checker, config, env.sort]))
     path = File.join(CACHE, "#{key}.json")
-    if File.exist?(path)
-      row = Row.new(**JSON.parse(File.read(path)).transform_keys(&:to_sym))
-      row.name = kase.name
-      return row
+    KEYS_LOCK.synchronize { KEYS[key] }.synchronize do
+      if File.exist?(path)
+        row = Row.new(**JSON.parse(File.read(path)).transform_keys(&:to_sym))
+        row.name = kase.name
+        return row
+      end
+      row = run(kase, checker, sigfactory: sigfactory, config: config, env: env)
+      FileUtils.mkdir_p(CACHE)
+      written = "#{path}.#{Process.pid}.#{Thread.current.object_id}"
+      File.write(written, JSON.generate(row.to_h))
+      File.rename(written, path)
+      row
     end
-    row = run(kase, checker, sigfactory: sigfactory, config: config, env: env)
-    FileUtils.mkdir_p(CACHE)
-    File.write("#{path}.#{Process.pid}", JSON.generate(row.to_h))
-    File.rename("#{path}.#{Process.pid}", path)
-    row
   end
 
   def run(kase, checker, sigfactory:, config:, env:)

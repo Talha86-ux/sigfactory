@@ -514,7 +514,7 @@ The file requires nothing until the conformance ends, and with no folder set it 
 `active_definitions.rb` gives each method on the reviewed list, and each reached method, one state in the process:
 
 - `active`: the owner answers the name with the listed def, and its body is on the list. For a reached method, the body is also the one in the gem's archive.
-- `displaced`: a prepended module answers first, the name is defined again in another place, or the installed body of a reached method is not the archive's. The contracts that read the method do not hold in this process. The run prints `premise stopped: ... is not the active definition` for each.
+- `displaced`: a prepended module answers first, the name is defined again in another place, or the installed body of a reached method is not the archive's. A prepended module that answers first leaves the owner's def standing only where each def ahead of it is a reached method of the lock with the archive's body and a reviewed one, as Active Support's `LocalCache#increment` is ahead of `MemoryStore#increment`. The contracts that read the method do not hold in this process. The run prints `premise stopped: ... is not the active definition` for each.
 - `unreached`: no marker sits in the method on this lock. It is never a stop.
 - `unlisted`: the listed def answers with a body that is not on the list. For a reached method, `method_review.rb diff` shows the same body to review.
 - `inactive`: the file defines the name more than once, and another of those defs answers. A reached method is `displaced` in this case, because its marker sits in a def that does not run.

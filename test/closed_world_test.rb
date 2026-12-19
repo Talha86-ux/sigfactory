@@ -49,8 +49,11 @@ def test_a_mixin_that_may_run_after_the_boot_may_answer_ahead_of_a_library_metho
     refute_empty late.(body), body
     assert Sigfactory::ClosedWorld.may_answer_ahead?({ "app/a.rb" => body }, "redirect_to"), body
   end
-  ["class A\n  include Extra\n  prepend(some_module)\n  extend self\nend\n",
-   "Rails.application.config.to_prepare do\n  A.include(Extra)\n  A.class_eval { prepend Extra }\n  [A, B].each { _1.include(Extra) }\nend\n",
+  # A class body runs at boot, so none of its mixins is late, though a
+  # prepend of a module the texts do not show may still define the name.
+  assert_empty late.("class A\n  prepend(some_module)\nend\n")
+  ["class A\n  include Extra\n  extend self\nend\n",
+   "Rails.application.config.to_prepare do\n  A.include(Extra)\n  A.class_eval { include Extra }\n  [A, B].each { _1.include(Extra) }\nend\n",
    "module Search\n  def self.[](*cols) = Module.new { extend Concern\n include Extra }\nend\n",
    "class A\n  def show = send(name)\nend\n"].each do |body|
     assert_empty late.(body), body

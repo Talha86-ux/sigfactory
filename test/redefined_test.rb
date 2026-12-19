@@ -124,6 +124,24 @@ class RedefinedTest < Minitest::Test
   end
   # Each case leaves the def at line 2 to a later definition Ruby keeps.
   REPLACED = {
+    "prepend named in a list" => "class Box\n  def x = 1\nend\n%i[prepend].each { Box.send(_1, M) }\n",
+    "prepend on a receiver the text does not name" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:y) { 2 }\nend\npick.prepend(M)\n",
+    "prepend through an alias" => "class Box\n  def x = 1\nend\nclass Module\n  alias pp prepend\nend\nBox.pp(M)\n",
+    "prepend through alias_method" => "class Box\n  def x = 1\nend\nclass Module\n  alias_method :pp, :prepend\nend\nBox.pp(M)\n",
+    "prepend_features on the module" => "class Box\n  def x = 1\nend\nmodule M\n  def x = 2\nend\nM.prepend_features(Box)\n",
+    "prepend_features in the module" => "class Box\n  def x = 1\nend\nmodule M\n  def x = 2\n  prepend_features(Box)\nend\n",
+    "prepend bound to a class" => "class Box\n  def x = 1\nend\nModule.instance_method(:prepend).bind_call(Box, M)\n",
+    "prepend as a method object" => "class Box\n  def x = 1\nend\nBox.method(:prepend).call(M)\n",
+    "prepend of a module the texts define" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\n  def x = 2\nend\n",
+    "prepend on the constant" => "class Box\n  def x = 1\nend\nmodule M\n  def x = 2\nend\nBox.prepend(M)\n",
+    "prepend of a module the texts do not define" => "class Box\n  def x = 1\n  prepend Other\nend\n",
+    "prepend of a module that includes another" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\n  include N\nend\n",
+    "prepend of a module something else mixes into" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\nend\nM.include(N)\n",
+    "prepend in a singleton class" => "class Box\n  def self.x = 1\n  class << self\n    prepend M\n  end\nend\nmodule M\n  def x = 2\nend\n",
+    "prepend of a new module" => "class Box\n  def x = 1\nend\nBox.prepend(Module.new { define_method(:x) { 2 } })\n",
+    "prepend on a receiver the text does not settle" => "class Box\n  def self.x = 1\nend\nobj.prepend(M)\n",
+    "prepend on self in a block" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:x) { 2 }\nend\nhook { prepend M }\n",
+    "prepend in a hook" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:x) { 2 }\n  included { |base| base.prepend(M) }\nend\n",
     "define_method on a constant a text assigns" => "class Box\n  def x = 1\nend\nTarget = flag ? Box : Crate\nTarget.define_method(:x) { 2 }\n",
     "class_eval block on a constant a text assigns" => "class Box\n  def x = 1\nend\nTarget = pick\nTarget.class_eval { define_method(:x) { 2 } }\n",
     "singleton_class.define_method" => "class Box\n  def self.x = 1\nend\nBox.singleton_class.define_method(:x) { 2 }\n",
@@ -177,6 +195,9 @@ class RedefinedTest < Minitest::Test
   # The same macros leave other names, the other side, and defs after
   # them alone.
   KEPT = {
+    "prepend of a module without the name" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\n  def y = 2\nend\n",
+    "extend on a self the text does not settle" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\n  def y = 2\nend\nhook { extend Other }\n",
+    "prepend in a class body in a block" => "hook do\n  class Box\n    def x = 1\n    prepend M\n  end\nend\nmodule M\n  def y = 2\nend\n",
     "define_method of a method object of another method" => "module Box\n  def self.x = 1\n  def x = 2\n  define_method(:esc, Kernel.instance_method(:format))\n  esc :x\nend\n",
     "module_function in another body" => "module Box\n  def self.x = 1\n  module_function\n  class Inner\n    def x = 2\n  end\nend\n",
     "delegate of another name" => "class Box\n  def x = 1\n  delegate :y, to: :other\nend\n",
@@ -192,7 +213,7 @@ class RedefinedTest < Minitest::Test
     "computed send with no argument" => "class Box\n  def x = 1\n  def relay(name) = other.__send__(name)\nend\n",
     "computed send of other names" => "class Box\n  def x = 1\n  def relay(name) = other.public_send(name, :y, 1, nil)\nend\n",
     # A local that only holds literal names sends one of them.
-    "send of a literal local" => "class Box\n  def x = 1\n  def pick(key, exact)\n    finder = exact ? :[] : :assoc\n    @row.public_send(finder, key)\n  end\nend\n"
+    "send of a literal local" => "class Box\n  def x = 1\n  def pick(key, exact)\n    finder = exact ? :[] : :assoc\n    @row.public_send(finder, key)\n  end\nend\n",
   }.freeze
 
   # A receiver the text does not name may hold any class: a hook's
@@ -227,7 +248,23 @@ class RedefinedTest < Minitest::Test
     "method object held in a local" => "class Box\n  def x = 1\nend\nm = Box.method(:define_method)\nm.call(:x) { 2 }\n",
     "instance method bound later" => "class Box\n  def x = 1\nend\nModule.instance_method(:define_method).bind(Box).call(:x) { 2 }\n",
     "computed send passed a definer name" => "class Box\n  def x = 1\nend\ndef pt(m) = Box.send(m, :define_method).call(:x) { 2 }\n",
-    "eval at the top" => "class Box\n  def x = 1\nend\neval(\"class Box; def x = 2; end\")\n"
+    "eval at the top" => "class Box\n  def x = 1\nend\neval(\"class Box; def x = 2; end\")\n",
+    "singleton def on an object" => "class Box\n  def x = 1\n  def self.make\n    obj = new\n    def obj.x = 2\n    obj\n  end\nend\n",
+    "class << an object" => "class Box\n  def x = 1\n  def self.make\n    obj = new\n    class << obj\n      def x = 2\n    end\n    obj\n  end\nend\n",
+    "class << self in an instance method" => "class Box\n  def x = 1\n  def tweak\n    class << self\n      def x = 2\n    end\n  end\nend\n",
+    "define_singleton_method on self" => "class Box\n  def x = 1\n  def tweak = define_singleton_method(:x) { 2 }\nend\n",
+    "extend of self" => "class Box\n  def x = 1\n  def tweak = extend(Other)\nend\n",
+    "extend on an object" => "class Box\n  def x = 1\nend\ndef tweak(obj) = obj.extend(Other)\n",
+    "instance_eval of a string on an object" => "class Box\n  def x = 1\nend\ndef tweak(obj) = obj.instance_eval(\"def x = 2\")\n",
+    "singleton_class.define_method in an instance method" => "class Box\n  def x = 1\n  def tweak = singleton_class.define_method(:x) { 2 }\nend\n",
+    "singleton_class class_eval of a string" => "class Box\n  def self.x = 1\nend\nBox.singleton_class.class_eval(\"def x = 2\")\n",
+    "singleton_class class_eval alias_method" => "class Box\n  def self.x = 1\nend\nBox.singleton_class.class_eval { alias_method :x, :to_s }\n",
+    "singleton_class class_eval undef_method" => "class Box\n  def self.x = 1\nend\nBox.singleton_class.class_eval { undef_method :x }\n",
+    "prepend of a new module in a local" => "class Box\n  def x = 1\nend\nhook do\n  fns = Module.new do\n    def x = 2\n  end\n  on_load { prepend fns }\nend\n",
+    "prepend of a new module a call can reach" => "class Box\n  def x = 1\nend\nhook do\n  fns = Module.new do\n    def y = 2\n  end\n  fns.define_method(:x) { 3 }\n  on_load { prepend fns }\nend\n",
+    "prepend of a new module written twice" => "class Box\n  def x = 1\nend\nfns = Module.new { def y = 2 }\nfns = Module.new { def x = 2 }\non_load { prepend fns }\n",
+    "prepend of a new module with a definer" => "class Box\n  def x = 1\nend\nfns = Module.new do\n  def y = 2\n  alias_method :x, :y\nend\non_load { prepend fns }\n",
+    "prepend of a new module whose def defines" => "class Box\n  def x = 1\nend\nfns = Module.new do\n  def y\n    def x = 2\n  end\nend\non_load { prepend fns }\n"
   }.freeze
 
   def test_a_receiver_the_text_does_not_name_may_hold_any_class
@@ -340,5 +377,19 @@ class RedefinedTest < Minitest::Test
     KEPT.each do |label, text|
       assert_empty places(text), label
     end
+  end
+
+  # A module made from plain defs in a local puts only their names ahead,
+  # wherever a block prepends it.
+  def test_a_new_module_in_a_local_puts_only_its_defs_ahead
+    refute_includes places("class Box\n  def x = 1\nend\nhook do\n  fns = Module.new do\n    private\n    def y = super\n  end\n  on_load { prepend fns }\nend\n").keys, [PATH, 2]
+  end
+
+  # A prepend on self under a header written as a path reaches the class
+  # the header opens, and a new module made in place only its own defs.
+  def test_a_prepend_on_self_under_a_path_header_reaches_that_class
+    refute_includes places("class Box\n  def x = 1\nend\nclass Lib::Crate\n  prepend Helpers\nend\n").keys, [PATH, 2]
+    refute_includes places("class Box\n  def x = 1\nend\nCrate.prepend(Module.new { def y = 2 })\n").keys, [PATH, 2]
+    assert_includes places("class Box\n  def x = 1\nend\nobj.prepend(Module.new { def x = 2 })\n").keys, [PATH, 2]
   end
 end

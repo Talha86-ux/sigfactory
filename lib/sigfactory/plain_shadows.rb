@@ -34,6 +34,11 @@ module Sigfactory
     # a send that passes only the name defines nothing.
     BARE_INERT = [*DEFINERS, *EVALS, *REFLECTS, :eval, :include, :prepend, :extend].freeze #: Array[Symbol]
 
+    # Every name a send by a computed name may reach that can change which
+    # body answers, directly or by passing the call on: a name the text
+    # builds with a literal affix none of these has is none of them.
+    RUNNERS = [*BARE_INERT, *SENDS, *Redefined::DEFINERS, :module_function, :binding].uniq.map(&:to_s).freeze #: Array[String]
+
     # A text that names none of these defines nothing PlainShadows reads.
     MENTIONS = Regexp.union(*(DEFINERS + EVALS + SENDS + REFLECTS + %i[eval new]).map(&:to_s)) #: Regexp
 
@@ -175,6 +180,11 @@ module Sigfactory
       # method it reaches nothing: every name PlainShadows reads (BARE_INERT)
       # then raises or defines nothing, so the call reaches none of them.
       return [node.name, args] if first && rest.empty? && node.block.nil?
+      # A name built with a literal start or end that no runner has, as
+      # `"#{name}="`, reaches a method the texts define or a library's,
+      # never one that defines, evaluates, mixes in, or sends on.
+      pattern = affixes(first)
+      return [node.name, args] if pattern && RUNNERS.none? { |each| each.length >= pattern.sum(&:length) && each.start_with?(pattern[0]) && each.end_with?(pattern[1]) }
 
       [:define_method, []]
     end

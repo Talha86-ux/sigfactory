@@ -33,6 +33,11 @@ module Sigfactory
     # a send that passes only the name defines nothing.
     BARE_INERT: Array[Symbol]
 
+    # Every name a send by a computed name may reach that can change which
+    # body answers, directly or by passing the call on: a name the text
+    # builds with a literal affix none of these has is none of them.
+    RUNNERS: Array[String]
+
     # A text that names none of these defines nothing PlainShadows reads.
     MENTIONS: Regexp
 

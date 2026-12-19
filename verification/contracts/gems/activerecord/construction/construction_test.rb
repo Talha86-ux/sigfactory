@@ -26,6 +26,17 @@ class ConstructionTest < Minitest::Test
     end
   end
 
+  # The checker names a refused argument by how many overloads it has:
+  # no overload of two takes it, or the one overload refuses it.
+  def test_the_refusals_follow_the_overloads_the_model_has
+    { true => "Ruby::UnresolvedOverloading", false => "Ruby::ArgumentTypeMismatch" }.each do |parameters, refused|
+      probe = Contracts::Probe.new("Construction")
+      Contracts::Construction.examples(probe, { "models" => [{ "name" => "Parcel", "parameters" => parameters, "id" => "::Integer?" }] })
+      uses = probe.instance_variable_get(:@uses)
+      assert_equal [nil, nil, refused, refused, Contracts::Probe::MISMATCH], uses.map(&:last)
+    end
+  end
+
   def test_a_custom_constructor_or_an_unknown_writer_stops_the_guard
     models = [sheet("def self.new = nil"), sheet("def initialize = nil"), sheet(complete: false)]
     written("construction", models:, sources: {}, seen: Contracts::Construction::OBSERVATIONS)

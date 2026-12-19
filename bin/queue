@@ -10,6 +10,8 @@
 #   bin/queue QUEUE claim NUMBER --as NAME [--for 60]
 #   bin/queue QUEUE done NUMBER --as NAME [--note TEXT]
 #   bin/queue QUEUE release NUMBER --as NAME [--note TEXT]
+#   bin/queue QUEUE add --title TEXT --body-file FILE    open an issue in an issue queue
+#   bin/queue contract fill CAUSES.json... [--top 10] [--min 5] [--only a,b] [--open]
 #
 # The queues (`bin/queue --queues` lists them):
 #
@@ -20,7 +22,13 @@
 #   NAME       any other name: open issues labelled `queue: NAME`; done closes the issue
 #
 # An item enters an issue queue when someone opens an issue with its label,
-# one issue per piece of work.
+# one issue per piece of work; `add` opens one unless an issue of that title
+# exists, open or closed. `contract fill` opens one issue per library method
+# that holds the most untyped slots in the cause tables of Targets runs
+# (verification/targets/slots.rb), with the text the contracts skill starts
+# from. A row of the table can name an app's own method on an untyped
+# receiver, which no contract types, so fill only prints what it would open
+# until --open is given: read the rows first, and pick with --only.
 #
 # The comments on the item are the record: a claim is a comment with a
 # marker that names the holder and the time it runs out, and a done or a
@@ -201,6 +209,82 @@ end
     items(repo, queue).map { |item| item.merge("holder" => holder(comments(repo, item["number"]), now)) }
   end
 
+  # Opens an issue in an issue queue, unless an issue of the same title is
+  # already there, open or closed: a closed one means the work was done or
+  # refused, and a second issue would hide that history. Returns the issue
+  # and whether it is new.
+  def add(repo, queue, title:, body:)
+    label = queue[:issues] or raise ArgumentError, "only an issue queue takes new items"
+    found = pages("repos/#{repo}/issues?state=all&labels=#{ERB::Util.url_encode(label)}").find { _1["title"] == title }
+    return [found, false] if found
+
+    [gh("-X", "POST", "repos/#{repo}/issues", "-f", "title=#{title}", "-f", "body=#{body}", "-f", "labels[]=#{label}"), true]
+  end
+
+  LIBRARY_CAUSE = "library method with no type: "
+
+  # The library methods that hold slots untyped, from the cause tables of
+  # one or more Targets runs: a slots.json that verification/targets/slots.rb
+  # writes, or a numbers file that holds it under kpi.slots. The counts add
+  # up over the tables, largest first.
+  def contract_wants(tables)
+    wants = Hash.new { |h, k| h[k] = { "untyped" => 0, "freed_alone" => 0, "tables" => 0 } }
+    tables.each do |table|
+      slots = table["kpi"] ? table.dig("kpi", "slots") : table
+      Array(slots && slots["causes"]).each do |row|
+        next unless row["cause"].start_with?(LIBRARY_CAUSE)
+
+        want = wants[row["cause"].delete_prefix(LIBRARY_CAUSE)]
+        want["untyped"] += row["untyped"]
+        want["freed_alone"] += row["freed_alone"]
+        want["tables"] += 1
+      end
+    end
+    wants.sort_by { |name, w| [-w["untyped"], name] }
+  end
+
+  # The contract folders whose text names the method as Owner#name, the
+  # place to read first.
+  def nearby_contracts(name, root: File.expand_path("../verification/contracts", __dir__))
+    top = File.dirname(File.dirname(root))
+    Dir.glob("#{root}/**/*.{rb,md,json}")
+       .select { File.read(_1).match?(/##{Regexp.escape(name)}\b/) }
+       .map { File.dirname(_1) }.reject { _1 == root }
+       .map { _1.delete_prefix("#{top}/") }.uniq.sort.first(5)
+  end
+
+  # The title and text of the issue that asks for a contract of `name`.
+  # The cause table names the method and not its owner, so the text says
+  # where to find the receiver rather than guess it.
+  def contract_issue(name, want, nearby)
+    tables = want["tables"] == 1 ? "1 cause table" : "#{want["tables"]} cause tables"
+    near = nearby.empty? ? "No contract names `##{name}` yet." : nearby.map { "- `#{_1}`" }.join("\n")
+    body = <<~MD
+      A library method named `#{name}` has no type, and the slots that read its result stay untyped.
+
+      ## Untyped slots
+
+      #{want["untyped"]} slots in the measured apps (#{tables}), #{want["freed_alone"]} of them held by this cause alone.
+
+      ## Library method
+
+      The cause table names the method, not its owner. The `untyped.jsonl` of a Targets run's `signatures-*` artifact gives the expressions, and so the receiver and the library that owns the method. A row can name an app's own method on an untyped receiver; that is no contract's work, so say so here and close the issue.
+
+      ## Nearby contracts
+
+      #{near}
+
+      ## Where to start
+
+      Follow the `sigfactory-rails-contracts` skill in `.agents/skills/`. Take this issue first: `bin/queue contract claim NUMBER --as NAME`.
+
+      ## Done when
+
+      A contract types the method for the shapes its bodies settle, a Targets run on the branch shows the slots it frees, and the pull request names the gain. A smaller gain names the next call that loses the type.
+    MD
+    ["Contract wanted: #{name}", body]
+  end
+
   class Taken < StandardError; end
 end
 
@@ -228,6 +312,14 @@ if $PROGRAM_NAME == __FILE__
     o.on("--note TEXT", "with done or release: what was found") { options[:note] = _1 }
     o.on("--footer TEXT", "added under each comment") { options[:footer] = _1 }
     o.on("--json", "print JSON") { options[:json] = true }
+    o.on("--title TEXT", "with add: the issue's title") { options[:title] = _1 }
+    o.on("--body-file FILE", "with add: the issue's text") { options[:body] = File.read(_1) }
+    o.on("--top N", Integer, "with fill: open at most N issues (default 10)") { options[:top] = _1 }
+    o.on("--min SLOTS", Integer, "with fill: only methods that hold this many slots (default 5)") { options[:min] = _1 }
+    o.on("--dry-run", "with add: print what it would open") { options[:dry_run] = true }
+    o.on("--open", "with fill: open the issues (without it, fill only prints them)") { options[:open] = true }
+    o.on("--only NAMES", Array, "with fill: only these methods") { options[:only] = _1 }
+    o.on("--show", "with fill: print each issue's text") { options[:show] = true }
   end
   parser.parse!
   repo = ENV.fetch("GITHUB_REPOSITORY", "meganemura/sigfactory")
@@ -270,6 +362,34 @@ if $PROGRAM_NAME == __FILE__
         exit 3
       end
       puts options[:json] ? JSON.generate(taken.merge("holder" => taken["holder"]&.by)) : show.(taken)
+    when "add"
+      title = options[:title] or abort "add needs --title"
+      body = options[:body] or abort "add needs --body-file"
+      if options[:dry_run]
+        puts "would open in #{name}: #{title}"
+      else
+        issue, fresh = WorkQueue.add(repo, queue, title: title, body: body)
+        puts "#{fresh ? "opened" : "already there"}: ##{issue["number"]} #{issue["title"]} #{issue["html_url"]}"
+      end
+    when "fill"
+      abort "fill knows the contract queue only" unless name == "contract"
+      abort "fill needs one or more cause tables (slots.json, or a numbers file with kpi.slots)" if ARGV.empty?
+      tables = ARGV.map { JSON.parse(File.read(_1)) }
+      min = options[:min] || 5
+      wants = WorkQueue.contract_wants(tables)
+                       .select { |method, want| want["untyped"] >= min && (options[:only].nil? || options[:only].include?(method)) }
+                       .first(options[:top] || 10)
+      warn "no library method holds #{min} or more slots" if wants.empty?
+      wants.each do |method, want|
+        title, body = WorkQueue.contract_issue(method, want, WorkQueue.nearby_contracts(method))
+        unless options[:open]
+          puts "would open: #{title} (#{want["untyped"]} slots)"
+          puts body, "" if options[:show]
+          next
+        end
+        issue, fresh = WorkQueue.add(repo, queue, title: title, body: body)
+        puts "#{fresh ? "opened" : "already there (#{issue["state"]})"}: ##{issue["number"]} #{title} (#{want["untyped"]} slots)"
+      end
     when "claim"
       n = number.()
       held = WorkQueue.claim(repo, n, by: need_name.(), minutes: options[:minutes], footer: options[:footer])

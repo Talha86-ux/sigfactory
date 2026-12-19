@@ -74,6 +74,9 @@ module Sigfactory
     # new collection, and never the hash itself or a change of it.
     HASH_READS: Array[Symbol]
 
+    # Forwardable's definers, which read their accessor by its name.
+    DELEGATORS: Set[Symbol]
+
     # The names that reach an instance variable by reflection or run code
     # the text does not show: a call of one, a symbol of one (a method
     # object, a send), or a send by a name the text does not give.

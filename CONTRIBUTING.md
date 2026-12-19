@@ -102,7 +102,7 @@ Use the skill .agents/skills/sigfactory-ci-speed/SKILL.md in this repository.
 Find the slowest CI job or test file of the latest runs on main, as the skill says, make it faster with every result the same, prove the sameness, and add it to your one open pull request with the times before and after.
 Then measure again and take the next slowest, until a speed-up would save less than 10% of that job.
 Follow AGENTS.md: English only.
-Before each pull request, improve the skill from what this run taught, as the skill's last section says.
+Before you push each speed-up, improve the skill from what this run taught, as the skill's last section says.
 ~~~
 
 ## Code changes

@@ -294,12 +294,14 @@ module Sigfactory
 
         if Redefined::SENDS.include?(name)
           sent = names(arguments.first, scope)
-          # A send of an eval or of another send runs code or a name this
-          # call does not hold, so it may define any name on the owners. A
-          # literal eval name is read where the walk visits the call.
-          runners = (Redefined::BODIES + Redefined::EVALS + Redefined::SENDS).map(&:to_s)
+          # A send of an eval, of another send, or of a method object runs
+          # code or a name this call does not hold, so it may define any
+          # name on the owners. A literal eval name is read where the walk
+          # visits the call.
+          # The method family returns a callable of the name it is passed.
+          runners = (Redefined::BODIES + Redefined::EVALS + Redefined::SENDS + %i[method public_method instance_method singleton_method]).map(&:to_s)
           literal = arguments.first.is_a?(Prism::SymbolNode) || arguments.first.is_a?(Prism::StringNode)
-          if sent && !(literal && sent.none? { Redefined::SENDS.map(&:to_s).include?(_1) }) &&
+          if sent && !(literal && sent.all? { (Redefined::BODIES + Redefined::EVALS).map(&:to_s).include?(_1) }) &&
              sent.any? { |each| each.is_a?(Regexp) ? runners.any? { each.match?(_1) } : runners.include?(each) }
             owners = on_self ? Redefined.here(scope.nesting) : owners_of(receiver, scope.nesting)
             add(node, scope, owners, nil, nil, "#{name} of an eval or a send")

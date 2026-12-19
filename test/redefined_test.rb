@@ -199,6 +199,8 @@ class RedefinedTest < Minitest::Test
     "literal local naming class_eval with a block" => "class Box\n  def x = 1\nend\ndef pt\n  m = :class_eval\n  Box.send(m) { def x = 2 }\nend\n",
     "literal local naming class_eval with a string" => "class Box\n  def x = 1\nend\ndef pt\n  m = :class_eval\n  Box.send(m, \"def x = 2\")\nend\n",
     "send of a send" => "class Box\n  def x = 1\nend\nBox.send(:send, :define_method, :x) { 2 }\n",
+    "send of a method object by a local" => "class Box\n  def x = 1\nend\ndef pt\n  m = :method\n  Box.send(m, :define_method).call(:x) { 2 }\nend\n",
+    "send of a method object" => "class Box\n  def x = 1\nend\nBox.send(:method, :define_method).call(:x) { 2 }\n",
     "eval at the top" => "class Box\n  def x = 1\nend\neval(\"class Box; def x = 2; end\")\n"
   }.freeze
 

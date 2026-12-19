@@ -167,11 +167,20 @@ module Sigfactory
     # @rbs root: String
     #: (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
     def self.typed(asked, root)
-      asked.map do |row|
+      # Every lookup runs before the modules are listed, so a module that
+      # a later lookup loads is asked about for each row, and the process's
+      # modules are walked once for all rows, not once a row: the walk took
+      # most of the time a boot spent here.
+      holders = asked.map { constant(_1.fetch("owner")) }
+      ancestors = asked.map { _1["answered_by"]&.then { |answered_by| constant(answered_by) } }
+      modules = ObjectSpace.each_object(Module).to_a
+      under = {} #: Hash[Module, Array[Module]]
+      under.compare_by_identity
+      asked.each_with_index.map do |row, index|
+        holder = holders[index]
+        ancestor = ancestors[index]
         owner = row.fetch("owner") #: String
         name = row.fetch("name") #: String
-        holder = constant(owner)
-        ancestor = row["answered_by"]&.then { constant(_1) }
         own = if row["public_call"]
                 # A public send sees inherited methods but cannot call a private override.
                 holder && public_target(holder, name.to_sym)
@@ -186,7 +195,7 @@ module Sigfactory
         gem, path = own ? written(file, root) : [nil, nil]
         defined_as, defined_by = own ? definition(file, line, name) : ["none", nil]
         answer = { owner: owner, name: name, state: state, gem: gem, path: path, defined_as: defined_as, defined_by: defined_by, reads: own && reads(own),
-                   ahead: own && !row["public_call"] ? ahead(holder, name.to_sym, ancestor || holder) : [] } #: Hash[Symbol, untyped]
+                   ahead: own && !row["public_call"] ? ahead(holder, name.to_sym, ancestor || holder, under[holder] ||= below(holder, modules)) : [] } #: Hash[Symbol, untyped]
         answer[:parameters] = own.parameters.map { |kind, parameter| parameter ? [kind.to_s, parameter.to_s] : [kind.to_s] } if own && (row["answered_by"] || row["public_call"])
         answer
       end
@@ -335,25 +344,24 @@ module Sigfactory
     # @rbs owner: Module
     # @rbs name: Symbol
     # @rbs answering: Module
-    #: (Module, Symbol, ?Module) -> Array[Hash[Symbol, String?]]
-    def self.ahead(owner, name, answering = owner)
-      below = Module.instance_method(:<=)
+    # holders are the modules that have the owner among their ancestors,
+    # as below gives them.
+    # @rbs holders: Array[Module]
+    #: (Module, Symbol, ?Module, ?Array[Module]) -> Array[Hash[Symbol, String?]]
+    def self.ahead(owner, name, answering = owner, holders = below(owner))
       # The checked modules can define instance_method, equal?, hash
       # and eql? themselves. Asking those hooks can hide a displacement.
       lookup = Module.instance_method(:instance_method)
       same = BasicObject.instance_method(:equal?)
       found = {} #: Hash[Module, true]
       found.compare_by_identity
-      ObjectSpace.each_object(Module) do |holder|
-        next unless below.bind_call(holder, owner)
-
+      holders.each do |holder|
         answers = begin
           lookup.bind_call(holder, name).owner
         rescue NameError
           holder
         end
         found[answers] = true unless same.bind_call(answers, answering)
-
       end
       rows = found.keys.map do |answers|
         kind = if Module.instance_method(:singleton_class?).bind_call(answers) then "singleton"
@@ -363,6 +371,17 @@ module Sigfactory
         { name: Module.instance_method(:name).bind_call(singleton_of(answers) || answers), kind: kind }
       end
       rows.uniq.sort_by { [_1.fetch(:kind).to_s, _1.fetch(:name).to_s] }
+    end
+
+    # Each of the modules that has the owner among its ancestors, the
+    # owner itself among them. Every class and module the process holds is
+    # asked unless the caller lists them.
+    # @rbs owner: Module
+    # @rbs modules: Enumerable[Module]
+    #: (Module, ?Enumerable[Module]) -> Array[Module]
+    def self.below(owner, modules = ObjectSpace.each_object(Module))
+      under = Module.instance_method(:<=)
+      modules.select { under.bind_call(_1, owner) }
     end
 
     # The class or module whose own object a singleton class is, nil for

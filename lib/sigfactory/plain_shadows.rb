@@ -14,13 +14,30 @@ module Sigfactory
     # @rbs @patterns: Hash[String, Array[[String, String, String]]]
     # @rbs @ends: Hash[[String, Integer], Integer]
 
+    # The calls that change which body answers a name of their receiver,
+    # under the name of their first argument.
+    DEFINERS = %i[define_method alias_method define_singleton_method remove_method undef_method].freeze #: Array[Symbol]
+
+    # The calls whose block runs with the receiver as self, or whose string
+    # runs as code there.
+    EVALS = %i[class_eval module_eval class_exec module_exec instance_eval instance_exec].freeze #: Array[Symbol]
+
+    # The calls that call the method their first argument names.
+    SENDS = %i[send public_send __send__].freeze #: Array[Symbol]
+
+    # The calls that hand out a method as an object, to be called later.
+    REFLECTS = %i[method instance_method public_method public_instance_method singleton_method].freeze #: Array[Symbol]
+
+    # A text that names none of these defines nothing PlainShadows reads.
+    MENTIONS = Regexp.union(*(DEFINERS + EVALS + SENDS + REFLECTS + %i[eval new]).map(&:to_s)) #: Regexp
+
     # @rbs texts: Hash[String, String]
     # @rbs hierarchy: Receivers::Hierarchy
     #: (Hash[String, String], Receivers::Hierarchy) -> void
     def initialize(texts, hierarchy)
       @known = hierarchy.parents.keys.to_set | hierarchy.modules
       @assigned = Set.new #: Set[String]
-      if texts.values.any? { _1.include?("define_method") || _1.include?("alias_method") }
+      if texts.values.any? { _1.match?(MENTIONS) }
         texts.each_value do |source|
           next unless source.include?("=")
 
@@ -40,7 +57,7 @@ module Sigfactory
       @patterns = {} #: Hash[String, Array[[String, String, String]]]
       @ends = {} #: Hash[[String, Integer], Integer]
       texts.each do |path, text|
-        next unless text.include?("define_method") || text.include?("alias_method")
+        next unless text.match?(MENTIONS)
 
         bounded = {} #: Hash[Integer, Array[String]]
         queue = [[Prism.parse(text).value, ""]] #: Array[[Prism::Node, String]]
@@ -53,15 +70,34 @@ module Sigfactory
             name = Outline.written(node.constant_path)
             owner = name && !name.start_with?("::") && !outer.empty? ? "#{outer}::#{name}" : name.to_s.delete_prefix("::")
           when Prism::CallNode
+            called, args = called(node)
             literal_selectors(node, bounded) if node.name == :each
-            if %i[class_eval module_eval class_exec module_exec].include?(node.name) && node.block
+            # The block of Module.new or Class.new defines on a module the
+            # text may mix into any class.
+            if called == :new && node.block && %w[Module Class ::Module ::Class].include?(Outline.written(node.receiver).to_s)
+              node.compact_child_nodes.each { queue << [_1, _1.equal?(node.block) ? "*" : outer] }
+              next
+            end
+            # A Method or UnboundMethod of a definer can be called later on
+            # any receiver, with any name.
+            if REFLECTS.include?(called)
+              name = args.first
+              literal = name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? name.unescaped.to_sym : nil
+              if literal.nil? || (DEFINERS + EVALS + SENDS + %i[eval]).include?(literal)
+                wildcard = ["*", nil] #: [String, String?]
+                @names[wildcard] = [@names.fetch(wildcard, nil), "#{called} at #{path}:#{node.location.start_line}"].compact.join(", ")
+              end
+            end
+            if EVALS.include?(called) && node.block
               scope = target(node.receiver, outer)
               node.compact_child_nodes.each { queue << [_1, _1.equal?(node.block) ? scope : outer] }
               next
             end
-            if %i[define_method alias_method].include?(node.name)
-              host_name = target(node.receiver, outer)
-              arg = node.arguments&.arguments&.first
+            # A string that an eval runs can define any name.
+            evaluated = (EVALS.include?(called) || called == :eval) && !args.empty?
+            if DEFINERS.include?(called) || evaluated
+              host_name = called == :eval ? "*" : target(node.receiver, outer)
+              arg = evaluated ? nil : args.first
               # Keep a wildcard unless a literal, table or fixed boundary
               # rules out unrelated selectors.
               key = arg.is_a?(Prism::SymbolNode) || arg.is_a?(Prism::StringNode) ? arg.unescaped : nil
@@ -72,6 +108,16 @@ module Sigfactory
               pending.each do |host|
                 (hierarchy.hosts.fetch(host, []) + Receivers.descendants(hierarchy, host)).each do |child|
                   pending << child if receivers.add?(child)
+                end
+              end
+              # A call typed as an ancestor of a host may reach the host's
+              # object, where the new body answers.
+              receivers.to_a.each do |host|
+                above = [host]
+                above.each do |name|
+                  [hierarchy.parents[name], *hierarchy.mixins.fetch(name, [])].compact.each do |parent|
+                    above << parent if receivers.add?(parent)
+                  end
                 end
               end
               # The text does not settle whether self is a host's instance
@@ -106,6 +152,21 @@ module Sigfactory
           @ends[key] = [@ends.fetch(key, 0), node.location.end_line].max
         end
       end
+    end
+
+    # The method a call reaches and its arguments, through send by a
+    # literal name. A send by a name the text does not spell may reach
+    # define_method, with a name the text does not spell either.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> [Symbol, Array[Prism::Node]]
+    def called(node)
+      args = node.arguments&.arguments || []
+      return [node.name, args] unless SENDS.include?(node.name)
+
+      first, *rest = args
+      return [first.unescaped.to_sym, rest] if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+
+      [:define_method, []]
     end
 
     # A relative constant in a nested scope may resolve outside that

@@ -194,8 +194,37 @@ class RedefinedTest < Minitest::Test
 
   # A local that only ever holds a literal holds no module.
   def test_a_definer_on_a_literal_local_defines_nothing
-    held = "class Box\n  def x = 1\n  def named(name)\n    a = [1]\n    a.public_send(name, \"s\")\n    a = \"t\"\n    a.define_method(:x) { 2 }\n  end\nend\n"
+    held = "class Box\n  def x = 1\n  def named(name)\n    a = [1]\n    a.attr_reader(:x)\n    a = \"t\"\n    a.public_send(name, \"s\")\n  end\nend\n"
     assert_empty places(held)
+    # A symbol's block is made in C and carries no binding.
+    symbol = "class Box\n  def x = 1\n  def named(name, rows)\n    a = [1]\n    a.public_send(name, \"s\")\n    rows.map(&:last)\n  end\nend\n"
+    assert_empty places(symbol)
+    # Code that runs before the read may set the local: a call that passes
+    # text, an object, or a block, or one whose value is read (an alias of
+    # Kernel#binding anywhere returns the def's binding), and an implicit
+    # call such as `===`.
+    [
+      "    run { 1 }\n",
+      "    run(&method(:puts))\n",
+      "    binding.local_variable_set(:a, Box)\n",
+      "    send(name)\n",
+      "    instance_eval(name)\n",
+      "    public_send(:instance_eval, name)\n",
+      "    :instance_eval.to_proc.call(self, name)\n",
+      "    name.call(self, name)\n",
+      "    name[self, name]\n",
+      "    yield self, name\n",
+      "    @um.bind_call(self, name)\n",
+      "    @kept = grab\n    helper\n",
+      "    case name\n    when @m then nil\n    end\n",
+      "    case name\n    in ^@m then nil\n    end\n",
+      "    rescue_it rescue @m\n",
+      "    b = name\n    b += name\n",
+      "    `#{name}`\n"
+    ].each do |exposed|
+      text = "class Box\n  def x = 1\n  def named(name)\n    a = [1]\n#{exposed}    a.public_send(name, \"s\")\n  end\nend\n"
+      assert_includes places(text).keys, [PATH, 2], exposed
+    end
     rewritten = "class Box\n  def x = 1\n  def named(name, k)\n    a = [1]\n    a = k\n    a.public_send(name, \"s\")\n  end\nend\n"
     assert_includes places(rewritten).keys, [PATH, 2]
     shadowed = "class Box\n  def x = 1\n  def named(name, ks)\n    a = [1]\n    ks.each { |a| a.public_send(name, \"s\") }\n  end\nend\n"

@@ -1,0 +1,110 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Gathers the entries under changelog/unreleased/ into CHANGELOG.md for a
+# release. Each change writes its entry in a file of its own, because pull
+# requests that all added a line under `## [Unreleased]` conflicted with each
+# other on every merge. This script only reads and writes files: the release
+# commit, the tag, and the publish stay with docs/releasing.md and
+# .github/workflows/release.yml.
+#
+#   bin/changelog check            checks every entry and prints the notes
+#   bin/changelog release VERSION  moves the entries into `## [VERSION]`
+module Changelog
+  ROOT = File.expand_path("..", __dir__)
+  UNRELEASED = "## [Unreleased]"
+
+  Entry = Data.define(:name, :text)
+
+  module_function
+
+  # An entry is one or more Markdown list items: a line that starts with "- ",
+  # and lines indented under it. A heading or a loose paragraph would end up
+  # inside the list of the release notes, or end the section early, since
+  # release.yml reads a section up to the next "## ".
+  def problems(entry)
+    lines = entry.text.lines.map(&:chomp)
+    return ["#{entry.name} is empty"] if lines.none? { _1.match?(/\S/) }
+
+    first = lines.find { _1.match?(/\S/) }
+    found = []
+    found << "#{entry.name} does not start with \"- \"" unless first.start_with?("- ")
+    lines.each_with_index do |line, index|
+      next if line.empty? || line.start_with?("- ", "  ")
+
+      found << "#{entry.name}:#{index + 1} is neither a list item nor indented under one"
+    end
+    found
+  end
+
+  # The notes a release writes: the entries in the order given, then what
+  # CHANGELOG.md already holds under `## [Unreleased]`.
+  def notes(changelog, entries)
+    held = unreleased_body(changelog)
+    parts = entries.map { _1.text.strip } + [held.strip]
+    parts.reject(&:empty?).join("\n") + "\n"
+  end
+
+  # The changelog with the notes under `## [version] - date`, and an empty
+  # `## [Unreleased]` above it for the changes after the release.
+  def release(changelog, entries, version, date)
+    raise ArgumentError, "CHANGELOG.md has no #{UNRELEASED}" unless changelog.include?("\n#{UNRELEASED}\n")
+    raise ArgumentError, "CHANGELOG.md already has [#{version}]" if changelog.include?("\n## [#{version}]")
+
+    body = notes(changelog, entries)
+    raise ArgumentError, "nothing to release" if body.strip.empty?
+
+    head, rest = changelog.split("\n#{UNRELEASED}\n", 2)
+    after = rest.index(/^## /)
+    tail = after ? rest[after..] : ""
+    "#{head}\n#{UNRELEASED}\n\n## [#{version}] - #{date}\n\n#{body}#{"\n" unless tail.empty?}#{tail}"
+  end
+
+  def unreleased_body(changelog)
+    rest = changelog.split("\n#{UNRELEASED}\n", 2)[1] || ""
+    after = rest.index(/^## /)
+    after ? rest[...after] : rest
+  end
+
+  # Newest first, as CHANGELOG.md reads: by the time of the commit that added
+  # each file, and a file no commit added yet comes first.
+  def entries(root = ROOT)
+    paths = Dir[File.join(root, "changelog/unreleased/*.md")]
+    paths.map { |path| [added_at(root, path), File.basename(path), path] }
+      .sort_by { |time, name, _| [-time, name] }
+      .map { |_, name, path| Entry.new(name: name, text: File.read(path)) }
+  end
+
+  def added_at(root, path)
+    out = IO.popen(["git", "-C", root, "log", "-1", "--diff-filter=A", "--format=%ct", "--", path], err: File::NULL, &:read)
+    out.strip.empty? ? Float::INFINITY : Integer(out.strip)
+  end
+
+  def main(argv, root = ROOT)
+    found = entries(root)
+    bad = found.flat_map { problems(_1) }
+    unless bad.empty?
+      warn bad
+      return 1
+    end
+    changelog_path = File.join(root, "CHANGELOG.md")
+    changelog = File.read(changelog_path)
+    case argv
+    in ["check"]
+      print notes(changelog, found)
+    in ["release", version]
+      File.write(changelog_path, release(changelog, found, version, Time.now.utc.strftime("%Y-%m-%d")))
+      found.each { File.delete(File.join(root, "changelog/unreleased", _1.name)) }
+      puts "Wrote ## [#{version}] with #{found.size} entries. Commit CHANGELOG.md and the removed files."
+    else
+      warn "usage: bin/changelog check | bin/changelog release VERSION"
+      return 2
+    end
+    0
+  rescue ArgumentError => e
+    warn e.message
+    1
+  end
+end
+
+exit Changelog.main(ARGV) if $PROGRAM_NAME == __FILE__

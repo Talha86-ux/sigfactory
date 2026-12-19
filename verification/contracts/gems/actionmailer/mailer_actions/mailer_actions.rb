@@ -37,7 +37,16 @@ module Contracts
     ].freeze
     forwards BY.first, by: BY
 
-    def self.write(page)
+# Lean holds what the conformance saw to the model: the class call
+# gave a MessageDelivery. Another class is written as another one, so
+# Lean refuses it rather than Ruby.
+def self.certify(lean, report, _signatures)
+  seen = report.fetch("observations").fetch("delivery")
+  lean.decide "agrees", lean.tag(seen == "ActionMailer::MessageDelivery" ? "message_delivery" : "other"),
+    about: "A class call that names an action gave a MessageDelivery."
+end
+
+def self.write(page)
       page.observed(delivery: "ActionMailer::MessageDelivery")
     end
   end

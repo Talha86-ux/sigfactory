@@ -426,7 +426,7 @@ A class that includes the integration runner answers requests and reads through 
 - Stands on actionpack: 4 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: a class that includes the runner does not intercept the forwarded names before it
-- Lean model: none
+- Lean model: [IntegrationReaders.lean](gems/actionpack/integration_readers/IntegrationReaders.lean)
 
 ### cookies
 
@@ -489,7 +489,7 @@ A controller's helper method: helper_method writes into the controller's HelperM
 - Conformance: runs on the gems that the conformances share
 - Takes for true: a controller's HelperMethods module is mixed only into the views of that controller and its subclasses
 - Takes for true: no file of the application defines a method of the same name on the HelperMethods module again
-- Lean model: none
+- Lean model: [HelperMethods.lean](gems/actionpack/helper_methods/HelperMethods.lean)
 
 ### model_errors
 
@@ -563,7 +563,7 @@ The mail of a mailbox: inbound_email is the ActionMailbox::InboundEmail the mail
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: Action Mailbox makes each mailbox with the inbound email it routes
 - Takes for true: no file of the application defines mail or inbound_email again on a mailbox or an inbound email
-- Lean model: none
+- Lean model: [MailboxMail.lean](gems/actionmailbox/mailbox_mail/MailboxMail.lean)
 
 ### redirect_assertions
 
@@ -596,8 +596,8 @@ The mail of a mailer action: message is the Mail::Message the mailer made with M
 
 - Folder: [gems/actionmailer/mailer_mail](gems/actionmailer/mailer_mail/)
 - Reads the signatures after: `mailbox_mail`
-- Stands on actionmailer: 4 lines of 1 file
-- Stands on mail: 1 line of 1 file
+- Stands on actionmailer: 1 line of 1 file
+- Stands on mail: 2 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: a mailer's mail and message are read inside its action, while process runs it
 - Takes for true: no file of the application defines mail or message again on a mailer
@@ -624,7 +624,7 @@ A missing class method named by action_methods builds a delivery for the instanc
 - Stands on actionpack: 1 line of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: The mailer keeps Rails dispatch and its view paths after boot
-- Lean model: none
+- Lean model: [MailerActions.lean](gems/actionmailer/mailer_actions/MailerActions.lean)
 
 ### definitions
 
@@ -1336,6 +1336,18 @@ The helper a test of Action View tests: a direct subclass of ActionView::TestCas
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: the test does not set helper_class itself, and calls `tests` with a constant written in its body or not at all
 - Takes for true: no file of the application defines the methods below again
+- Lean model: none
+
+### memoized_helpers
+
+RSpec's memoized helpers: let, let!, subject, and subject! define a method of the example group that stores what the block written with the call gives on the method's first call in an example, and returns it then and after.
+
+- Folder: [gems/rspec-core/memoized_helpers](gems/rspec-core/memoized_helpers/)
+- Reads the signatures after: `with_application`
+- Stands on rspec-core: 7 lines of 1 file
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: no example calls a memoized helper in a before(:context) or after(:context) hook, where rspec-core raises instead
+- Takes for true: no file of the application defines a method of the same name on the group again, other than with a memoized helper or a def the text shows
 - Lean model: none
 
 ### migrations

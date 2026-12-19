@@ -142,6 +142,16 @@ module Sigfactory
     # : (?Array[String], ?literal_exits: Set[String]?) -> Array[Results::Result]
     def results: (?Array[String], ?literal_exits: Set[String]?) -> Array[Results::Result]
 
+    # The value of the block of each call with no receiver whose name is
+    # among names, as Project#block_results gives it, from the blocks
+    # scarp's results list (`blocks`, the type of the value each block
+    # ends with, at the place its call starts). A scarp that lists none
+    # gives none, and the caller leaves those methods untyped.
+    # @rbs paths: Array[String]
+    # @rbs names: Array[String]
+    # : (Array[String], Array[String]) -> Array[Results::Result]
+    def block_results: (Array[String], Array[String]) -> Array[Results::Result]
+
     # An independent terminal literal survives an earlier overload choice.
     # @rbs file: Hash[String, untyped]
     # @rbs rows: Array[Results::Result]
@@ -245,6 +255,14 @@ module Sigfactory
     # @rbs parents: Hash[untyped, untyped]
     # : (Hash[String, untyped], untyped, untyped) -> [Hash[[Integer, String, bool], String?], Hash[[Integer, String, bool], String?], Set[[Integer, String, bool]]]
     def body_ends_in: (Hash[String, untyped], untyped, untyped) -> [ Hash[[ Integer, String, bool ], String?], Hash[[ Integer, String, bool ], String?], Set[[ Integer, String, bool ]] ]
+
+    # What a body's end says beyond scarp's type: whether part of the value
+    # it ends with is unknown, and the input that made it so, as
+    # body_ends_in reads it for a def and block_results for a block.
+    # @rbs file: Hash[String, untyped]
+    # @rbs parents: Hash[untyped, untyped]
+    # : (Hash[String, untyped], Hash[untyped, untyped]) -> ^(untyped) -> [bool, String?]
+    def body_ends: (Hash[String, untyped], Hash[untyped, untyped]) -> ^(untyped) -> [ bool, String? ]
 
     # The defs in the parsed tree whose body ends with, or returns, a hash
     # the code builds with its keys written out, keyed as body_ends_in.

@@ -49,7 +49,17 @@ module Contracts
     }.freeze
     SEEN = { "same" => SAME }.freeze
 
-    def self.write(page)
+# Lean holds what the conformance saw to the model: for each kind of
+# call the view's helper gave the very object the controller's method
+# gave. The rows are the keys of SAME, so a row the conformance did
+# not hand over stops here.
+def self.certify(lean, report, _signatures)
+  same = report.fetch("observations").fetch("same")
+  lean.decide "agrees", lean.list(SAME.keys.map { same.fetch(_1) == true ? "true" : "false" }),
+    about: "For each kind of call, the view's helper gave the very object the controller's method gave."
+end
+
+def self.write(page)
       page.observed(**SEEN)
     end
   end

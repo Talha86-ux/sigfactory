@@ -65,6 +65,24 @@ class NumbersTest < Minitest::Test
     end
   end
 
+  # gamma_split.rb's counts, under own_results.rb's folder, reach the KPIs;
+  # without them the KPI says why.
+  def test_the_split_of_the_typed_methods_by_their_hypotheses
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p("#{dir}/own/gamma")
+      File.write("#{dir}/own/check-before.jsonl", "")
+      File.write("#{dir}/own/summary.json", JSON.generate("untyped_roots" => {}, "defs_in_checked_files" => 9, "methods_typed" => 4, "ivars" => 3, "ivars_typed" => 1,
+                                                          "untyped_calls" => [40, 31], "check_lines" => [2, 5]))
+      output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 12)
+      of = -> { Numbers.of(target: "parcels", output:, status: 0, sigfactory: "a" * 40, gem: { folder: "#{dir}/own", status: 0 }) }
+      assert_match(/gamma_split/, of.call.dig("kpi", "gamma", "reasons", "unconditional"))
+
+      File.write("#{dir}/own/gamma/split.json", JSON.generate("measure" => "gem", "hypotheses" => 99, "methods_typed" => 4, "unconditional" => 3,
+                                                               "conditional" => 1, "typed_only_withdrawn" => [], "methods" => {}))
+      assert_equal({ "methods_typed" => 4, "unconditional" => 3, "conditional" => 1, "hypotheses" => 99, "typed_only_withdrawn" => 0 }, of.call.dig("kpi", "gamma"))
+    end
+  end
+
   def test_a_failed_gem_run_has_no_numbers
     Dir.mktmpdir do |dir|
       File.write("#{dir}/own.log", "bundle failed\n")

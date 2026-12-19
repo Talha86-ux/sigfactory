@@ -105,6 +105,18 @@ class DashboardTest < Minitest::Test
     refute_includes Dashboard.page(Dashboard.runs(history)), "By gem", "a run that wrote only the total shows no list"
   end
 
+  def test_what_the_types_stand_on_comes_from_the_newest_run_that_split_them
+    split = kpi(50).merge("gamma" => { "methods_typed" => 40, "unconditional" => 30, "conditional" => 10 })
+    page = Dashboard.page(Dashboard.runs(history + line("2026-12-16T0100Z-ddddddd", "parcels" => { "status" => 0, "kpi" => split })))
+    found = page[page.index('id="types-methods"')...page.index('id="types-ivars"')]
+
+    assert_includes found, "What the gem's types stand on"
+    assert_includes found, %(<span class="sure" style="width: 75.0%"></span><span class="assumed" style="width: 25.0%"></span>)
+    assert_includes found, "30 + 10 = 40"
+    refute_includes found, ">crates</th><td class=\"stack\"", "a target with no split has no row"
+    refute_includes Dashboard.page(Dashboard.runs(history)), "What the gem", "no run split them yet"
+  end
+
   def test_the_page_ends_with_the_related_projects
     [Dashboard.page([]), Dashboard.page(Dashboard.runs(history))].each do |page|
       related = page[page.index('id="related"')..]

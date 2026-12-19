@@ -77,6 +77,20 @@ So this group adds no pass of its own.
 
 With types from bodies on: `methods` and `methods_typed`, `ivars` and `ivars_typed`, and `untyped_calls`, the calls in the checked code whose receiver is still untyped.
 
+### What the types stand on (`gamma`)
+
+[`gamma_split.rb`](../verification/targets/README.md#split-the-typed-methods-by-the-hypotheses-they-stand-on) writes the signatures again in a copy of the app whose config withdraws every hypothesis a shipped contract assumes, and compares the methods the gem's own rounds type in the two copies.
+
+| Key | Meaning |
+| --- | --- |
+| `methods_typed` | The methods the gem's rounds type, with types from bodies on |
+| `unconditional` | Of those, the methods still typed with every hypothesis withdrawn: they stand on the booted app's facts and the core and standard library signatures alone |
+| `conditional` | The methods typed only while the hypotheses hold |
+| `hypotheses` | The sentences the shipped contracts assume, all withdrawn in the second copy |
+| `typed_only_withdrawn` | Methods typed only with the hypotheses withdrawn; withdrawing a premise should never add a type, so this is 0 |
+
+The counts are of the gem's rounds, not of `own_results.rb`, so `methods_typed` here can differ from the one of `types`.
+
 ## E. Refusals (`refusals`)
 
 | Key | Meaning |
@@ -122,7 +136,7 @@ What the gem and `verification/` stand on, read from the sigfactory commit the r
 `verification/metrics/dashboard.rb` reads `kpi.jsonl` on the `targets` branch: one line per main run, written by `keep_runs.rb` and never trimmed, so the charts go back further than the twenty kept runs.
 The page draws at most ten charts, chosen to say what sigfactory gives an app, with one line per target:
 
-- Types: the share of the app's own methods with a type, the share of its instance variables with a type, and the calls on an untyped receiver (`types`).
+- Types: the share of the app's own methods with a type, the share of its instance variables with a type, and the calls on an untyped receiver (`types`), with what the gem's types stand on under the first (`gamma`).
 - Truth of the check: the false findings and the share of places with a verdict, on the app and its tests together (`everything_on`).
 - Reach: the share of Ruby files the checker reads (`read`).
 - Evidence: the shipped contracts and the Lean theorems (`trust`), which are the same for every target, each with the latest count split by gem or by part.

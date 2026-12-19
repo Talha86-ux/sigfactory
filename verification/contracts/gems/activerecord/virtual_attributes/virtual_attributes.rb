@@ -38,7 +38,8 @@ module Contracts
     # and writes it, and hands over the kinds that cast as the contract
     # says and the names that a record answers before any attribute.
     observed_by "virtual_attributes_conformance"
-    assumes "The class body declares the attribute once, and no other macro of the class body names it: a macro such as serialize or normalizes puts its own type around the attribute's"
+    assumes "The class body declares the attribute once, and no other macro of the class body names it: a macro such as serialize or normalizes puts its own type around the attribute's",
+      "A value written to an integer or string attribute has Ruby's own to_i and to_s: an object whose own to_i gives another class makes the reader give that class, and only code the checker does not type can write one"
 
     # The reader's type of each kind: the cast gives a value of the class,
     # or nil for nil and for a value it cannot read.
@@ -59,6 +60,22 @@ module Contracts
         { name: sheet.name, attributes: found } if found.any?
       end
       page.note(models: rows, kinds: kinds.keys)
+    end
+
+    # The class each written reader gives besides nil, as Lean names it.
+    CLASSES = { "::Integer" => ".integer", "::String" => ".string", "bool" => ".boolean" }.freeze
+
+    # Lean decides each typed attribute's kind against the reader the
+    # signatures of the run write for it.
+    def self.certify(lean, report, signatures)
+      rows = report.fetch("models").flat_map do |row|
+        row.fetch("attributes").map do |attribute|
+          kind = attribute.fetch("kind")
+          written = signatures.returns(row.fetch("name"), attribute.fetch("name")).to_s
+          lean.tuple(KINDS.key?(kind) ? ".#{kind}" : ".other", CLASSES.fetch(written.delete_suffix("?"), ".other"))
+        end
+      end
+      lean.decide "agrees", lean.list(rows), about: "Each attribute's reader is written as its kind's cast gives it: the kind's class or nil."
     end
 
     # The reader and the writer of the first attribute.

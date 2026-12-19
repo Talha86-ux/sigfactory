@@ -918,7 +918,8 @@ A model's attribute of the integer, string, or boolean type that names no column
 - Stands on activerecord: 1 line of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: The class body declares the attribute once, and no other macro of the class body names it: a macro such as serialize or normalizes puts its own type around the attribute's
-- Lean model: none
+- Takes for true: A value written to an integer or string attribute has Ruby's own to_i and to_s: an object whose own to_i gives another class makes the reader give that class, and only code the checker does not type can write one
+- Lean model: [VirtualAttributes.lean](gems/activerecord/virtual_attributes/VirtualAttributes.lean)
 
 ### column_plucks
 

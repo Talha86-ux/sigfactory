@@ -188,6 +188,7 @@ module Sigfactory
       # @rbs @objects: Set[Symbol]
       # @rbs @guard: Guard
       # @rbs @guards: Hash[Symbol, Guard]
+      # @rbs @module_function: bool
       # @rbs @call: Prism::CallNode?
 
       # at is the call whose string this walk reads, where each definition
@@ -205,13 +206,33 @@ module Sigfactory
         @objects = Set.new
         @guard = Guard.new(exposures: [], statements: [], loops: false)
         @guards = {}
+        @module_function = false
         @call = nil
       end
+
+      # The bodies that `module_function` with no arguments changes the
+      # defs of, from the call to the body's end.
+      BODIES_OF_SCOPES = [Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode].freeze #: Array[singleton(Prism::Node)]
 
       # @rbs node: Prism::Node
       # @rbs scope: Scope
       #: (Prism::Node, Scope) -> void
       def visit(node, scope)
+        return visit_node(node, scope) unless BODIES_OF_SCOPES.any? { node.is_a?(_1) }
+
+        mode = @module_function
+        @module_function = false
+        begin
+          visit_node(node, scope)
+        ensure
+          @module_function = mode
+        end
+      end
+
+      # @rbs node: Prism::Node
+      # @rbs scope: Scope
+      #: (Prism::Node, Scope) -> void
+      def visit_node(node, scope)
         # The call the walk is at, which a read of a local is checked in.
         @call = node.is_a?(Prism::CallNode) ? node : nil
         nesting = scope.nesting
@@ -243,14 +264,23 @@ module Sigfactory
           @found << Definition.new(path: @path, offset: place.location.start_offset, line: place.location.start_line,
                                    owners:, singleton: receiver.nil? ? scope.singleton : true,
                                    names: [node.name.to_s], label: @at ? "a def in a string" : "def", settled: scope.settled, def: @at.nil?)
+          # After `module_function` with no arguments a def also copies
+          # itself to the module, over a method of the module of its name.
+          if @module_function && receiver.nil? && !scope.singleton
+            @found << Definition.new(path: @path, offset: place.location.start_offset, line: place.location.start_line,
+                                     owners:, singleton: true, names: [node.name.to_s], label: "module_function before a def",
+                                     settled: scope.settled, def: @at.nil?)
+          end
           body = node.body
           if body
-            objects, guard = @objects, @guard
+            objects, guard, mode = @objects, @guard, @module_function
+            @module_function = false
             @objects = objects(node)
             @guard = guard_of([node.parameters, body].compact, body)
             visit(body, scope.with(singleton: false, settled: false, bound: {}, instance: receiver.nil? && !scope.singleton))
             @objects = objects
             @guard = guard
+            @module_function = mode
           end
           return
         when Prism::AliasMethodNode
@@ -326,7 +356,7 @@ module Sigfactory
 
         if Redefined::SENDS.include?(name)
           sent = names(arguments.first, scope)
-          definers = (Redefined::DEFINERS + [:define_singleton_method]).map(&:to_s)
+          definers = (Redefined::DEFINERS + %i[define_singleton_method module_function]).map(&:to_s)
           return if sent && sent.none? { |each| each.is_a?(Regexp) ? definers.any? { each.match?(_1) } : definers.include?(each) }
 
           method = sent&.one? ? sent.first : nil
@@ -344,6 +374,18 @@ module Sigfactory
           held = names(receiver.arguments&.arguments&.first, scope)
           if held.nil? || held.any? { |each| each.is_a?(Regexp) || Redefined::DEFINERS.include?(each.to_sym) || each == "define_singleton_method" }
             add(node, scope, owners_of(receiver.receiver, scope.nesting), nil, nil, "#{receiver.name} of a definer")
+          end
+          return
+        end
+        if name == :module_function
+          # Without arguments it turns each later def of the body into a
+          # method of the module too; with them, it copies each named one.
+          if arguments.empty?
+            @module_function = true
+          else
+            named = arguments.map { names(_1, scope) }
+            owners = on_self ? Redefined.here(scope.nesting) : owners_of(receiver, scope.nesting)
+            add(node, scope, owners, true, named.all? ? named.flatten.compact : nil, "module_function")
           end
           return
         end

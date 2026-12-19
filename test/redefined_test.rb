@@ -145,6 +145,9 @@ class RedefinedTest < Minitest::Test
     "mattr_writer" => "module Box\n  def self.x=(value)\n    1\n  end\n  mattr_writer :x\nend\n",
     "alias_attribute" => "class Box\n  def x_changed? = 1\n  alias_attribute :x, :y\nend\n",
     "attribute" => "class Box\n  def x = 1\n  attribute :x, :integer\nend\n",
+    "module_function before a def" => "module Box\n  def self.x = 1\n  module_function\n  def x = 2\nend\n",
+    "send of module_function" => "module Box\n  def self.x = 1\n  send(:module_function)\n  def x = 2\nend\n",
+    "module_function of a name" => "module Box\n  def self.x = 1\n  def x = 2\n  module_function :x\nend\n",
     "delegate_missing_to" => "class Box\n  def method_missing(*) = 1\n  delegate_missing_to :other\nend\n"
   }.freeze
 
@@ -157,6 +160,7 @@ class RedefinedTest < Minitest::Test
   # The same macros leave other names, the other side, and defs after
   # them alone.
   KEPT = {
+    "module_function in another body" => "module Box\n  def self.x = 1\n  module_function\n  class Inner\n    def x = 2\n  end\nend\n",
     "delegate of another name" => "class Box\n  def x = 1\n  delegate :y, to: :other\nend\n",
     "delegate with another prefix" => "class Box\n  def x = 1\n  delegate :x, to: :other, prefix: :mine\nend\n",
     "attr on the singleton class of another" => "class Box\n  def self.x = 1\nend\nCrate.singleton_class.define_method(:x) { 2 }\n",

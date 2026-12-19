@@ -384,6 +384,61 @@ end
       last == NONE ? [] : last.split("|")
     end
 
+    # The parameters of a method_missing that may pass the missed call on
+    # as it came: the name, the rest, and the keyword rest, none of them
+    # written again in the body.
+    # @rbs node: Prism::DefNode
+    #: (Prism::DefNode) -> [Symbol, Symbol?, Symbol?]?
+    def self.forwarded(node)
+      return nil unless node.name == :method_missing
+
+      parameters = node.parameters or return nil
+      first = parameters.requireds.first
+      return nil unless first.is_a?(Prism::RequiredParameterNode) && parameters.requireds.one? && parameters.optionals.empty? && parameters.posts.empty?
+
+      rest = parameters.rest
+      rest_name = rest.is_a?(Prism::RestParameterNode) ? rest.name : nil
+      keywords = parameters.keyword_rest
+      keywords_name = keywords.is_a?(Prism::KeywordRestParameterNode) ? keywords.name : nil
+      held = [first.name, rest_name, keywords_name].compact
+      nodes = [node.body].compact #: Array[Prism::Node]
+      nodes.each do |each|
+        nodes.concat(each.compact_child_nodes)
+        case each
+        when Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode, Prism::LocalVariableOperatorWriteNode,
+             Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::RequiredParameterNode,
+             Prism::OptionalParameterNode, Prism::BlockLocalVariableNode
+          return nil if held.include?(each.name)
+        end
+      end
+      [first.name, rest_name, keywords_name]
+    end
+
+    # Whether a send passes on the missed call of the method_missing it is
+    # in: its name, then its rest and keyword rest, spread.
+    # @rbs forwarding: [Symbol, Symbol?, Symbol?]?
+    # @rbs arguments: Array[Prism::Node]
+    #: ([Symbol, Symbol?, Symbol?]?, Array[Prism::Node]) -> bool
+    def self.passed_on?(forwarding, arguments)
+      name, rest, keywords = forwarding || (return false)
+      first = arguments.first
+      return false unless first.is_a?(Prism::LocalVariableReadNode) && first.name == name
+
+      arguments.drop(1).all? do |argument|
+        case argument
+        when Prism::SplatNode
+          expression = argument.expression
+          expression.is_a?(Prism::LocalVariableReadNode) && expression.name == rest
+        when Prism::KeywordHashNode
+          argument.elements.all? do |element|
+            value = element.is_a?(Prism::AssocSplatNode) ? element.value : nil
+            value.is_a?(Prism::LocalVariableReadNode) && value.name == keywords
+          end
+        else false
+        end
+      end
+    end
+
     # The classes the texts define and what each inherits from, so a
     # definer whose self a subclass may be reaches the subclasses, and a
     # class whose instances may be modules is told apart.
@@ -1167,60 +1222,15 @@ end
         end
       end
 
-      # The parameters of a method_missing that may pass the missed call on
-      # as it came: the name, the rest, and the keyword rest, none of them
-      # written again in the body.
+      # Through Redefined.forwarded, which PlainShadows reads too.
       # @rbs node: Prism::DefNode
       #: (Prism::DefNode) -> [Symbol, Symbol?, Symbol?]?
-      def forwarded(node)
-        return nil unless node.name == :method_missing
-
-        parameters = node.parameters or return nil
-        first = parameters.requireds.first
-        return nil unless first.is_a?(Prism::RequiredParameterNode) && parameters.requireds.one? && parameters.optionals.empty? && parameters.posts.empty?
-
-        rest = parameters.rest
-        rest_name = rest.is_a?(Prism::RestParameterNode) ? rest.name : nil
-        keywords = parameters.keyword_rest
-        keywords_name = keywords.is_a?(Prism::KeywordRestParameterNode) ? keywords.name : nil
-        held = [first.name, rest_name, keywords_name].compact
-        nodes = [node.body].compact #: Array[Prism::Node]
-        nodes.each do |each|
-          nodes.concat(each.compact_child_nodes)
-          case each
-          when Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode, Prism::LocalVariableOperatorWriteNode,
-               Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::RequiredParameterNode,
-               Prism::OptionalParameterNode, Prism::BlockLocalVariableNode
-            return nil if held.include?(each.name)
-          end
-        end
-        [first.name, rest_name, keywords_name]
-      end
-
-      # Whether a send passes on the missed call of the method_missing it is
-      # in: its name, then its rest and keyword rest, spread.
+      def forwarded(node) = Redefined.forwarded(node)
+      
       # @rbs arguments: Array[Prism::Node]
       #: (Array[Prism::Node]) -> bool
-      def passed_on?(arguments)
-        name, rest, keywords = @forwarding || (return false)
-        first = arguments.first
-        return false unless first.is_a?(Prism::LocalVariableReadNode) && first.name == name
-
-        arguments.drop(1).all? do |argument|
-          case argument
-          when Prism::SplatNode
-            expression = argument.expression
-            expression.is_a?(Prism::LocalVariableReadNode) && expression.name == rest
-          when Prism::KeywordHashNode
-            argument.elements.all? do |element|
-              value = element.is_a?(Prism::AssocSplatNode) ? element.value : nil
-              value.is_a?(Prism::LocalVariableReadNode) && value.name == keywords
-            end
-          else false
-          end
-        end
-      end
-
+      def passed_on?(arguments) = Redefined.passed_on?(@forwarding, arguments)
+      
       # The literals that are never a module: a definer called on one is
       # the object's own method, which it does not have.
       LITERALS = [

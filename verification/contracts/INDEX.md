@@ -1361,7 +1361,7 @@ RSpec's memoized helpers: let, let!, subject, and subject! define a method of th
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: no example calls a memoized helper in a before(:context) or after(:context) hook, where rspec-core raises instead
 - Takes for true: no file of the application defines a method of the same name on the group again, other than with a memoized helper or a def the text shows
-- Lean model: none
+- Lean model: [MemoizedHelpers.lean](gems/rspec-core/memoized_helpers/MemoizedHelpers.lean)
 
 ### migrations
 

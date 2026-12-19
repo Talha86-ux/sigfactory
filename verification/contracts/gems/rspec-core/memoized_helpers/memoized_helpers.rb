@@ -58,6 +58,14 @@ module Contracts
     }.freeze
     SEEN = { "same" => SAME }.freeze
 
+    # Lean decides what the conformance saw for each kind of helper against
+    # the kinds the contract names.
+    def self.certify(lean, report, _signatures)
+      seen = report.fetch("observations").fetch("same").map { |kind, same| lean.tuple(lean.string(kind), (same == true).to_s) }
+      lean.decide "agrees", lean.list(SAME.keys.map { lean.string(_1) }), lean.list(seen),
+        about: "Each kind of memoized helper gave the very object its block gave."
+    end
+
     def self.write(page)
       page.observed(**SEEN)
     end

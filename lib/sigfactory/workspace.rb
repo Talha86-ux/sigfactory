@@ -578,7 +578,7 @@ module Sigfactory
       # and before the one an alias copies (Outline.prepended), in any file.
       unless prepended.empty?
         found = found.map do |space|
-          kept = prepended.include?(space.name.split("::").last.to_s) ? space.defined_methods.map { _1.attribute_writer ? _1.with(attribute_writer: false) : _1 } : space.defined_methods
+          kept = prepended.include?(Outline::ANY_CLASS) || prepended.include?(space.name.split("::").last.to_s) ? space.defined_methods.map { _1.attribute_writer ? _1.with(attribute_writer: false) : _1 } : space.defined_methods
           space.with(defined_methods: kept)
         end
       end

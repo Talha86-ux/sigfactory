@@ -223,6 +223,11 @@ class AttributeWriterTest < Minitest::Test
       # comes before Ruby's writer and before the one an alias copies.
       assert_equal 1, results.last.scan("def parcel=: [Value]").size
       refute_includes results.last, "def copy=: [Value]"
+      # A hook can prepend to any class that includes its module.
+      File.write(File.join(root, "lib/crate_hook.rb"), "module Hook\n  def self.included(base) = base.prepend(Crate::Stamp)\nend\n")
+      status, out, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, [out, err].join
+      refute_includes Dir[File.join(root, "sig/sigfactory/**/*.rbs")].sort.map { File.read(_1) }.join, "def parcel=: [Value]"
     end
   end
 end

@@ -11,6 +11,7 @@ module Sigfactory
     # @rbs @known: Set[String]
     # @rbs @assigned: Set[String]
     # @rbs @names: Hash[[String, String?], String]
+    # @rbs @patterns: Hash[String, Array[[String, String, String]]]
     # @rbs @ends: Hash[[String, Integer], Integer]
 
     # The calls that change which body answers a name of their receiver,
@@ -53,6 +54,7 @@ module Sigfactory
         end
       end
       @names = {} #: Hash[[String, String?], String]
+      @patterns = {} #: Hash[String, Array[[String, String, String]]]
       @ends = {} #: Hash[[String, Integer], Integer]
       texts.each do |path, text|
         next unless text.match?(MENTIONS)
@@ -69,6 +71,7 @@ module Sigfactory
             owner = name && !name.start_with?("::") && !outer.empty? ? "#{outer}::#{name}" : name.to_s.delete_prefix("::")
           when Prism::CallNode
             called, args = called(node)
+            literal_selectors(node, bounded) if node.name == :each
             # The block of Module.new or Class.new defines on a module the
             # text may mix into any class.
             if called == :new && node.block && %w[Module Class ::Module ::Class].include?(Outline.written(node.receiver).to_s)
@@ -95,10 +98,11 @@ module Sigfactory
             if DEFINERS.include?(called) || evaluated
               host_name = called == :eval ? "*" : target(node.receiver, outer)
               arg = evaluated ? nil : args.first
-              # A computed name (including a destructured alias in an
-              # operator table) cannot exclude any instance selector.
+              # Keep a wildcard unless a literal, table or fixed boundary
+              # rules out unrelated selectors.
               key = arg.is_a?(Prism::SymbolNode) || arg.is_a?(Prism::StringNode) ? arg.unescaped : nil
               keys = bounded[node.location.start_offset] || [key]
+              pattern = affixes(arg)
               receivers = Set[host_name] #: Set[String]
               pending = [host_name]
               pending.each do |host|
@@ -121,6 +125,10 @@ module Sigfactory
               # `singleton_class`), so the method may land on either side.
               receivers.flat_map { _1 == "*" ? [_1] : [_1, "singleton(::#{_1})"] }.each do |host|
                 label = "#{node.name} at #{path}:#{node.location.start_line}"
+                if pattern
+                  (@patterns[host] ||= []) << [pattern[0], pattern[1], label]
+                  next
+                end
                 keys.each do |selector|
                   index = [host, selector] #: [String, String?]
                   @names[index] = [@names.fetch(index, nil), label].compact.join(", ")
@@ -132,7 +140,7 @@ module Sigfactory
           node.compact_child_nodes.each { queue << [_1, owner] }
         end
       end
-      return if @names.empty?
+      return if @names.empty? && @patterns.empty?
 
       texts.each do |path, text|
         nodes = [Prism.parse(text).value] #: Array[Prism::Node]
@@ -185,6 +193,69 @@ module Sigfactory
     #: (String) -> bool
     def assigned?(name)
       name.split("::").any? { @assigned.include?(_1) }
+    end
+
+    # Interpolation can supply any middle, including an empty string.
+    # Only an actual literal at either end constrains the selector.
+    #: (Prism::Node?) -> [String, String]?
+    def affixes(arg)
+      return unless arg.is_a?(Prism::InterpolatedStringNode) || arg.is_a?(Prism::InterpolatedSymbolNode)
+
+      first = arg.parts.first
+      last = arg.parts.last
+      prefix = first.is_a?(Prism::StringNode) ? first.unescaped : ""
+      suffix = last.is_a?(Prism::StringNode) ? last.unescaped : ""
+      return if prefix.empty? && suffix.empty?
+      return unless prefix.ascii_only? && suffix.ascii_only?
+
+      [prefix, suffix]
+    end
+
+    #: (String, String) -> String?
+    def matching(host, name)
+      exact = @names.fetch([host, name], nil) || @names.fetch([host, nil], nil)
+      return exact if exact
+
+      @patterns.fetch(host, []).each do |prefix, suffix, reason|
+        return reason if name.start_with?(prefix) && name.end_with?(suffix)
+      end
+      nil
+    end
+
+    # The sole statement reads a fresh symbol binding before any code in
+    # the loop can change it. Nested definitions still get their own scan.
+    #: (Prism::CallNode, Hash[Integer, Array[String]]) -> void
+    def literal_selectors(loop_node, bounded)
+      return if loop_node.arguments
+
+      array = loop_node.receiver
+      if array.is_a?(Prism::CallNode) && array.name == :freeze && !array.arguments && !array.block
+        array = array.receiver
+      end
+      return unless array.is_a?(Prism::ArrayNode) && !array.elements.empty?
+      return unless array.elements.all? { _1.is_a?(Prism::SymbolNode) }
+
+      block = loop_node.block
+      return unless block.is_a?(Prism::BlockNode)
+
+      params = block.parameters
+      return unless params.is_a?(Prism::BlockParametersNode) && params.locals.empty?
+
+      arguments = params.parameters
+      return unless arguments && arguments.compact_child_nodes.one?
+
+      param = arguments.requireds.first
+      body = block.body
+      return unless param.is_a?(Prism::RequiredParameterNode) && body.is_a?(Prism::StatementsNode) && body.body.one?
+
+      call = body.body.first
+      return unless call.is_a?(Prism::CallNode) && %i[define_method alias_method].include?(call.name)
+      return unless call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode)
+
+      key = call.arguments&.arguments&.first
+      return unless key.is_a?(Prism::LocalVariableReadNode) && key.depth.zero? && key.name == param.name
+
+      bounded[call.location.start_offset] = array.elements.filter_map { _1.unescaped if _1.is_a?(Prism::SymbolNode) }
     end
 
     # Adjacent table and loop, with ordinary Array#each and freeze.
@@ -281,7 +352,7 @@ module Sigfactory
     def affected(rows, calls)
       reasons = {} #: Hash[[String, Integer], String]
       lines = Set.new #: Set[[String, Integer]]
-      return [reasons, lines] if @names.empty?
+      return [reasons, lines] if @names.empty? && @patterns.empty?
 
       by_file = calls.group_by(&:path)
       rows.each do |row|
@@ -299,8 +370,7 @@ module Sigfactory
                     end
           targets.each do |target|
             host = target.delete_suffix("?").delete_prefix("::").split("[").first.to_s
-            why = @names.fetch([host, call.name], nil) || @names.fetch([host, nil], nil)
-            why ||= @names.fetch(["*", call.name], nil) || @names.fetch(["*", nil], nil)
+            why = matching(host, call.name) || matching("*", call.name)
             next unless why
 
             reasons[key] = "#{why} may replace #{host}##{call.name} at #{row.path}:#{call.line}, so its ancestor's result is not evidence"

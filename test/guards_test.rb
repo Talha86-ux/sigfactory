@@ -179,6 +179,17 @@ end
     assert_equal 2, notes(controllers: controllers.(later.with(method: "receipt"))).first.size
   end
 
+def test_a_def_that_hands_self_to_other_code_takes_no_note
+  logout = "class Logout\n  def initialize(controller) = @controller = controller\n  def run = @controller.sign_out(nil)\nend\n"
+  ["Logout.new(self).run", "[self].each { _1.sign_out(current_member) }", "itself.sign_out current_member",
+   "controller = self\n    controller.sign_out current_member", "tap { |c| Logout.new(c).run }"].each do |statement|
+    orders = ORDERS.sub("  def show\n    receipt\n  end", "  def show\n    #{statement}\n    receipt\n  end")
+    files = { "application.rb" => APPLICATION, "orders.rb" => orders, "logout.rb" => logout }
+
+    refute_includes notes(files:).first.map { _1[1] }, 4, statement
+  end
+end
+
   def test_a_line_that_has_a_note_already_is_left
     assert_equal [[["orders.rb", 23, "::OrdersController & ::Sigfactory::Devise::_SignedMember"]], []],
                  notes(taken: { "orders.rb" => Set[4, 5] })

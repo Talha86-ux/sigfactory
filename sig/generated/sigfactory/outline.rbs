@@ -269,6 +269,27 @@ module Sigfactory
     # : (String) -> Array[String]
     def self.mixed: (String) -> Array[String]
 
+    # Any class: what Outline.prepended gives where the text may prepend a
+    # module to a class it does not name.
+    ANY_CLASS: ::String
+
+    # The last names of the classes and modules the text may prepend a
+    # module to: one whose class body calls prepend with no receiver, on
+    # self, or on its singleton class, including in `class << self`, a
+    # module whose own body does, and one the text calls prepend, an
+    # `_eval` or `_exec` method, or `send` and its kin on. A prepend with
+    # another receiver, as `base.prepend(M)` in an `included` hook, or
+    # with none in a def or a block of a module, as a concern's
+    # `included do prepend M end`, reaches whichever class runs it, so
+    # the text gives ANY_CLASS, and so does a send of `prepend` to
+    # another receiver. An alias in such a class copies the method that
+    # Ruby finds first, which may be the prepended module's, so its own
+    # def does not settle what it returns. A last name stands for every
+    # class of that name.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.prepended: (String) -> Array[String]
+
     # The modules a statement at the top of the text mixes into a class or
     # module named as a constant, as `Shop::Order.include Shop::Export`
     # does: each as the name the receiver is written with, `include` or

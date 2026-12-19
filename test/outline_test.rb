@@ -572,6 +572,40 @@ class OutlineTest < Minitest::Test
     assert_equal({ nil => 5, "Ledger::Page" => 2 }, Sigfactory::Outline.writes_on(text, %w[@_ink]).map(&:last).tally)
   end
 
+  # An alias copies what Ruby finds first, a prepended module included.
+  def test_prepended_names_the_classes_a_module_may_be_prepended_to
+    text = <<~RUBY
+      class Own
+        prepend Marked
+      end
+      class Lonely
+        class << self
+          prepend Marked
+        end
+      end
+      class Single
+        singleton_class.prepend(Marked)
+      end
+      class Included
+        include Marked
+      end
+      Outside.prepend(Marked)
+      Opened.class_eval { def x = 1 }
+      Sent.send(:prepend, Marked)
+    RUBY
+    assert_equal %w[Lonely Opened Outside Own Sent Single], Sigfactory::Outline.prepended(text)
+  assert_empty Sigfactory::Outline.prepended("class Plain\n  include Marked\nend\n")
+  assert_equal %w[Plated], Sigfactory::Outline.prepended("module Plated\n  prepend Marked\nend\n")
+  # A hook prepends to whichever class includes the module.
+  [
+    "module Hooked\n  def self.included(base) = base.prepend(Marked)\nend\n",
+    "module Hooked\n  included do\n    prepend Marked\n  end\nend\n",
+    "module Hooked\n  def self.included(base)\n    base.send(:prepend, Marked)\n  end\nend\n",
+    "prepend Marked\n"
+  ].each { assert_equal [Sigfactory::Outline::ANY_CLASS], Sigfactory::Outline.prepended(_1), _1 }
+  assert_empty Sigfactory::Outline.prepended("class Box\n  def call(other) = other.send(:width)\nend\n")
+end
+
   # A class is mixed where its statement names a superclass, a body or a
   # def of it calls include, extend, or prepend on self, another class
   # names it as a superclass, or the text mixes a module into it, or may,

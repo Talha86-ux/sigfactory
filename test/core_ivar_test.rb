@@ -78,6 +78,19 @@ class CoreIvarTest < Minitest::Test
       Sigfactory::CoreIvar.members("nil | ::Array[::Integer | ::String]")
   end
 
+  def test_members_open_a_wrapping_pair_of_parentheses
+    assert_equal ["::User", "nil"], Sigfactory::CoreIvar.members("(::User | nil)")
+    assert_equal ["::Domain & ::Domain::_Unsaved"], Sigfactory::CoreIvar.members("(::Domain & ::Domain::_Unsaved)")
+    assert_equal ["(::A | nil) -> ::B"], Sigfactory::CoreIvar.members("(::A | nil) -> ::B")
+  end
+
+  def test_nil_only_on_the_rounds_side_stands_and_only_on_the_checker_side_refuses
+    assert Sigfactory::CoreIvar.same_members?("bool", "bool | nil")
+    assert Sigfactory::CoreIvar.same_members?("(::User | nil)", "::User | nil")
+    refute Sigfactory::CoreIvar.same_members?("::User | nil", "::User")
+    refute Sigfactory::CoreIvar.same_members?("::User | ::Admin", "::User | nil")
+  end
+
   def test_hypotheses_recorded_in_used_hypotheses_and_ledger_assumes
     prev_checker = ENV["SIGFACTORY_CORE_CHECKER"]
     prev_hyps = ENV["SIGFACTORY_CORE_HYPOTHESES"]
@@ -131,8 +144,8 @@ class CoreIvarTest < Minitest::Test
       site_types: { "app/controllers/domains_controller.rb:3:@domain" => "::Domain" },
       used_hypotheses: used
     )
-    assert_equal "::Domain | nil", out.first.type
     assert_nil out.first.reason
+    assert_equal "::Domain | nil", out.first.type
     assert_includes used["v:::DomainsController@domain"], "hypothesis:H_checker_site"
 
     require "sigfactory/ledger"

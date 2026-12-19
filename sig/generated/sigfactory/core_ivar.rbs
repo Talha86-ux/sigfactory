@@ -56,10 +56,30 @@ module Sigfactory
     def self.decide: (Results::Variable, Hash[[ String, String ], Array[String]?], ?allow_named: bool) -> Results::Variable
 
     # The members of a union written at the top level, so the order the
-    # checker and the rounds print them in does not count.
+    # checker and the rounds print them in does not count, with a member wrapped
+    # in parentheses opened.
     # @rbs type: String
     # : (String) -> Array[String]
     def self.members: (String) -> Array[String]
+
+    # The checker's union holds every value a reached write gives, and the leading
+    # nil of an unset variable, which the Lean result leaves out. So nil on the
+    # rounds' side alone is a weaker claim and stands; nil on the checker's side
+    # alone means a write gives nil that the rounds' type denies.
+    # @rbs lean: String
+    # @rbs product: String
+    # : (String, String) -> bool
+    def self.same_members?: (String, String) -> bool
+
+    # The text inside one pair of parentheses that wraps the whole of `part`, as
+    # the checker prints an optional (`(::User | nil)`); nil when it does not.
+    # @rbs part: String
+    # : (String) -> String?
+    def self.parenthesized: (String) -> String?
+
+    # @rbs type: String
+    # : (String) -> Array[String]
+    def self.split_top: (String) -> Array[String]
 
     # @rbs variables: Array[Results::Variable]
     # @rbs reason: String

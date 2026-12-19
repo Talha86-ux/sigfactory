@@ -147,16 +147,54 @@ module Sigfactory
 
       rbs = map_types(types, allow_named: allow_named)
       return var.with(type: nil, reason: "core_ivar: unmapped type from Lean checker") if rbs.nil?
-      return var if members(rbs) == members(product)
+      return var if same_members?(rbs, product)
 
       var.with(type: nil, reason: "core_ivar: Lean type #{rbs} differs from rounds #{product}")
     end
 
     # The members of a union written at the top level, so the order the
-    # checker and the rounds print them in does not count.
+    # checker and the rounds print them in does not count, with a member wrapped
+    # in parentheses opened.
     # @rbs type: String
     #: (String) -> Array[String]
     def self.members(type)
+      split_top(type).flat_map { |part| (inner = parenthesized(part)) ? members(inner) : [part] }.uniq.sort
+    end
+
+    # The checker's union holds every value a reached write gives, and the leading
+    # nil of an unset variable, which the Lean result leaves out. So nil on the
+    # rounds' side alone is a weaker claim and stands; nil on the checker's side
+    # alone means a write gives nil that the rounds' type denies.
+    # @rbs lean: String
+    # @rbs product: String
+    #: (String, String) -> bool
+    def self.same_members?(lean, product)
+      ours = members(lean)
+      theirs = members(product)
+      return false if ours.include?("nil") && !theirs.include?("nil")
+
+      (ours - ["nil"]) == (theirs - ["nil"])
+    end
+
+    # The text inside one pair of parentheses that wraps the whole of `part`, as
+    # the checker prints an optional (`(::User | nil)`); nil when it does not.
+    # @rbs part: String
+    #: (String) -> String?
+    def self.parenthesized(part)
+      return nil unless part.start_with?("(") && part.end_with?(")")
+
+      depth = 0
+      part.each_char.with_index do |char, index|
+        depth += 1 if char == "(" || char == "["
+        depth -= 1 if char == ")" || char == "]"
+        return nil if depth.zero? && index < part.length - 1
+      end
+      part[1...-1].to_s.strip
+    end
+
+    # @rbs type: String
+    #: (String) -> Array[String]
+    def self.split_top(type)
       parts = [] #: Array[String]
       depth = 0
       start = 0
@@ -172,7 +210,7 @@ module Sigfactory
         end
       end
       parts << type[start..].to_s.strip
-      parts.uniq.sort
+      parts
     end
 
     # @rbs variables: Array[Results::Variable]

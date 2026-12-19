@@ -650,33 +650,49 @@ def ExprTySound (lib : LibStep) (Γ : List String) (p : Program) (reach sub : Re
     v.hasTy t
 
 /-- Soundness hypothesis for checker-supplied write-site types (`H_checker_site`):
-whenever `.given site ty inner` evaluates `inner` to `.val v` under `IvarInv`,
-the returned value `v` has type `ty`. -/
+for each `.given site ty inner` that is one of the program's own writes of `@x0`
+the rule reads (`p.writesReachable reach c x0`), whenever `inner` evaluates to
+`.val v` under `IvarInv`, the returned value `v` has type `ty`. The premise names
+only the program's own sites: quantified over every syntactic `.given`, it would
+claim that any expression returns a value of any type, which no run satisfies,
+and the theorem resting on it would say nothing. -/
 def GivenSound (lib : LibStep) (Γ : List String) (p : Program) (reach sub : Reach)
-    (c : ClassId) : Prop :=
+    (c : ClassId) (x0 : IvarName) : Prop :=
   ∀ x ts self (site : String) ty inner s1 s2 v,
     ty ≠ .untyped →
+    Expr.given site ty inner ∈ p.writesReachable reach c x0 →
     IvarInv Γ p reach sub c x ts s1 →
     Eval lib p self inner s1 s2 (.val v) →
     v.hasTy ty
 
-private theorem exprTyWithGiven_sound {lib Γ p reach sub c exprTy}
+open Classical in
+/-- `exprTyWithGiven` on the program's own reachable writes `W`, `none` elsewhere.
+Proof-only (classical membership): on every element of `W` it agrees with the
+computable `exprTyWithGiven exprTy` that `inferIvarType` maps over `W`. -/
+private noncomputable def exprTyIn (exprTy : Expr → Option Ty) (W : List Expr) (e : Expr) : Option Ty :=
+  if e ∈ W then exprTyWithGiven exprTy e else none
+
+private theorem exprTyIn_sound {lib Γ p reach sub c exprTy x0}
     (hGamma : ExprTySound lib Γ p reach sub c exprTy)
-    (hgiven : GivenSound lib Γ p reach sub c) :
-    ExprTySound lib Γ p reach sub c (exprTyWithGiven exprTy) := by
+    (hgiven : GivenSound lib Γ p reach sub c x0) :
+    ExprTySound lib Γ p reach sub c (exprTyIn exprTy (p.writesReachable reach c x0)) := by
   intro x ts self e s1 s2 v t hty hinv heval
-  cases e with
-  | given site ty inner =>
-    simp only [exprTyWithGiven] at hty
-    split at hty
-    · contradiction
-    · cases hty
-      cases heval with
-      | given hinner =>
-        rename_i hne
-        exact hgiven x ts self site t inner s1 s2 v (by simpa using hne) hinv hinner
-  | _ =>
-    exact hGamma x ts self _ s1 s2 v t hty hinv heval
+  unfold exprTyIn at hty
+  split at hty
+  · rename_i hmem
+    cases e with
+    | given site ty inner =>
+      simp only [exprTyWithGiven] at hty
+      split at hty
+      · contradiction
+      · cases hty
+        cases heval with
+        | given hinner =>
+          rename_i hne
+          exact hgiven x ts self site t inner s1 s2 v (by simpa using hne) hmem hinv hinner
+    | _ =>
+      exact hGamma x ts self _ s1 s2 v t hty hinv heval
+  · contradiction
 
 /-- Stability of heap object classes across evaluation. -/
 def HeapClassStable (s1 s2 : State) : Prop :=
@@ -1219,7 +1235,7 @@ has `@x` in `ts`. -/
 theorem inferIvarType_sound {lib Γ exprTy reach sub p c x ts}
     (hinfer : inferIvarType Γ exprTy reach sub p c x = some ts)
     (hGamma : ExprTySound lib Γ p reach sub c exprTy)
-    (hgiven : GivenSound lib Γ p reach sub c)
+    (hgiven : GivenSound lib Γ p reach sub c x)
     (hlib : LibSound lib Γ p reach sub c x ts)
     {self e s1 s2 out}
     (he : e ∈ p.topLevel)
@@ -1244,7 +1260,7 @@ theorem inferIvarType_sound {lib Γ exprTy reach sub p c x ts}
       simp only [Program.hypsIn, Bool.and_eq_true, List.all_eq_true] at hhypsIn
       simp only [Program.reachClosed, Bool.and_eq_true, Bool.not_eq_true', List.all_eq_true] at hrc
       obtain ⟨⟨⟨⟨⟨⟨⟨_, hsubSelf⟩, hsubNotClass⟩, _⟩, _⟩, _⟩, hrcClasses⟩, hrcTop⟩ := hrc
-      have hprog : ProgGood Γ p reach sub (exprTyWithGiven exprTy) c x (Ty.nil :: ws) := by
+      have hprog : ProgGood Γ p reach sub (exprTyIn exprTy (p.writesReachable reach c x)) c x (Ty.nil :: ws) := by
         refine ⟨hsubNotClass, hsubSelf, ?_, ?_⟩
         · intro cls hcls md hmd
           have h1 := hnoHavoc.1 cls hcls
@@ -1257,20 +1273,20 @@ theorem inferIvarType_sound {lib Γ exprTy reach sub p c x ts}
             left
             exact ⟨cls, ⟨hcls, hreach⟩, md, hmd, hrhs⟩
           obtain ⟨t, ht, hft⟩ := mapOption_mem hmap rhs hmem
-          exact ⟨t, List.Mem.tail _ ht, hft⟩
+          exact ⟨t, List.Mem.tail _ ht, by simp only [exprTyIn, if_pos hmem]; exact hft⟩
       have heNoHavoc : e.hasHavoc = false := hnoHavoc.2 e he
       have heHyps : e.hypsIn Γ = true := hhypsIn.2 e he
       have heMC : e.mixinsClosed reach sub c = true := hrcTop e he
-      have hsafe : WritesSafe sub c x (Ty.nil :: ws) (exprTyWithGiven exprTy) self e s1 := by
+      have hsafe : WritesSafe sub c x (Ty.nil :: ws) (exprTyIn exprTy (p.writesReachable reach c x)) self e s1 := by
         intro _ _ _ rhs hrhs
         have hmem : rhs ∈ p.writesReachable reach c x := by
           simp only [Program.writesReachable, List.mem_append, List.mem_flatMap]
           right
           exact ⟨e, he, hrhs⟩
         obtain ⟨t, ht, hft⟩ := mapOption_mem hmap rhs hmem
-        exact ⟨t, List.Mem.tail _ ht, hft⟩
+        exact ⟨t, List.Mem.tail _ ht, by simp only [exprTyIn, if_pos hmem]; exact hft⟩
       obtain ⟨hinv2, _, _, hne⟩ :=
-        go_eval (exprTyWithGiven_sound hGamma hgiven) hlib hprog heval hinv heNoHavoc heHyps heMC hsafe
+        go_eval (exprTyIn_sound hGamma hgiven) hlib hprog heval hinv heNoHavoc heHyps heMC hsafe
       refine ⟨hinv2, hne, ?_⟩
       intro oid o ho hanc
       have hsub : sub c o.klass = true := ancTrans_sub hinv2.2.2.2.1 hanc hsubSelf

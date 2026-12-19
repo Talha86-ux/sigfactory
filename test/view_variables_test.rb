@@ -434,6 +434,54 @@ end
     end
   end
 
+  def sending_draw_card(call)
+    PARCELS.sub("  def index\n    @parcels = Parcel.all\n  end",
+                "  def index\n    @parcels = Parcel.all\n    #{call}\n  end")
+  end
+
+  def test_with_the_helper_switch_on_a_send_of_the_helper_stays_untyped
+    pages = helper_pages("draw_card(\"index\")\n")
+    files = { "app/helpers/parcel_cards.rb" => CARDS }
+    text = sending_draw_card("send(:draw_card, params[:view])")
+
+    with_helper_renders(true) do
+      found = decide(pages, text:, files:)
+      assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
+    end
+  end
+
+  def test_with_the_helper_switch_on_a_public_send_of_the_helper_stays_untyped
+    pages = helper_pages("draw_card(\"index\")\n")
+    files = { "app/helpers/parcel_cards.rb" => CARDS }
+    text = sending_draw_card("public_send(:draw_card, params[:view])")
+
+    with_helper_renders(true) do
+      found = decide(pages, text:, files:)
+      assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
+    end
+  end
+
+  def test_with_the_helper_switch_on_a_method_object_of_the_helper_stays_untyped
+    pages = helper_pages("draw_card(\"index\")\n")
+    files = { "app/helpers/parcel_cards.rb" => CARDS }
+    text = sending_draw_card("method(:draw_card).call(params[:view])")
+
+    with_helper_renders(true) do
+      found = decide(pages, text:, files:)
+      assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
+    end
+  end
+
+  def test_with_the_helper_switch_on_a_send_of_the_helper_in_a_template_stays_untyped
+    pages = helper_pages("draw_card(\"index\")\nsend(:draw_card, params[:view])\n")
+    files = { "app/helpers/parcel_cards.rb" => CARDS }
+
+    with_helper_renders(true) do
+      found = decide(pages, files:)
+      assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
+    end
+  end
+
   def test_with_the_helper_switch_on_a_literal_of_this_template_still_needs_the_write_first
     text = PARCELS.sub("  def show\n    @parcel = Parcel.find(params[:id])\n  end",
                        "  def show\n    draw_card(\"show\")\n    @parcel = Parcel.find(params[:id])\n  end")

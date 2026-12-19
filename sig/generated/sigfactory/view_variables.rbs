@@ -40,9 +40,12 @@ module Sigfactory
   # and every such call passes a literal template name. A splat, a
   # variable, a computed name, a missing caller, or a call the texts
   # and the templates do not show keeps the variable untyped with the
-  # same reason. A literal that is not this template is no render of
-  # it. A literal that is this template is a render of it, and the
-  # write still has to come first.
+  # same reason. A `send`, `public_send`, `__send__`, or `method` in
+  # the texts or the templates can reach the helper, including a send
+  # whose name is not a literal, so those keep the variable untyped
+  # too. A literal that is not this template is no render of it. A
+  # literal that is this template is a render of it, and the write
+  # still has to come first.
   #
   # It is pure: the app's Ruby texts, the facts, the templates as Action
   # View runs them, and the controllers' variables in, the variables of
@@ -503,6 +506,20 @@ module Sigfactory
       # @rbs method: Symbol
       # : (Symbol) -> bool
       def opaque_reach?: (Symbol) -> bool
+
+      # Whether the texts or the templates can reach the helper through
+      # send, public_send, __send__, or method. A send whose name is not
+      # a literal can name the helper too.
+      # @rbs method: Symbol
+      # : (Symbol) -> bool
+      def helper_opaque_reach?: (Symbol) -> bool
+
+      # Whether this text can reach the method through send,
+      # public_send, __send__, or method.
+      # @rbs text: String
+      # @rbs method: Symbol
+      # : (String, Symbol) -> bool
+      def opaque_in?: (String, Symbol) -> bool
 
       # Whether every symbol of the name is a visibility or callback
       # macro argument: any other symbol can hand the name to Rails or

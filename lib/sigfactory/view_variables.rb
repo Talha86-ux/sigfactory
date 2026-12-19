@@ -48,9 +48,12 @@ module Sigfactory
   # and every such call passes a literal template name. A splat, a
   # variable, a computed name, a missing caller, or a call the texts
   # and the templates do not show keeps the variable untyped with the
-  # same reason. A literal that is not this template is no render of
-  # it. A literal that is this template is a render of it, and the
-  # write still has to come first.
+  # same reason. A `send`, `public_send`, `__send__`, or `method` in
+  # the texts or the templates can reach the helper, including a send
+  # whose name is not a literal, so those keep the variable untyped
+  # too. A literal that is not this template is no render of it. A
+  # literal that is this template is a render of it, and the write
+  # still has to come first.
   #
   # It is pure: the app's Ruby texts, the facts, the templates as Action
   # View runs them, and the controllers' variables in, the variables of
@@ -761,6 +764,10 @@ module Sigfactory
         return nil unless forwarded_render?(node, site.call)
         return nil unless unique_helper?(method, site)
         return nil if @facts.templates.any? { _1.code.nil? }
+        # helper_callers sees a call only when the call's name is the
+        # helper. send, public_send, __send__, and method do not carry
+        # that name, so a reach through them is not an enumerated caller.
+        return nil if helper_opaque_reach?(method)
 
         callers = helper_callers(method)
         return nil if callers.empty?
@@ -1150,27 +1157,44 @@ module Sigfactory
       # @rbs method: Symbol
       #: (Symbol) -> bool
       def opaque_reach?(method)
-        @texts.each_value.any? do |text|
-          tree = Prism.parse(text).value
-          pending = [tree] #: Array[Prism::Node]
-          until pending.empty?
-            child = pending.pop or break
-            pending.concat(child.compact_child_nodes)
-            next unless child.is_a?(Prism::CallNode)
+        @texts.each_value.any? { |text| opaque_in?(text, method) }
+      end
 
-            if SENDS.include?(child.name)
-              first = child.arguments&.arguments&.first
-              return true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
-              return true if first.unescaped.to_sym == method
-            end
-            if child.name == :method
-              first = child.arguments&.arguments&.first
-              return true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
-              return true if first.unescaped.to_sym == method
-            end
+      # Whether the texts or the templates can reach the helper through
+      # send, public_send, __send__, or method. A send whose name is not
+      # a literal can name the helper too.
+      # @rbs method: Symbol
+      #: (Symbol) -> bool
+      def helper_opaque_reach?(method)
+        return true if opaque_reach?(method)
+
+        @templates.any? { |template| opaque_in?(template.code.to_s, method) }
+      end
+
+      # Whether this text can reach the method through send,
+      # public_send, __send__, or method.
+      # @rbs text: String
+      # @rbs method: Symbol
+      #: (String, Symbol) -> bool
+      def opaque_in?(text, method)
+        pending = [Prism.parse(text).value] #: Array[Prism::Node]
+        until pending.empty?
+          child = pending.pop or break
+          pending.concat(child.compact_child_nodes)
+          next unless child.is_a?(Prism::CallNode)
+
+          if SENDS.include?(child.name)
+            first = child.arguments&.arguments&.first
+            return true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+            return true if first.unescaped.to_sym == method
           end
-          false
+          if child.name == :method
+            first = child.arguments&.arguments&.first
+            return true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+            return true if first.unescaped.to_sym == method
+          end
         end
+        false
       end
 
       # Whether every symbol of the name is a visibility or callback

@@ -42,6 +42,21 @@ module Sigfactory
     # : (String | Regexp) -> bool
     def self.runs?: (String | Regexp) -> bool
 
+    # Whether an argument list may hand an eval a string of code: any
+    # argument but a literal that is not a string. A local, a call, or a
+    # constant may hold a string.
+    # @rbs arguments: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def self.code?: (Array[Prism::Node]) -> bool
+
+    # Whether a literal string, run as code, can reach no class but the
+    # one it runs on: it parses, and names no constant, opens no class or
+    # module, defines on no named object, calls nothing on a receiver, and
+    # calls no runner, which could take a name or a string of its own.
+    # @rbs argument: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.own_text?: (Prism::Node) -> bool
+
     # Marks in a nesting for any owner and for none.
     ANY: String
 

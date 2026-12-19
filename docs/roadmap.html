@@ -1,23 +1,9 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>sigfactory roadmap</title>
-<style>
-body { font: 16px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 1rem; color: #1f2328; }
-table { border-collapse: collapse; width: 100%; }
-th, td { border: 1px solid #d0d7de; padding: .4rem .6rem; vertical-align: top; text-align: left; }
-th { background: #f6f8fa; }
-.note { color: #59636e; }
-</style>
-</head>
-<body>
-<h1>Roadmap</h1>
-<p><a href="./">Measurements</a> · <a href="https://github.com/meganemura/sigfactory">Repository</a></p>
+<!-- The roadmap section of the project page. verification/metrics/dashboard.rb puts it above the KPIs. -->
+<section id="roadmap">
+<h2>Roadmap</h2>
 <p>Goal: type every method of an ordinary Rails app from the booted app and its source, with no hand-written app signatures, and never print a wrong type. Then use those types for safe refactoring.</p>
 <p>Every derived type is a conditional theorem: it records the assumptions it stands on. Refuting an assumption withdraws exactly the types that depend on it.</p>
-<h2>Layers</h2>
+<h3>Layers</h3>
 <ol start="0">
 <li>L0 axioms: the RBS of Ruby's core and standard library, and specs of C extensions and runtime-defined methods.</li>
 <li>L1 Rails, as hypotheses.</li>
@@ -25,7 +11,7 @@ th { background: #f6f8fa; }
 <li>L3 the app, from boot facts and source.</li>
 <li>L4 discharge: prove the Rails hypotheses from Rails' own code.</li>
 </ol>
-<h2>Phases</h2>
+<h3>Phases</h3>
 <p class="note">A phase advances when its gate holds, not by date. Targets marked (proposed) are not settled. The apps are Lobsters, Writebook, and CodeTriage.</p>
 <table>
 <tr><th>Phase</th><th>Work</th><th>Gate</th><th>Now</th></tr>
@@ -36,7 +22,6 @@ th { background: #f6f8fa; }
 <tr><td>4 Discharge</td><td>Prove each Rails hypothesis</td><td>0 open Rails hypotheses, each discharge a Lean theorem</td><td>Not yet measured</td></tr>
 <tr><td>5 Refactor</td><td>Safe rename and move with tydy on real apps</td><td>Net gain in safely renamable names, 0 wrong edits</td><td>Not yet measured</td></tr>
 </table>
-<h2>Run-time check</h2>
+<h3>Run-time check</h3>
 <p>The apps' test suites run under <a href="https://github.com/meganemura/sigtap">sigtap</a>, which compares real arguments and results with the derived types. Lobsters and CodeTriage: 0 contradictions of a derived type on 1f0c526b.</p>
-</body>
-</html>
+</section>

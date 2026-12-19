@@ -19,7 +19,7 @@ Contracts::Conformance.run("mailer_mail", plan: :required) do |check|
     define_method(:notice) do |copy|
       seen["inside"] = message.class.name
       given = { "X-Parcel" => "1" }
-      seen["headers"] = [headers(given), given, headers]
+      seen["headers"] = [headers(given), given, headers, headers(nil), headers(false)]
       made = mail(to: copy ? "copies@example.com" : "customer@example.com", subject: "Parcel") { |format| format.text { render plain: "Where is it?" } }
       seen["mail"] = made
       seen["again"] = mail
@@ -33,9 +33,9 @@ Contracts::Conformance.run("mailer_mail", plan: :required) do |check|
     noticed = mailer.new.tap { _1.process(:notice, false) }
     silent = mailer.new.tap { _1.process(:silent) }
     check.holds("mail gives the message the mailer made, filled") { seen["mail"].equal?(noticed.message) && seen["mail"].subject == "Parcel" }
-    check.holds("headers with a hash gives that hash, and with none the message") do
-      given, hash, plain = seen["headers"]
-      given.equal?(hash) && plain.equal?(noticed.message) && noticed.message["X-Parcel"].to_s == "1"
+    check.holds("headers with a hash gives that hash, and with none, nil, or false the message") do
+      given, hash, plain, nothing, refused = seen["headers"]
+      given.equal?(hash) && [plain, nothing, refused].all? { _1.equal?(noticed.message) } && noticed.message["X-Parcel"].to_s == "1"
     end
     check.holds("mail called again with no headers gives the same message") { seen["again"].equal?(seen["mail"]) }
     check.holds("inside an action that never calls mail, message is the one the mailer made") { seen["silent"] == "Mail::Message" }

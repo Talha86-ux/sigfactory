@@ -53,15 +53,15 @@ module Contracts
     # mail gives message on each of its two ends, after it fills it.
     gives "ActionMailer::Base#mail", MAIL_TYPE, by: ["ActionMailer::Base#mail", "Mail.new"], through: MESSAGE
 
-    # headers with a hash hands it to the message's headers, which walks it
-    # with each_pair and gives what each_pair gives: the hash itself. With
-    # no argument, or a false one, it gives the message. The type does not
-    # carry the argument's own type through: the checker leaves an untyped
-    # value out of a hash literal's type, so a type parameter bound to a
-    # literal would say less than the hash holds.
+    # headers with no argument, or a nil or false one, gives the message.
+    # With any other argument it hands it to the message's headers, which
+    # walks it with each_pair and gives what each_pair gives, so the result
+    # is whatever the argument's each_pair returns: the hash for a Hash, the
+    # parameters for Action Controller's parameters. An untyped argument
+    # reaches the one-argument end, so that end stays untyped.
     stands_on "actionmailer", "lib/action_mailer/base.rb" => ["ActionMailer::Base#headers: @_message.headers(args)"]
     stands_on "mail", "lib/mail/message.rb" => ["Mail::Message#headers: hash.each_pair do |k,v|"]
-    HEADERS_TYPE = "(::Hash[untyped, untyped]) -> ::Hash[untyped, untyped] | () -> ::Mail::Message"
+    HEADERS_TYPE = "(untyped) -> untyped | () -> ::Mail::Message"
     gives "ActionMailer::Base#headers", HEADERS_TYPE, by: ["ActionMailer::Base#headers", "Mail::Message#headers", "Mail.new"], through: MESSAGE
 
     # What the conformance must see: the class of what each typed method

@@ -1,1 +1,1 @@
-- The shipped contracts type a mailer's `headers`: with a hash it gives that hash, and with no argument the mailer's `Mail::Message`.
+- The shipped contracts type a mailer's `headers` called with no argument: it gives the mailer's `Mail::Message`. With an argument it stays untyped, since it gives back whatever the argument's `each_pair` returns.

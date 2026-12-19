@@ -306,6 +306,13 @@ module Sigfactory
             "args" => expr.args.map { |a| expr_to_json(a, canon) },
             "blk" => expr.blk ? expr_to_json(expr.blk, canon) : nil
           }
+        when Given
+          {
+            "tag" => "given",
+            "site" => expr.site.to_s,
+            "ty" => expr.ty.to_s,
+            "inner" => expr_to_json(expr.inner, canon)
+          }
         when HavocAt
           host = canon ? canon.call(expr.host.to_s) : expr.host.to_s
           { "tag" => "havoc_at", "host" => host, "reason" => expr.reason.to_s }
@@ -544,6 +551,8 @@ module Sigfactory
         when Loop
           collect_writes(expr.cond, out)
           collect_writes(expr.body, out)
+        when Given
+          collect_writes(expr.inner, out)
         when Call, Ext
           collect_writes(expr.recv, out) if expr.recv
           expr.args.each { |a| collect_writes(a, out) }
@@ -566,6 +575,8 @@ module Sigfactory
         when Loop
           collect_havoc_ats(expr.cond, out)
           collect_havoc_ats(expr.body, out)
+        when Given
+          collect_havoc_ats(expr.inner, out)
         when Call, Ext
           collect_havoc_ats(expr.recv, out) if expr.recv
           expr.args.each { |a| collect_havoc_ats(a, out) }
@@ -579,6 +590,8 @@ module Sigfactory
         case expr
         when Lit
           expr.ty == :unknown ? nil : expr.ty
+        when Given
+          expr.ty == "untyped" || expr.ty == "unknown" ? nil : expr.ty.to_sym
         when Seq
           expr.exprs.empty? ? :nil : infer_expr_ty(expr.exprs.last)
         else

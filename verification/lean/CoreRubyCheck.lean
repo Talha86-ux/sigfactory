@@ -122,6 +122,11 @@ partial def parseExpr (j : Json) : Except String Expr := do
       | .ok bj => some <$> parseExpr bj
       | .error _ => pure none
     pure (.ext hyps recv args blk)
+  | "given" =>
+    let site ← getStr j "site"
+    let tyStr ← getStr j "ty"
+    let inner ← parseExpr (← j.getObjVal? "inner")
+    pure (.given site (parseTy tyStr) inner)
   | "havoc_at" =>
     let host ← getStr j "host"
     let reason := match j.getObjVal? "reason" with
@@ -189,12 +194,13 @@ private def parseQuery (j : Json) : Except String Query := do
 private def dedupSort (xs : List String) : List String :=
   (xs.eraseDups.toArray.qsort (· < ·)).toList
 
-private def ivarProvenance (usedHyps : List String) : Json :=
+private def ivarProvenance (usedHyps : List String) (usedSites : List String) : Json :=
   Json.mkObj [
     ("rule", .str "ivar"),
     ("theorem", .str "Sigfactory.CoreRuby.inferIvarType_sound"),
     ("axioms", .arr #[.str "propext", .str "Classical.choice", .str "Quot.sound"]),
-    ("hypotheses", .arr (usedHyps.map Json.str).toArray)
+    ("hypotheses", .arr (usedHyps.map Json.str).toArray),
+    ("sites", .arr (usedSites.map Json.str).toArray)
   ]
 
 private def parseHypotheses (j : Json) : Except String (List String) := do
@@ -213,20 +219,21 @@ private def runIvarPlan (j : Json) : Except String Json := do
     | .error _ => pure (fun c k => c == k)
   let gamma ← parseHypotheses j
   let usedHyps := dedupSort prog.usedHyps
+  let usedSites := dedupSort prog.usedSites
   let queriesArr ← getArr j "queries"
   let queries ← queriesArr.toList.mapM parseQuery
   let outResults : List Json := queries.map fun q =>
     let res := Sigfactory.CoreRuby.inferIvarType gamma literalExprTy reach sub prog q.canon q.ivar
-    let (typesJson, rowHyps) : Json × List String := match res with
-      | none => (.null, [])
-      | some (_ :: ts) => (.arr ((dedupSort (ts.map tyToString)).map Json.str).toArray, usedHyps)
-      | some [] => (.arr #[], usedHyps)
+    let (typesJson, rowHyps, rowSites) : Json × List String × List String := match res with
+      | none => (.null, [], [])
+      | some (_ :: ts) => (.arr ((dedupSort (ts.map tyToString)).map Json.str).toArray, usedHyps, usedSites)
+      | some [] => (.arr #[], usedHyps, usedSites)
     Json.mkObj [
       ("rule", .str "ivar"),
       ("klass", .str q.klass),
       ("ivar", .str q.ivar),
       ("types", typesJson),
-      ("provenance", ivarProvenance rowHyps)
+      ("provenance", ivarProvenance rowHyps rowSites)
     ]
   pure (Json.mkObj [("rule", .str "ivar"), ("results", .arr outResults.toArray)])
 

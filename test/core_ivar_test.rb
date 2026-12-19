@@ -116,6 +116,35 @@ class CoreIvarTest < Minitest::Test
     ENV["SIGFACTORY_CORE_HYPOTHESES"] = prev_hyps
   end
 
+  def test_gate_accepts_given_site_types_and_records_h_checker_site
+    prev_checker = ENV["SIGFACTORY_CORE_CHECKER"]
+    prev_hyps = ENV["SIGFACTORY_CORE_HYPOTHESES"]
+    ENV["SIGFACTORY_CORE_CHECKER"] = File.expand_path("../bin/core-ruby-ivar-gate", __dir__)
+    ENV["SIGFACTORY_CORE_HYPOTHESES"] = "H_lib_ivar_frame,H_checker_site"
+
+    src = "class DomainsController\n  def show\n    @domain = Domain.new\n  end\n  def clear\n    @domain = nil\n  end\nend\n"
+    vars = [Sigfactory::Results::Variable.new(owner: "::DomainsController", name: "@domain", type: "::Domain | nil", reason: nil)]
+    used = {}
+    out = Sigfactory::CoreIvar.gate(
+      vars,
+      { "app/controllers/domains_controller.rb" => src },
+      site_types: { "app/controllers/domains_controller.rb:3:@domain" => "::Domain" },
+      used_hypotheses: used
+    )
+    assert_equal "::Domain | nil", out.first.type
+    assert_nil out.first.reason
+    assert_includes used["v:::DomainsController@domain"], "hypothesis:H_checker_site"
+
+    require "sigfactory/ledger"
+    decisions = Sigfactory::Results::Decisions.new(methods: [], variables: out, parameters: [])
+    rows = Sigfactory::Ledger.rows(decisions: decisions, results: [], calls: [], assignments: [], texts: {}, hypotheses: used)
+    vrow = rows.find { |r| r.id == "v:::DomainsController@domain" }
+    assert_includes vrow.assumes, "hypothesis:H_checker_site"
+  ensure
+    ENV["SIGFACTORY_CORE_CHECKER"] = prev_checker
+    ENV["SIGFACTORY_CORE_HYPOTHESES"] = prev_hyps
+  end
+
   private
 
   def gate(type, reason: nil)

@@ -33,18 +33,27 @@ module Sigfactory
     # : (Facts) -> Array[String]
     def self.rails_generated: (Facts) -> Array[String]
 
+    # Write-site types from the rounds' assignments, keyed by `path:line:@name`.
+    # Omitted when untyped, empty, or conflicting at the same site (fail closed).
+    #
+    # @rbs assignments: Array[Results::Assignment]
+    # : (Array[Results::Assignment]) -> Hash[String, String]
+    def self.site_types: (Array[Results::Assignment]) -> Hash[String, String]
+
     # @rbs variables: Array[Results::Variable]
     # @rbs texts: Hash[String, String]
     # @rbs hypotheses: Array[String]
     # @rbs rails_generated: Array[String]
+    # @rbs site_types: Hash[String, String]
     # @rbs used_hypotheses: Hash[String, Array[String]]?
-    # : (Array[Results::Variable], Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?used_hypotheses: Hash[String, Array[String]]?) -> Array[Results::Variable]
-    def self.gate: (Array[Results::Variable], Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?used_hypotheses: Hash[String, Array[String]]?) -> Array[Results::Variable]
+    # : (Array[Results::Variable], Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?site_types: Hash[String, String], ?used_hypotheses: Hash[String, Array[String]]?) -> Array[Results::Variable]
+    def self.gate: (Array[Results::Variable], Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?site_types: Hash[String, String], ?used_hypotheses: Hash[String, Array[String]]?) -> Array[Results::Variable]
 
     # @rbs var: Results::Variable
     # @rbs accepted: Hash[[String, String], Array[String]?]
-    # : (Results::Variable, Hash[[String, String], Array[String]?]) -> Results::Variable
-    def self.decide: (Results::Variable, Hash[[ String, String ], Array[String]?]) -> Results::Variable
+    # @rbs allow_named: bool
+    # : (Results::Variable, Hash[[String, String], Array[String]?], ?allow_named: bool) -> Results::Variable
+    def self.decide: (Results::Variable, Hash[[ String, String ], Array[String]?], ?allow_named: bool) -> Results::Variable
 
     # The members of a union written at the top level, so the order the
     # checker and the rounds print them in does not count.
@@ -58,8 +67,9 @@ module Sigfactory
     def self.refuse_all: (Array[Results::Variable], String) -> Array[Results::Variable]
 
     # @rbs types: Array[String]
-    # : (Array[String]) -> String?
-    def self.map_types: (Array[String]) -> String?
+    # @rbs allow_named: bool
+    # : (Array[String], ?allow_named: bool) -> String?
+    def self.map_types: (Array[String], ?allow_named: bool) -> String?
 
     # @rbs checker: String
     # @rbs texts: Hash[String, String]
@@ -70,7 +80,8 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs hypotheses: Array[String]
     # @rbs rails_generated: Array[String]
-    # : (String, Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String]) -> [Hash[[String, String], Array[String]?]?, Hash[[String, String], Array[String]]]
-    def self.run_checker_with_provenance: (String, Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String]) -> [ Hash[[ String, String ], Array[String]?]?, Hash[[ String, String ], Array[String]] ]
+    # @rbs site_types: Hash[String, String]
+    # : (String, Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?site_types: Hash[String, String]) -> [Hash[[String, String], Array[String]?]?, Hash[[String, String], Array[String]]]
+    def self.run_checker_with_provenance: (String, Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?site_types: Hash[String, String]) -> [ Hash[[ String, String ], Array[String]?]?, Hash[[ String, String ], Array[String]] ]
   end
 end

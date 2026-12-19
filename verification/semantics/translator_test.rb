@@ -412,6 +412,39 @@ class SemanticsTranslatorTest < Minitest::Test
     assert_nil c.check_program(unscoped)[["A", "@x"]].types
   end
 
+  def test_given_site_types_in_lean_and_ruby
+    src = <<~RUBY
+      class DomainsController
+        def show
+          @domain = Domain.new
+        end
+        def clear
+          @domain = nil
+        end
+      end
+    RUBY
+    hyps = %w[H_lib_ivar_frame H_checker_site]
+    t = Sigfactory::Semantics::Translator.new(
+      hypotheses: hyps,
+      site_types: { "3:@domain" => ["app/controllers/domains_controller.rb:3:@domain", "::Domain"] }
+    )
+    c = Sigfactory::Semantics::IvarChecker.new
+    prog = t.translate(src)
+    plan = c.build_plan(prog, hypotheses: hyps)
+    out = Sigfactory::Semantics::IvarChecker.run_lean_json(plan)
+    row = out["results"].find { |r| r["klass"] == "DomainsController" && r["ivar"] == "@domain" }
+
+    assert_equal ["::Domain", "nil"], row["types"]
+    assert_includes row["provenance"]["hypotheses"], "H_checker_site"
+    assert_equal ["app/controllers/domains_controller.rb:3:@domain"], row["provenance"]["sites"]
+
+    # Without H_checker_site in Γ, Lean refuses the plan.
+    plan_no_hyp = c.build_plan(prog, hypotheses: %w[H_lib_ivar_frame])
+    out_no_hyp = Sigfactory::Semantics::IvarChecker.run_lean_json(plan_no_hyp)
+    row_no_hyp = out_no_hyp["results"].find { |r| r["klass"] == "DomainsController" && r["ivar"] == "@domain" }
+    assert_nil row_no_hyp["types"]
+  end
+
   def test_value_alias_does_not_refuse_but_class_use_does
     c = Sigfactory::Semantics::IvarChecker.new
     value = "class Box\n  LIMIT = 3\n  MAX = OTHER_LIMIT\n  def initialize; @x = 1; end\nend\n"

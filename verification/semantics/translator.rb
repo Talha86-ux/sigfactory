@@ -23,6 +23,7 @@ module Sigfactory
     Loop = Data.define(:cond, :body)
     Call = Data.define(:recv, :name, :args, :blk)
       Ext = Data.define(:hyps, :recv, :args, :blk)
+      Given = Data.define(:site, :ty, :inner)
       HavocAt = Data.define(:host, :reason, :node_class, :line)
       Havoc = Data.define(:reason, :node_class, :line)
     MethodDef = Data.define(:name, :body)
@@ -89,9 +90,10 @@ module Sigfactory
       DESERIALIZERS = %w[Marshal YAML Psych JSON Oj].to_set.freeze
       DESERIALIZE_CALLS = %i[load restore unsafe_load safe_load load_file unsafe_load_file safe_load_file load_stream unsafe_load_stream].to_set.freeze
 
-      def initialize(hypotheses: [], rails_generated: [])
+      def initialize(hypotheses: [], rails_generated: [], site_types: {})
         @hypotheses = hypotheses.map(&:to_s).to_set
         @rails_generated = rails_generated.map(&:to_s).to_set
+        @site_types = site_types || {}
       end
 
       # Prism::Node subclasses explicitly handled by translate_node.
@@ -288,6 +290,19 @@ module Sigfactory
         node.compact_child_nodes.each { |child| collect_defined_methods(child, nesting) }
       end
 
+      def wrap_given(node, name, rhs)
+        return rhs unless @hypotheses.include?("H_checker_site")
+
+        key = "#{node.location.start_line}:#{name}"
+        entry = @site_types[key]
+        return rhs if entry.nil?
+
+        site, ty = entry.is_a?(Array) ? entry : [key, entry]
+        return rhs if ty.nil? || ty.empty? || ty == "untyped" || ty == "unknown"
+
+        Given.new(site: site.to_s, ty: ty.to_s, inner: rhs)
+      end
+
       def record_havoc(reason, node)
         h = Havoc.new(reason: reason, node_class: node.class.name, line: node.location.start_line)
         @havocs << h
@@ -349,9 +364,9 @@ module Sigfactory
         when Prism::InstanceVariableReadNode
           IvarRead.new(name: node.name.to_s)
         when Prism::InstanceVariableWriteNode
-          IvarWrite.new(name: node.name.to_s, rhs: translate_node(node.value, nesting))
+          IvarWrite.new(name: node.name.to_s, rhs: wrap_given(node, node.name.to_s, translate_node(node.value, nesting)))
         when Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
-          IvarWrite.new(name: node.name.to_s, rhs: translate_node(node.value, nesting))
+          IvarWrite.new(name: node.name.to_s, rhs: wrap_given(node, node.name.to_s, translate_node(node.value, nesting)))
         when Prism::IntegerNode
           Lit.new(ty: :int)
         when Prism::FloatNode

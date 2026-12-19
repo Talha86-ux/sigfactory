@@ -1411,6 +1411,7 @@ module Sigfactory
                 decisions.variables,
                 texts,
                 rails_generated: CoreIvar.rails_generated(facts),
+                site_types: CoreIvar.site_types(assignments),
                 used_hypotheses: core_hypotheses
               )
             )

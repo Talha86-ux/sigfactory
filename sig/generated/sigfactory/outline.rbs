@@ -225,6 +225,44 @@ module Sigfactory
     # : (String, Array[String]) -> Array[[String, String?]]
     def self.writes_on: (String, Array[String]) -> Array[[ String, String? ]]
 
+    # The names that reach a method by another method: a send, a Method, a
+    # Proc of a name, or an eval of code. A call of one of them by a literal
+    # name forwards whatever name it is handed, so it counts as a name the
+    # text does not give.
+    FORWARDERS: Array[String]
+
+    # The writes of an instance variable that the checker does not see, or
+    # sees on the wrong object, each with the variable's name, or nil when
+    # the text does not give it, and its line:
+    # - instance_variable_set writes on whatever object it is called on, and
+    #   a send of its name, a Method or Proc of it, or a send, Method, or
+    #   Proc whose name the text does not give (a send with three arguments
+    #   or a splat, as instance_variable_set needs) can be one;
+    # - a block of instance_eval, instance_exec, and the class and module
+    #   forms runs with another self, which the checker does not follow;
+    # - a string that an eval runs, read as Ruby when it is a literal.
+    # @rbs text: String
+    # : (String) -> Array[[String?, Integer]]
+    def self.variable_sets: (String) -> Array[[ String?, Integer ]]
+
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[[String?, Integer]]
+    def self.variable_sets_in: (Prism::Node) -> Array[[ String?, Integer ]]
+
+    # Each instance variable a tree writes, with its line.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[[String?, Integer]]
+    def self.ivar_writes: (Prism::Node) -> Array[[ String?, Integer ]]
+
+    ATTRIBUTE_WRITERS: Array[Symbol]
+
+    # The variables of the writers an attribute macro makes: each literal
+    # name's, or any variable (nil) for a name the text does not give.
+    # @rbs args: Array[Prism::Node]
+    # @rbs line: Integer
+    # : (Array[Prism::Node], Integer) -> Array[[String?, Integer]]
+    def self.attribute_names: (Array[Prism::Node], Integer) -> Array[[ String?, Integer ]]
+
     # The lines where the text writes an instance variable with a value
     # that reads the same variable, such as `@rows = @rows.where(...)` or
     # `@count += 1`, each with the variable's name. The checker types

@@ -252,6 +252,31 @@ class SignaturesTest < Minitest::Test
     assert_includes order, "\n                | ({ #{keywords} } conditions) -> #{either}\n"
   end
 
+  # A collection with disable_joins reads through a relation of the
+  # target's own class for it, never the association relation, so its
+  # queries and the target's class queries are untyped; the plain relation
+  # keeps its type.
+  def test_a_collection_with_disable_joins_leaves_the_target_queries_untyped
+    facts = Shop.facts.then do |shop|
+      shop.with(models: shop.models.map { |model| model.with(associations: model.associations.map { _1.name == "line_items" ? _1.with(disable_joins: true) : _1 }) })
+    end
+    line_item = Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines).fetch("line_item.rbs")
+    proxy = line_item[/^class ::LineItem::ActiveRecord_Associations_CollectionProxy .*?^end$/m]
+    relation = line_item[/^class ::LineItem::ActiveRecord_Relation .*?^end$/m]
+    assert_includes proxy, "  def none: () -> untyped\n"
+    assert_includes proxy, "| (::String sql, *untyped binds) -> untyped\n"
+    assert_includes line_item, "  def self.where: () -> (::Object & ::LineItem::_WhereChain)\n"
+    assert_match(/^ +\| \(::String sql, \*untyped binds\) -> untyped$/, line_item[/^  def self\.where: .*?^  def /m])
+    assert_includes relation, "| (::String sql, *untyped binds) -> ::LineItem::ActiveRecord_Relation\n"
+    assert_includes written.fetch("line_item.rbs")[/^class ::LineItem::ActiveRecord_Associations_CollectionProxy .*?^end$/m], "| (::String sql, *untyped binds) -> ::LineItem::ActiveRecord_AssociationRelation\n"
+    # The class's in_batches yields the relation in scope, which a shipped
+    # contract names; with disable_joins it is another class.
+    shipped = Sigfactory::Contracts.shipped
+    assert_match(/^  def self\.in_batches: .*ActiveRecord_AssociationRelation/, Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, shipped).fetch("line_item.rbs"))
+    assert_includes Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines, shipped).fetch("line_item.rbs"),
+                    "  def self.in_batches: (*untyped, **untyped) #{Sigfactory::Signatures::LIBRARY_BLOCK} -> untyped\n"
+  end
+
   def test_a_scoped_association_runs_its_lambda_on_the_target_relation
     customer = written.fetch("customer.rbs")
     # The orders extend a module, so the macro takes a block too.

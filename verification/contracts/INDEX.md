@@ -1469,7 +1469,7 @@ A typed store yields its builder. Its string, boolean and integer declarations r
 - Stands on activerecord-typedstore: 3 lines of 3 files
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: the standard constructors of the store builder and field
-- Lean model: none
+- Lean model: [StoreFields.lean](gems/activerecord-typedstore/store_fields/StoreFields.lean)
 
 ### stream_partials
 

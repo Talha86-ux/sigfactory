@@ -92,8 +92,19 @@ module Sigfactory
         trees << [path, result.value] if result.success?
       end
       tables = tables(trees.map(&:last))
+      # A walk reads the aliases of runners the walk before it found, until
+      # a walk finds no new one.
+      aliases = {} #: Hash[Symbol, Symbol]
       found = [] #: Array[Definition]
-      trees.each { |path, tree| Walk.new(path, tables, found).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false)) }
+      4.times do
+        found = []
+        pairs = [] #: Array[[Array[String | Regexp]?, Array[String | Regexp]?]]
+        trees.each { |path, tree| Walk.new(path, tables, found, nil, aliases, pairs).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false)) }
+        seen = alias_map(pairs)
+        break if seen == aliases
+
+        aliases = seen
+      end
       reasons = {} #: Hash[[String, Integer], String]
       found.select(&:def).each do |mine|
         other = found.find { |each| !each.equal?(mine) && same?(mine, each) && !before?(each, mine) }
@@ -103,6 +114,51 @@ module Sigfactory
         reasons[[mine.path, mine.line]] ||= why
       end
       reasons
+    end
+
+    # The methods that define, run code, or hand on a name to one that
+    # does, by name: an alias of one of them is one too.
+    RUNNERS = [*DEFINERS, :define_singleton_method, :module_function, *SENDS, *BODIES, *EVALS,
+               :method, :public_method, :instance_method, :singleton_method].uniq.freeze #: Array[Symbol]
+    # The aliases' mark for a method that may be any of the runners, or
+    # for every name where the alias's own name is not written.
+    WILD = :* #: Symbol
+
+    # The names the texts make aliases of a runner, on any class (Ruby
+    # alike for `class Module; alias mf module_function; end`), with the
+    # runner each stands for, or WILD where the old name or the method
+    # object may be any runner, and WILD as a key where the new name is
+    # not settled. pairs are the new and old names each alias, alias_method,
+    # or define_method of a method object passes, as the walk read them
+    # (nil for any).
+    # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]?]]
+    #: (Array[[Array[String | Regexp]?, Array[String | Regexp]?]]) -> Hash[Symbol, Symbol]
+    def self.alias_map(pairs)
+      runners = RUNNERS.map(&:to_s)
+      found = {} #: Hash[Symbol, Symbol]
+      loop do
+        size = found.size
+        pairs.each do |new_names, old_names|
+          stands = if old_names.nil?
+                     [WILD]
+                   else
+                     old_names.flat_map do |old|
+                       if old.is_a?(Regexp)
+                         runners.any? { old.match?(_1) } || found.keys.any? { old.match?(_1.to_s) } ? [WILD] : []
+                       else
+                         runners.include?(old) ? [old.to_sym] : [found[old.to_sym]].compact
+                       end
+                     end.uniq
+                   end
+          next if stands.empty?
+
+          runner = stands.one? ? stands.first : WILD
+          keys = new_names.nil? || new_names.any? { _1.is_a?(Regexp) } ? [WILD] : new_names.map { _1.to_s.to_sym }
+          keys.each { |key| found[key] = found.key?(key) && found[key] != runner ? WILD : runner }
+        end
+        break if found.size == size
+      end
+      found
     end
 
     # The constants written once in all the texts, each to a frozen
@@ -189,6 +245,8 @@ module Sigfactory
       # @rbs @guard: Guard
       # @rbs @guards: Hash[Symbol, Guard]
       # @rbs @module_function: bool
+      # @rbs @aliases: Hash[Symbol, Symbol]
+      # @rbs @pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]?]]
       # @rbs @call: Prism::CallNode?
 
       # at is the call whose string this walk reads, where each definition
@@ -197,8 +255,12 @@ module Sigfactory
       # @rbs tables: Hash[Symbol, Prism::ArrayNode]
       # @rbs found: Array[Definition]
       # @rbs at: Prism::Node?
-      #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], ?Prism::Node?) -> void
-      def initialize(path, tables, found, at = nil)
+      # @rbs aliases: Hash[Symbol, Symbol]
+      # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]?]]
+      #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], ?Prism::Node?, ?Hash[Symbol, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]?]]) -> void
+      def initialize(path, tables, found, at = nil, aliases = {}, pairs = [])
+        @aliases = aliases
+        @pairs = pairs
         @path = path
         @tables = tables
         @found = found
@@ -284,6 +346,7 @@ module Sigfactory
           end
           return
         when Prism::AliasMethodNode
+          @pairs << [names(node.new_name, scope), names(node.old_name, scope)]
           add(node, scope, Redefined.here(nesting), scope.singleton, names(node.new_name, scope), "alias")
         when Prism::UndefNode
           node.names.each { add(node, scope, Redefined.here(nesting), scope.singleton, names(_1, scope), "undef") }
@@ -305,7 +368,7 @@ module Sigfactory
             inner = called == :eval ? nesting : nesting + [entry(owners)]
             parsed = Prism.parse(text.unescaped) if text.is_a?(Prism::StringNode)
             if parsed&.success?
-              Walk.new(@path, @tables, @found, @at || node).visit(parsed.value, scope.with(nesting: inner, singleton: called == :instance_eval, settled: false, instance: called == :eval && scope.instance))
+              Walk.new(@path, @tables, @found, @at || node, @aliases, @pairs).visit(parsed.value, scope.with(nesting: inner, singleton: called == :instance_eval, settled: false, instance: called == :eval && scope.instance))
             else
               add(node, scope, owners, nil, nil, "#{called} of a string")
             end
@@ -354,6 +417,16 @@ module Sigfactory
         # is the object's own method, not Module's.
         return if on_self && scope.instance
 
+        # A call of an alias of a runner runs that runner; one of an alias
+        # the texts do not settle may run any of them.
+        original = @aliases[name] || @aliases[Redefined::WILD]
+        if original
+          if original == Redefined::WILD || !(Redefined::DEFINERS + %i[define_singleton_method module_function] + Redefined::SENDS).include?(original)
+            add(node, scope, on_self ? Redefined.here(scope.nesting) : owners_of(receiver, scope.nesting), nil, nil, "#{name}, an alias of a definer")
+            return
+          end
+          name = original
+        end
         if Redefined::SENDS.include?(name)
           sent = names(arguments.first, scope)
           definers = (Redefined::DEFINERS + %i[define_singleton_method module_function]).map(&:to_s)
@@ -363,17 +436,23 @@ module Sigfactory
           unless method.is_a?(String)
             # A name the text does not settle may call any of the definers.
             owners = on_self ? Redefined.here(scope.nesting) : owners_of(receiver, scope.nesting)
+            # The name may be alias_method, which may make a runner of another.
+            @pairs << [names(arguments[1], scope), names(arguments[2], scope)] if arguments.size > 2
             add(node, scope, owners, nil, nil, "#{name} of a computed name")
             return
           end
           name = method.to_sym
           arguments = arguments.drop(1)
         end
-        if %i[call ()].include?(name) && receiver.is_a?(Prism::CallNode) && %i[method public_method].include?(receiver.name)
+        if %i[call () bind_call].include?(name) && receiver.is_a?(Prism::CallNode) && %i[method public_method instance_method].include?(receiver.name)
           # `method(:define_method).call(...)` calls a definer by its object.
           held = names(receiver.arguments&.arguments&.first, scope)
           if held.nil? || held.any? { |each| each.is_a?(Regexp) || Redefined::DEFINERS.include?(each.to_sym) || %w[define_singleton_method module_function].include?(each) }
-            add(node, scope, owners_of(receiver.receiver, scope.nesting), nil, nil, "#{receiver.name} of a definer")
+            given = node.arguments&.arguments || []
+            given = given.drop(1) if name == :bind_call
+            @pairs << [names(given[0], scope), names(given[1], scope)] if given.size > 1 && (held.nil? || held.include?("alias_method"))
+            # A method of Module's may be bound to any module.
+            add(node, scope, receiver.name == :instance_method ? nil : owners_of(receiver.receiver, scope.nesting), nil, nil, "#{receiver.name} of a definer")
           end
           return
         end
@@ -401,6 +480,10 @@ module Sigfactory
         else
           owners = owners_of(receiver, scope.nesting)
         end
+        # An alias, or a method made from a method object, may make a name
+        # that runs a runner.
+        @pairs << [names(arguments[0], scope), names(arguments[1], scope)] if name == :alias_method
+        @pairs << [names(arguments[0], scope), nil] if %i[define_method define_singleton_method].include?(name) && (arguments[1] || node.block.is_a?(Prism::BlockArgumentNode))
         given = %i[alias_method define_method define_singleton_method].include?(name) ? arguments.first(1) : arguments
         given.each do |argument|
           written = names(argument, scope)

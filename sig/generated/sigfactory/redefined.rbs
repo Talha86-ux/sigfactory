@@ -138,6 +138,25 @@ module Sigfactory
     # : (Hash[String, String]) -> Hash[[String, Integer], String]
     def self.places: (Hash[String, String]) -> Hash[[ String, Integer ], String]
 
+    # The methods that define, run code, or hand on a name to one that
+    # does, by name: an alias of one of them is one too.
+    RUNNERS: Array[Symbol]
+
+    # The aliases' mark for a method that may be any of the runners, or
+    # for every name where the alias's own name is not written.
+    WILD: Symbol
+
+    # The names the texts make aliases of a runner, on any class (Ruby
+    # alike for `class Module; alias mf module_function; end`), with the
+    # runner each stands for, or WILD where the old name or the method
+    # object may be any runner, and WILD as a key where the new name is
+    # not settled. pairs are the new and old names each alias, alias_method,
+    # or define_method of a method object passes, as the walk read them
+    # (nil for any).
+    # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]?]]
+    # : (Array[[Array[String | Regexp]?, Array[String | Regexp]?]]) -> Hash[Symbol, Symbol]
+    def self.alias_map: (Array[[ Array[String | Regexp]?, Array[String | Regexp]? ]]) -> Hash[Symbol, Symbol]
+
     # The constants written once in all the texts, each to a frozen
     # literal array, by name. A constant written twice, anywhere,
     # settles nothing.
@@ -168,6 +187,10 @@ module Sigfactory
     class Walk
       @call: Prism::CallNode?
 
+      @pairs: Array[[ Array[String | Regexp]?, Array[String | Regexp]? ]]
+
+      @aliases: Hash[Symbol, Symbol]
+
       @module_function: bool
 
       @guards: Hash[Symbol, Guard]
@@ -190,8 +213,10 @@ module Sigfactory
       # @rbs tables: Hash[Symbol, Prism::ArrayNode]
       # @rbs found: Array[Definition]
       # @rbs at: Prism::Node?
-      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], ?Prism::Node?) -> void
-      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], ?Prism::Node?) -> void
+      # @rbs aliases: Hash[Symbol, Symbol]
+      # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]?]]
+      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], ?Prism::Node?, ?Hash[Symbol, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]?]]) -> void
+      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], ?Prism::Node?, ?Hash[Symbol, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? ]]) -> void
 
       # The bodies that `module_function` with no arguments changes the
       # defs of, from the call to the body's end.

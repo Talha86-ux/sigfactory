@@ -94,15 +94,16 @@ module Sigfactory
       tables = tables(trees.map(&:last))
       # A walk reads the aliases of runners the walk before it found, until
       # a walk finds no new one.
-      aliases = {} #: Hash[Symbol, Symbol]
+      aliases = {} #: Hash[Symbol | Regexp, Symbol]
+      procs = runner_objects?(trees.map(&:last))
       found = [] #: Array[Definition]
       walks = 0
       loop do
         walks += 1
         found = []
-        pairs = [] #: Array[[Array[String | Regexp]?, Array[String | Regexp]?]]
+        pairs = [] #: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
         trees.each { |path, tree| Walk.new(path, tables, found, nil, aliases, pairs).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false)) }
-        seen = alias_map(pairs)
+        seen = alias_map(pairs, procs)
         break if seen == aliases || walks == 5
 
         # Aliases of aliases that four walks did not settle may be any.
@@ -128,40 +129,82 @@ module Sigfactory
     WILD = :* #: Symbol
 
     # The names the texts make aliases of a runner, on any class (Ruby
-    # alike for `class Module; alias mf module_function; end`), with the
-    # runner each stands for, or WILD where the old name or the method
-    # object may be any runner, and WILD as a key where the new name is
-    # not settled. pairs are the new and old names each alias, alias_method,
-    # or define_method of a method object passes, as the walk read them
-    # (nil for any).
-    # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]?]]
-    #: (Array[[Array[String | Regexp]?, Array[String | Regexp]?]]) -> Hash[Symbol, Symbol]
-    def self.alias_map(pairs)
+    # alike for `class Module; alias mf module_function; end`), each name,
+    # or pattern where an interpolation writes it, with the runner it
+    # stands for, or WILD where it may be any runner; WILD as a key makes
+    # every call one, where the new name is not settled at all. pairs are
+    # the new and old names each alias, alias_method, or define_method
+    # passes, as the walk read them (nil for any). An old name of PROC is
+    # a proc or a method object the text does not name, which is a runner
+    # only where the texts may make a runner's method object (procs).
+    # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
+    # @rbs procs: bool
+    #: (Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]], bool) -> Hash[Symbol | Regexp, Symbol]
+    def self.alias_map(pairs, procs)
       runners = RUNNERS.map(&:to_s)
-      found = {} #: Hash[Symbol, Symbol]
+      found = {} #: Hash[Symbol | Regexp, Symbol]
       loop do
         size = found.size
         pairs.each do |new_names, old_names|
-          stands = if old_names.nil?
-                     [WILD]
-                   else
+          none = [] #: Array[Symbol]
+          stands = if old_names.is_a?(Array)
                      old_names.flat_map do |old|
                        if old.is_a?(Regexp)
-                         runners.any? { old.match?(_1) } || found.keys.any? { old.match?(_1.to_s) } ? [WILD] : []
+                         runners.any? { old.match?(_1) } || found.keys.any? { !_1.is_a?(Regexp) && old.match?(_1.to_s) } ? [WILD] : none
                        else
-                         runners.include?(old) ? [old.to_sym] : [found[old.to_sym]].compact
+                         runners.include?(old) ? [old.to_sym] : [lookup(found, old.to_sym)].compact
                        end
                      end.uniq
+                   elsif old_names.nil? || procs
+                     [WILD]
+                   else
+                     none
                    end
           next if stands.empty?
 
           runner = stands.one? ? stands.first : WILD
-          keys = new_names.nil? || new_names.any? { _1.is_a?(Regexp) } ? [WILD] : new_names.map { _1.to_s.to_sym }
+          keys = new_names.nil? ? [WILD] : new_names.map { _1.is_a?(Regexp) ? _1 : _1.to_s.to_sym }
           keys.each { |key| found[key] = found.key?(key) && found[key] != runner ? WILD : runner }
         end
         break if found.size == size
       end
       found
+    end
+
+    # What a call of name runs, by the aliases: a runner, WILD, or nil.
+    # @rbs aliases: Hash[Symbol | Regexp, Symbol]
+    # @rbs name: Symbol
+    #: (Hash[Symbol | Regexp, Symbol], Symbol) -> Symbol?
+    def self.lookup(aliases, name)
+      aliases[name] || aliases.find { |key, _| key.is_a?(Regexp) && key.match?(name.to_s) }&.last || aliases[WILD]
+    end
+
+    # The mark of an old name that is a proc or a method object.
+    PROC = :proc #: Symbol
+
+    # Whether the texts may make a method object or a proc of a runner: a
+    # method object, a send, or a to_proc whose name is not a literal
+    # other than a runner's.
+    # @rbs trees: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> bool
+    def self.runner_objects?(trees)
+      literal = ->(node) { node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped.to_sym : nil } #: ^(Prism::Node?) -> Symbol?
+      runs = ->(node) { (held = literal.(node)).nil? || RUNNERS.include?(held) } #: ^(Prism::Node?) -> bool
+      nodes = trees.dup
+      nodes.any? do |node|
+        nodes.concat(node.compact_child_nodes)
+        next false unless node.is_a?(Prism::CallNode)
+
+        arguments = node.arguments&.arguments || []
+        case node.name
+        when :method, :public_method, :instance_method, :singleton_method, :public_instance_method then runs.(arguments.first)
+        when :to_proc then runs.(node.receiver)
+        when :send, :public_send, :__send__
+          first = literal.(arguments.first)
+          first.nil? ? arguments.drop(1).any? { runs.(_1) } : %i[method public_method instance_method singleton_method public_instance_method to_proc].include?(first) && runs.(arguments[1])
+        else false
+        end
+      end
     end
 
     # The constants written once in all the texts, each to a frozen
@@ -248,8 +291,8 @@ module Sigfactory
       # @rbs @guard: Guard
       # @rbs @guards: Hash[Symbol, Guard]
       # @rbs @module_function: bool
-      # @rbs @aliases: Hash[Symbol, Symbol]
-      # @rbs @pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]?]]
+      # @rbs @aliases: Hash[Symbol | Regexp, Symbol]
+      # @rbs @pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
       # @rbs @call: Prism::CallNode?
 
       # at is the call whose string this walk reads, where each definition
@@ -258,9 +301,9 @@ module Sigfactory
       # @rbs tables: Hash[Symbol, Prism::ArrayNode]
       # @rbs found: Array[Definition]
       # @rbs at: Prism::Node?
-      # @rbs aliases: Hash[Symbol, Symbol]
-      # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]?]]
-      #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], ?Prism::Node?, ?Hash[Symbol, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]?]]) -> void
+      # @rbs aliases: Hash[Symbol | Regexp, Symbol]
+      # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
+      #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]) -> void
       def initialize(path, tables, found, at = nil, aliases = {}, pairs = [])
         @aliases = aliases
         @pairs = pairs
@@ -422,7 +465,7 @@ module Sigfactory
 
         # A call of an alias of a runner runs that runner; one of an alias
         # the texts do not settle may run any of them.
-        original = @aliases[name] || @aliases[Redefined::WILD]
+        original = Redefined.lookup(@aliases, name)
         if original
           if original == Redefined::WILD || !(Redefined::DEFINERS + %i[define_singleton_method module_function] + Redefined::SENDS).include?(original)
             add(node, scope, on_self ? Redefined.here(scope.nesting) : owners_of(receiver, scope.nesting), nil, nil, "#{name}, an alias of a definer")
@@ -486,7 +529,19 @@ module Sigfactory
         # An alias, or a method made from a method object, may make a name
         # that runs a runner.
         @pairs << [names(arguments[0], scope), names(arguments[1], scope)] if name == :alias_method
-        @pairs << [names(arguments[0], scope), nil] if %i[define_method define_singleton_method].include?(name) && (arguments[1] || node.block.is_a?(Prism::BlockArgumentNode))
+        if %i[define_method define_singleton_method].include?(name)
+          made = arguments[1] || (node.block.is_a?(Prism::BlockArgumentNode) ? node.block.expression : nil)
+          # A method object names the method it holds; anything else may
+          # hold any.
+          if made
+            held = case made
+                   when Prism::CallNode then %i[method public_method instance_method singleton_method].include?(made.name) ? names(made.arguments&.arguments&.first, scope) : Redefined::PROC
+                   when Prism::SymbolNode then [made.unescaped]
+                   else Redefined::PROC
+                   end
+            @pairs << [names(arguments[0], scope), held]
+          end
+        end
         given = %i[alias_method define_method define_singleton_method].include?(name) ? arguments.first(1) : arguments
         given.each do |argument|
           written = names(argument, scope)

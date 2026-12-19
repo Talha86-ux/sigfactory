@@ -217,6 +217,12 @@ jobs:
         with:
           ruby-version: "4.0"
           bundler-cache: true
+      # A shop case boots a copy of the fixture, as the fixture tests do.
+      - name: Install the fixture's bundle
+        working-directory: test/fixture/shop
+        run: bundle install
+        env:
+          BUNDLE_FROZEN: "true"
       # A pull request keys its cache on the base it compares with, and a
       # push on its own commit, which is the base of the next pull request.
       - id: key

@@ -113,4 +113,17 @@ class ProbeToolTest < Minitest::Test
       assert_equal [%w[c0 c2], %w[c1]], outs.map { it.scan(/^ok +steep (c\d):/).flatten.sort }, outs.join
     end
   end
+# A case of the shop reads the type the rounds decided in a booted copy,
+# and checks the value the case recorded against it.
+def test_a_shop_case_reads_the_rounds_of_a_copy
+  Shop.require!(self)
+  Dir.mktmpdir do |dir|
+    shop = %(SHOP = { "write" => { "app/models/probe_box.rb" => "class ProbeBox\n  def get = 1\nend\n" } }.freeze\n)
+    File.write(File.join(dir, "shop_cases.rb"), shop + %(CASES = [["held", nil, "1", "ProbeBox#get"], ["missed", nil, "'s'", "ProbeBox#get"], ["none", nil, "1", "ProbeBox#nothing"]].freeze\n))
+    out, = Open3.capture2e(RbConfig.ruby, PROBE, "--checker", "steep", dir)
+    assert_match(/^ok      steep held: ::Integer/, out)
+    assert_match(/^HOLE    steep missed: ::Integer  \(run time: "s"\)/, out)
+    assert_match(/^error   steep none: .*no row ProbeBox#nothing/, out)
+  end
+end
 end

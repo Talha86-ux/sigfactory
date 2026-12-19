@@ -779,7 +779,7 @@ module Sigfactory
         if outline.kind == "module"
           modules << outline.name
         else
-          (stated[outline.name] ||= []) << outline.superclass&.then { root.(Signatures.resolve(_1, known)) }
+          (stated[outline.name] ||= []) << Signatures.parent_of(outline, known)&.then { root.(_1) }
         end
         mixins[outline.name] = (mixins.fetch(outline.name, []) | (outline.includes + outline.extends).map { Signatures.resolve(_1, known) })
       end

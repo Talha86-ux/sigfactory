@@ -727,6 +727,19 @@ module Sigfactory
       found ? [found, *rest].join("::") : path
     end
 
+    # Ruby evaluates the superclass expression before it installs the new
+    # class constant. Inside nested modules A and B, class D < D can
+    # inherit A::D. A later class E < D sees A::B::D.
+    # @rbs outline: Outline::Namespace
+    # @rbs known: ^(String) -> bool
+    #: (Outline::Namespace, ^(String) -> bool) -> String?
+    def self.parent_of(outline, known)
+      reference = outline.superclass
+      return unless reference
+
+      resolve(reference, ->(name) { name != outline.name && known.call(name) })
+    end
+
     # One outline as a namespace of the facts. A Struct or Data class is a
     # record only when its superclass resolves to Struct or Data itself.
     # A private constant is written as a constant: RBS has no private one,
@@ -741,7 +754,7 @@ module Sigfactory
     # @rbs mixins: Hash[String, Array[String]]
     #: (Outline::Namespace, ^(String) -> bool, ?Array[String], ?Hash[String, String], ?Hash[String, Array[String]]) -> Facts::Namespace
     def self.resolved(outline, known, routed = [], indexed = {}, mixins = {})
-      superclass = outline.superclass&.then { resolve(_1, known) }
+      superclass = parent_of(outline, known)
       superclass = indexed.fetch(superclass.delete_prefix("::"), nil) if superclass&.end_with?("]")
       record = outline.record
       record = nil unless record && superclass == (record.kind == "data" ? "Data" : "Struct")
@@ -810,7 +823,7 @@ module Sigfactory
         if outline.name.start_with?("#{Specs::NAMESPACE}::")
           next unless outline.tests && outline.includes.any? { groups.include?(_1.path) }
         else
-          next unless view_tests && outline.superclass&.then { resolve(_1, known) } == VIEW_TEST_CASE
+          next unless view_tests && parent_of(outline, known) == VIEW_TEST_CASE
         end
 
         helper = helper_under_test(outline, known, module_named)

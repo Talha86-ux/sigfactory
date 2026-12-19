@@ -31,6 +31,8 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
+    @plain_inference: bool
+
     @steepfile: String
 
     @libraries: Array[String]
@@ -464,6 +466,13 @@ module Sigfactory
     # : () -> String
     def steepfile_text: () -> String
 
+    # Body inference in a plain project reads the text without the author's
+    # type comments (Asserted): the checker takes each as given, and no run
+    # has shown it. A check still reads them, and so does every answer
+    # outside the rounds.
+    # : (bool) -> void
+    def plain_inference: (bool) -> void
+
     # : () -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
     def implemented: () -> [ ^(String) -> bool, ^(String) -> String?, ^(String) -> String? ]
 
@@ -501,7 +510,27 @@ module Sigfactory
     # : () -> String?
     def library_conflict: () -> String?
 
+    # The arms of the result of each overload of a library's method, as
+    # the signatures the checker reads declare it, for the rule that types
+    # an override from its body (Results.fits?). nil where the checker does
+    # not declare the method, or where a result names a type the arms
+    # cannot hold: self, instance, class, a type parameter, an interface,
+    # a tuple, a record, or a proc, whose meaning depends on the caller.
+    # owner is the library's class or module, written from the top.
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs singleton: bool
+    # : (String, String, bool) -> Array[Array[String]]?
+    def declared_bounds: (String, String, bool) -> Array[Array[String]]?
+
     private
+
+    # The arms of a declared result as Steep prints them, or nil where an
+    # arm is not one Results.fits? can hold. void and top hold anything,
+    # and a literal holds itself alone.
+    # @rbs type: untyped
+    # : (untyped) -> Array[String]?
+    def bound_arms: (untyped) -> Array[String]?
 
     # @rbs error: RBS::DuplicatedDeclarationError
     # : (RBS::DuplicatedDeclarationError) -> String
@@ -716,6 +745,11 @@ module Sigfactory
     # : (Pathname) -> Array[Results::Result]
     def source_results: (Pathname) -> Array[Results::Result]
 
+    # The methods whose bot says the call never returns: Kernel#raise and
+    # its alias fail raise in every case, so nothing after one runs and it
+    # gives no value. Other bot calls, such as loop, can end and give one.
+    RAISING: Array[String]
+
     # The kinds of call Steep's typing records, as Parameters names them.
     CALL_KINDS: Hash[String, String]
 
@@ -916,14 +950,28 @@ module Sigfactory
     # : (untyped, untyped) -> String
     def type_of: (untyped, untyped) -> String
 
+    # Whether the checker reached only Kernel#raise or fail with the call
+    # (RAISING), which never returns.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    # : (untyped, untyped) -> bool
+    def raising?: (untyped, untyped) -> bool
+
     # Start at each exit and follow only local reads supplying its value.
     # Pool writes across branches and shadowing. Rebinding can cost precision,
     # but a later write must not clear a risk on another path.
     # @rbs body: untyped
     # @rbs check: ^(untyped, bool) -> bool
     # @rbs parents: Hash[untyped, untyped]
-    # : (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool) -> bool
-    def partial_result?: (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool) -> bool
+    # @rbs untyped: ^(untyped) -> bool -- whether the checker typed a call untyped
+    # : (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool, ?^(untyped) -> bool) -> bool
+    def partial_result?: (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool, ?^(untyped) -> bool) -> bool
+
+    # @rbs body: untyped
+    # @rbs pending: Array[untyped]
+    # @rbs untyped: ^(untyped) -> bool
+    # : (untyped, Array[untyped], ^(untyped) -> bool) -> Array[untyped]
+    def open_literals: (untyped, Array[untyped], ^(untyped) -> bool) -> Array[untyped]
 
     # Follow only values that can supply a write. A captured local may
     # refer to any of its writes, including ones in a sibling block.
@@ -943,8 +991,9 @@ module Sigfactory
     # @rbs node: untyped
     # @rbs check: ^(untyped) -> bool
     # @rbs member: bool
-    # : (untyped, ^(untyped) -> bool, ?bool) -> bool
-    def partial_exit?: (untyped, ^(untyped) -> bool, ?bool) -> bool
+    # @rbs open: ^(untyped) -> bool -- whether an array literal leaves nothing out
+    # : (untyped, ^(untyped) -> bool, ?bool, ?^(untyped) -> bool) -> bool
+    def partial_exit?: (untyped, ^(untyped) -> bool, ?bool, ?^(untyped) -> bool) -> bool
 
     # @rbs node: untyped
     # @rbs typing: untyped

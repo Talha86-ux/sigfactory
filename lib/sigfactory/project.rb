@@ -3,6 +3,7 @@
 
 require "set"
 require "steep"
+require_relative "asserted"
 require_relative "implements"
 require_relative "parameters"
 require_relative "diagnosis"
@@ -63,6 +64,7 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
+    # @rbs @plain_inference: bool
     # @rbs @steepfile: String
     # @rbs @libraries: Array[String]
     # @rbs @tests: bool
@@ -151,6 +153,7 @@ module Sigfactory
 
     # @rbs root: String
     def initialize(root) #: void
+      @plain_inference = false
       @root = File.expand_path(root)
       raise NoSteepfile, "there is no Steepfile in #{@root}" unless File.file?(File.join(@root, "Steepfile"))
 
@@ -401,6 +404,8 @@ module Sigfactory
       return RakeFiles.wrap(text).first || text if @raking && RakeFiles.file?(path)
       return text unless path.end_with?(".rb")
 
+      # sigfactory's own notes go in after, so they stay.
+      text = Asserted.blank(text) if @plain_inference
       notes = @unsaved_at[path]
       text = Implements.noted(text, notes) if notes
       guarded = @guarded_at[path]
@@ -790,6 +795,19 @@ module Sigfactory
     #: () -> String
     def steepfile_text = @steepfile
 
+    # Body inference in a plain project reads the text without the author's
+    # type comments (Asserted): the checker takes each as given, and no run
+    # has shown it. A check still reads them, and so does every answer
+    # outside the rounds.
+    #: (bool) -> void
+    def plain_inference(on)
+      return if @plain_inference == on
+
+      @plain_inference = on
+      @service = nil
+      reread
+    end
+
     protected
 
     #: () -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
@@ -845,7 +863,56 @@ module Sigfactory
       nil
     end
 
+    # The arms of the result of each overload of a library's method, as
+    # the signatures the checker reads declare it, for the rule that types
+    # an override from its body (Results.fits?). nil where the checker does
+    # not declare the method, or where a result names a type the arms
+    # cannot hold: self, instance, class, a type parameter, an interface,
+    # a tuple, a record, or a proc, whose meaning depends on the caller.
+    # owner is the library's class or module, written from the top.
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs singleton: bool
+    #: (String, String, bool) -> Array[Array[String]]?
+    def declared_bounds(owner, name, singleton)
+      builder = alias_builder or return nil
+      type_name = RBS::TypeName.parse(owner.start_with?("::") ? owner : "::#{owner}")
+      definition = singleton ? builder.build_singleton(type_name) : builder.build_instance(type_name)
+      method = definition.methods[name.to_sym] or return nil
+      bounds = method.defs.map do |defined|
+        method_type = defined.type
+        return nil unless method_type.type_params.empty? && method_type.type.is_a?(::RBS::Types::Function)
+
+        bound_arms(expanded_alias(method_type.type.return_type)) or return nil
+      end
+      bounds.empty? ? nil : bounds
+    rescue StandardError
+      nil
+    end
+
     private
+
+    # The arms of a declared result as Steep prints them, or nil where an
+    # arm is not one Results.fits? can hold. void and top hold anything,
+    # and a literal holds itself alone.
+    # @rbs type: untyped
+    #: (untyped) -> Array[String]?
+    def bound_arms(type)
+      case type
+      when ::RBS::Types::Union
+        arms = type.types.map { bound_arms(expanded_alias(_1)) }
+        arms.all? ? arms.flat_map { _1 || [] }.uniq : nil
+      when ::RBS::Types::Optional
+        inner = bound_arms(expanded_alias(type.type)) or return nil
+        (inner + ["nil"]).uniq
+      when ::RBS::Types::Bases::Any, ::RBS::Types::Bases::Void, ::RBS::Types::Bases::Top then ["untyped"]
+      when ::RBS::Types::Bases::Bool then ["bool"]
+      when ::RBS::Types::Bases::Nil then ["nil"]
+      when ::RBS::Types::Literal then [type.to_s]
+      when ::RBS::Types::ClassInstance
+        type.free_variables.empty? && !type.to_s.match?(/\b(?:self|instance|class)\b/) ? [type.to_s] : nil
+      end
+    end
 
     # @rbs error: RBS::DuplicatedDeclarationError
     #: (RBS::DuplicatedDeclarationError) -> String
@@ -1405,7 +1472,7 @@ module Sigfactory
           body_node = node.type == :def ? node.children[2] : node.children[3]
           body = body_node ? body_type(body_node, typing, parents) : "nil"
           body = "::String" if body == "untyped" && string_index_write?(body_node)
-          body = "untyped" if partial_result?(body_node, parents, ->(n, bottom) { bottom ? type_of(n, typing) == "bot" : partial_call?(n, typing) })
+          body = "untyped" if partial_result?(body_node, parents, ->(n, bottom) { bottom ? type_of(n, typing) == "bot" && !raising?(n, typing) : partial_call?(n, typing) }, ->(n) { untyped_value?(n, typing) })
           input = if body == "untyped"
                     unknown_input(body_node, ->(part) {
                       call = %i[send csend].include?(part.type) ? part : part.children.first
@@ -1427,6 +1494,11 @@ module Sigfactory
       end
       entries.sort_by(&:first).map(&:last)
     end
+
+    # The methods whose bot says the call never returns: Kernel#raise and
+    # its alias fail raise in every case, so nothing after one runs and it
+    # gives no value. Other bot calls, such as loop, can end and give one.
+    RAISING = %w[::Kernel#raise ::Kernel#fail].freeze #: Array[String]
 
     # The kinds of call Steep's typing records, as Parameters names them.
     CALL_KINDS = {
@@ -2018,14 +2090,30 @@ module Sigfactory
       "untyped"
     end
 
+    # Whether the checker reached only Kernel#raise or fail with the call
+    # (RAISING), which never returns.
+    # @rbs node: untyped
+    # @rbs typing: untyped
+    #: (untyped, untyped) -> bool
+    def raising?(node, typing)
+      return false unless %i[send csend].include?(node.type)
+
+      call = typing.call_of(node: node)
+      decls = call.respond_to?(:method_decls) ? call.method_decls.map { _1.method_name.to_s }.uniq : [] #: Array[String]
+      !decls.empty? && decls.all? { RAISING.include?(_1) }
+    rescue Steep::Typing::UnknownNodeError
+      false
+    end
+
     # Start at each exit and follow only local reads supplying its value.
     # Pool writes across branches and shadowing. Rebinding can cost precision,
     # but a later write must not clear a risk on another path.
     # @rbs body: untyped
     # @rbs check: ^(untyped, bool) -> bool
     # @rbs parents: Hash[untyped, untyped]
-    #: (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool) -> bool
-    def partial_result?(body, parents, check)
+    # @rbs untyped: ^(untyped) -> bool -- whether the checker typed a call untyped
+    #: (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool, ?^(untyped) -> bool) -> bool
+    def partial_result?(body, parents, check, untyped = ->(_) { false })
       return false unless body
 
       writes = {} #: Hash[Symbol, Array[untyped]]
@@ -2074,14 +2162,58 @@ module Sigfactory
           end
         end
       end
+      # Every member a call the checker typed untyped joins to an untyped
+      # element, so such a literal leaves nothing out, as `[val[0]]`. Any
+      # join around it drops it again: `c ? [u] : [1]` is
+      # `::Array[::Integer]`. So only a literal that is the one exit itself,
+      # through statements alone, or the one write of a local read once,
+      # there, is open.
+      opened = open_literals(body, pending, untyped)
+      open = ->(node) { opened.any? { _1.equal?(node) } }
       follow = ->(part) {
         pending.concat(writes.delete(part.children.first) || []) if %i[lvar ivar gvar].include?(part.type)
         check.call(part, false)
       }
       until pending.empty?
-        return true if partial_exit?(pending.pop, follow)
+        return true if partial_exit?(pending.pop, follow, false, open)
       end
       false
+    end
+
+    # @rbs body: untyped
+    # @rbs pending: Array[untyped]
+    # @rbs untyped: ^(untyped) -> bool
+    #: (untyped, Array[untyped], ^(untyped) -> bool) -> Array[untyped]
+    def open_literals(body, pending, untyped)
+      return [] unless pending.one?
+
+      tail = body
+      tail = tail.children.last while tail.is_a?(::Parser::AST::Node) && %i[begin kwbegin].include?(tail.type)
+      return [] unless tail.is_a?(::Parser::AST::Node)
+
+      if tail.type == :lvar
+        # One write, a statement of the body itself, and one read: no
+        # branch, loop, or other write joins anything into the local.
+        name = tail.children.first
+        nodes = [body] #: Array[untyped]
+        reads = 0
+        written = [] #: Array[untyped]
+        nodes.each do |node|
+          next unless node.is_a?(::Parser::AST::Node)
+
+          reads += 1 if node.type == :lvar && node.children.first == name
+          written << node if node.type == :lvasgn && node.children.first == name
+          nodes.concat(node.children)
+        end
+        write = written.first
+        return [] unless written.one? && reads == 1 && body.type == :begin && body.children.any? { _1.equal?(write) }
+
+        tail = write.children[1]
+      end
+      return [] unless tail.is_a?(::Parser::AST::Node) && tail.type == :array && !tail.children.empty?
+      return [] unless tail.children.all? { %i[send csend].include?(_1.type) && untyped.call(_1) }
+
+      [tail]
     end
 
     # Follow only values that can supply a write. A captured local may
@@ -2162,8 +2294,9 @@ module Sigfactory
     # @rbs node: untyped
     # @rbs check: ^(untyped) -> bool
     # @rbs member: bool
-    #: (untyped, ^(untyped) -> bool, ?bool) -> bool
-    def partial_exit?(node, check, member = false)
+    # @rbs open: ^(untyped) -> bool -- whether an array literal leaves nothing out
+    #: (untyped, ^(untyped) -> bool, ?bool, ?^(untyped) -> bool) -> bool
+    def partial_exit?(node, check, member = false, open = ->(_) { false })
       return false unless node.is_a?(::Parser::AST::Node)
 
       parts = node.children
@@ -2186,7 +2319,12 @@ module Sigfactory
         return true if check.call(node)
         parts = [parts[1]]
       when :ivasgn, :gvasgn then parts = [parts[1]]
-      when :array, :splat then member = true
+      when :array
+        # A literal partial_result? found open leaves nothing out.
+        return false if open.call(node)
+
+        member = true
+      when :splat then member = true
       when :or, :and, :rescue, :return then nil
       when :block, :numblock, :itblock
         return true if check.call(node)
@@ -2201,7 +2339,7 @@ module Sigfactory
       when :send, :csend then return check.call(node)
       else return member && node.type == :cvar && check.call(node)
       end
-      parts.any? { partial_exit?(_1, check, member) }
+      parts.any? { partial_exit?(_1, check, member, open) }
     end
 
     # @rbs node: untyped

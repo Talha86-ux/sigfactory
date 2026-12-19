@@ -219,6 +219,31 @@ class OutlineTest < Minitest::Test
     assert_equal [["::Shop", "@count"], ["::Shop", "@price"]], Sigfactory::Outline.attribute_writers(text)
   end
 
+  def test_an_alias_names_the_def_it_copies_while_the_def_holds_its_name
+    text = <<~RUBY
+      class Crate
+        def weight = 1
+        alias mass weight
+        alias_method :load, :weight
+        def label = "a"
+        alias tag label
+        def label = :b
+        alias heavy? missing
+        class << self
+          def make = new
+          alias build make
+        end
+      end
+      module Packing
+        def wrap = 1
+        alias cover wrap
+        def cover = 2
+      end
+    RUBY
+    assert_equal [["::Crate", "build", true, "make"], ["::Crate", "load", false, "weight"], ["::Crate", "mass", false, "weight"]],
+                 Sigfactory::Outline.aliases(text)
+  end
+
   def test_the_delegate_lines_a_text_leaves_in_place
     text = <<~RUBY
       class Shop

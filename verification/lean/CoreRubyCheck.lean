@@ -167,7 +167,14 @@ private def parseQuery (j : Json) : Except String Query := do
 private def dedupSort (xs : List String) : List String :=
   (xs.eraseDups.toArray.qsort (· < ·)).toList
 
-private def runPlan (j : Json) : Except String Json := do
+private def ivarProvenance : Json :=
+  Json.mkObj [
+    ("rule", .str "ivar"),
+    ("theorem", .str "Sigfactory.CoreRuby.inferIvarType_sound"),
+    ("axioms", .arr #[.str "propext", .str "Classical.choice", .str "Quot.sound"])
+  ]
+
+private def runIvarPlan (j : Json) : Except String Json := do
   let prog ← parseProgram (← j.getObjVal? "program")
   let reach ← parseReach (← j.getObjVal? "reach")
   let sub ← match j.getObjVal? "sub" with
@@ -182,11 +189,23 @@ private def runPlan (j : Json) : Except String Json := do
       | some (_ :: ts) => .arr ((dedupSort (ts.map tyToString)).map Json.str).toArray
       | some [] => .arr #[]
     Json.mkObj [
+      ("rule", .str "ivar"),
       ("klass", .str q.klass),
       ("ivar", .str q.ivar),
-      ("types", typesJson)
+      ("types", typesJson),
+      ("provenance", ivarProvenance)
     ]
-  pure (Json.mkObj [("results", .arr outResults.toArray)])
+  pure (Json.mkObj [("rule", .str "ivar"), ("results", .arr outResults.toArray)])
+
+/-- Shared rule dispatcher: every typing rule enters `CoreRubyCheck` through
+this single entry point keyed by the plan's `"rule"` field. -/
+private def dispatchRule (j : Json) : Except String Json := do
+  let rule := match j.getObjVal? "rule" with
+    | .ok (.str r) => r
+    | _ => "ivar"
+  match rule with
+  | "ivar" => runIvarPlan j
+  | other => throw s!"unknown rule: {other}"
 
 def runFile (content : String) : Except String Json := do
   let j ← Json.parse content
@@ -194,13 +213,13 @@ def runFile (content : String) : Except String Json := do
   | .ok (.arr plansArr) =>
     let outPlans ← plansArr.toList.mapM fun pj => do
       let id ← getStr pj "id"
-      let res ← runPlan pj
+      let res ← dispatchRule pj
       match res.getObjVal? "results" with
       | .ok r => pure (Json.mkObj [("id", .str id), ("results", r)])
       | .error e => throw e
     pure (Json.mkObj [("plans", .arr outPlans.toArray)])
   | _ =>
-    runPlan j
+    dispatchRule j
 
 end Sigfactory.CoreRubyCheck
 

@@ -254,5 +254,12 @@ class SemanticsTranslatorTest < Minitest::Test
     out_sub = Sigfactory::Semantics::IvarChecker.run_lean_json(bad_sub_plan)
     box_res = out_sub["results"].find { |r| r["klass"] == "Box" && r["ivar"] == "@x" }
     assert_nil box_res["types"], "Lean inferIvarType must refuse plan omitting subclass Sub < Box"
+
+    # Stage 1: Verify rule dispatch and provenance (theorem, axioms, lean_digest).
+    prov = box_res["provenance"]
+    assert_equal "ivar", prov["rule"]
+    assert_equal "Sigfactory.CoreRuby.inferIvarType_sound", prov["theorem"]
+    assert_equal %w[propext Classical.choice Quot.sound], prov["axioms"]
+    assert_equal Sigfactory::Semantics::IvarChecker.lean_digest, prov["lean_digest"]
   end
 end

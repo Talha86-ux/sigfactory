@@ -215,6 +215,17 @@ module Sigfactory
     # : (untyped, untyped, bool) -> bool
     def partial_send?: (untyped, untyped, bool) -> bool
 
+    # Whether scarp typed the call untyped, by every entry at its place.
+    # @rbs n: untyped
+    # @rbs calls: untyped
+    # : (untyped, untyped) -> bool
+    def untyped_send?: (untyped, untyped) -> bool
+
+    # Whether a call entry reached only Kernel#raise or fail (Project::RAISING).
+    # @rbs entry: Hash[String, untyped]
+    # : (Hash[String, untyped]) -> bool
+    def raising_entry?: (Hash[String, untyped]) -> bool
+
     # The write entry of ||= or &&= describes the target, so its flags
     # can omit a lost branch on the RHS. Match only that write's position.
     # @rbs file: Hash[String, untyped]

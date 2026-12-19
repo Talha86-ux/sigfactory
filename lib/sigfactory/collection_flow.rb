@@ -157,6 +157,10 @@ module Sigfactory
     # new collection, and never the hash itself or a change of it.
     HASH_READS = %i[[] fetch key? has_key? include? member? size length count empty? any? none? dig values_at keys values].freeze #: Array[Symbol]
 
+    # Forwardable's definers, which read their accessor by its name.
+    DELEGATORS = %i[def_delegator def_delegators def_instance_delegator def_instance_delegators delegate instance_delegate
+                    def_single_delegator def_single_delegators single_delegate].to_set.freeze #: Set[Symbol]
+
     # The names that reach an instance variable by reflection or run code
     # the text does not show: a call of one, a symbol of one (a method
     # object, a send), or a send by a name the text does not give.
@@ -200,7 +204,25 @@ module Sigfactory
             bad << node.name.to_s
           when Prism::SymbolNode, Prism::StringNode
             loud ||= REFLECTION.include?(literal_name(node))
+            # A name of a variable as a value hands the variable to code
+            # that reads it by that name, as Forwardable's
+            # `def_delegator :@h, :store` does, with no read in the text.
+            bad << node.unescaped if node.unescaped.start_with?("@")
+          when Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode
+            first = node.parts.first
+            loud ||= first.is_a?(Prism::StringNode) && first.unescaped.start_with?("@")
           when Prism::CallNode
+            # A delegator whose accessor the text does not spell may name
+            # any variable.
+            if DELEGATORS.include?(node.name)
+              accessor = node.arguments&.arguments&.first
+              named = ->(arg) { arg.is_a?(Prism::SymbolNode) || arg.is_a?(Prism::StringNode) } #: ^(Prism::Node?) -> bool
+              loud ||= if accessor.is_a?(Prism::KeywordHashNode) || accessor.is_a?(Prism::HashNode)
+                         !accessor.elements.all? { _1.is_a?(Prism::AssocNode) && named.(_1.value) }
+                       else
+                         !named.(accessor)
+                       end
+            end
             loud ||= REFLECTION.include?(node.name)
             if SENDS.include?(node.name)
               first = node.arguments&.arguments&.first

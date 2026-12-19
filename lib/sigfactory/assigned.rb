@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "facts"
 require_relative "receivers"
+require_relative "outline"
 
 module Sigfactory
   # Decides, for each instance variable that a class of the app writes in
@@ -160,6 +161,7 @@ module Sigfactory
       # @rbs @readers: Hash[String?, Set[Symbol]]
       # @rbs @fetched: Set[Symbol]
       # @rbs @fetches_any: bool
+      # @rbs @loud: bool
 
       # @rbs files: Hash[String, String]
       #: (Hash[String, String]) -> void
@@ -171,8 +173,11 @@ module Sigfactory
         @readers = {}
         @fetched = Set.new
         @fetches_any = false
+        @loud = false
         files.sort.each do |path, text|
-          tree = Prism.parse(text).value
+          result = Prism.parse(text)
+          tree = result.value
+          @loud ||= !result.success? || Code.loud?(tree) || !Outline.dynamic_mixins(text).empty?
           visit(tree, [], path, nil)
           fetches(tree)
           allocations(tree, nil)
@@ -307,6 +312,56 @@ module Sigfactory
         names = Set.new #: Set[Symbol]
         @classes.fetch(owner).defs.each_value { |written| Code.writes(written.node).each { names << _1 } }
         @written[owner] = names
+      end
+
+      # Whether initialize can be the one way an instance of a class of the
+      # texts comes to be. That is shown only for a program that names none
+      # of the ways Ruby builds or fills an object behind initialize: a
+      # loader that allocates (Psych, YAML, Marshal, Oj, Ox, and the hooks
+      # they call), a write of an instance variable by reflection, an eval,
+      # a definition or a mixin whose body or module the text does not give,
+      # and a call by a name the text does not spell, which may be any of
+      # those. Blocking the bad ways one at a time did not converge, so this
+      # lists the quiet programs, and every other program settles nothing
+      # through initialize. Callers outside the texts are taken to build the
+      # classes with new: the same closed world the other verdicts take.
+      #: () -> bool
+      def quiet? = !@loud
+
+      # The names a quiet program never spells, as a call, a symbol, a
+      # string, or a def.
+      LOUD = %i[
+        unsafe_load unsafe_load_file safe_load safe_load_file load_file load_stream parse_stream to_ruby
+        init_with encode_with marshal_load marshal_dump _load _dump yaml_tag revive
+        instance_variable_set remove_instance_variable
+        eval instance_eval instance_exec class_eval class_exec module_eval module_exec binding
+        define_method define_singleton_method prepend extend_object prepend_features append_features
+        bind bind_call const_get
+      ].to_set.freeze #: Set[Symbol]
+
+      # The libraries that build objects from data without initialize.
+      LOADERS = %w[Marshal YAML Psych Oj Ox].to_set.freeze #: Set[String]
+
+      # The calls that reach a method by a name given as an argument.
+      BY_NAME = %i[send __send__ public_send method public_method instance_method public_instance_method singleton_method].to_set.freeze #: Set[Symbol]
+
+      #: (Prism::Node) -> bool
+      def self.loud?(node)
+        case node
+        when Prism::SymbolNode, Prism::StringNode
+          return true if LOUD.include?(node.unescaped.to_sym)
+        when Prism::DefNode
+          return true if LOUD.include?(node.name)
+        when Prism::ConstantReadNode, Prism::ConstantPathNode
+          return true if LOADERS.include?(node.name.to_s)
+        when Prism::CallNode
+          return true if LOUD.include?(node.name)
+          if BY_NAME.include?(node.name)
+            first = node.arguments&.arguments&.first
+            return true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+          end
+        end
+        node.compact_child_nodes.any? { loud?(_1) }
       end
 
       # A call to allocate can hand an instance to a reader without ever
@@ -619,6 +674,7 @@ module Sigfactory
         constructor = @code.find(@owner, :initialize)&.last unless @code.record?(@owner, models)
         if constructor && Code.writes(constructor.node).include?(@name)
           return verdict(nil, nil, "allocate can bypass initialize") if @code.bypass?(@owner)
+          return verdict(nil, nil, "a loader or reflection in the program can build or fill the object without initialize") unless @code.quiet?
 
           flow = Flow.new(self, @owner, @name, halts: false)
           if reader?

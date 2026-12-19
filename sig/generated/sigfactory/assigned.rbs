@@ -138,6 +138,8 @@ module Sigfactory
 
       attr_reader module_reads: Set[Symbol]
 
+      @loud: bool
+
       @fetches_any: bool
 
       @fetched: Set[Symbol]
@@ -214,6 +216,33 @@ module Sigfactory
       # The variables the class writes in its instance methods.
       # : (String) -> Set[Symbol]
       def written: (String) -> Set[Symbol]
+
+      # Whether initialize can be the one way an instance of a class of the
+      # texts comes to be. That is shown only for a program that names none
+      # of the ways Ruby builds or fills an object behind initialize: a
+      # loader that allocates (Psych, YAML, Marshal, Oj, Ox, and the hooks
+      # they call), a write of an instance variable by reflection, an eval,
+      # a definition or a mixin whose body or module the text does not give,
+      # and a call by a name the text does not spell, which may be any of
+      # those. Blocking the bad ways one at a time did not converge, so this
+      # lists the quiet programs, and every other program settles nothing
+      # through initialize. Callers outside the texts are taken to build the
+      # classes with new: the same closed world the other verdicts take.
+      # : () -> bool
+      def quiet?: () -> bool
+
+      # The names a quiet program never spells, as a call, a symbol, a
+      # string, or a def.
+      LOUD: Set[Symbol]
+
+      # The libraries that build objects from data without initialize.
+      LOADERS: Set[String]
+
+      # The calls that reach a method by a name given as an argument.
+      BY_NAME: Set[Symbol]
+
+      # : (Prism::Node) -> bool
+      def self.loud?: (Prism::Node) -> bool
 
       # A call to allocate can hand an instance to a reader without ever
       # entering initialize. A factory inherited from a superclass can

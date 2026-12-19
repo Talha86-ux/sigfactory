@@ -386,7 +386,7 @@ end
   end
 
   def test_allocate_can_skip_the_constructor_write
-    src = 'class Hidden; attr_reader :label; def initialize; @label = "ok"; end; def read = @label; end; end'
+    src = 'class Hidden; attr_reader :label; def initialize; @label = "ok"; end; def read = @label; end'
     ["class Hidden; def self.blank = allocate; end", "Hidden.allocate", "Hidden.send(:allocate)",
      "class Hidden; def self.blank = public_method(:allocate).call; end",
      "class Hidden; def self.blank = Class.instance_method(:allocate).bind_call(self); end",
@@ -400,5 +400,31 @@ end
     end
     other = "class Other; def self.blank = allocate; end"
     assert Sigfactory::Assigned.variables({ "c.rb" => src + "; " + other }, []).fetch(0).settled?
+  end
+
+  # Psych.safe_load with the class permitted, YAML.unsafe_load, and
+  # Marshal.load build an object with allocate inside the library, so the
+  # text names no allocate; a reflection or an eval can do the same.
+  # Only a program that names none of them settles a read by initialize.
+  def test_a_loader_or_reflection_can_skip_the_constructor_write
+    src = "class Box; def initialize; @x = 1; end; def v = @x; end"
+    assert Sigfactory::Assigned.variables({ "box.rb" => src }, [], plain: true).fetch(0).settled?
+    ['Psych.safe_load("--- !ruby/object:Box {}", permitted_classes: [Box])',
+     'YAML.unsafe_load(text)', "Marshal.load(bytes)", "::Psych.load(text)", "Oj.load(text)",
+     "box.instance_variable_set(:@x, nil)", "box.remove_instance_variable(:@x)",
+     "eval(code)", "Box.class_eval(code)", "box.instance_exec { @x = nil }",
+     "Box.define_method(:reset) { @x = nil }", "Box.prepend(mod)", "Box.include(mod)",
+     "Box.send(name)", "Box.public_send(name, :x)", "Box.method(name).call",
+     "Object.const_get(name)", "class Box; def init_with(coder) = nil; end",
+     "class Box; def marshal_load(data) = nil; end", "box.send(:instance_variable_set, :@x, nil)",
+     "class Box; def"].each do |line|
+      [true, false].each do |plain|
+        found = Sigfactory::Assigned.variables({ "box.rb" => src, "use.rb" => line }, [], plain:)
+        refute found.find { _1.owner == "::Box" }.settled?, line
+      end
+    end
+    ["Box.new.v", "Box.send(:new).v", "JSON.parse(text)"].each do |line|
+      assert Sigfactory::Assigned.variables({ "box.rb" => src, "use.rb" => line }, [], plain: true).find { _1.owner == "::Box" }.settled?, line
+    end
   end
 end

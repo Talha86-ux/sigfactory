@@ -1,0 +1,22 @@
+# [name, source, run-time expression, target]: the type written for the target must hold the value.
+CASES = [
+  ["C1 control raise", "class Box\n  def m(x)\n    rand > 2 ? 1 : raise\n  end\nend\n", "Box.new.m(false)", "::Box#m"],
+  ["C2 control exit only", "class Box\n  def m(x)\n    rand > 2 ? 1 : exit\n  end\nend\n", "Box.new.m(false)", "::Box#m"],
+  ["C3 control 1", "class Box\n  def m(x)\n    1\n  end\nend\n", "Box.new.m(false)", "::Box#m"],
+  ["E1 own def exit", "class Box\n  def exit(*) = \"s\"\n  def m(x)\n    rand > 2 ? 1 : exit\n  end\nend\n", "Box.new.m(false)", "::Box#m"],
+  ["E2 module exit", "module Quit\n  def exit(*) = \"s\"\nend\nclass Box\n  include Quit\n  def m(x)\n    rand > 2 ? 1 : exit\n  end\nend\n", "Box.new.m(false)", "::Box#m"],
+  ["E3 superclass abort", "class Base\n  def abort(*) = \"s\"\nend\nclass Box < Base\n  def m(x)\n    rand > 2 ? 1 : abort\n  end\nend\n", "Box.new.m(false)", "::Box#m"],
+  ["E4 catch throw", "class Box\n  def m(x)\n    r = catch(:t) { rand > 2 ? 1 : throw(:t, \"s\") }\n    r\n  end\nend\n", "Box.new.m(false)", "::Box#m"],
+  ["E5 rescue SystemExit", "class Box\n  def m(x)\n    begin\n      rand > 2 ? 1 : exit\n    rescue SystemExit\n      \"s\"\n    end\n  end\nend\n", "Box.new.m(false)", "::Box#m"],
+  ["E6 ensure return", "class Box\n  def m(x)\n    begin\n      rand > 2 ? 1 : exit\n    ensure\n      return \"s\" unless rand > 2\n    end\n  end\nend\n", "Box.new.m(false)", "::Box#m"],
+  ["E8 define_method exit", "class Box\n  define_method(:exit) { |*| \"s\" }\n  def m(x)\n    rand > 2 ? 1 : exit\n  end\nend\n", "Box.new.m(false)", "::Box#m"],
+  ["E9 Kernel.exit reopened", "module Kernel\n  def self.exit(*) = \"s\"\nend\nclass Box\n  def m(x)\n    rand > 2 ? 1 : Kernel.exit\n  end\nend\n", "Box.new.m(false)", "::Box#m"],
+  ["E11 alias exit", "class Box\n  def other = \"s\"\n  alias_method :exit, :other\n  def m(x)\n    rand > 2 ? 1 : exit\n  end\nend\n", "Box.new.m(false)", "::Box#m"],
+  ["E12 alias keyword throw", "class Box\n  def other(*) = \"s\"\n  alias throw other\n  def m(x)\n    rand > 2 ? 1 : throw(:t)\n  end\nend\n", "Box.new.m(false)", "::Box#m"],
+  ["E13 method_missing no", "class Box\n  def m(x)\n    rand > 2 ? 1 : Process.exit\n  end\nend\n", "Box.new.m(false)", "::Box#m"],
+  ["E14 Kernel module_function exit reopened", "module Kernel\n  module_function\n  def exit(*) = \"s\"\nend\nclass Box\n  def m(x)\n    rand > 2 ? 1 : exit\n  end\nend\n", "Box.new.m(false)", "::Box#m"],
+  ["E15 prepend", "module Quit2\n  def exit(*) = \"s\"\nend\nclass Box\n  prepend Quit2\n  def m(x)\n    rand > 2 ? 1 : exit\n  end\nend\n", "Box.new.m(false)", "::Box#m"],
+  ["E16 extend self obj", "class Box\n  def m(x)\n    extend(Module.new { def exit(*) = \"s\" })\n    rand > 2 ? 1 : exit\n  end\nend\n", "Box.new.m(false)", "::Box#m"],
+  ["E17 rescue Exception", "class Box\n  def m(x)\n    begin\n      rand > 2 ? 1 : abort\n    rescue Exception\n      \"s\"\n    end\n  end\nend\n", "Box.new.m(false)", "::Box#m"],
+  ["E18 throw rescued", "class Box\n  def m(x)\n    begin\n      rand > 2 ? 1 : throw(:nope)\n    rescue UncaughtThrowError\n      \"s\"\n    end\n  end\nend\n", "Box.new.m(false)", "::Box#m"],
+]

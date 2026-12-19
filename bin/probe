@@ -327,7 +327,10 @@ sides = { head: options[:sigfactory] }
 sides[:base] = options[:base] if options[:base]
 commits = sides.transform_values { ProbeTool.commit_of(_1) }
 work = Queue.new
-cases.each { |kase| options[:checkers].each { |checker| sides.each_key { work << [kase, checker, _1] } } }
+# Side by side, not case by case: where the two sides share their code
+# the rows share keys, and a thread that waits on the other side's run of
+# the same key would leave a processor idle.
+sides.each_key { |side| cases.each { |kase| options[:checkers].each { work << [kase, _1, side] } } }
 work.close
 rows = { head: [], base: [] }
 lock = Mutex.new

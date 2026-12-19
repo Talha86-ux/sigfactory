@@ -174,6 +174,17 @@ module Sigfactory
     # : (Hash[String, String]) -> Hash[[String, Integer], String]
     def self.places: (Hash[String, String]) -> Hash[[ String, Integer ], String]
 
+    # The definitions with the names of each prepend: the instance methods
+    # the texts define on the module it names, or any name where it names
+    # a module the texts do not define, one that mixes in another, or one
+    # that a definition of any name may reach.
+    # @rbs found: Array[Definition]
+    # @rbs prepends: Array[[Definition, Array[String]?]]
+    # @rbs hierarchy: Hierarchy
+    # @rbs static: bool
+    # : (Array[Definition], Array[[Definition, Array[String]?]], Hierarchy, ?static: bool) -> Array[Definition]
+    def self.prepended: (Array[Definition], Array[[ Definition, Array[String]? ]], Hierarchy, ?static: bool) -> Array[Definition]
+
     # The methods that define, run code, or hand on a name to one that
     # does, by name: an alias of one of them is one too.
     RUNNERS: Array[Symbol]
@@ -245,6 +256,14 @@ module Sigfactory
       # Calls that mix a module into a class or a module.
       MIXERS: Array[Symbol]
 
+      @mixing_any: bool
+
+      @unknown_into: Set[String]
+
+      @mixed_into: Hash[String, Array[Array[String]]]
+
+      @defined: Set[String]
+
       @depth: Integer
 
       @pending: Array[[ Symbol, Array[String], Array[String] ]]
@@ -274,6 +293,17 @@ module Sigfactory
       # @rbs modules: Array[String]?
       # : (Array[String]?) -> Array[String]?
       def extenders: (Array[String]?) -> Array[String]?
+
+      # The modules among the names that the texts define, with every module
+      # the texts mix into one of them, or nil where one may hold methods the
+      # texts do not show: a module the texts do not define, or one that a
+      # mixin of a module the texts do not name, or on a receiver they do
+      # not name, may reach. With static, those mixins are open definitions,
+      # which the static hypothesis takes to mix in nothing.
+      # @rbs names: Array[String]
+      # @rbs static: bool
+      # : (Array[String], ?static: bool) -> Array[String]?
+      def own_modules: (Array[String], ?static: bool) -> Array[String]?
 
       # Whether an instance of one of the owners may answer a missing name.
       # @rbs owners: Array[String]?
@@ -327,6 +357,8 @@ module Sigfactory
 
     # One walk of one text.
     class Walk
+      @prepends: Array[[ Definition, Array[String]? ]]
+
       @call: Prism::CallNode?
 
       @pairs: Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol ]]
@@ -362,8 +394,9 @@ module Sigfactory
       # @rbs at: Prism::Node?
       # @rbs aliases: Hash[Symbol | Regexp, Symbol]
       # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
-      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]) -> void
-      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol ]]) -> void
+      # @rbs prepends: Array[[Definition, Array[String]?]]
+      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]], ?Array[[Definition, Array[String]?]]) -> void
+      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol ]], ?Array[[ Definition, Array[String]? ]]) -> void
 
       # The bodies that `module_function` with no arguments changes the
       # defs of, from the call to the body's end.
@@ -407,6 +440,17 @@ module Sigfactory
       # @rbs scope: Scope
       # : (Prism::Node?, Scope) -> Array[String | Regexp]?
       def names: (Prism::Node?, Scope) -> Array[String | Regexp]?
+
+      # A prepend puts the module's methods ahead of every def of the
+      # class, wherever the call stands, so it is a definition that is never
+      # before a def (settled false). Its names wait for every text
+      # (Redefined.places): here they are the modules it may name.
+      # @rbs node: Prism::CallNode
+      # @rbs scope: Scope
+      # @rbs receiver: Prism::Node?
+      # @rbs given: Array[Prism::Node]
+      # : (Prism::CallNode, Scope, Prism::Node?, Array[Prism::Node]) -> void
+      def prepend: (Prism::CallNode, Scope, Prism::Node?, Array[Prism::Node]) -> void
 
       # The method a call runs and the arguments it gets: for a send of a
       # literal name, the named method with the arguments after the name.

@@ -1,0 +1,1 @@
+- Body inference also leaves a def's result untyped where a module that some file prepends to its class may answer the method first: the methods the files define on the module, or any name where the module is not one the files define, mixes in another, or is prepended where the files do not settle the class. A literal argument, as `String#prepend` takes, prepends nothing.

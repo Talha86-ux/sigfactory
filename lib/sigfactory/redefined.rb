@@ -158,18 +158,21 @@ module Sigfactory
       procs = runner_objects?(trees.map(&:last))
       found = [] #: Array[Definition]
       hierarchy = Hierarchy.new(trees.map(&:last))
+      prepends = [] #: Array[[Definition, Array[String]?]]
       walks = 0
       loop do
         walks += 1
         found = []
         pairs = [] #: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
-        trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "object")) }
+        prepends = []
+        trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, prepends).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "object")) }
         seen = alias_map(pairs, procs)
         break if seen == aliases || walks == 5
 
         # Aliases of aliases that four walks did not settle may be any.
         aliases = walks == 4 ? { WILD => WILD } : seen
       end
+      found = prepended(found, prepends, hierarchy)
       reasons = {} #: Hash[[String, Integer], String]
       found.select(&:def).each do |mine|
         other = found.find { |each| !each.equal?(mine) && same?(mine, each) && !before?(each, mine) }
@@ -179,6 +182,29 @@ module Sigfactory
         reasons[[mine.path, mine.line]] ||= why
       end
       reasons
+    end
+
+    # The definitions with the names of each prepend: the instance methods
+    # the texts define on the module it names, or any name where it names
+    # a module the texts do not define, one that mixes in another, or one
+    # that a definition of any name may reach. With static, the mixins and
+    # definitions the texts leave open count for nothing, as the static
+    # hypothesis takes them.
+    # @rbs found: Array[Definition]
+    # @rbs prepends: Array[[Definition, Array[String]?]]
+    # @rbs hierarchy: Hierarchy
+    # @rbs static: bool
+    #: (Array[Definition], Array[[Definition, Array[String]?]], Hierarchy, ?static: bool) -> Array[Definition]
+    def self.prepended(found, prepends, hierarchy, static: false)
+      named = prepends.to_h do |definition, modules|
+        own = modules && hierarchy.own_modules(modules, static:)
+        held = own && found.select { |each| each.singleton != true && each.owners&.any? { own.include?(_1) } }
+        # With static, a definition whose names are open defines nothing.
+        held = held.reject { !_1.def && _1.names.nil? } if held && static
+        names = held && !held.any? { _1.names.nil? } ? held.flat_map { _1.names || [] }.uniq : nil
+        [definition.object_id, names]
+      end
+      found.map { |each| named.key?(each.object_id) ? each.with(names: named[each.object_id]) : each }
     end
 
     # The methods that define, run code, or hand on a name to one that
@@ -358,6 +384,10 @@ module Sigfactory
       # @rbs @singleton: Integer
       # @rbs @pending: Array[[Symbol, Array[String], Array[String]]]
       # @rbs @depth: Integer
+      # @rbs @defined: Set[String]
+      # @rbs @mixed_into: Hash[String, Array[Array[String]]]
+      # @rbs @unknown_into: Set[String]
+      # @rbs @mixing_any: bool
 
       # @rbs trees: Array[Prism::Node]
       #: (Array[Prism::Node]) -> void
@@ -368,12 +398,17 @@ module Sigfactory
         mixing = {} #: Hash[String, Array[String]]
         @extended = {}
         @lent = false
+        @mixing_any = false
+        @mixed_into = {}
+        @unknown_into = Set.new
         @depth = 0
         @singleton = 0
         @pending = []
         defined = Set.new #: Set[String]
         trees.each { read(_1, [], supers, answering, mixing) }
         trees.each { defined_modules(_1, [], defined) }
+        @defined = defined
+        @pending.each { |name, targets, modules| targets.each { (@mixed_into[_1] ||= []) << modules } unless name == :extend }
         @mixes = {} #: Hash[String, Array[String]]
         @pending.each do |name, targets, modules|
           found = modules.select { defined.include?(_1) }
@@ -424,6 +459,34 @@ module Sigfactory
         found
       end
 
+      # The modules among the names that the texts define, with every module
+      # the texts mix into one of them, or nil where one may hold methods the
+      # texts do not show: a module the texts do not define, or one that a
+      # mixin of a module the texts do not name, or on a receiver they do
+      # not name, may reach. With static, those mixins are open definitions,
+      # which the static hypothesis takes to mix in nothing.
+      # @rbs names: Array[String]
+      # @rbs static: bool
+      #: (Array[String], ?static: bool) -> Array[String]?
+      def own_modules(names, static: false)
+        return nil if @mixing_any && !static
+
+        reached = names.select { @defined.include?(_1) }
+        return nil if reached.empty?
+
+        reached.each do |name|
+          return nil if @unknown_into.include?(name) && !static
+
+          (@mixed_into[name] || []).each do |modules|
+            found = modules.select { @defined.include?(_1) }
+            return nil if found.empty?
+
+            found.each { reached << _1 unless reached.include?(_1) }
+          end
+        end
+        reached
+      end
+
       # Whether an instance of one of the owners may answer a missing name.
       # @rbs owners: Array[String]?
       #: (Array[String]?) -> bool
@@ -465,25 +528,45 @@ module Sigfactory
           first = arguments.first
           literal = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped.to_sym : nil
           if literal
-            @lent = true if MIXERS.include?(literal)
+            @lent = @mixing_any = true if MIXERS.include?(literal)
           elsif !arguments.drop(1).all? { |each| Walk::LITERALS.any? { each.is_a?(_1) } }
             # A computed name may be extend, given a module it passes.
-            @lent = true
+            @lent = @mixing_any = true
           end
           return
         end
         return unless MIXERS.include?(name)
+        # A literal is no module (String#prepend takes one).
+        return if !arguments.empty? && arguments.all? { |each| Walk::LITERALS.any? { each.is_a?(_1) } }
 
         receiver = node.receiver
         here = Redefined.here(nesting)
         unless (receiver.nil? || receiver.is_a?(Prism::SelfNode)) && @depth.zero? && @singleton.zero? && here && !arguments.empty?
           @lent = true
+          # A mixin on a constant mixes into that one; any other receiver,
+          # or self where the text does not settle it, may be any module.
+          written = receiver && Outline.written(receiver)
+          if !written
+            @mixing_any = true
+          elsif name != :extend
+            targets = candidates(written, nesting)
+            arguments.each do |argument|
+              next if Walk::LITERALS.any? { argument.is_a?(_1) }
+
+              module_name = Outline.written(argument)
+              module_name ? targets.each { (@mixed_into[_1] ||= []) << candidates(module_name, nesting) } : @unknown_into.merge(targets)
+            end
+          end
           return
         end
         arguments.each do |argument|
+          # A literal is no module (String#prepend takes one).
+          next if Walk::LITERALS.any? { argument.is_a?(_1) }
+
           written = Outline.written(argument)
           unless written
             @lent = true
+            @unknown_into.merge(here) unless name == :extend
             return
           end
           @pending << [name, here, candidates(written, nesting)]
@@ -595,6 +678,7 @@ module Sigfactory
       # @rbs @aliases: Hash[Symbol | Regexp, Symbol]
       # @rbs @pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
       # @rbs @call: Prism::CallNode?
+      # @rbs @prepends: Array[[Definition, Array[String]?]]
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
@@ -605,8 +689,10 @@ module Sigfactory
       # @rbs at: Prism::Node?
       # @rbs aliases: Hash[Symbol | Regexp, Symbol]
       # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
-      #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]) -> void
-      def initialize(path, tables, found, hierarchy, at = nil, aliases = {}, pairs = [])
+      # @rbs prepends: Array[[Definition, Array[String]?]]
+      #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]], ?Array[[Definition, Array[String]?]]) -> void
+      def initialize(path, tables, found, hierarchy, at = nil, aliases = {}, pairs = [], prepends = [])
+        @prepends = prepends
         @aliases = aliases
         @pairs = pairs
         @path = path
@@ -722,6 +808,7 @@ module Sigfactory
           end
           # `send(:class_eval, ...)` runs as `class_eval(...)` does.
           called, given = sent(node)
+          prepend(node, scope, receiver, given) if called == :prepend
           if Redefined::EVALS.include?(called) && (text = given.first)
             # A literal string is read as Ruby; any other may define any name.
             owners = called == :eval ? Redefined.here(nesting) : owners_of(receiver, scope)
@@ -730,7 +817,7 @@ module Sigfactory
             parsed = Prism.parse(text.unescaped) if text.is_a?(Prism::StringNode)
             if parsed&.success?
               evaluated = called == :eval ? scope.with(settled: false) : scope.with(nesting: inner, singleton: called == :instance_eval, settled: false, instance: false, own: nil, space: "module")
-              Walk.new(@path, @tables, @found, @hierarchy, @at || node, @aliases, @pairs).visit(parsed.value, evaluated)
+              Walk.new(@path, @tables, @found, @hierarchy, @at || node, @aliases, @pairs, @prepends).visit(parsed.value, evaluated)
             else
               # Any other string may reopen any class (`class ::Other`) or
               # define on a named one (`def Other.x`), so it counts on every
@@ -1003,6 +1090,42 @@ module Sigfactory
           # Anchored at both ends, unlike the =~ of a bare pattern.
           [Regexp.new("\\A#{pieces.join}\\z")]
         end
+      end
+
+      # A prepend puts the module's methods ahead of every def of the
+      # class, wherever the call stands, so it is a definition that is never
+      # before a def (settled false). Its names wait for every text
+      # (Redefined.places): here they are the modules it may name.
+      # @rbs node: Prism::CallNode
+      # @rbs scope: Scope
+      # @rbs receiver: Prism::Node?
+      # @rbs given: Array[Prism::Node]
+      #: (Prism::CallNode, Scope, Prism::Node?, Array[Prism::Node]) -> void
+      def prepend(node, scope, receiver, given)
+        nesting = scope.nesting
+        of = receiver.receiver if receiver.is_a?(Prism::CallNode) && receiver.name == :singleton_class
+        singleton_class = receiver.is_a?(Prism::CallNode) && receiver.name == :singleton_class
+        owners = if receiver.nil? || receiver.is_a?(Prism::SelfNode) then Redefined.here(nesting)
+                 elsif singleton_class then of ? owners_of(of, scope) : Redefined.here(nesting)
+                 else owners_of(receiver, scope)
+                 end
+        singleton = singleton_class || ((receiver.nil? || receiver.is_a?(Prism::SelfNode)) && scope.singleton)
+        place = @at || node
+        # A literal is no module, and String#prepend takes one: Module#prepend
+        # refuses it.
+        passed = !given.empty?
+        given = given.reject { |argument| LITERALS.any? { argument.is_a?(_1) } }
+        return if passed && given.empty?
+        given.each do |argument|
+          written = Outline.written(argument)
+          modules = written && (written.start_with?("::") ? [written.delete_prefix("::")] : ([""] + nesting.reject { [Redefined::ANY, Redefined::NONE].include?(_1) || _1.include?("|") }).map { _1.empty? ? written : "#{_1}::#{written}" })
+          definition = Definition.new(path: @path, offset: place.location.start_offset, line: place.location.start_line, owners:,
+                                      singleton:, names: nil, label: "prepend of #{written || "a module"}", settled: false, def: false)
+          @found << definition
+          @prepends << [definition, modules]
+        end
+        @found << Definition.new(path: @path, offset: place.location.start_offset, line: place.location.start_line, owners:,
+                                 singleton:, names: nil, label: "prepend", settled: false, def: false) if given.empty? || given.any? { _1.is_a?(Prism::SplatNode) }
       end
 
       # The method a call runs and the arguments it gets: for a send of a

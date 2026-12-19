@@ -91,8 +91,8 @@ module Sigfactory
             # any receiver, with any name.
             if REFLECTS.include?(called)
               name = args.first
-              literal = name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? name.unescaped.to_sym : nil
-              if literal.nil? || (DEFINERS + EVALS + SENDS + %i[eval]).include?(literal)
+              selector = name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? name.unescaped.to_sym : nil
+              if selector.nil? || (DEFINERS + EVALS + SENDS + %i[eval]).include?(selector)
                 wildcard = ["*", nil] #: [String, String?]
                 @names[wildcard] = [@names.fetch(wildcard, nil), "#{called} at #{path}:#{node.location.start_line}"].compact.join(", ")
               end

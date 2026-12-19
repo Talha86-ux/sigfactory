@@ -194,7 +194,7 @@ class RedefinedTest < Minitest::Test
 
   # A local that only ever holds a literal holds no module.
   def test_a_definer_on_a_literal_local_defines_nothing
-    held = "class Box\n  def x = 1\n  def named(name)\n    a = [1]\n    a.public_send(name, \"s\")\n    a = \"t\"\n    a.attr_reader(:x)\n  end\nend\n"
+    held = "class Box\n  def x = 1\n  def named(name)\n    a = [1]\n    a.attr_reader(:x)\n    a = \"t\"\n    a.public_send(name, \"s\")\n  end\nend\n"
     assert_empty places(held)
     # A symbol's block is made in C and carries no binding.
     symbol = "class Box\n  def x = 1\n  def named(name, rows)\n    a = [1]\n    a.public_send(name, \"s\")\n    rows.map(&:last)\n  end\nend\n"
@@ -206,7 +206,12 @@ class RedefinedTest < Minitest::Test
       "    run(&method(:puts))\n",
       "    binding.local_variable_set(:a, Box)\n",
       "    send(name)\n",
-      "    instance_eval(name)\n"
+      "    instance_eval(name)\n",
+      "    public_send(:instance_eval, name)\n",
+      "    :instance_eval.to_proc.call(self, name)\n",
+      "    name.call(self, name)\n",
+      "    name[self, name]\n",
+      "    yield self, name\n"
     ].each do |exposed|
       text = "class Box\n  def x = 1\n  def named(name)\n    a = [1]\n#{exposed}    a.public_send(name, \"s\")\n  end\nend\n"
       assert_includes places(text).keys, [PATH, 2], exposed

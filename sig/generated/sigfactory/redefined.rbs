@@ -145,6 +145,14 @@ module Sigfactory
 
     # One walk of one text.
     class Walk
+      @statements: Array[[ Integer, Integer ]]
+
+      @call: Prism::CallNode?
+
+      @loops: bool
+
+      @exposures: Array[Prism::Node]
+
       @objects: Set[Symbol]
 
       @at: Prism::Node?
@@ -205,13 +213,14 @@ module Sigfactory
       def sent: (Prism::CallNode) -> [ Symbol, Array[Prism::Node] ]
 
       # Calls that run code or return a binding with the def's locals: a
-      # binding, an eval of a string or a block, a local's write by name,
-      # and a send or a method object whose name may be one of them, since
-      # `send` reaches the private Kernel#binding. public_send does not.
+      # binding, an eval of a string or a block, a local's write by name.
       EXPOSERS: Array[Symbol]
 
-      # Whether a call may hand out the def's binding, so code elsewhere may
-      # set its locals.
+      # Names that reach an evaluator from a literal: the evaluators, the
+      # sends (public_send reaches the public ones), and method objects.
+      EXPOSING: Array[String]
+
+      # Whether a call may run an evaluator with the def's locals.
       # @rbs node: Prism::CallNode
       # : (Prism::CallNode) -> bool
       def exposes_binding?: (Prism::CallNode) -> bool
@@ -228,6 +237,35 @@ module Sigfactory
       # @rbs node: Prism::DefNode
       # : (Prism::DefNode) -> Set[Symbol]
       def objects: (Prism::DefNode) -> Set[Symbol]
+
+      # The nodes of a def that may hand its binding to code that sets its
+      # locals: a block, a lambda, or a block argument (all carry the
+      # binding), a name of an evaluator, a send, or a method object
+      # written as a literal (`:instance_eval.to_proc`), an evaluator or a
+      # binding called by name, a send, a method object, or a to_proc whose
+      # name the text does not settle, and a call of a callable (`call`,
+      # `[]`, `yield`) that may pass it a string or a block: a C evaluator
+      # called from the def runs with its locals.
+      # @rbs node: Prism::DefNode
+      # : (Prism::DefNode) -> Array[Prism::Node]
+      def exposures: (Prism::DefNode) -> Array[Prism::Node]
+
+      # Whether a read of a local comes before every node of the def that
+      # may hand out its binding: none is outside the call the walk is at,
+      # or before the read in it, and no loop may run one again.
+      # @rbs read: Prism::Node
+      # : (Prism::Node) -> bool
+      def unexposed?: (Prism::Node) -> bool
+
+      # Which statement of the def body a node is in, by its place.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> Integer?
+      def statement: (Prism::Node) -> Integer?
+
+      # Whether arguments may pass a string, which an evaluator runs.
+      # @rbs arguments: Array[Prism::Node]
+      # : (Array[Prism::Node]) -> bool
+      def passes_text?: (Array[Prism::Node]) -> bool
 
       # The literal table a receiver holds: a literal array, or a constant
       # written once to one.

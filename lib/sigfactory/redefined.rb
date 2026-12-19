@@ -178,6 +178,10 @@ module Sigfactory
       # @rbs @found: Array[Definition]
       # @rbs @at: Prism::Node?
       # @rbs @objects: Set[Symbol]
+      # @rbs @exposures: Array[Prism::Node]
+      # @rbs @loops: bool
+      # @rbs @call: Prism::CallNode?
+      # @rbs @statements: Array[[Integer, Integer]]
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
@@ -192,12 +196,18 @@ module Sigfactory
         @found = found
         @at = at
         @objects = Set.new
+        @exposures = []
+        @loops = false
+        @call = nil
+        @statements = []
       end
 
       # @rbs node: Prism::Node
       # @rbs scope: Scope
       #: (Prism::Node, Scope) -> void
       def visit(node, scope)
+        # The call the walk is at, which a read of a local is checked in.
+        @call = node.is_a?(Prism::CallNode) ? node : nil
         nesting = scope.nesting
         case node
         when Prism::ClassNode, Prism::ModuleNode
@@ -229,10 +239,17 @@ module Sigfactory
                                    names: [node.name.to_s], label: @at ? "a def in a string" : "def", settled: scope.settled, def: @at.nil?)
           body = node.body
           if body
-            saved = @objects
+            objects, exposures, loops, statements = @objects, @exposures, @loops, @statements
+            @loops = false
+            top = body.is_a?(Prism::StatementsNode) ? body.body : [] #: Array[Prism::Node]
+            @statements = top.map { [_1.location.start_offset, _1.location.end_offset] }
             @objects = objects(node)
+            @exposures = exposures(node)
             visit(body, scope.with(singleton: false, settled: false, bound: {}, instance: receiver.nil? && !scope.singleton))
-            @objects = saved
+            @objects = objects
+            @exposures = exposures
+            @loops = loops
+            @statements = statements
           end
           return
         when Prism::AliasMethodNode
@@ -452,24 +469,31 @@ module Sigfactory
       end
 
       # Calls that run code or return a binding with the def's locals: a
-      # binding, an eval of a string or a block, a local's write by name,
-      # and a send or a method object whose name may be one of them, since
-      # `send` reaches the private Kernel#binding. public_send does not.
+      # binding, an eval of a string or a block, a local's write by name.
       EXPOSERS = %i[binding eval local_variable_set instance_eval instance_exec class_eval module_eval class_exec module_exec].freeze #: Array[Symbol]
+      # Names that reach an evaluator from a literal: the evaluators, the
+      # sends (public_send reaches the public ones), and method objects.
+      EXPOSING = [*EXPOSERS, :send, :__send__, :public_send, :method, :public_method, :instance_method, :singleton_method].map(&:to_s).freeze #: Array[String]
 
-      # Whether a call may hand out the def's binding, so code elsewhere may
-      # set its locals.
+      # Whether a call may run an evaluator with the def's locals.
       # @rbs node: Prism::CallNode
       #: (Prism::CallNode) -> bool
       def exposes_binding?(node)
         name = node.name
+        arguments = node.arguments&.arguments || []
         return true if EXPOSERS.include?(name)
-        return false unless %i[send __send__ method instance_method public_method singleton_method].include?(name)
+        return true if node.block.is_a?(Prism::BlockArgumentNode) && %i[call [] === yield].include?(name)
 
-        first = node.arguments&.arguments&.first
-        return true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
-
-        [*EXPOSERS, :send, :__send__, :method, :instance_method].include?(first.unescaped.to_sym)
+        case name
+        when :send, :__send__, :public_send, :method, :public_method, :instance_method, :singleton_method
+          first = arguments.first
+          !(first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
+        when :to_proc
+          !node.receiver.is_a?(Prism::SymbolNode)
+        when :call, :[], :===, :yield
+          passes_text?(arguments)
+        else false
+        end
       end
 
       # The literals that are never a module: a definer called on one is
@@ -495,14 +519,8 @@ module Sigfactory
         nodes.each do |each|
           case each
           when Prism::DefNode then next
-          when Prism::BlockNode, Prism::LambdaNode
-            # A block carries the def's binding, whose locals its callee may set.
-            return Set.new
-          when Prism::BlockArgumentNode
-            # So does any block argument but a symbol's, made in C.
-            return Set.new unless each.expression.is_a?(Prism::SymbolNode)
-          when Prism::CallNode
-            return Set.new if exposes_binding?(each)
+          when Prism::WhileNode, Prism::UntilNode, Prism::ForNode, Prism::RetryNode, Prism::RedoNode
+            @loops = true
           when Prism::LocalVariableWriteNode
             value = each.value
             LITERALS.any? { value.is_a?(_1) } ? held << each.name : other << each.name
@@ -517,6 +535,82 @@ module Sigfactory
           nodes.concat(each.compact_child_nodes)
         end
         held - other
+      end
+
+      # The nodes of a def that may hand its binding to code that sets its
+      # locals: a block, a lambda, or a block argument (all carry the
+      # binding), a name of an evaluator, a send, or a method object
+      # written as a literal (`:instance_eval.to_proc`), an evaluator or a
+      # binding called by name, a send, a method object, or a to_proc whose
+      # name the text does not settle, and a call of a callable (`call`,
+      # `[]`, `yield`) that may pass it a string or a block: a C evaluator
+      # called from the def runs with its locals.
+      # @rbs node: Prism::DefNode
+      #: (Prism::DefNode) -> Array[Prism::Node]
+      def exposures(node)
+        found = [] #: Array[Prism::Node]
+        nodes = [node.parameters, node.body].compact #: Array[Prism::Node]
+        nodes.each do |each|
+          case each
+          when Prism::DefNode then next
+          when Prism::BlockNode, Prism::LambdaNode, Prism::InterpolatedSymbolNode
+            found << each
+          when Prism::BlockArgumentNode
+            expression = each.expression
+            found << each unless expression.is_a?(Prism::SymbolNode) && !EXPOSING.include?(expression.unescaped)
+          when Prism::SymbolNode, Prism::StringNode
+            found << each if EXPOSING.include?(each.unescaped)
+          when Prism::CallNode
+            found << each if exposes_binding?(each)
+          when Prism::YieldNode
+            found << each if passes_text?(each.arguments&.arguments || [])
+          end
+          nodes.concat(each.compact_child_nodes)
+        end
+        found
+      end
+
+      # Whether a read of a local comes before every node of the def that
+      # may hand out its binding: none is outside the call the walk is at,
+      # or before the read in it, and no loop may run one again.
+      # @rbs read: Prism::Node
+      #: (Prism::Node) -> bool
+      def unexposed?(read)
+        return false if @loops
+
+        call = @call
+        line = statement(read)
+        @exposures.all? do |each|
+          next true if call && each.equal?(call)
+          # A statement of the def body runs after the ones before it.
+          next true if line && (later = statement(each)) && later > line
+          next false unless call
+
+          inside = each.location.start_offset >= call.location.start_offset && each.location.end_offset <= call.location.end_offset
+          inside && each.location.start_offset >= read.location.end_offset
+        end
+      end
+
+      # Which statement of the def body a node is in, by its place.
+      # @rbs node: Prism::Node
+      #: (Prism::Node) -> Integer?
+      def statement(node)
+        offset = node.location.start_offset
+        @statements.index { |first, last| offset >= first && offset < last }
+      end
+
+      # Whether arguments may pass a string, which an evaluator runs.
+      # @rbs arguments: Array[Prism::Node]
+      #: (Array[Prism::Node]) -> bool
+      def passes_text?(arguments)
+        arguments.any? do |each|
+          case each
+          when Prism::IntegerNode, Prism::FloatNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::SymbolNode,
+               Prism::RangeNode, Prism::ArrayNode, Prism::HashNode, Prism::SelfNode, Prism::RegularExpressionNode
+            false
+          else true
+          end
+        end
       end
 
       # The literal table a receiver holds: a literal array, or a constant
@@ -587,7 +681,7 @@ module Sigfactory
         end
 
         # A local that only ever holds a literal holds no module.
-        return [] if receiver.is_a?(Prism::LocalVariableReadNode) && @objects.include?(receiver.name)
+        return [] if receiver.is_a?(Prism::LocalVariableReadNode) && @objects.include?(receiver.name) && unexposed?(receiver)
         # A receiver the text does not name may hold any class: a hook's
         # argument, a local, a parameter, or what a call returns.
         name = Outline.written(receiver) or return nil

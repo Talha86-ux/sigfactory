@@ -294,6 +294,17 @@ module Sigfactory
 
         if Redefined::SENDS.include?(name)
           sent = names(arguments.first, scope)
+          # A send of an eval or of another send runs code or a name this
+          # call does not hold, so it may define any name on the owners. A
+          # literal eval name is read where the walk visits the call.
+          runners = (Redefined::BODIES + Redefined::EVALS + Redefined::SENDS).map(&:to_s)
+          literal = arguments.first.is_a?(Prism::SymbolNode) || arguments.first.is_a?(Prism::StringNode)
+          if sent && !(literal && sent.none? { Redefined::SENDS.map(&:to_s).include?(_1) }) &&
+             sent.any? { |each| each.is_a?(Regexp) ? runners.any? { each.match?(_1) } : runners.include?(each) }
+            owners = on_self ? Redefined.here(scope.nesting) : owners_of(receiver, scope.nesting)
+            add(node, scope, owners, nil, nil, "#{name} of an eval or a send")
+            return
+          end
           definers = (Redefined::DEFINERS + [:define_singleton_method]).map(&:to_s)
           return if sent && sent.none? { |each| each.is_a?(Regexp) ? definers.any? { each.match?(_1) } : definers.include?(each) }
 

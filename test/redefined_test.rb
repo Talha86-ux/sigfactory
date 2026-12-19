@@ -196,6 +196,9 @@ class RedefinedTest < Minitest::Test
     "send of class_eval with a def in a block" => "class Box\n  def x = 1\nend\nBox.send(:class_eval) { def x = 2 }\n",
     "send of a local written twice" => "class Box\n  def x = 1\n  def pick(key)\n    finder = :assoc\n    finder = key\n    @row.public_send(finder, key)\n  end\nend\n",
     "send of a local a block parameter shadows" => "class Box\n  def x = 1\n  def pick(keys)\n    finder = :assoc\n    keys.each { |finder| @row.public_send(finder, keys) }\n  end\nend\n",
+    "literal local naming class_eval with a block" => "class Box\n  def x = 1\nend\ndef pt\n  m = :class_eval\n  Box.send(m) { def x = 2 }\nend\n",
+    "literal local naming class_eval with a string" => "class Box\n  def x = 1\nend\ndef pt\n  m = :class_eval\n  Box.send(m, \"def x = 2\")\nend\n",
+    "send of a send" => "class Box\n  def x = 1\nend\nBox.send(:send, :define_method, :x) { 2 }\n",
     "eval at the top" => "class Box\n  def x = 1\nend\neval(\"class Box; def x = 2; end\")\n"
   }.freeze
 

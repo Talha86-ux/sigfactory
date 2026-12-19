@@ -18,6 +18,21 @@ module Sigfactory
     # Calls whose block runs with the receiver as self, as a class body.
     BODIES: Array[Symbol]
 
+    # Calls that run a string as Ruby, with the receiver as self where
+    # there is one.
+    EVALS: Array[Symbol]
+
+    # Calls whose block runs later on a class the text does not name, as a
+    # concern's included block runs on each class that includes it.
+    HOOKS: Array[Symbol]
+
+    # Active Support's and Active Model's macros, with the names each
+    # defines for a name it is given ("%s").
+    MACROS: Hash[Symbol, Array[String]]
+
+    # The macros that define on the class and on its instances.
+    BOTH_SIDES: Array[Symbol]
+
     # Calls that yield each element of a literal table to their block.
     EACH: Array[Symbol]
 
@@ -64,11 +79,14 @@ module Sigfactory
 
     # Where a node sits: the namespaces around it, innermost last, the
     # side, whether it runs as the text loads, and the strings a block
-    # parameter can hold where a literal table settles them.
+    # parameter can hold where a literal table settles them. instance says
+    # that self is an instance there, as in the body of an instance method,
+    # where a definer called on self is the object's own method.
     # @rbs nesting: Array[String]
     # @rbs singleton: bool
     # @rbs settled: bool
     # @rbs bound: Hash[Symbol, Array[String]]
+    # @rbs instance: bool
     class Scope < Data
       attr_reader nesting(): untyped
 
@@ -78,12 +96,14 @@ module Sigfactory
 
       attr_reader bound(): untyped
 
-      def self.new: (untyped nesting, untyped singleton, untyped settled, untyped bound) -> instance
-                  | (nesting: untyped, singleton: untyped, settled: untyped, bound: untyped) -> instance
+      attr_reader instance(): untyped
 
-      def self.members: () -> [ :nesting, :singleton, :settled, :bound ]
+      def self.new: (untyped nesting, untyped singleton, untyped settled, untyped bound, untyped instance) -> instance
+                  | (nesting: untyped, singleton: untyped, settled: untyped, bound: untyped, instance: untyped) -> instance
 
-      def members: () -> [ :nesting, :singleton, :settled, :bound ]
+      def self.members: () -> [ :nesting, :singleton, :settled, :bound, :instance ]
+
+      def members: () -> [ :nesting, :singleton, :settled, :bound, :instance ]
     end
 
     # The place of each def ("path", line) that another definition may
@@ -125,11 +145,16 @@ module Sigfactory
 
       @found: Array[Definition]
 
+      @at: Prism::Node?
+
+      # at is the call whose string this walk reads, where each definition
+      # is placed, none of them a def of the file's.
       # @rbs path: String
       # @rbs tables: Hash[Symbol, Prism::ArrayNode]
       # @rbs found: Array[Definition]
-      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition]) -> void
-      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition]) -> void
+      # @rbs at: Prism::Node?
+      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], ?Prism::Node?) -> void
+      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], ?Prism::Node?) -> void
 
       # @rbs node: Prism::Node
       # @rbs scope: Scope
@@ -142,6 +167,20 @@ module Sigfactory
       # @rbs scope: Scope
       # : (Prism::CallNode, Scope) -> void
       def call: (Prism::CallNode, Scope) -> void
+
+      # A macro of Active Support or Active Model, on the owner the call's
+      # receiver names, with the names its arguments give.
+      # @rbs node: Prism::CallNode
+      # @rbs scope: Scope
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      # : (Prism::CallNode, Scope, Symbol, Array[Prism::Node]) -> void
+      def macro: (Prism::CallNode, Scope, Symbol, Array[Prism::Node]) -> void
+
+      # A name as a pattern to put inside another, with no anchors.
+      # @rbs each: String | Regexp
+      # : (String | Regexp) -> String
+      def inner: (String | Regexp) -> String
 
       # The names a node can give as a method name: the strings of a
       # literal, of a table's column bound to a block parameter, or a
@@ -164,6 +203,13 @@ module Sigfactory
       # @rbs table: Prism::ArrayNode
       # : (Prism::BlockNode, Prism::ArrayNode) -> Hash[Symbol, Array[String]]
       def bind: (Prism::BlockNode, Prism::ArrayNode) -> Hash[Symbol, Array[String]]
+
+      # The owners a constant may name, or nil where the receiver is no
+      # constant.
+      # @rbs receiver: Prism::Node?
+      # @rbs nesting: Array[String]
+      # : (Prism::Node?, Array[String]) -> Array[String]?
+      def constant_owners: (Prism::Node?, Array[String]) -> Array[String]?
 
       # @rbs receiver: Prism::Node?
       # @rbs nesting: Array[String]

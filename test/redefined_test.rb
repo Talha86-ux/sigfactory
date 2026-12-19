@@ -122,4 +122,55 @@ class RedefinedTest < Minitest::Test
     rewritten = "class Box\n  [:plus].each { |name| name = :help; define_method(name) { 1 } }\n  def help = 1\nend\n"
     assert_equal [["lib/box.rb", 3]], places(rewritten).keys
   end
+  # Each case leaves the def at line 2 to a later definition Ruby keeps.
+  REPLACED = {
+    "singleton_class.define_method" => "class Box\n  def self.x = 1\nend\nBox.singleton_class.define_method(:x) { 2 }\n",
+    "singleton_class.send" => "class Box\n  def self.x = 1\nend\nBox.singleton_class.send(:define_method, :x) { 2 }\n",
+    "def on the constant" => "class Box\n  def self.x = 1\nend\ndef Box.x = 2\n",
+    "class << the constant" => "class Box\n  def self.x = 1\nend\nclass << Box\n  attr_reader :x\nend\n",
+    "instance_eval block" => "class Box\n  def x = 1\nend\nBox.instance_eval { define_method(:x) { 2 } }\n",
+    "class_eval string" => "class Box\n  def x = 1\nend\nBox.class_eval(\"def x = 2\")\n",
+    "class_eval computed string" => "class Box\n  def x = 1\n  class_eval(code)\nend\n",
+    "eval in the body" => "class Box\n  def x = 1\n  eval(\"def x = 2\")\nend\n",
+    "method object" => "class Box\n  def x = 1\n  method(:define_method).call(:x) { 2 }\nend\n",
+    "concern included" => "module Part\n  def x = 1\nend\nmodule Hook\n  included do\n    define_method(:x) { 2 }\n  end\nend\n",
+    "delegate" => "class Box\n  def x = 1\n  delegate :x, to: :other\nend\n",
+    "delegate with a prefix" => "class Box\n  def other_x = 1\n  delegate :x, to: :other, prefix: true\nend\n",
+    "delegate with a computed prefix" => "class Box\n  def any_x = 1\n  delegate :x, to: :other, prefix: name\nend\n",
+    "class_attribute" => "class Box\n  def x? = 1\n  class_attribute :x\nend\n",
+    "class_attribute on the class" => "class Box\n  def self.x = 1\n  class_attribute :x\nend\n",
+    "cattr_accessor" => "class Box\n  def x = 1\n  cattr_accessor :x\nend\n",
+    "mattr_writer" => "module Box\n  def self.x=(value)\n    1\n  end\n  mattr_writer :x\nend\n",
+    "alias_attribute" => "class Box\n  def x_changed? = 1\n  alias_attribute :x, :y\nend\n",
+    "attribute" => "class Box\n  def x = 1\n  attribute :x, :integer\nend\n",
+    "delegate_missing_to" => "class Box\n  def method_missing(*) = 1\n  delegate_missing_to :other\nend\n"
+  }.freeze
+
+  def test_each_later_definition_of_the_name_withdraws_the_def
+    REPLACED.each do |label, text|
+      assert_equal [[PATH, 2]], places(text).keys, label
+    end
+  end
+
+  # The same macros leave other names, the other side, and defs after
+  # them alone.
+  KEPT = {
+    "delegate of another name" => "class Box\n  def x = 1\n  delegate :y, to: :other\nend\n",
+    "delegate with another prefix" => "class Box\n  def x = 1\n  delegate :x, to: :other, prefix: :mine\nend\n",
+    "attr on the singleton class of another" => "class Box\n  def self.x = 1\nend\nCrate.singleton_class.define_method(:x) { 2 }\n",
+    "a def after the macro" => "class Box\n  cattr_accessor :x\n  def x = 1\nend\n",
+    "class_eval string of another name" => "class Box\n  def x = 1\nend\nBox.class_eval(\"def y = 2\")\n",
+    # Taken for objects that are no class: a computed send on another
+    # object, a definer an instance method calls on self, a def on a local.
+    "computed send on an object" => "class Box\n  def x = 1\n  def relay(name) = other.__send__(name)\nend\n",
+    "definer in an instance method" => "class Box\n  def x = 1\n  def build = define_method(:x)\n  def define_method(name) = name\nend\n",
+    "computed send in an instance method" => "class Box\n  def x = 1\n  def relay(name) = send(name)\nend\n",
+    "def on a local" => "class Box\n  def self.x = 1\n  def self.wrap(type)\n    def type.x = 2\n  end\nend\n"
+  }.freeze
+
+  def test_another_name_or_owner_keeps_the_def
+    KEPT.each do |label, text|
+      assert_empty places(text), label
+    end
+  end
 end

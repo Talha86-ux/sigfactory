@@ -4,44 +4,67 @@ require "test_helper"
 require "hegel"
 require "sigfactory/asserted"
 
-# A plain project's type comments are its author's claims: a def that
-# holds one gets no type from its body.
+# A plain project's type comments are its author's claims: body inference
+# reads the text without them.
 class AssertedTest < Minitest::Test
   include Hegel::Syntax::Methods
 
-  def test_a_def_holds_a_type_comment_when_one_sits_in_its_lines
-    Hegel.test(test_cases: 40, seed: 1527) do |tc|
-      comment = tc.draw(sampled_from([nil, "#: Integer", "# @type var x: Integer", "# @type ivar @x: Integer", "# @implements Object", "# a note", "#:(no space)"]))
-      place = tc.draw(sampled_from(%i[body above end]))
-      line = comment && place == :body ? "    x = 1 #{comment}" : "    x = 1"
-      above = comment && place == :above ? "  #{comment}\n" : ""
-      ending = comment && place == :end ? "  end #{comment}" : "  end"
-      text = "class Box\n#{above}  def size\n#{line}\n    x\n#{ending}\nend\n"
-      found = Sigfactory::Asserted.scan(text)
-      premise = comment && comment != "# a note"
-      if premise && %i[body end].include?(place)
-        assert_equal [2], found.map(&:line), text
-        assert_equal [2, 3, 4, 5], found.first.lines, text
+  COMMENTS = ["#: Integer", "# @type var x: Integer", "# @type ivar @x: Integer", "# @type self: Foo", "# @implements Object",
+              "# @rbs x: Integer", "#:(no space)", "# a note", "# frozen_string_literal: true"].freeze
+
+  def test_blank_takes_out_the_premises_and_keeps_every_place
+    Hegel.test(test_cases: 60, seed: 1524) do |tc|
+      comment = tc.draw(sampled_from(COMMENTS))
+      place = tc.draw(sampled_from(%i[body above end string]))
+      line = place == :body ? "    x = 1 #{comment}" : "    x = 1"
+      above = place == :above ? "  #{comment}\n" : ""
+      ending = place == :end ? "  end #{comment}" : "  end"
+      inside = place == :string ? "    \"#{comment}\"\n" : ""
+      text = "class Box\n#{above}  def size\n#{line}\n#{inside}    x\n#{ending}\nend\n"
+      blanked = Sigfactory::Asserted.blank(text)
+      assert_equal text.bytesize, blanked.bytesize, text
+      assert_equal text.lines.map(&:bytesize), blanked.lines.map(&:bytesize), text
+      premise = comment.match?(Sigfactory::Asserted::PREMISE)
+      if premise && place != :string
+        refute_includes blanked, comment, text
       else
-        assert_empty found, text
+        assert_equal text, blanked, text
       end
     end
   end
 
-  def test_the_innermost_def_holds_the_comment
-    text = "class Box\n  def outer\n    def inner\n      1 #: Integer\n    end\n    2\n  end\nend\n"
-    assert_equal [3], Sigfactory::Asserted.scan(text).map(&:line)
-  end
-
-  def test_a_plain_project_leaves_a_def_with_a_type_comment_untyped
+  def test_a_plain_project_infers_without_its_type_comments
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "lib"))
       File.write(File.join(root, "probe.gemspec"), "Gem::Specification.new { |s| s.name = %(probe) }")
-      File.write(File.join(root, "lib/probe.rb"), <<~APP)
+      path = File.join(root, "lib/probe.rb")
+      text = <<~APP
+        class Holder
+          def get = instance_variable_get(:@s)
+        end
+
         class Box
-          def claimed(flag)
-            value = {} if flag #: Hash[untyped, untyped]
-            value
+          def cast
+            x = Holder.new.get #: Integer
+            x
+          end
+
+          def local
+            # @type var y: Integer
+            y = Holder.new.get
+            y
+          end
+
+          def ivar
+            # @type ivar @z: Integer
+            @z = Holder.new.get
+            @z
+          end
+
+          def later
+            y = Holder.new.get
+            # @type var y: Integer
+            y
           end
 
           def stored(flag)
@@ -53,20 +76,24 @@ class AssertedTest < Minitest::Test
           end
         end
       APP
+      File.write(path, text)
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
       File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
+      assert_equal text, File.read(path)
       decided = JSON.parse(File.read(File.join(root, ".sigfactory/results.json")))
       methods = decided.fetch("methods").to_h { [_1["name"], _1] }
       assert_equal "::Integer", methods.fetch("plain")["type"]
-      %w[claimed stored].each do |name|
-        assert_nil methods.fetch(name)["type"], methods.fetch(name).inspect
-        assert_includes methods.fetch(name)["reason"], "type comment"
-      end
+      # The comment claimed Integer for what instance_variable_get gives.
+      %w[cast local ivar later].each { assert_nil methods.fetch(_1)["type"], methods.fetch(_1).inspect }
+      # Without the cast the body gives what Ruby returns, nil included.
+      refute_equal "::Integer", methods.fetch("stored")["type"]
       store = decided.fetch("variables").find { _1["name"] == "@store" }
-      assert_nil store&.fetch("type"), store.inspect
+      refute_equal "::Integer", store&.fetch("type")
+      z = decided.fetch("variables").find { _1["name"] == "@z" }
+      assert_nil z&.fetch("type"), z.inspect
     end
   end
 end

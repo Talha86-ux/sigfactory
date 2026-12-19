@@ -31,6 +31,8 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
+    @plain_inference: bool
+
     @steepfile: String
 
     @libraries: Array[String]
@@ -463,6 +465,13 @@ module Sigfactory
     # The Steepfile as the checker reads it, including the switches.
     # : () -> String
     def steepfile_text: () -> String
+
+    # Body inference in a plain project reads the text without the author's
+    # type comments (Asserted): the checker takes each as given, and no run
+    # has shown it. A check still reads them, and so does every answer
+    # outside the rounds.
+    # : (bool) -> void
+    def plain_inference: (bool) -> void
 
     # : () -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
     def implemented: () -> [ ^(String) -> bool, ^(String) -> String?, ^(String) -> String? ]

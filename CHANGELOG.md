@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- In a plain project, body inference leaves untyped a def whose lines hold a `#:` assertion or a `# @type` or `# @implements` annotation, and what those lines pass or write. The checker takes such a comment as given, and it is the author's claim, not something a run has shown.
+- In a plain project, body inference reads each file with its `#:` assertions and `# @type`, `# @implements`, and `# @rbs` comments blanked, so the checker infers from the code alone. The checker takes such a comment as given, and it is the author's claim, not something a run has shown.
 - In a plain project, a class method that calls another one on itself stays untyped where `singleton_class.define_method` with a name the text does not spell may replace the callee, as an extended module's method can for each class that extends it. Such a definition no longer makes every call in the project untyped: it reaches only the hosts of its module and their subclasses.
 - An instance variable that a model's `initialize` writes keeps nil in its type. Active Record builds a record it reads from the database without calling `initialize`, so `User.first.cache` read nil where `@cache` was typed as written.
 - `sigfactory facts` no longer fails on an app with a has_many :through whose through association the model does not have. Reading which associations may group a model's records asked Active Record for that association's class, which raises NoMethodError there. Such an association raises on every read, so it groups no model's records.

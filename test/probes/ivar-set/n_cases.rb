@@ -1,0 +1,11 @@
+# [name, source, run-time expression, target]: the type written for the target must hold the value.
+CASES = [
+  ["N0", "class Box\n def initialize = @x = 1\n def v = @x\n def size = 1\nend\nclass Other\n def poke(box, which)\nbox.size\n end\nend\nmodule M\n  def w = @x = \"s\"\nend\n", "b = Box.new; Other.new.poke(b, :x); b.v", "Box#v"],
+  ["N7", "class Box\n def initialize = @x = 1\n def v = @x\n def size = 1\nend\nclass Other\n def poke(box, which)\nbox.w\n end\nend\nmodule R\n  refine Box do\n    def w = @x = \"s\"\n  end\nend\nusing R\n", "b = Box.new; Other.new.poke(b, :x); b.v", "Box#v"],
+  ["N22", "class Box\n def initialize = @x = 1\n def v = @x\n def size = 1\nend\nclass Other\n def poke(box, which)\nbox.w\n end\nend\nmodule M\n  def w = @x = \"s\"\nend\nmodule R\n  refine Box do\n    import_methods M\n  end\nend\nusing R\n", "b = Box.new; Other.new.poke(b, :x); b.v", "Box#v"],
+  ["N23", "class Box\n def initialize = @x = 1\n def v = @x\n def size = 1\nend\nclass Other\n def poke(box, which)\nM.send(:append_features, Box)\nbox.w\n end\nend\nmodule M\n  def w = @x = \"s\"\nend\n", "b = Box.new; Other.new.poke(b, :x); b.v", "Box#v"],
+  ["N24", "class Box\n def initialize = @x = 1\n def v = @x\n def size = 1\nend\nclass Other\n def poke(box, which)\nM.send(:extend_object, box)\nbox.w\n end\nend\nmodule M\n  def w = @x = \"s\"\nend\n", "b = Box.new; Other.new.poke(b, :x); b.v", "Box#v"],
+  ["N25", "class Box\n def initialize = @x = 1\n def v = @x\n def size = 1\nend\nclass Other\n def poke(box, which)\nM.send(:prepend_features, Box)\nbox.w\n end\nend\nmodule M\n  def w = @x = \"s\"\nend\n", "b = Box.new; Other.new.poke(b, :x); b.v", "Box#v"],
+  ["N17", "class Box\n def initialize = @x = 1\n def v = @x\n def size = 1\nend\nclass Other\n def poke(box, which)\nbox.w\n end\nend\nmodule N\n  def w = @x = \"s\"\nend\nmodule M\n  include N\nend\nclass Box\n  include M\nend\n", "b = Box.new; Other.new.poke(b, :x); b.v", "Box#v"],
+  ["N26", "class Box\n def initialize = @x = 1\n def v = @x\n def size = 1\nend\nclass Other\n def poke(box, which)\nM.instance_method(:w).bind_call(box)\n end\nend\nM = Module.new do\n  def w = @x = \"s\"\nend\n", "b = Box.new; Other.new.poke(b, :x); b.v", "Box#v"],
+]

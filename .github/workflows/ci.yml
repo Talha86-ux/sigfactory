@@ -190,13 +190,66 @@ jobs:
       - run: bundle exec rbs-inline --output=sig/generated lib
       - run: bundle exec scarp check --severity-level=hint
 
+  # The known counterexamples: each case under test/probes is a small
+  # project with a run-time value that the type sigfactory writes must
+  # hold (bin/probe). The cases run on this commit and on the one before
+  # it (the base of a pull request), and the job fails only where a HOLE
+  # or an error is new, so a case main still fails does not stop a change
+  # that leaves it as it was. Rows are cached by the code that wrote them,
+  # so the side that shares the base's lib/, exe/, and lock is read from
+  # the cache main saved, and four machines share the rest.
+  probes:
+    needs: changes
+    if: needs.changes.outputs.tests == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    env:
+      SIGFACTORY_PROBE_CACHE: ${{ github.workspace }}/../probe-cache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
+        with:
+          ruby-version: "4.0"
+          bundler-cache: true
+      # A pull request keys its cache on the base it compares with, and a
+      # push on its own commit, which is the base of the next pull request.
+      - id: key
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          side=HEAD
+          if [ "$EVENT" = pull_request ]; then side=HEAD^1; fi
+          trees=$(for path in lib exe Gemfile.lock; do git rev-parse "$side:$path"; done | sha256sum | cut -c1-16)
+          echo "trees=$trees" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
+          key: probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-${{ github.sha }}
+          restore-keys: |
+            probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-
+            probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-
+      # scarp alone, as the other jobs of a push or a pull request check.
+      - run: bundle exec bin/probe --checker scarp -j 4 --base HEAD^1 --shard ${{ matrix.shard }}/4 test/probes
+      # The rows are saved also when the job fails, so a rerun reads them.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always()
+        with:
+          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
+          key: probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-${{ github.sha }}
+
   # The one check that main requires. It reports on every pull request, also
   # when the tests do not run. GitHub takes a skipped check as passed, so
   # this job always runs and fails when a job before it failed.
   passed:
     name: CI passed
     if: always()
-    needs: [changes, test, collection, types, scarp]
+    needs: [changes, test, collection, types, scarp, probes]
     runs-on: ubuntu-latest
     steps:
       - name: Fail when a job failed or was cancelled

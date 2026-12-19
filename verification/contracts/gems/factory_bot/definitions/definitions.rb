@@ -152,6 +152,24 @@ module Contracts
       page.note(attributes: names.map { _1.fetch("accessor") }.sort)
     end
 
+    # The blocks, classes, arguments, and outcomes as Lean names them.
+    BLOCKS = { "define" => ".define", "factory" => ".factory", "trait" => ".trait", "child" => ".child", "transient" => ".transient",
+               "dsl_trait" => ".dslTrait", "attribute" => ".attribute", "initialize_with" => ".initializeWith", "after" => ".after" }.freeze
+    CLASSES = { "FactoryBot::Syntax::Default::DSL" => ".dsl", "FactoryBot::DefinitionProxy" => ".proxy", "FactoryBot::Evaluator" => ".evaluator",
+                "FactoryBot::Decorator::AttributeHash" => ".attributeHash", "FactoryBot::SyntaxRunner" => ".syntaxRunner" }.freeze
+    ARGUMENTS = { "none" => ".none", "nil" => ".nil", "factory" => "(.hash true)", "hash" => "(.hash false)", "string" => ".other" }.freeze
+    OUTCOMES = { "declared" => ".declared", "NoMethodError" => ".noMethod" }.freeze
+
+    # Lean decides the self the conformance saw in each block and what
+    # each first argument did, against the model of the marker lines.
+    def self.certify(lean, report, _signatures)
+      seen = report.fetch("observations")
+      selves = seen.fetch("selves").map { |block, cls| lean.tuple(BLOCKS.fetch(block, ".other"), CLASSES.fetch(cls, ".other")) }
+      arguments = seen.fetch("arguments").map { |arg, outcome| lean.tuple(ARGUMENTS.fetch(arg), OUTCOMES.fetch(outcome, ".associationError")) }
+      lean.decide "agrees", lean.list(selves), lean.list(arguments),
+        about: "Each block ran on the class the marker lines run it on, and each first argument did what method_missing does with it."
+    end
+
     def self.examples(probe, _report)
       probe.with(ruby: "", rbs: "module FactoryBot\n  class Evaluator\n  end\n  class DefinitionProxy\n    def caption: #{ATTRIBUTE}\n  end\nend\n")
       probe.accepts "proxy.caption { 1 }", proxy: PROXY, as: "untyped"

@@ -636,7 +636,7 @@ FactoryBot's definition files: the self of the blocks of define, factory, trait,
 - Stands on activesupport: 2 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no code of the app defines a method on FactoryBot::DefinitionProxy, FactoryBot::Syntax::Default::DSL, or FactoryBot::Evaluator; a name the booted app defines on the proxy is left out, and the gem withholds a type where the app holds another def
-- Lean model: none
+- Lean model: [Definitions.lean](gems/factory_bot/definitions/Definitions.lean)
 
 ### strategies
 

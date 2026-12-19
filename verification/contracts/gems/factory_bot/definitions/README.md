@@ -29,8 +29,16 @@ The contract writes no signature itself. The gem ships its types (`gives` and `a
 - The lines of the locked Active Support that make the `delegate` line of `before`, `after`, and `callback` into methods.
 - `definitions_conformance.rb` runs in the shop. It defines factories of its own over a plain Ruby class, builds them, and notes the class of self in each block and what the proxy does with no argument, a nil, a hash with `factory:`, a string, and a hash without `factory:`. The contract stands only when it saw the answers in `SEEN`.
 
+## What Lean proves
+
+`Definitions.lean` models the self of each block as the marker lines run it, the proxy's method_missing on the first argument and a block, and the type the contract writes for a name it answers.
+
+- `every_declaring_call_is_accepted` and `a_refused_call_raises`: for every app, each call that declares an attribute or an association is one the written type accepts, so a refused call is one that raises.
+- `a_hash_without_factory_is_accepted`: a hash without the key factory is accepted and raises, since only the hash's keys say so.
+- `agrees_sound`: the checker that `certify` asks about one run holds the self the conformance saw in each block, and what each first argument did, to the model.
+
 ## What it assumes
 
 - No code of the app defines a method on `FactoryBot::DefinitionProxy`, `FactoryBot::Syntax::Default::DSL`, or `FactoryBot::Evaluator`. A name the booted app defines on the proxy is left out, and the gem withholds a type where the app holds another def.
 
-The contract has no Lean model: every type it gives is a class of FactoryBot or untyped, which the conformance sees.
+Every type it gives is a class of FactoryBot or untyped, which the conformance sees.

@@ -11,6 +11,7 @@ module Sigfactory
     # @rbs @literal: Set[Prism::Node]
     # @rbs @keys: Set[[String, Integer, String, String]]
     # @rbs @hashes: Set[[String, Integer, String, Integer]]
+    # @rbs @named: Set[String]
 
     MUTATORS = %i[push << append prepend unshift insert concat replace []= fill map! collect! flatten!
                   store merge! update transform_values! transform_keys! default= default_proc=].freeze #: Array[Symbol]
@@ -42,6 +43,35 @@ module Sigfactory
     # In exposed, every instance variable: a read by a name the text does
     # not give.
     ANY_VARIABLE = "@*" #: String
+
+    # In named, every method: a send or a method object by a name the
+    # text does not give.
+    ANY_NAME = "*" #: String
+
+    # The method names the texts give as a literal symbol or string, or as
+    # the old name of an alias, with ANY_NAME for a send or a method object
+    # by a name they do not give: a private method that one of them names
+    # may be called from anywhere, as `q.send(:table)` or a public alias.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> Set[String]
+    def self.named(texts)
+      found = Set.new #: Set[String]
+      texts.each do |text|
+        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          case node
+          when Prism::SymbolNode, Prism::StringNode then found << node.unescaped
+          when Prism::CallNode
+            next unless SENDS.include?(node.name) || REFLECTS.first(3).include?(node.name) || %i[instance_method public_instance_method].include?(node.name)
+
+            first = node.arguments&.arguments&.first
+            found << ANY_NAME unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+          end
+        end
+      end
+      found
+    end
 
     # In exposed, the variables of every owner.
     ANY_OWNER = "*" #: String
@@ -90,8 +120,10 @@ module Sigfactory
     # @rbs code: Assigned::Code
     # @rbs exposed: Hash[String, Set[String]]
     # @rbs related: Hash[String, Array[String]]
-    #: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]]) -> void
-    def initialize(code, exposed = {}, related = {})
+    # @rbs named: Set[String]
+    #: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String]) -> void
+    def initialize(code, exposed = {}, related = {}, named = Set.new)
+      @named = named
       @defs = Set.new
       @lines = Set.new
       @literal = Set.new #: Set[Prism::Node]
@@ -209,7 +241,7 @@ module Sigfactory
         # A method's result leaves the texts unless it is private: code
         # outside them may change a collection it hands out, or one held in
         # it. new hands out the object, not what initialize ends with.
-        if entry.visibility != :private && fn.name != :initialize
+        if (entry.visibility != :private || @named.include?(fn.name.to_s) || @named.include?(ANY_NAME)) && fn.name != :initialize
           last = fn.body.is_a?(Prism::StatementsNode) ? fn.body.body.last : fn.body
           outs = [last] #: Array[Prism::Node?]
           nodes.each { outs << _1.arguments&.arguments&.first if _1.is_a?(Prism::ReturnNode) }

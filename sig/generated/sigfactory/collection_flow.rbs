@@ -4,6 +4,8 @@ module Sigfactory
   # A container type at construction is not evidence for its contents
   # after mutation. Keep aliases of local and memoized literals together.
   class CollectionFlow
+    @named: Set[String]
+
     @hashes: Set[[ String, Integer, String, Integer ]]
 
     @keys: Set[[ String, Integer, String, String ]]
@@ -37,6 +39,18 @@ module Sigfactory
     # not give.
     ANY_VARIABLE: String
 
+    # In named, every method: a send or a method object by a name the
+    # text does not give.
+    ANY_NAME: String
+
+    # The method names the texts give as a literal symbol or string, or as
+    # the old name of an alias, with ANY_NAME for a send or a method object
+    # by a name they do not give: a private method that one of them names
+    # may be called from anywhere, as `q.send(:table)` or a public alias.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Set[String]
+    def self.named: (Array[String]) -> Set[String]
+
     # In exposed, the variables of every owner.
     ANY_OWNER: String
 
@@ -55,8 +69,9 @@ module Sigfactory
     # @rbs code: Assigned::Code
     # @rbs exposed: Hash[String, Set[String]]
     # @rbs related: Hash[String, Array[String]]
-    # : (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]]) -> void
-    def initialize: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]]) -> void
+    # @rbs named: Set[String]
+    # : (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String]) -> void
+    def initialize: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String]) -> void
 
     # @rbs methods: Array[Assigned::Def]
     # @rbs exposed: Set[String]

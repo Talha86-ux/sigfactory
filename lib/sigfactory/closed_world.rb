@@ -37,8 +37,17 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> Hash[[String, Integer], String]
     def self.replaceable_defs(texts) = Redefined.places(texts)
+
+    # For a plain project, whose skeleton comes from the texts alone, the
+    # calls whose method a dynamic definition between the receiver and the
+    # ancestor the checker chose may answer instead (PlainShadows#affected).
+    # @rbs texts: Hash[String, String]
+    # @rbs hierarchy: Receivers::Hierarchy
+    #: (Hash[String, String], Receivers::Hierarchy) -> PlainShadows
+    def self.shadowed_calls(texts, hierarchy) = PlainShadows.new(texts, hierarchy)
   end
 end
 
-# Redefined reads these lists at load, so it comes after them.
+# Redefined and PlainShadows read these lists at load, so they come after them.
 require_relative "redefined"
+require_relative "plain_shadows"

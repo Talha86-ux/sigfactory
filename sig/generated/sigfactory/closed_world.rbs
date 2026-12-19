@@ -39,5 +39,13 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> Hash[[String, Integer], String]
     def self.replaceable_defs: (Hash[String, String]) -> Hash[[ String, Integer ], String]
+
+    # For a plain project, whose skeleton comes from the texts alone, the
+    # calls whose method a dynamic definition between the receiver and the
+    # ancestor the checker chose may answer instead (PlainShadows#affected).
+    # @rbs texts: Hash[String, String]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # : (Hash[String, String], Receivers::Hierarchy) -> PlainShadows
+    def self.shadowed_calls: (Hash[String, String], Receivers::Hierarchy) -> PlainShadows
   end
 end

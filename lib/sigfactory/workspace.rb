@@ -197,6 +197,7 @@ module Sigfactory
         end
         group_names = groups.flat_map { _1.spec_groups.values }
         group_rules = @contracts.select { (_1.helper_tests + _1.routed_tests).intersect?(group_names) }
+        lets = @contracts.select { _1.forwards.include?(Specs::LET) }
         matchers = @contracts.select { _1.forwards.include?(Specs::DECLARATION) || _1.answered.any? { |answer| %w[custom_matchers negated_matchers].include?(answer.expands.to_s) } }
         bodies = Contracts.asked(@contracts).map(&:to_h)
         answering = Contracts.answering(@contracts)
@@ -215,7 +216,7 @@ module Sigfactory
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
                                             expansions: (expanded unless expanded.empty?),
                                             test_libraries: ({ patches: patches, requires: helpers.map { |feature, helper| { feature: feature, helper: helper } }, modules: Specs::FRAMEWORKS.keys,
-                                                               matcher_bodies: Contracts.asked(matchers).map(&:to_h), groups: groups.flat_map { _1.spec_groups.to_a }.to_h, shared: groups.flat_map(&:spec_shared), delegates: delegates, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups + group_rules).map(&:to_h) } if declared),
+                                                               matcher_bodies: Contracts.asked(matchers).map(&:to_h), groups: groups.flat_map { _1.spec_groups.to_a }.to_h, shared: groups.flat_map(&:spec_shared), delegates: delegates, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups + group_rules + lets).map(&:to_h) } if declared),
                                             rake_files: ({ feature: RakeFiles::FEATURE } if declared && rake) }),
                    encoding: "UTF-8")
         output, status = unbundled { Open3.capture2e(RbConfig.ruby, rails, "runner", RUNNER, scratch, request, chdir: @root) }
@@ -1292,6 +1293,7 @@ module Sigfactory
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       shapes = call_shapes(texts, facts)
       replaced = Replaced.writes(code, facts.controllers)
+      lets = memoized(texts, facts)
       decisions = Results::NONE
       touched = [] #: Array[String]
       rounds = 0
@@ -1322,6 +1324,11 @@ module Sigfactory
         observed = project.calls(typed)
         results = shaped(results, shapes, observed) unless shapes.empty?
         reasons = redefined.dup
+        unless lets.empty?
+          rows, refused = let_results(project, lets)
+          results += rows
+          reasons = reasons.merge(refused)
+        end
         results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 } unless reasons.empty?
         if shadows
           shadowed, affected = shadows.affected(results, observed)
@@ -1507,6 +1514,66 @@ module Sigfactory
     # app's own signature files, the Steepfile and the collection's lock,
     # which say what the library signatures declare, every checked file,
     # and sigfactory's own code.
+    # The memoized helpers of the checked spec files (Outline.lets), each
+    # with its path, where tests are checked: what the method of each
+    # returns is what its block gives, where a shipped contract that
+    # forwards let stands in the app (rspec-core's bodies are read in the
+    # child that requires the test helper), and the reason it stays untyped
+    # where not.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> Array[[String, String, String, Integer, String?]]
+    def memoized(texts, facts)
+      return [] unless facts.check_tests
+
+      found = texts.sort.flat_map do |path, text|
+        Outline.lets(text, path: path, hooks: HOOKS).map { |owner, name, line, refused| [path, owner, name, line, refused] } #: Array[[String, String, String, Integer, String?]]
+      end
+      return found if found.empty?
+
+      why = Contracts.unforwarded(@contracts, (facts.test_libraries || []).flat_map(&:group_bodies), Specs::LET)
+      # A module prepended to every group answers ahead of each group's
+      # own lets, wherever the configuration is written.
+      prepending = texts.keys.sort.find { Outline.prepends_to_groups?(texts.fetch(_1)) }
+      why ||= "#{prepending} may prepend a module to every group" if prepending
+      # A file of the tests that adds lets where the text does not settle
+      # which group they reach may reach any group.
+      why ||= texts.keys.sort.lazy.select { _1.start_with?("spec/", "test/") }
+                   .filter_map { Outline.adds_lets(texts.fetch(_1), path: _1) }.first
+      lines = found.map { [_1[0], _1[3]] }.tally
+      found.map do |path, owner, name, line, refused|
+        # Two calls on one line share the place a reason is keyed by.
+        refused ||= "another memoized helper is called on line #{line} too" if lines.fetch([path, line]) > 1
+        [path, owner, name, line, why || refused] #: [String, String, String, Integer, String?]
+      end
+    end
+
+    # The checker's value of each memoized helper's block as a result of
+    # the method the helper defines, and the reasons, keyed by path and
+    # line, of the ones that stay untyped.
+    # @rbs project: Project | ScarpProject
+    # @rbs lets: Array[[String, String, String, Integer, String?]]
+    #: (Project | ScarpProject, Array[[String, String, String, Integer, String?]]) -> [Array[Results::Result], Hash[[String, Integer], String]]
+    def let_results(project, lets)
+      wanted = lets.reject { _1[4] }.map(&:first).uniq
+      none = {} #: Hash[[String, Integer], Array[Results::Result]]
+      blocks = wanted.empty? ? none : project.block_results(wanted, Outline::MEMOIZED).group_by { [_1.path, _1.line] }
+      refused = {} #: Hash[[String, Integer], String]
+      nothing = [] #: Array[String]
+      rows = lets.map do |path, owner, name, line, why|
+        found = blocks.fetch([path, line], [])
+        why ||= "the checker read no block of it at line #{line}" unless found.one?
+        refused[[path, line]] = "#{why}, so sigfactory leaves its result untyped" if why
+        row = found.first
+        if row && !why
+          row.with(owner: owner, name: name)
+        else
+          Results::Result.new(path: path, line: line, owner: owner, name: name, singleton: false, body: "untyped", body_text: nil, returns: nothing, input: nil, built: false)
+        end
+      end
+      [rows, refused]
+    end
+
     # The member a contract types whose standing lets the call shapes of
     # CallShapes give their type: permit's result is what both shapes end in.
     SHAPED_MEMBER = ["ActionController::Parameters", "permit"].freeze #: [String, String]

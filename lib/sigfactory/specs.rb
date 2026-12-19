@@ -81,6 +81,10 @@ module Sigfactory
     # too.
     LETS = %w[let let! given given! subject subject!].freeze #: Array[String]
 
+    # rspec-core's let, whose forwarding contract says what the method it
+    # defines returns: what its block gives.
+    LET = "RSpec::Core::MemoizedHelpers::ClassMethods#let" #: String
+
     # One group: the line its block opens on, which takes the note, the
     # name of its class, and the `type:` its call gives it as a literal
     # symbol, without the colon, nil where it gives none or another value.

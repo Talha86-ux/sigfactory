@@ -1338,6 +1338,18 @@ The helper a test of Action View tests: a direct subclass of ActionView::TestCas
 - Takes for true: no file of the application defines the methods below again
 - Lean model: none
 
+### memoized_helpers
+
+RSpec's memoized helpers: let, let!, subject, and subject! define a method of the example group that stores what the block written with the call gives on the method's first call in an example, and returns it then and after.
+
+- Folder: [gems/rspec-core/memoized_helpers](gems/rspec-core/memoized_helpers/)
+- Reads the signatures after: `with_application`
+- Stands on rspec-core: 7 lines of 1 file
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: no example calls a memoized helper in a before(:context) or after(:context) hook, where rspec-core raises instead
+- Takes for true: no file of the application defines a method of the same name on the group again, other than with a memoized helper or a def the text shows
+- Lean model: none
+
 ### migrations
 
 A migration and a schema file: the names a migration answers through its connection, the block of create_table and change_table, and the self of ActiveRecord::Schema[version].define, where every database configuration names one adapter.

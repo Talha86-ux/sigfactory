@@ -407,6 +407,17 @@ module Sigfactory
     # : (?Array[String]) -> Array[Results::Result]
     def results: (?Array[String]) -> Array[Results::Result]
 
+    # The value of the block of each call with no receiver whose name is
+    # among names, in the given files or in every file the Steepfile
+    # checks, as a Result at the line the call opens on, with the call's
+    # name as name and no owner: the caller says which method the block
+    # becomes, as RSpec's let makes a method of its block. Reuses the
+    # typing from an earlier check.
+    # @rbs paths: Array[String]
+    # @rbs names: Array[String]
+    # : (Array[String], Array[String]) -> Array[Results::Result]
+    def block_results: (Array[String], Array[String]) -> Array[Results::Result]
+
     # Every write to an instance variable Steep type checked in the given
     # files, or in every file the Steepfile checks, with the type of the
     # written value. Reuses the typing from an earlier check.
@@ -744,6 +755,20 @@ module Sigfactory
     # @rbs path: Pathname
     # : (Pathname) -> Array[Results::Result]
     def source_results: (Pathname) -> Array[Results::Result]
+
+    # What the checker gave a body: the value it ends with, untyped where
+    # part of it is unknown, with the input that made it so, and the values
+    # it returns.
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs owner: String?
+    # @rbs name: String
+    # @rbs singleton: bool
+    # @rbs body_node: untyped
+    # @rbs typing: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # : (String, Integer, String?, String, bool, untyped, untyped, Hash[untyped, untyped]) -> Results::Result
+    def body_result: (String, Integer, String?, String, bool, untyped, untyped, Hash[untyped, untyped]) -> Results::Result
 
     # The methods whose bot says the call never returns: Kernel#raise and
     # its alias fail raise in every case, so nothing after one runs and it

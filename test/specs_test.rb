@@ -383,6 +383,19 @@ class SpecsTest < Minitest::Test
     found = Sigfactory::Outline.lets(loops, path: PATH).map { |_, name, line, why| [name, line, why] }
     tagged = "a group inside it takes metadata at line 17, which may mix modules into that group"
     assert_equal [["x", 2, nil], ["x", 12, unread.("before", 13)], ["x", 16, tagged], ["y", 18, nil]], found
+    # A hook of the configuration runs in every example of every file.
+    helper = "spec/spec_helper.rb"
+    {
+      "RSpec.configure do |config|\n  config.before { __memoized.fetch_or_store(:x) { 2 } }\nend\n" =>
+        "#{helper} calls __memoized at line 2, which reaches the memoized values",
+      "RSpec.configure do |config|\n  config.before { allow(self).to receive(:x) }\nend\n" =>
+        "#{helper} hands self to allow at line 2, which may change what an example answers",
+      "RSpec.configure do |config|\n  config.before { instance_variable_set(name, nil) }\nend\n" =>
+        "#{helper} calls instance_variable_set at line 2, which reaches the memoized values"
+    }.each do |source, reason|
+      assert_equal reason, Sigfactory::Outline.adds_lets(source, path: helper), source
+    end
+    assert_nil Sigfactory::Outline.adds_lets("RSpec.configure do |config|\n  config.after { Cache.instance_variable_set(:@value, nil) }\nend\n", path: helper)
     refute Sigfactory::Outline.prepends_to_groups?("RSpec.configure { |config| config.include Helpers }")
     assert Sigfactory::Outline.prepends_to_groups?("RSpec.configure { |config| config.prepend Helpers }")
   end

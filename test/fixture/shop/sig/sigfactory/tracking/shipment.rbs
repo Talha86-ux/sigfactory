@@ -70,6 +70,7 @@ class ::Tracking::Shipment < ::Tracking::Record
                        | (::Hash[::String, untyped] attributes) -> void
   def decrement: (:id | :number | :carrier | ::String attribute, ?untyped by) -> ::Tracking::Shipment
   def decrement!: (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: untyped) -> ::Tracking::Shipment
+  def destroy!: () -> (::Tracking::Shipment | true)
   def increment: (:id | :number | :carrier | ::String attribute, ?untyped by) -> ::Tracking::Shipment
   def increment!: (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: untyped) -> ::Tracking::Shipment
   def save: (**untyped) ?{ (untyped) -> untyped } -> bool?

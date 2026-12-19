@@ -124,6 +124,19 @@ module Sigfactory
     # : (Prism::Node?, String) -> bool
     def self.bare?: (Prism::Node?, String) -> bool
 
+    # Calls on self that hand self to the code they run, which may call a
+    # method of the guard on it.
+    HANDS_SELF: Array[Symbol]
+
+    # Whether the def lets other code reach the controller and change the
+    # reader: self as a value (an argument, a written value, an element),
+    # a call of HANDS_SELF on self, or a call of a name in the guard's
+    # clears on any receiver, since a local or a block parameter can hold
+    # the controller. self as the receiver of a call is not a value: a
+    # call on self is read by the calls on self.
+    # : (Prism::Node, Guard) -> bool
+    def self.hands_self?: (Prism::Node, Guard) -> bool
+
     # The names a def calls on self, and whether it writes one of the
     # variables.
     # : (Prism::Node) -> Array[Symbol]

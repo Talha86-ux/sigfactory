@@ -1,0 +1,75 @@
+# Generated from lib/sigfactory/collection_flow.rb with RBS::Inline
+
+module Sigfactory
+  # A container type at construction is not evidence for its contents
+  # after mutation. Keep aliases of local and memoized literals together.
+  class CollectionFlow
+    @hashes: Set[[ String, Integer, String, Integer ]]
+
+    @keys: Set[[ String, Integer, String, String ]]
+
+    @literal: Set[Prism::Node]
+
+    MUTATORS: Array[Symbol]
+
+    # A send by a literal name is the call it names; one by any other name
+    # may be any mutator, so it changes its receiver too.
+    SENDS: Array[Symbol]
+
+    attr_reader defs: Set[[ String, Integer ]]
+
+    attr_reader lines: Set[[ String, Integer ]]
+
+    # @rbs code: Assigned::Code
+    # : (Assigned::Code) -> void
+    def initialize: (Assigned::Code) -> void
+
+    # @rbs methods: Array[Assigned::Def]
+    # : (Array[Assigned::Def]) -> void
+    def scan: (Array[Assigned::Def]) -> void
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def mutating_send?: (Prism::CallNode) -> bool
+
+    # @rbs block: Prism::Node
+    # : (Prism::Node) -> Symbol?
+    def yielded: (Prism::Node) -> Symbol?
+
+    # @rbs call: Prism::CallNode
+    # @rbs params: Prism::ParametersNode
+    # : (Prism::CallNode, Prism::ParametersNode) -> Array[[String, Prism::Node]]
+    def bindings: (Prism::CallNode, Prism::ParametersNode) -> Array[[ String, Prism::Node ]]
+
+    # @rbs method: Symbol
+    # @rbs node: Prism::Node?
+    # : (Symbol, Prism::Node?) -> String?
+    def reference: (Symbol, Prism::Node?) -> String?
+
+    # Only a prefix of distinct assignments to fresh locals, before any
+    # branch or call. A hash with any other value is still uncertain.
+    # @rbs fn: Prism::DefNode
+    # : (Prism::DefNode) -> void
+    def literals: (Prism::DefNode) -> void
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def scalar?: (Prism::Node) -> bool
+
+    # An untyped value can disappear from the inferred union of a hash.
+    # Preserve unrelated arguments and independently typed scalar literals.
+    # @rbs path: String
+    # @rbs nodes: Array[Prism::Node]
+    # : (String, Array[Prism::Node]) -> void
+    def hashes: (String, Array[Prism::Node]) -> void
+
+    # @rbs node: Prism::Node
+    # @rbs sources: Set[Symbol]
+    # : (Prism::Node, Set[Symbol]) -> bool
+    def uncertain?: (Prism::Node, Set[Symbol]) -> bool
+
+    # @rbs call: Parameters::Call
+    # : (Parameters::Call) -> Parameters::Call
+    def arguments: (Parameters::Call) -> Parameters::Call
+  end
+end

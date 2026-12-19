@@ -98,6 +98,14 @@ partial def parseExpr (j : Json) : Except String Expr := do
       | .ok bj => some <$> parseExpr bj
       | .error _ => pure none
     pure (.call recv name args blk)
+  | "mixin" =>
+    let host ← getStr j "host"
+    let mod ← getStr j "mod"
+    pure (.mixin host mod)
+  | "const_alias" =>
+    let name ← getStr j "name"
+    let target ← getStr j "target"
+    pure (.constAlias name target)
   | "havoc" =>
     let reason := match j.getObjVal? "reason" with
       | .ok (.str s) => s

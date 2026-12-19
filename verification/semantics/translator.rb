@@ -32,26 +32,30 @@ module Sigfactory
     Program = Data.define(:classes, :modules, :mixins, :const_aliases, :aliases, :top_level, :havocs)
 
     class Translator
-      # Dynamic and metaprogramming method names that can mutate instance
-      # variables, method tables, constants, or object layout without a
-      # static Prism::InstanceVariableWriteNode.
-      # Note: literal include/prepend/extend with constant args and literal
-      # alias_method with symbol/string args are narrowed by precision lemmas
-      # in translate_call; dynamic forms still emit Havoc.
-      DYNAMIC_CALLS = %i[
-        send __send__ public_send
-        instance_variable_set remove_instance_variable
-        eval instance_eval instance_exec class_eval class_exec module_eval module_exec
-        define_method define_singleton_method undef_method remove_method
-        refine using import_methods
-        const_set remove_const
-        attr attr_writer attr_accessor
-        method public_method instance_method public_instance_method singleton_method
-        to_proc bind bind_call binding
-        allocate singleton_class
-        class_variable_set
-        load require_relative
-        unsafe_load unsafe_load_file unsafe_load_stream safe_load safe_load_file load_file load_stream restore
+      # Short allowlist of Ruby core methods that are non-havoc under the stated
+      # premise: no object allocation that skips `initialize`, no reflection or
+      # metaprogramming on receiver/arguments, and no arbitrary code execution.
+      # Any call whose name is neither defined in the program nor in this list
+      # is mapped conservatively to Havoc.
+      SAFE_CORE_METHODS = %i[
+        new
+        + - * / % ** +@ -@ == != === <=> < <= > >= & | ^ ~ << >> ! [] []=
+        nil? empty? zero? positive? negative? is_a? kind_of? instance_of?
+        respond_to? equal? eql? hash class frozen? freeze
+        to_s to_str to_i to_int to_f to_r to_c to_sym to_a to_ary to_h to_hash inspect
+        Integer Float String Array Hash
+        length size count bytesize chars bytes
+        abs round floor ceil clamp succ next pred even? odd? between?
+        min max minmax sum first last fetch dig key? has_key? include? member?
+        keys values merge compact flatten uniq reverse sort join split
+        strip lstrip rstrip chomp chop downcase upcase capitalize
+        start_with? end_with? match? sub gsub tr delete slice index rindex
+        push pop shift unshift append concat clear replace dup clone
+        each each_with_index each_with_object map collect select filter reject
+        find detect any? all? none? one? reduce inject flat_map zip take drop
+        group_by sort_by min_by max_by times upto downto step
+        puts print p warn raise fail
+        private protected public module_function attr_reader
       ].to_set.freeze
 
       MIXIN_CALLS = %i[include prepend extend].to_set.freeze
@@ -147,12 +151,14 @@ module Sigfactory
         @mixins = []
         @const_aliases = []
         @aliases = []
+        @defined_methods = Set.new
         unless result.success?
           h = Havoc.new(reason: "parse_error", node_class: "Prism::ParseResult", line: 1)
           @havocs << h
           return Program.new(classes: [], modules: [], mixins: [], const_aliases: [], aliases: [], top_level: [h], havocs: @havocs)
         end
 
+        collect_defined_methods(result.value)
         top = translate_node(result.value, [])
         Program.new(
           classes: @classes,
@@ -166,6 +172,33 @@ module Sigfactory
       end
 
       private
+
+      def collect_defined_methods(node)
+        return if node.nil?
+
+        case node
+        when Prism::DefNode
+          @defined_methods << node.name
+        when Prism::AliasMethodNode
+          if (n = literal_sym_or_str(node.new_name))
+            @defined_methods << n.to_sym
+          end
+        when Prism::CallNode
+          if node.name == :alias_method && node.arguments && node.arguments.arguments.size == 2
+            if (n = literal_sym_or_str(node.arguments.arguments[0]))
+              @defined_methods << n.to_sym
+            end
+          elsif node.name == :attr_reader && node.arguments
+            node.arguments.arguments.each do |arg|
+              if (n = literal_sym_or_str(arg))
+                @defined_methods << n.to_sym
+              end
+            end
+          end
+        end
+
+        node.compact_child_nodes.each { |child| collect_defined_methods(child) }
+      end
 
       def record_havoc(reason, node)
         h = Havoc.new(reason: reason, node_class: node.class.name, line: node.location.start_line)
@@ -416,8 +449,8 @@ module Sigfactory
           return record_havoc("dynamic_call:alias_method", node)
         end
 
-        if DYNAMIC_CALLS.include?(node.name)
-          return record_havoc("dynamic_call:#{node.name}", node)
+        unless @defined_methods.include?(node.name) || SAFE_CORE_METHODS.include?(node.name)
+          return record_havoc("unlisted_call:#{node.name}", node)
         end
 
         recv = node.receiver ? translate_node(node.receiver, nesting) : nil

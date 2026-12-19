@@ -236,5 +236,13 @@ class SemanticsTranslatorTest < Minitest::Test
     end
     lean_maps = Sigfactory::Semantics::IvarChecker.run_lean_batch(plans)
     assert_equal ruby_maps, lean_maps
+
+    # Verify Lean's reachClosed check refuses an unclosed reach map even when
+    # Ruby omits a mixed-in module from reach.
+    prog = translator.translate("module M; def f; @x = 's'; end; end\nclass Box; include M; def initialize; @x = 1; end; end")
+    bad_plan = checker.build_plan(prog)
+    bad_plan["reach"]["Box"] = %w[Box Object Kernel BasicObject]
+    out = Sigfactory::Semantics::IvarChecker.run_lean_json(bad_plan)
+    assert_nil out["results"].first["types"], "Lean inferIvarType must refuse unclosed reach"
   end
 end

@@ -125,7 +125,12 @@ module Sigfactory
           mod.body_exprs.each { |e| collect_writes(e, writes_by_owner[owner]) }
         end
 
-        all_owners = writes_by_owner.keys
+        all_owners = (
+          writes_by_owner.keys +
+          program.classes.map { |c| find.call(c.name) } +
+          program.modules.map { |m| find.call(m.name) } +
+          [obj_c, basic_c, kernel_c]
+        ).uniq
         reach = {}
         queries = []
         program.classes.each do |cls|
@@ -161,6 +166,16 @@ module Sigfactory
         end
 
         top_level = program.top_level.map { |e| expr_to_json(e) }
+        program.mixins.each do |m|
+          next if m.kind == :extend
+
+          top_level << { "tag" => "mixin", "host" => find.call(m.host), "mod" => find.call(m.target) }
+        end
+        program.const_aliases.each do |ca|
+          next unless defined_names.include?(ca.target)
+
+          top_level << { "tag" => "const_alias", "name" => find.call(ca.name), "target" => find.call(ca.target) }
+        end
         all_havocs.each do |h|
           top_level << { "tag" => "havoc", "reason" => h.reason.to_s }
         end
@@ -197,7 +212,7 @@ module Sigfactory
           stdout, stderr, status = Open3.capture3("ruby", LEAN_RUN, LEAN_CHECKER, f.path)
           raise "CoreRubyCheck failed: #{stderr}" unless status.success?
 
-          JSON.parse(stdout)
+          JSON.parse(stdout.lines.last.to_s)
         end
       end
 

@@ -549,7 +549,7 @@ module Sigfactory
             name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
             if node.name == :const_set
               found << name
-            elsif name.nil? || name == "const_set"
+            elsif name.nil? || ALIASED_RUNNERS.include?(name)
               found << nil
             end
           elsif %i[eval class_eval module_eval instance_eval].include?(node.name) && node.arguments
@@ -560,7 +560,7 @@ module Sigfactory
             # give, may write any constant.
             first = node.name == :to_proc ? node.receiver : node.arguments&.arguments&.first
             name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
-            found << nil if (first || node.name == :to_proc) && (name.nil? || %w[const_set send public_send __send__ eval class_eval module_eval instance_eval].include?(name))
+            found << nil if (first || node.name == :to_proc) && (name.nil? || ALIASED_RUNNERS.include?(name))
           end
         end
       end

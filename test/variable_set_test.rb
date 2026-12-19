@@ -120,6 +120,9 @@ class VariableSetTest < Minitest::Test
       "module Kernel\n  alias_method :ev, :eval\nend\nev(\"Box = Crate\")\nclass Box\n  def reset = instance_variable_set(:@x, \"s\")\nend\n",
       "class Module\n  alias cs const_set\nend\nObject.cs(:Box, Crate)\nclass Box\n  def reset = instance_variable_set(:@x, \"s\")\nend\n",
       "Module.send(:alias_method, :cs, :const_set)\nObject.cs(:Box, Crate)\nclass Box\n  def reset = instance_variable_set(:@x, \"s\")\nend\n",
+      "Module.instance_method(:alias_method).bind_call(Kernel, :ev, :eval)\nev(\"Box = Crate\")\nclass Box\n  def reset = instance_variable_set(:@x, \"s\")\nend\n",
+      "send(:eval, \"Box = Crate\")\nclass Box\n  def reset = instance_variable_set(:@x, \"s\")\nend\n",
+      "Object.send(:const_get, :Kernel).send(:load, \"box.rb\")\nclass Box\n  def reset = instance_variable_set(:@x, \"s\")\nend\n",
       "module Other\n  class Crate\n    def reset = instance_variable_set(:@x, \"s\")\n  end\nend\n",
       "class Box\n  def initialize(c) = @c = c\n  def instance_variable_set(*) = @c.instance_variable_set(*)\n  def reset = instance_variable_set(:@x, \"s\")\nend\n"
     ].each do |extra|

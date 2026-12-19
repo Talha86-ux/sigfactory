@@ -293,6 +293,32 @@ module Sigfactory
     # : (Prism::Node, ?Set[Integer]) -> Array[[String?, Integer]]
     def self.variable_sets_in: (Prism::Node, ?Set[Integer]) -> Array[[ String?, Integer ]]
 
+    # The libraries that revive objects from data. Marshal, Oj, and Ox
+    # build any class from their data.
+    REVIVERS: Set[String]
+
+    # YAML builds only plain data through these calls, unless a keyword
+    # below names classes to build. JSON revives only a class that defines
+    # json_create, a hook below, so it is not listed.
+    PLAIN_LOADS: Hash[String, Array[Symbol]]
+
+    # The keyword that lets YAML build a class of the app.
+    BUILDING: Set[Symbol]
+
+    # The hooks a loader calls on the object it revives; a class that
+    # defines one is revived somewhere, possibly outside the texts.
+    REVIVE_HOOKS: Set[Symbol]
+
+    # Whether the node may revive an object. A call on YAML or Psych
+    # in PLAIN_LOADS with no keyword in BUILDING marks its receiver quiet;
+    # any other reference to them, as `coder: YAML`, may hand them data
+    # that names a class. A name of a loader as a value may reach one by
+    # const_get.
+    # @rbs node: Prism::Node
+    # @rbs quiet: Set[Prism::Node]
+    # : (Prism::Node, Set[Prism::Node]) -> bool
+    def self.revives?: (Prism::Node, Set[Prism::Node]) -> bool
+
     # Each instance variable a tree writes, with its line.
     # @rbs tree: Prism::Node
     # : (Prism::Node) -> Array[[String?, Integer]]
@@ -527,6 +553,128 @@ module Sigfactory
     # : (String, ?hooks: Array[String]) -> Array[[String, String, bool, String]]
     def self.aliases: (String, ?hooks: Array[String]) -> Array[[ String, String, bool, String ]]
 
+    # The memoized helpers whose method returns what their block gives:
+    # rspec-core's let, let!, subject, and subject! define a method that
+    # stores what the block written with the call gives on its first call
+    # and returns it. Each comes with the group's class, the method's name,
+    # the line of the call, and why its block is not read as the method's
+    # body, nil where it is. A block that leaves early (return, next,
+    # break, redo, retry) gives another value, and one that calls super or
+    # yields reaches what the text does not settle. Capybara's given is
+    # left out: no contract says what it does.
+    # @rbs text: String
+    # @rbs path: String
+    # @rbs hooks: Array[String]
+    # : (String, path: String, ?hooks: Array[String]) -> Array[[String, String, Integer, String?]]
+    def self.lets: (String, path: String, ?hooks: Array[String]) -> Array[[ String, String, Integer, String? ]]
+
+    # The calls that may add or change a method of a group, or of an
+    # example, from anywhere in a file: a module mixed in, a shared group's
+    # block run, a method made, copied, or removed by name, a block run on
+    # a class or object, or a singleton class opened.
+    DYNAMIC: Array[String]
+
+    # Why no let of a file is read: the file holds something, anywhere,
+    # that may add a let or change a method where the text does not settle
+    # which group it reaches. A let is read only in a file whose every
+    # memoized helper is a statement of a group's body (`read`), and that
+    # holds none of the DYNAMIC calls, no `include` of a constant but as
+    # a statement of a group's body (with no receiver, inside an example,
+    # `include` is RSpec's matcher), no send whose name is not a literal
+    # outside DYNAMIC and the memoized helpers, and no method_missing.
+    # @rbs tree: Prism::Node
+    # @rbs read: Array[Prism::CallNode]
+    # : (Prism::Node, Array[Prism::CallNode]) -> String?
+    def self.dynamic_lets: (Prism::Node, Array[Prism::CallNode]) -> String?
+
+    # The calls that may give a group, or a group inside it, a method the
+    # text does not settle: a shared group's block run in it, a module
+    # mixed in, a method made, copied, or removed by name, a block run on
+    # the class, or a name sent that may be any of these.
+    OPENERS: Array[String]
+
+    # Why the memoized helpers of each group (by its class's name) may not
+    # be what their blocks give: the group, or a group inside it, holds
+    # something that may define a name again where the text does not
+    # settle it. A let's block calls the other methods of the example, and
+    # in a group inside it those resolve through that group first, so what
+    # opens a group opens every group around it too. The modules a group's
+    # metadata mixes in answer behind the group's own lets, so they open
+    # only the groups around it.
+    # @rbs tree: Prism::Node
+    # @rbs path: String
+    # : (Prism::Node, String) -> Hash[String, String]
+    def self.opened_groups: (Prism::Node, String) -> Hash[String, String]
+
+    # The hooks of a group's class, which run their block on each example
+    # with no argument or with `:each` or `:example`.
+    GROUP_HOOKS: Array[String]
+
+    # The calls of a group's class that make an example of their block.
+    EXAMPLE_CALLS: Array[String]
+
+    # Whether a statement of a group's body is one whose effect on the
+    # group's methods the text settles: a class, module, constant, or
+    # local, a def, alias, or undef (which the outline reads), an example,
+    # a hook that runs on each example, a memoized helper, or `each` over
+    # examples alone. Any other statement, such as `include` or `extend`,
+    # whose module's hook may call let, is not read.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.read_in_group?: (Prism::Node) -> bool
+
+    # What a statement of a group's body holds that may define a name the
+    # text does not settle: whether it reaches the group itself or only
+    # the groups around it, its line, and what it is. Only the statements
+    # the text settles are read (read_in_group?), and then what their
+    # blocks and bodies hold.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> [Symbol, Integer, String]?
+    def self.opener: (Prism::Node) -> [ Symbol, Integer, String ]?
+
+    # Whether a call's receiver is the example or its group: none, self,
+    # or the class of self.
+    # @rbs receiver: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.on_self?: (Prism::Node?) -> bool
+
+    # Whether a send names, as a literal, a method that is no opener.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.sent_plainly?: (Prism::CallNode) -> bool
+
+    # Whether an expression holds self, other than as the receiver of a
+    # call written on it (`self.x`), which reads the example and hands it
+    # nowhere.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.holds_self?: (Prism::Node) -> bool
+
+    # Where a file of the tests may add a let to groups of other files: a
+    # memoized helper that is not a statement of a group's body (in a
+    # module's included block, a method, or a loop), one called on a
+    # receiver, or a send whose name is not a literal or is a memoized
+    # helper's. Nil where it holds none.
+    # @rbs text: String
+    # @rbs path: String
+    # : (String, path: String) -> String?
+    def self.adds_lets: (String, path: String) -> String?
+
+    # Whether a text may prepend a module to every group, as
+    # `config.prepend` in `RSpec.configure` does, ahead of each group's
+    # own lets.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.prepends_to_groups?: (String) -> bool
+
+    # The memoized helpers of rspec-core whose block becomes the method.
+    MEMOIZED: Array[String]
+
+    # Why a memoized helper's block is not read as its method's body.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> String?
+    def self.let_refused: (Prism::CallNode) -> String?
+
     # Each instance method that Active Support's delegate makes and no
     # later def replaces: the owner, the method, the name it calls, the
     # target as written (`to:`), and whether it returns nil for a nil
@@ -605,6 +753,8 @@ module Sigfactory
       # A call of the writer can store a value the assignments in the file never show.
       attr_reader attribute_writers: Array[[ String, String ]]
 
+      @lets: Array[[ Builder, String, Prism::CallNode, Object ]]
+
       @path: String?
 
       @hooks: Array[String]
@@ -624,6 +774,17 @@ module Sigfactory
       # attribute's reader.
       # : () -> Array[[String, String, String]]
       def attribute_readers: () -> Array[[ String, String, String ]]
+
+      # Every memoized helper read as a statement of a group's body, also
+      # one a later statement replaces (Outline.dynamic_lets).
+      # : () -> Array[Prism::CallNode]
+      def let_calls: () -> Array[Prism::CallNode]
+
+      # Each method a memoized helper defines that no later statement of
+      # its group replaces: the group's class, the name, and the call
+      # (Outline.lets).
+      # : () -> Array[[String, String, Prism::CallNode]]
+      def lets: () -> Array[[ String, String, Prism::CallNode ]]
 
       # After read: the methods whose definition is a def written under
       # another name that still holds it.

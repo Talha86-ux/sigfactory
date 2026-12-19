@@ -138,6 +138,14 @@ module Sigfactory
 
       attr_reader module_reads: Set[Symbol]
 
+      @mixes: Hash[String, Array[Prism::Node]]
+
+      @hooked: Set[String]
+
+      @opened: Set[String]
+
+      @loud: bool
+
       @fetches_any: bool
 
       @fetched: Set[Symbol]
@@ -214,6 +222,96 @@ module Sigfactory
       # The variables the class writes in its instance methods.
       # : (String) -> Set[Symbol]
       def written: (String) -> Set[Symbol]
+
+      # Whether initialize can be the one way an instance of the class
+      # comes to be, so a write in it holds for every reader. That is shown
+      # only where the texts name none of the ways Ruby builds or fills an
+      # object behind initialize, listed here, and every other program
+      # settles nothing through initialize. Some ways reach any class: a
+      # loader that allocates (Psych, YAML, Marshal, Oj, Ox, and the hooks
+      # they call), a string eval, and a call by a name the text does not
+      # spell. Others reach the classes they are on: a mixin of a module the
+      # texts do not give whole, a prepend, a block eval or a definition by
+      # call, and a loader hook the class defines. Blocking the bad ways one
+      # at a time did not converge, so this lists the quiet shapes. Callers
+      # outside the texts are taken to build the classes with new: the same
+      # closed world the other verdicts take.
+      # : (String) -> bool
+      def built_by_new?: (String) -> bool
+
+      # The names that mark a program loud wherever the text spells them,
+      # as a call, a symbol, or a string.
+      LOUD: Set[Symbol]
+
+      # A def of one of these says that a loader builds the class.
+      HOOKS: Set[Symbol]
+
+      # The libraries that build objects from data without initialize.
+      LOADERS: Set[String]
+
+      # The calls that reach a method by a name given as an argument.
+      BY_NAME: Set[Symbol]
+
+      # The calls that run a block or a string with a class as self, or
+      # define, remove, or rename a method of it.
+      REOPENS: Set[Symbol]
+
+      # The calls that mix a module into their receiver.
+      MIXERS: Set[Symbol]
+
+      # Modules of Ruby's own that define no initialize and no hook.
+      PLAIN_MIXINS: Set[String]
+
+      # A class body gives its class as host; a module body gives the
+      # module's last name as mod, since its own mixins and definitions by
+      # call decide whether it is plain; anything else, a def, a block, or
+      # the top of a text, gives neither, and a reopening there may be on
+      # any class.
+      # inst says that self is an instance of a class of the texts, as in
+      # the body of its instance method, where a send by a name the text
+      # does not spell reaches no class method such as allocate.
+      # : (Prism::Node, String?, String?, ?bool) -> void
+      def opens: (Prism::Node, String?, String?, ?bool) -> void
+
+      # The receiver of a reopening call names the classes it opens: self
+      # in a class body is that class, in a module body it makes the
+      # module not plain, a constant names the classes of the texts it may
+      # be, `X.singleton_class` is X's, and anything else may be any class.
+      # : (Prism::Node?, String?, String?) -> void
+      def touch: (Prism::Node?, String?, String?) -> void
+
+      # The calls that remove or rename a method by literal names. A
+      # define_method stays open: the writes in its block are not a def's.
+      BY_LITERAL: Set[Symbol]
+
+      # The names whose def decides how an object is built.
+      BUILDERS: Set[String]
+
+      # Whether a removal or renaming by call names only methods that do
+      # not build: every name is a literal and none is initialize, new, or
+      # allocate.
+      # : (Symbol, Array[Prism::Node]) -> bool
+      def builds_nothing?: (Symbol, Array[Prism::Node]) -> bool
+
+      # Whether a tree names allocate, which the allocations of the texts
+      # read only outside strings.
+      # : (Prism::Node) -> bool
+      def self.allocates?: (Prism::Node) -> bool
+
+      # The hooks Ruby runs when a module is mixed in, and Active Support's
+      # blocks that run on the class that includes a concern.
+      MIX_HOOKS: Set[Symbol]
+
+      # Reads each module body of the texts: whether it defines initialize
+      # or a hook, and the modules its own body mixes in.
+      # : (Prism::Node, String?) -> void
+      def modules_of: (Prism::Node, String?) -> void
+
+      # A module the texts give whole, with no initialize and no hook that
+      # runs when it is mixed in, whose own mixins are plain too, or one of
+      # Ruby's own listed above.
+      # : (Prism::Node, ?Set[String]) -> bool
+      def plain_mixin?: (Prism::Node, ?Set[String]) -> bool
 
       # A call to allocate can hand an instance to a reader without ever
       # entering initialize. A factory inherited from a superclass can

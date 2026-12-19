@@ -12,14 +12,10 @@ module Sigfactory
     # Calls that define the names their arguments give.
     DEFINERS: Array[Symbol]
 
-    # Calls that run their first argument as a method name on the receiver.
     SENDS: Array[Symbol]
 
-    # Calls whose block runs with the receiver as self, as a class body.
     BODIES: Array[Symbol]
 
-    # Calls that run a string as Ruby, with the receiver as self where
-    # there is one.
     EVALS: Array[Symbol]
 
     # Calls whose block runs later on a class the text does not name, as a
@@ -33,7 +29,6 @@ module Sigfactory
     # The macros that define on the class and on its instances.
     BOTH_SIDES: Array[Symbol]
 
-    # Calls that return a callable of the method they name.
     METHOD_OBJECTS: Array[Symbol]
 
     # Whether a name may be one that defines, runs code, or hands on a
@@ -168,8 +163,14 @@ module Sigfactory
       def members: () -> [ :exposures, :statements, :loops ]
     end
 
-    # The place of each def ("path", line) that another definition may
-    # replace, with the reason.
+    # Every definition the texts make, by a def or another way, with the
+    # owners and names it may reach (nil for any).
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Array[Definition]
+    def self.definitions: (Hash[String, String]) -> Array[Definition]
+
+    # The defs of the texts that another definition may replace, by path and
+    # line, each with the reason.
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> Hash[[String, Integer], String]
     def self.places: (Hash[String, String]) -> Hash[[ String, Integer ], String]
@@ -211,6 +212,12 @@ module Sigfactory
     # @rbs trees: Array[Prism::Node]
     # : (Array[Prism::Node]) -> bool
     def self.runner_objects?: (Array[Prism::Node]) -> bool
+
+    # The constants some text writes with `=`, `||=`, or as a target, by
+    # their last name.
+    # @rbs trees: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Set[Symbol]
+    def self.assigned_constants: (Array[Prism::Node]) -> Set[Symbol]
 
     # The constants written once in all the texts, each to a frozen
     # literal array, by name. A constant written twice, anywhere,
@@ -327,6 +334,8 @@ module Sigfactory
 
     # One walk of one text.
     class Walk
+      @assigned: Set[Symbol]
+
       @call: Prism::CallNode?
 
       @pairs: Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol ]]
@@ -362,8 +371,9 @@ module Sigfactory
       # @rbs at: Prism::Node?
       # @rbs aliases: Hash[Symbol | Regexp, Symbol]
       # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
-      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]) -> void
-      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol ]]) -> void
+      # @rbs assigned: Set[Symbol]
+      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]], ?Set[Symbol]) -> void
+      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol ]], ?Set[Symbol]) -> void
 
       # The bodies that `module_function` with no arguments changes the
       # defs of, from the call to the body's end.

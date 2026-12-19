@@ -22,10 +22,8 @@ module Sigfactory
     # runs as code there.
     EVALS: Array[Symbol]
 
-    # The calls that call the method their first argument names.
     SENDS: Array[Symbol]
 
-    # The calls that hand out a method as an object, to be called later.
     REFLECTS: Array[Symbol]
 
     # A text that names none of these defines nothing PlainShadows reads.

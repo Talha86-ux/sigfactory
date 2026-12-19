@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Total translator from Prism AST nodes to the Core Ruby representation
-# modeled in verification/lean/CoreRuby.lean.
+# modeled in verification/lean/CoreRuby.lean and CoreRubyPrecision.lean.
 #
 # Responsibility: map every Prism::Node subclass either to a Core Ruby term
 # or conservatively to Havoc, and report all unhandled node classes and all
@@ -24,27 +24,41 @@ module Sigfactory
     Call = Data.define(:recv, :name, :args, :blk)
     Havoc = Data.define(:reason, :node_class, :line)
     MethodDef = Data.define(:name, :body)
-    ClassDef = Data.define(:name, :superclass, :methods, :body_exprs)
-    Program = Data.define(:classes, :top_level, :havocs)
+    Mixin = Data.define(:host, :kind, :target)
+    ConstAlias = Data.define(:name, :target)
+    AliasDef = Data.define(:owner, :new_name, :old_name)
+    ClassDef = Data.define(:name, :superclass, :methods, :singleton_methods, :body_exprs)
+    ModuleDef = Data.define(:name, :methods, :singleton_methods, :body_exprs)
+    Program = Data.define(:classes, :modules, :mixins, :const_aliases, :aliases, :top_level, :havocs)
 
     class Translator
-      # Dynamic and metaprogramming method names that can mutate instance
-      # variables, method tables, constants, or object layout without a
-      # static Prism::InstanceVariableWriteNode.
-      DYNAMIC_CALLS = %i[
-        send __send__ public_send
-        instance_variable_set remove_instance_variable
-        eval instance_eval instance_exec class_eval class_exec module_eval module_exec
-        define_method define_singleton_method alias_method undef_method remove_method
-        include extend prepend refine using import_methods
-        const_set remove_const
-        attr attr_writer attr_accessor
-        method public_method instance_method public_instance_method singleton_method
-        to_proc bind bind_call binding
-        allocate singleton_class
-        class_variable_set
-        load require_relative
+      # Short allowlist of Ruby core methods that are non-havoc under the stated
+      # premise: no object allocation that skips `initialize`, no reflection or
+      # metaprogramming on receiver/arguments, and no arbitrary code execution.
+      # Any call whose name is neither defined in the program nor in this list
+      # is mapped conservatively to Havoc.
+      SAFE_CORE_METHODS = %i[
+        new
+        + - * / % ** +@ -@ == != === <=> < <= > >= & | ^ ~ << >> ! [] []=
+        nil? empty? zero? positive? negative? is_a? kind_of? instance_of?
+        respond_to? equal? eql? hash class frozen? freeze
+        to_s to_str to_i to_int to_f to_r to_c to_sym to_a to_ary to_h to_hash inspect
+        Integer Float String Array Hash
+        length size count bytesize chars bytes
+        abs round floor ceil clamp succ next pred even? odd? between?
+        min max minmax sum first last fetch dig key? has_key? include? member?
+        keys values merge compact flatten uniq reverse sort join split
+        strip lstrip rstrip chomp chop downcase upcase capitalize
+        start_with? end_with? match? sub gsub tr delete slice index rindex
+        push pop shift unshift append concat clear replace dup clone
+        each each_with_index each_with_object map collect select filter reject
+        find detect any? all? none? one? reduce inject flat_map zip take drop
+        group_by sort_by min_by max_by times upto downto step
+        puts print p warn raise fail
+        private protected public module_function attr_reader
       ].to_set.freeze
+
+      MIXIN_CALLS = %i[include prepend extend].to_set.freeze
 
       # Prism::Node subclasses explicitly handled by translate_node.
       # Any Prism::Node subclass not listed here is mapped to Havoc.
@@ -54,6 +68,8 @@ module Sigfactory
         Prism::ClassNode,
         Prism::ModuleNode,
         Prism::DefNode,
+        Prism::AliasMethodNode,
+        Prism::ConstantWriteNode,
         Prism::BlockNode,
         Prism::BlockParametersNode,
         Prism::ParametersNode,
@@ -131,22 +147,75 @@ module Sigfactory
         result = Prism.parse(source)
         @havocs = []
         @classes = []
+        @modules = []
+        @mixins = []
+        @const_aliases = []
+        @aliases = []
+        @defined_methods = Set.new
         unless result.success?
           h = Havoc.new(reason: "parse_error", node_class: "Prism::ParseResult", line: 1)
           @havocs << h
-          return Program.new(classes: [], top_level: [h], havocs: @havocs)
+          return Program.new(classes: [], modules: [], mixins: [], const_aliases: [], aliases: [], top_level: [h], havocs: @havocs)
         end
 
+        collect_defined_methods(result.value)
         top = translate_node(result.value, [])
-        Program.new(classes: @classes, top_level: [top], havocs: @havocs)
+        Program.new(
+          classes: @classes,
+          modules: @modules,
+          mixins: @mixins,
+          const_aliases: @const_aliases,
+          aliases: @aliases,
+          top_level: [top],
+          havocs: @havocs
+        )
       end
 
       private
+
+      def collect_defined_methods(node)
+        return if node.nil?
+
+        case node
+        when Prism::DefNode
+          @defined_methods << node.name
+        when Prism::AliasMethodNode
+          if (n = literal_sym_or_str(node.new_name))
+            @defined_methods << n.to_sym
+          end
+        when Prism::CallNode
+          if node.name == :alias_method && node.arguments && node.arguments.arguments.size == 2
+            if (n = literal_sym_or_str(node.arguments.arguments[0]))
+              @defined_methods << n.to_sym
+            end
+          elsif node.name == :attr_reader && node.arguments
+            node.arguments.arguments.each do |arg|
+              if (n = literal_sym_or_str(arg))
+                @defined_methods << n.to_sym
+              end
+            end
+          end
+        end
+
+        node.compact_child_nodes.each { |child| collect_defined_methods(child) }
+      end
 
       def record_havoc(reason, node)
         h = Havoc.new(reason: reason, node_class: node.class.name, line: node.location.start_line)
         @havocs << h
         h
+      end
+
+      def constant_name(node)
+        return node.slice.delete_prefix("::") if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+
+        nil
+      end
+
+      def literal_sym_or_str(node)
+        return node.unescaped if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+
+        nil
       end
 
       def translate_node(node, nesting)
@@ -160,15 +229,35 @@ module Sigfactory
         when Prism::ClassNode
           translate_class(node, nesting)
         when Prism::ModuleNode
-          inner = nesting + [node.constant_path.slice]
-          translate_node(node.body, inner)
+          translate_module(node, nesting)
         when Prism::DefNode
           if node.receiver
-            # Singleton method definition can alter class-level behavior.
-            record_havoc("singleton_def:#{node.name}", node)
+            if node.receiver.is_a?(Prism::SelfNode) && !nesting.empty?
+              # Singleton method on self inside a class/module body (Lemma 3).
+              translate_node(node.body, nesting)
+            else
+              record_havoc("singleton_def:#{node.name}", node)
+            end
           else
             translate_node(node.body, nesting)
           end
+        when Prism::AliasMethodNode
+          new_n = literal_sym_or_str(node.new_name)
+          old_n = literal_sym_or_str(node.old_name)
+          if new_n && old_n && !nesting.empty?
+            @aliases << AliasDef.new(owner: nesting.join("::"), new_name: new_n, old_name: old_n)
+            Lit.new(ty: :nil)
+          else
+            record_havoc("dynamic_alias", node)
+          end
+        when Prism::ConstantWriteNode
+          rhs = translate_node(node.value, nesting)
+          target = constant_name(node.value)
+          if target
+            full_name = (nesting + [node.name.to_s]).join("::")
+            @const_aliases << ConstAlias.new(name: full_name, target: target)
+          end
+          rhs
         when Prism::InstanceVariableReadNode
           IvarRead.new(name: node.name.to_s)
         when Prism::InstanceVariableWriteNode
@@ -262,38 +351,106 @@ module Sigfactory
           Call.new(recv: nil, name: node.class.name.split("::").last, args: args, blk: blk)
         when Prism::ParametersNode, Prism::BlockParametersNode,
              Prism::RequiredParameterNode, Prism::OptionalParameterNode,
-             Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode,
+             Prism::RestParameterNode, Prism::RequiredKeywordParameterNode,
              Prism::OptionalKeywordParameterNode, Prism::KeywordRestParameterNode,
              Prism::BlockParameterNode
           Lit.new(ty: :nil)
         else
-          # Conservative fallback for any Prism::Node not in HANDLED_NODES.
           record_havoc("unhandled_node:#{node.class.name}", node)
         end
       end
 
       def translate_class(node, nesting)
-        name = (nesting + [node.constant_path.slice]).join("::")
-        superclass = node.superclass&.slice
+        raw_path = node.constant_path.slice
+        inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
+        name = inner.join("::")
+        superclass = node.superclass&.slice&.delete_prefix("::")
         methods = []
+        singleton_methods = []
         body_exprs = []
 
         stmts = node.body.is_a?(Prism::StatementsNode) ? node.body.body : [node.body].compact
         stmts.each do |child|
           if child.is_a?(Prism::DefNode) && child.receiver.nil?
-            methods << MethodDef.new(name: child.name.to_s, body: translate_node(child.body, nesting + [node.constant_path.slice]))
+            methods << MethodDef.new(name: child.name.to_s, body: translate_node(child.body, inner))
+          elsif child.is_a?(Prism::DefNode) && child.receiver.is_a?(Prism::SelfNode)
+            singleton_methods << MethodDef.new(name: child.name.to_s, body: translate_node(child.body, inner))
           else
-            body_exprs << translate_node(child, nesting + [node.constant_path.slice])
+            body_exprs << translate_node(child, inner)
           end
         end
 
-        @classes << ClassDef.new(name: name, superclass: superclass, methods: methods, body_exprs: body_exprs)
-        Seq.new(exprs: body_exprs)
+        @classes << ClassDef.new(
+          name: name,
+          superclass: superclass,
+          methods: methods,
+          singleton_methods: singleton_methods,
+          body_exprs: body_exprs
+        )
+        Lit.new(ty: :nil)
+      end
+
+      def translate_module(node, nesting)
+        raw_path = node.constant_path.slice
+        inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
+        name = inner.join("::")
+        methods = []
+        singleton_methods = []
+        body_exprs = []
+
+        stmts = node.body.is_a?(Prism::StatementsNode) ? node.body.body : [node.body].compact
+        stmts.each do |child|
+          if child.is_a?(Prism::DefNode) && child.receiver.nil?
+            methods << MethodDef.new(name: child.name.to_s, body: translate_node(child.body, inner))
+          elsif child.is_a?(Prism::DefNode) && child.receiver.is_a?(Prism::SelfNode)
+            singleton_methods << MethodDef.new(name: child.name.to_s, body: translate_node(child.body, inner))
+          else
+            body_exprs << translate_node(child, inner)
+          end
+        end
+
+        @modules << ModuleDef.new(
+          name: name,
+          methods: methods,
+          singleton_methods: singleton_methods,
+          body_exprs: body_exprs
+        )
+        Lit.new(ty: :nil)
       end
 
       def translate_call(node, nesting)
-        if DYNAMIC_CALLS.include?(node.name)
+        # Lemma 2: literal include/prepend/extend with constant argument(s).
+        if MIXIN_CALLS.include?(node.name)
+          args = node.arguments ? node.arguments.arguments : []
+          targets = args.map { |a| constant_name(a) }
+          host = if (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) && !nesting.empty?
+                   nesting.join("::")
+                 elsif node.name != :extend
+                   constant_name(node.receiver)
+                 end
+          if host && !targets.empty? && targets.all?
+            targets.each { |t| @mixins << Mixin.new(host: host, kind: node.name, target: t) }
+            return Lit.new(ty: :nil)
+          end
           return record_havoc("dynamic_call:#{node.name}", node)
+        end
+
+        # Lemma 5: literal alias_method with symbol/string names.
+        if node.name == :alias_method
+          args = node.arguments ? node.arguments.arguments : []
+          if (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) && !nesting.empty? && args.size == 2
+            new_n = literal_sym_or_str(args[0])
+            old_n = literal_sym_or_str(args[1])
+            if new_n && old_n
+              @aliases << AliasDef.new(owner: nesting.join("::"), new_name: new_n, old_name: old_n)
+              return Lit.new(ty: :nil)
+            end
+          end
+          return record_havoc("dynamic_call:alias_method", node)
+        end
+
+        unless @defined_methods.include?(node.name) || SAFE_CORE_METHODS.include?(node.name)
+          return record_havoc("unlisted_call:#{node.name}", node)
         end
 
         recv = node.receiver ? translate_node(node.receiver, nesting) : nil

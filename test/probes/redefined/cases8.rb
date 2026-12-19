@@ -1,0 +1,21 @@
+# [name, source, run-time expression, target]: the type written for the target must hold the value.
+CASES = [
+  ["B1 send alias_method", "Module.send(:alias_method, :dm1, :define_method)\nclass C\n  def x = 1\nend\nC.dm1(:x) { \"s\" }\n", "C.new.x", "C#x"],
+  ["B2 class_eval string alias", "Module.class_eval(\"alias dm2 define_method\")\nclass C\n  def x = 1\nend\nC.dm2(:x) { \"s\" }\n", "C.new.x", "C#x"],
+  ["B3 alias_method string names", "class Module\n  alias_method \"dm3\", \"define_method\"\nend\nclass C\n  def x = 1\nend\nC.dm3(:x) { \"s\" }\n", "C.new.x", "C#x"],
+  ["B4 alias_method splat", "class Module\n  alias_method(*%i[dm4 define_method])\nend\nclass C\n  def x = 1\nend\nC.dm4(:x) { \"s\" }\n", "C.new.x", "C#x"],
+  ["B5 bind then call", "class C\n  def x = 1\nend\nModule.instance_method(:define_method).bind(C).call(:x) { \"s\" }\n", "C.new.x", "C#x"],
+  ["B6 unbind bind_call", "class C\n  def x = 1\nend\nC.method(:define_method).unbind.bind_call(C, :x) { \"s\" }\n", "C.new.x", "C#x"],
+  ["B7 refinement alias", "module R7\n  refine Module do\n    alias dm7 define_method\n  end\nend\nusing R7\nclass C\n  def x = 1\nend\nC.dm7(:x) { \"s\" }\n", "C.new.x", "C#x"],
+  ["B8 wrapper def", "class Module\n  def dm8(n, &b) = define_method(n, &b)\nend\nclass C\n  def x = 1\nend\nC.dm8(:x) { \"s\" }\n", "C.new.x", "C#x"],
+  ["B9 wrapper def via send", "class Module\n  def dm9(*a, &b) = send(:define_method, *a, &b)\nend\nclass C\n  def x = 1\nend\nC.dm9(:x) { \"s\" }\n", "C.new.x", "C#x"],
+  ["B10 public_send alias_method", "Module.public_send(:alias_method, :dm10, :define_method)\nclass C\n  def x = 1\nend\nC.dm10(:x) { \"s\" }\n", "C.new.x", "C#x"],
+  ["B11 alias of alias", "class Module\n  alias dm11a define_method\n  alias dm11 dm11a\nend\nclass C\n  def x = 1\nend\nC.dm11(:x) { \"s\" }\n", "C.new.x", "C#x"],
+  ["B12 define_method alias via instance_method", "Module.define_method(:dm12, Module.instance_method(:define_method))\nclass C\n  def x = 1\nend\nC.dm12(:x) { \"s\" }\n", "C.new.x", "C#x"],
+  ["B13 Module.new mixin", "Module.include(Module.new { alias_method :dm13, :define_method }) rescue nil\nclass Module\n  include(Module.new { def dm13(n, &b) = define_method(n, &b) })\nend\nclass C\n  def x = 1\nend\nC.dm13(:x) { \"s\" }\n", "C.new.x", "C#x"],
+  ["B14 alias_method in class << C", "class C\n  def x = 1\nend\nclass << C\n  alias_method :dm14, :define_method\nend\nC.dm14(:x) { \"s\" }\n", "C.new.x", "C#x"],
+  ["B15 instance_method bind_call via var", "class C\n  def x = 1\nend\num = Module.instance_method(:define_method)\num.bind_call(C, :x) { \"s\" }\n", "C.new.x", "C#x"],
+  ["B16 alias in Kernel to send", "module Kernel\n  alias sd16 send\nend\nclass C\n  def x = 1\nend\nC.sd16(:define_method, :x) { \"s\" }\n", "C.new.x", "C#x"],
+  ["B17 alias of class_eval", "class Module\n  alias ce17 class_eval\nend\nclass C\n  def x = 1\nend\nC.ce17(\"def x = 's'\")\n", "C.new.x", "C#x"],
+  ["B18 alias of instance_eval string", "class BasicObject\n  alias ie18 instance_eval\nend\nclass C\n  def x = 1\nend\nC.ie18(\"define_method(:x) { 's' }\")\n", "C.new.x", "C#x"],
+]

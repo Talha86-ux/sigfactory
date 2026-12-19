@@ -155,6 +155,7 @@ module Sigfactory
     # The calls that hand a method its name as a value: one of these with
     # a name that is no literal may call any private method of self, or of
     # its receiver.
+    # The sends and method objects are ClosedWorld's, which every rule reads.
     BY_NAME: Array[String]
 
     # A Method object can receive its arguments later. Only immediate

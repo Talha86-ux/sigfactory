@@ -3,6 +3,7 @@
 require "test_helper"
 require "open3"
 require "tmpdir"
+require "fileutils"
 
 # bin/probe is the research tool that runs soundness probes: it must call a
 # type that misses the run-time value a hole, and an untyped or holding one
@@ -52,6 +53,38 @@ class ProbeToolTest < Minitest::Test
       assert status.success?, out
       assert_match(/^1 rows, 0 changed: 0 new HOLE or error, 0 gone; base has 0 HOLE or error$/, out)
       refute_empty Dir[File.join(cache, "*.json")]
+    end
+  end
+
+  # A singleton target reads the class's own method, and a source under
+  # sig/ is the project's own signature file, not Ruby to load.
+  def test_a_singleton_target_and_a_signature_file
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "cases.rb"), <<~'RUBY')
+        CASES = [
+          ["s", "class C\n  def self.x = 1\nend\n", "C.x", "C.x"],
+          ["g", { "probe.rb" => "class C\n  def y = @y\nend\n", "sig/c.rbs" => "class C\n  def y: () -> Integer\nend\n" }, "C.new.y", "C#y"]
+        ]
+      RUBY
+      out, = Open3.capture2e(RbConfig.ruby, PROBE, "--checker", "steep", dir)
+      assert_match(/^ok      steep .*s: ::Integer  \(run time: 1\)$/, out)
+      assert_match(/^HOLE    steep .*g: ::Integer  \(run time: nil\)$/, out)
+    end
+  end
+
+  # A folder's .probeignore drops the files a converted copy stands in for,
+  # and a case file's own locals do not reach the reader's.
+  def test_a_probeignore_drops_listed_files
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "old"))
+      File.write(File.join(dir, "old/cases.rb"), %(CASES = [["x", "class Q\\n  def get = 1\\nend\\n", "Q.new.get"]]\n))
+      File.write(File.join(dir, "new_cases.rb"), %(file = 1\nholder = 2\nCASES = [["y", "class Q\\n  def get = 1\\nend\\n", "Q.new.get"]]\n))
+      File.write(File.join(dir, ".probeignore"), "# converted\nold/*.rb\n")
+      out, status = Open3.capture2e(RbConfig.ruby, PROBE, "--checker", "steep", dir)
+      assert status.success?, out
+      assert_match(/skipped 1 files listed in .*\.probeignore/, out)
+      assert_match(/^ok      steep .*y: ::Integer/, out)
+      refute_match(/ x: /, out)
     end
   end
 end

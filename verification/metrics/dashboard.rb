@@ -30,15 +30,26 @@ module Dashboard
 
   # One chart: where its number is in a target's KPIs, and how to say it.
   # `parts` splits the latest value into a count for each part, drawn as a
-  # list of bars under the chart.
-  Chart = Data.define(:id, :title, :note, :value, :format, :goal, :shared, :parts)
+  # list of bars under the chart. `stands_on` adds, under the chart, what
+  # the gem's types stand on in each target (the `gamma` group).
+  Chart = Data.define(:id, :title, :note, :value, :format, :goal, :shared, :parts, :stands_on, :slots)
 
-  def self.chart(id, title, note, value:, format: :count, goal: nil, shared: false, parts: nil) =
-    Chart.new(id:, title:, note:, value:, format:, goal:, shared:, parts:)
+  def self.chart(id, title, note, value:, format: :count, goal: nil, shared: false, parts: nil, stands_on: false, slots: false) =
+    Chart.new(id:, title:, note:, value:, format:, goal:, shared:, parts:, stands_on:, slots:)
 
   # Where the counts of the parts are in the KPIs, the heading of the list,
-  # and how to name a part.
-  Parts = Data.define(:group, :key, :heading, :name)
+  # how to name a part, and the kind of each part, so a list that mixes gems
+  # and rules shows each kind under its own heading.
+  Parts = Data.define(:group, :key, :heading, :name, :kind) do
+    def initialize(group:, key:, heading:, name:, kind: nil) = super
+  end
+
+  # The kinds of the parts of verification/, in the order the list shows them.
+  KINDS = ["Gems", "Rules"].freeze
+
+  # A gem's contracts sit under contracts/gems/; the rest are rules that hold
+  # for every app, whatever gems it uses.
+  def self.part_kind(part) = part.start_with?("contracts/gems/") ? "Gems" : "Rules"
 
   # A part of verification/ as a reader knows it: a gem by its name.
   def self.part_name(part)
@@ -84,15 +95,31 @@ module Dashboard
     end
   end
 
+  # A chart's goals as [value, label] pairs: one number is the goal, and a
+  # chart with stages names each.
+  def self.goals(chart)
+    case chart.goal
+    when nil then []
+    when Array then chart.goal
+    else [[chart.goal, "goal"]]
+    end
+  end
+
+  # The charts whose numbers lead the page, a tile per target.
+  HERO = %w[types-slots check-false].freeze
+
   # The charts that say what sigfactory gives an app, a section for each
   # kind of work. Each number is one docs/metrics.md defines; the page adds
   # none of its own.
   SECTIONS = [
+    ["Type slots", "Every place in the app's own code that can hold a type: each method's result, each parameter, and each instance variable. " \
+                   "The roadmap's gate is 70% in every app for phase 2 and 100% for phase 3, counting the types that stand on a library hypothesis.", [
+      chart("types-slots", "Type slots with a type", "Method results, parameters, and instance variables whose type sigfactory writes, as a share of all of them.",
+            format: :share, goal: [[0.7, "phase 2"], [1.0, "phase 3"]], value: ratio("slots", "typed", "total"), slots: true)
+    ]],
     ["Types", "What sigfactory types in the app's own code, with types from bodies on.", [
       chart("types-methods", "Methods with a type", "The app's own methods whose type sigfactory writes, as a share of all of them.",
-            format: :share, value: ratio("types", "methods_typed", "methods")),
-      chart("types-ivars", "Instance variables with a type", "The app's instance variables whose type sigfactory writes, as a share of all of them.",
-            format: :share, value: ratio("types", "ivars_typed", "ivars")),
+            format: :share, value: ratio("types", "methods_typed", "methods"), stands_on: true),
       chart("types-untyped-calls", "Calls on an untyped receiver", "Calls in the checked code that the checker cannot check, because the receiver has no type. Lower is better.",
             value: at("types", "untyped_calls"))
     ]],
@@ -112,7 +139,8 @@ module Dashboard
             parts: Parts.new(group: "trust", key: "shipped_contracts_by_gem", heading: "By gem", name: :itself.to_proc)),
       chart("trust-theorems", "Lean theorems", "Theorems that prove the rules the contracts stand on. The count of sorry and axioms stays at 0.",
             shared: true, value: at("trust", "lean_theorems"),
-            parts: Parts.new(group: "trust", key: "lean_theorems_by_part", heading: "By gem or rule", name: method(:part_name)))
+            parts: Parts.new(group: "trust", key: "lean_theorems_by_part", heading: "By gem and by rule", name: method(:part_name),
+                         kind: method(:part_kind)))
     ]]
   ].freeze
 
@@ -268,7 +296,7 @@ module Dashboard
   # The first chart of the first two sections as big numbers, a tile per
   # target.
   def self.hero(runs, targets)
-    tiles = SECTIONS.first(2).map { _1.last.first }.map do |chart|
+    tiles = HERO.map { |id| SECTIONS.flat_map(&:last).find { _1.id == id } }.map do |chart|
       rows = targets.map do |target|
         point = current(series(runs, chart, target))
         number = if point.nil? then "<span class=\"dim\">–</span>"
@@ -279,7 +307,7 @@ module Dashboard
                  end
         "<div class=\"tile\"><span class=\"name\">#{swatch(targets, target)}#{h(NAMES.fetch(target, target))}</span>#{number}</div>"
       end
-      goal = chart.goal.nil? ? "" : " <span class=\"dim\">(goal #{h(say(chart.goal, chart.format))})</span>"
+      goal = goals(chart).empty? ? "" : " <span class=\"dim\">(#{h(goals(chart).map { "#{_2} #{say(_1, chart.format)}" }.join(', '))})</span>"
       "<div class=\"hero\"><a class=\"plain\" href=\"##{chart.id}\"><strong>#{h(chart.title)}</strong></a>#{goal}#{rows.join}</div>"
     end
     "<div class=\"heroes\">#{tiles.join}</div>"
@@ -309,7 +337,7 @@ module Dashboard
     lines = lines(runs, targets, chart)
     "<figure id=\"#{chart.id}\"><figcaption><strong>#{h(chart.title)}</strong>" \
       "<span class=\"what\">#{h(chart.note)}</span></figcaption>" \
-      "#{svg(runs, targets, chart, lines)}#{latest(targets, chart, lines)}#{parts(runs, targets, chart)}</figure>"
+      "#{svg(runs, targets, chart, lines)}#{latest(targets, chart, lines)}#{parts(runs, targets, chart)}#{stands_on(runs, targets, chart)}#{slot_split(runs, targets, chart)}</figure>"
   end
 
   WIDTH = 480
@@ -323,7 +351,7 @@ module Dashboard
     values = lines.values.flatten.filter_map(&:value)
     return "<p class=\"empty\">#{h(reason_of(lines) || 'No value yet.')}</p>" if values.empty?
 
-    top = chart.format == :share ? 1.0 : nice([values.max, chart.goal || 0].max)
+    top = chart.format == :share ? 1.0 : nice([values.max, *goals(chart).map(&:first)].max)
     drawn = lines.values.flatten.reject(&:failed).map(&:run).uniq.sort_by(&:at)
     first = drawn.first.at
     span = [drawn.last.at - first, 1].max
@@ -338,10 +366,10 @@ module Dashboard
       parts << "<text class=\"axis\" x=\"#{LEFT - 6}\" y=\"#{(y.(tick) + 4).round(1)}\" text-anchor=\"end\">#{h(say(tick, chart.format))}</text>"
     end
     parts.concat(days(first, drawn.last.at, x))
-    if chart.goal
-      gy = y.(chart.goal).round(1)
+    goals(chart).each do |goal, label|
+      gy = y.(goal).round(1)
       parts << "<line class=\"goal\" x1=\"#{LEFT}\" x2=\"#{WIDTH - RIGHT}\" y1=\"#{gy}\" y2=\"#{gy}\"/>"
-      parts << "<text class=\"axis\" x=\"#{WIDTH - RIGHT}\" y=\"#{(gy + (gy < TOP + 14 ? 14 : -5)).round(1)}\" text-anchor=\"end\">goal #{h(say(chart.goal, chart.format))}</text>"
+      parts << "<text class=\"axis\" x=\"#{WIDTH - RIGHT}\" y=\"#{(gy + (gy < TOP + 14 ? 14 : -5)).round(1)}\" text-anchor=\"end\">#{h(label)} #{h(say(goal, chart.format))}</text>"
     end
     parts.concat(hover(drawn, lines, chart, x))
     lines.each do |target, points|
@@ -438,13 +466,119 @@ module Dashboard
     return "" unless found
 
     top = found.values.max.to_f
-    rows = found.sort_by { |part, count| [-count, part] }.map do |part, count|
-      name = chart.parts.name.call(part)
-      "<tr title=\"#{h("#{name}: #{count}")}\"><th scope=\"row\">#{h(name)}</th>" \
-        "<td class=\"bar\"><span style=\"width: #{(count / top * 100).round(1)}%\"></span></td><td class=\"num\">#{count}</td></tr>"
+    kinds = found.group_by { |part, _| chart.parts.kind&.call(part) }
+    bodies = kinds.sort_by { |kind, _| KINDS.index(kind) || KINDS.size }.map do |kind, members|
+      rows = members.sort_by { |part, count| [-count, part] }.map do |part, count|
+        name = chart.parts.name.call(part)
+        "<tr title=\"#{h("#{name}: #{count}")}\"><th scope=\"row\">#{h(name)}</th>" \
+          "<td class=\"bar\"><span style=\"width: #{(count / top * 100).round(1)}%\"></span></td><td class=\"num\">#{count}</td></tr>"
+      end
+      head = kind ? "<tr class=\"kind\"><th scope=\"rowgroup\" colspan=\"2\">#{h(kind)} <span class=\"dim\">(#{members.size})</span></th>" \
+                    "<td class=\"num\">#{members.sum { _2 }}</td></tr>" : ""
+      "<tbody>#{head}#{rows.join}</tbody>"
     end
     "<details class=\"parts\" open><summary>#{h(chart.parts.heading)} <span class=\"dim\">(#{h(day(run.at))})</span></summary>" \
+      "<table>#{bodies.join}</table></details>"
+  end
+
+  # For each target, the methods the gem types split by what their types
+  # stand on, as one bar in two parts, from the newest run that did not
+  # fail and has the split. It counts the gem's own rounds, which type
+  # fewer methods than the chart above, so it says its own total.
+  def self.stands_on(runs, targets, chart)
+    return "" unless chart.stands_on
+
+    rows = targets.filter_map do |target|
+      run = runs.reverse.find { (row = _1.targets[target]) && row["status"].to_i.zero? && row.dig("kpi", "gamma", "methods_typed") }
+      next unless run
+
+      split = run.targets[target].dig("kpi", "gamma")
+      sure, assumed, typed = split.values_at("unconditional", "conditional", "methods_typed")
+      width = ->(n) { typed.positive? ? (n * 100.0 / typed).round(1) : 0 }
+      bar = "<span class=\"sure\" style=\"width: #{width.(sure)}%\"></span><span class=\"assumed\" style=\"width: #{width.(assumed)}%\"></span>"
+      "<tr title=\"#{h("#{NAMES.fetch(target, target)}: #{sure} on facts and core signatures, #{assumed} also on a library hypothesis, #{day(run.at)}")}\">" \
+        "<th scope=\"row\">#{swatch(targets, target)}#{h(NAMES.fetch(target, target))}</th><td class=\"stack\"><div>#{bar}</div></td>" \
+        "<td class=\"num\">#{sure} + #{assumed} = #{typed}</td></tr>"
+    end
+    return "" if rows.empty?
+
+    "<details class=\"parts\" open><summary>What the gem's types stand on</summary>" \
+      "<p class=\"what\"><span class=\"key sure\"></span>the booted app's facts and the core and standard library signatures alone (a theorem) " \
+      "<span class=\"key assumed\"></span>also a hypothesis about a library that a shipped contract assumes (a conditional theorem). " \
+      "It counts what the gem's own rounds type, so its total can differ from the chart above.</p>" \
       "<table><tbody>#{rows.join}</tbody></table></details>"
+  end
+
+  # The newest run of each target that did not fail and wrote the slots.
+  def self.slot_runs(runs, targets)
+    targets.filter_map do |target|
+      run = runs.reverse.find { (row = _1.targets[target]) && row["status"].to_i.zero? && row.dig("kpi", "slots", "total") }
+      [target, run, run.targets[target].dig("kpi", "slots")] if run
+    end
+  end
+
+  SLOT_NAMES = { "results" => "Method results", "parameters" => "Parameters", "ivars" => "Instance variables" }.freeze
+
+  # Under the slots chart: each kind's count, and a bar per target of what
+  # the typed slots stand on, with the untyped rest after it.
+  def self.slot_split(runs, targets, chart)
+    return "" unless chart.slots
+
+    found = slot_runs(runs, targets)
+    return "" if found.empty?
+
+    head = SLOT_NAMES.values.map { "<th class=\"num\">#{h(_1)}</th>" }.join
+    kinds = found.map do |target, run, slots|
+      cells = SLOT_NAMES.keys.map do |kind|
+        typed, total = slots.dig("by_kind", kind).values_at("typed", "total")
+        "<td class=\"num\" title=\"#{h("#{SLOT_NAMES[kind]}: #{typed} of #{total}, #{day(run.at)}")}\">#{typed} of #{total}</td>"
+      end
+      "<tr><th scope=\"row\">#{swatch(targets, target)}#{h(NAMES.fetch(target, target))}</th>#{cells.join}</tr>"
+    end
+    bars = found.map do |target, run, slots|
+      sure, assumed = slots["gamma"].values_at("unconditional", "conditional")
+      total = slots["total"]
+      width = ->(n) { total.positive? ? (n * 100.0 / total).round(1) : 0 }
+      bar = "<span class=\"sure\" style=\"width: #{width.(sure)}%\"></span><span class=\"assumed\" style=\"width: #{width.(assumed)}%\"></span>"
+      "<tr title=\"#{h("#{NAMES.fetch(target, target)}: #{sure} on facts and core signatures, #{assumed} also on a library hypothesis, " \
+                      "#{total - sure - assumed} untyped, #{day(run.at)}")}\">" \
+        "<th scope=\"row\">#{swatch(targets, target)}#{h(NAMES.fetch(target, target))}</th><td class=\"stack whole\"><div>#{bar}</div></td>" \
+        "<td class=\"num\">#{sure} + #{assumed} of #{total}</td></tr>"
+    end
+    "<details class=\"parts\" open><summary>By kind</summary>" \
+      "<table><thead><tr><th></th>#{head}</tr></thead><tbody>#{kinds.join}</tbody></table></details>" \
+      "<details class=\"parts\" open><summary>What the typed slots stand on</summary>" \
+      "<p class=\"what\"><span class=\"key sure\"></span>the booted app's facts and the core and standard library signatures alone (a theorem) " \
+      "<span class=\"key assumed\"></span>also a hypothesis about a library that a shipped contract assumes (a conditional theorem). " \
+      "The bar's full width is every slot, so the space after it is what stays untyped.</p>" \
+      "<table><tbody>#{bars.join}</tbody></table></details>#{causes(found, targets)}"
+  end
+
+  # What would raise the share: each cause that keeps slots untyped, with
+  # the slots it alone keeps untyped in each target, which get a type once
+  # it goes away. A slot that two causes hold is in neither's count.
+  def self.causes(found, targets)
+    alone = Hash.new { |all, cause| all[cause] = {} }
+    held = Hash.new(0)
+    found.each do |target, _, slots|
+      slots["causes"].each do |row|
+        alone[row["cause"]][target] = row["freed_alone"]
+        held[row["cause"]] += row["untyped"]
+      end
+    end
+    return "" if alone.empty?
+
+    shown = found.map(&:first)
+    head = shown.map { "<th class=\"num\">#{swatch(targets, _1)}#{h(NAMES.fetch(_1, _1))}</th>" }.join
+    rows = alone.sort_by { |cause, by| [-by.values.sum, -held[cause], cause] }.map do |cause, by|
+      cells = shown.map { |target| by[target] ? "<td class=\"num\">+#{by[target]}</td>" : "<td class=\"num dim\">–</td>" }
+      "<tr><th scope=\"row\">#{h(cause)}</th>#{cells.join}<td class=\"num dim\">#{held[cause]}</td></tr>"
+    end
+    "<details class=\"parts\" open><summary>What would raise it</summary>" \
+      "<p class=\"what\">Each cause that keeps slots untyped. A number is the slots that cause alone keeps untyped in that app, " \
+      "which get a type once it goes away. A slot that two causes hold counts for neither, so the numbers do not add up to the untyped slots. " \
+      "The last column is every slot the cause holds, in all the apps.</p>" \
+      "<div class=\"wide\"><table><thead><tr><th>Cause</th>#{head}<th class=\"num\">holds</th></tr></thead><tbody>#{rows.join}</tbody></table></div></details>"
   end
 
   def self.link(point, target, text)
@@ -600,9 +734,18 @@ module Dashboard
     .big a { text-decoration: none; }
     .related { padding-left: 20px; margin: 8px 0 0; }
     .related li { margin: 4px 0; }
+    td.stack { width: 50%; vertical-align: middle; }
+    td.stack div { display: flex; } td.stack span { flex: none; height: 10px; }
+    .sure { background: var(--text-secondary); border-radius: 0; }
+    .assumed { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-secondary); border-radius: 0 4px 4px 0; }
+    td.stack .sure + .assumed { border-left: 2px solid var(--surface-1); }
+    td.stack.whole div { background: var(--grid); border-radius: 0 4px 4px 0; }
+    .key { display: inline-block; width: 12px; height: 10px; margin: 0 4px 0 8px; vertical-align: -1px; }
+    .key.sure { margin-left: 0; }
     .parts { margin-top: 8px; }
     .parts summary { font-size: 0.9rem; }
     .parts th[scope=row] { width: 40%; }
+    .parts tr.kind > * { padding-top: 12px; font-weight: 600; border-bottom: 1px solid var(--grid); }
     td.bar { width: 50%; vertical-align: middle; }
     td.bar span { display: block; height: 10px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--text-secondary); }
   CSS

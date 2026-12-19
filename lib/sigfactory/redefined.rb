@@ -47,7 +47,7 @@ module Sigfactory
     # @rbs name: String | Regexp
     #: (String | Regexp) -> bool
     def self.runs?(name)
-      every = [*DEFINERS, :define_singleton_method, *BODIES, *EVALS, *SENDS, *METHOD_OBJECTS].map(&:to_s)
+      every = [*DEFINERS, :define_singleton_method, :module_function, *BODIES, *EVALS, *SENDS, *METHOD_OBJECTS].map(&:to_s)
       name.is_a?(Regexp) ? every.any? { name.match?(_1) } : every.include?(name)
     end
 
@@ -692,7 +692,7 @@ module Sigfactory
             @module_function = true
           else
             named = arguments.map { names(_1, scope) }
-            owners = on_self ? Redefined.here(scope.nesting) : owners_of(receiver, scope.nesting)
+            owners = on_self ? Redefined.here(scope.nesting) : owners_of(receiver, scope)
             add(node, scope, owners, true, named.all? ? named.flatten.compact : nil, "module_function")
           end
           return

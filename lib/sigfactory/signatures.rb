@@ -64,9 +64,11 @@ module Sigfactory
       ["%s", "() -> %{reads}"],
       ["%s=", "(%{target}?) -> %{target}?"],
       ["build_%s", "(?untyped attributes) ?{ (%{target}) -> void } -> %{target}"],
-      # create_ gives the record whether its save wrote the row or not.
+      # create_ gives the record whether its save wrote the row or not, and so
+      # does create_!: an after_create that raises ActiveRecord::Rollback ends
+      # the save without an error, and the record stays unsaved.
       ["create_%s", "(?untyped attributes) ?{ (%{target}) -> void } -> %{unsaved}"],
-      ["create_%s!", "(?untyped attributes) ?{ (%{target}) -> void } -> %{target}"],
+      ["create_%s!", "(?untyped attributes) ?{ (%{target}) -> void } -> %{unsaved}"],
       ["reload_%s", "() -> %{target}?"],
       ["reset_%s", "() -> void"]
     ].freeze #: Array[[String, String]]
@@ -4820,12 +4822,19 @@ module Sigfactory
         unless joinless.empty?
           @skeleton.leave_on(owner, "methods #{joinless.join(", ")}", "a collection with disable_joins holds #{@model.name}, and its relation is not one the type names")
         end
-        # An association whose records are the model's may extend the
-        # association relation it makes: with extend:, a block, or
-        # extending in a scope that is not shown to give a plain relation.
-        # The extension's first, take, or each then replaces the def the
-        # contract read, so its members stay untyped there.
-        extended = receiver == :associated && extended_relation?(answered.map(&:first)) ? answered.map(&:first) : [] #: Array[String]
+        # An association whose records are the model's may extend its
+        # collection and the association relation it makes: with extend:, a
+        # block, or extending in a scope that is not shown to give a plain
+        # relation. The model's default scope may extend the class's relation
+        # the same way, and so may the model's own all, which the class's
+        # query methods start from. The extension's method then replaces the
+        # def the contract read, so its members stay untyped there.
+        names = answered.map(&:first)
+        extended = case receiver
+                   when :associated, :proxy then extended_relation?(names) ? names : []
+                   when :class, :relation then extended_scope? ? names : []
+                   else []
+                   end #: Array[String]
         unless extended.empty?
           @skeleton.leave_on(owner, "methods #{extended.join(", ")}", "an association that holds #{@model.name} extends its relation, and the extension may answer them in place of the def a contract read")
         end
@@ -4881,12 +4890,38 @@ module Sigfactory
         subjects.include?("grouped proxy") && %i[proxy associated].include?(receiver)
       end
 
+      # Whether the model's class may answer its queries from a relation that
+      # something extends: a default scope that is not shown to give a plain
+      # relation (the reason Reflect gives for a grouped relation), or an all
+      # that the app defines on the model, on one of its app superclasses, or
+      # in a module the model extends, since a class's query method calls all
+      # first.
+      #: () -> bool
+      def extended_scope?
+        return true if grouped?(:relation)
+
+        # The model and its superclasses the facts hold, nearest first; each
+        # walks the ones it appends.
+        chain = [@facts.namespace(@model.name)].compact
+        chain.each do |namespace|
+          parent = namespace.superclass&.delete_prefix("::")
+          found = parent && @facts.namespace(parent)
+          chain << found if found && !chain.include?(found)
+        end
+        chain.any? do |namespace|
+          namespace.defined_methods.any? { _1.singleton && _1.name == "all" } ||
+            namespace.extends.any? { |mod| @facts.namespace(mod)&.defined_methods&.any? { !_1.singleton && _1.name == "all" } }
+        end
+      end
+
       # Whether an association that holds the model may extend the
       # association relation it makes with one of the names: a scope of the
       # association or the model's default scope that is not shown to give a
       # plain relation, which may call extending (the reasons Reflect gives
       # for a grouped proxy), or an extension module that is not the app's
-      # own plain module defining none of them. Only such a module is read:
+      # own plain module defining none of them and no method on itself, since
+      # a hook such as extended may define any name on the relation. Only such
+      # a module is read:
       # Rails names a block's module and a gem may ship one, and neither is
       # among the facts' namespaces; a module with no name Reflect leaves out
       # of the facts and says why on the owner; a mixin or a method_missing
@@ -4906,7 +4941,7 @@ module Sigfactory
               extension = @facts.namespace(name)
               next true unless extension && extension.kind == "module" && extension.includes.empty? && extension.extends.empty? && extension.prepends.empty?
 
-              extension.defined_methods.any? { !_1.singleton && replaced.include?(_1.name) }
+              extension.defined_methods.any? { _1.singleton || replaced.include?(_1.name) }
             end
           end
         end

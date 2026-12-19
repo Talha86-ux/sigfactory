@@ -2386,12 +2386,23 @@ module Sigfactory
       # : (Symbol) -> bool
       def grouped?: (Symbol) -> bool
 
+      # Whether the model's class may answer its queries from a relation that
+      # something extends: a default scope that is not shown to give a plain
+      # relation (the reason Reflect gives for a grouped relation), or an all
+      # that the app defines on the model, on one of its app superclasses, or
+      # in a module the model extends, since a class's query method calls all
+      # first.
+      # : () -> bool
+      def extended_scope?: () -> bool
+
       # Whether an association that holds the model may extend the
       # association relation it makes with one of the names: a scope of the
       # association or the model's default scope that is not shown to give a
       # plain relation, which may call extending (the reasons Reflect gives
       # for a grouped proxy), or an extension module that is not the app's
-      # own plain module defining none of them. Only such a module is read:
+      # own plain module defining none of them and no method on itself, since
+      # a hook such as extended may define any name on the relation. Only such
+      # a module is read:
       # Rails names a block's module and a gem may ship one, and neither is
       # among the facts' namespaces; a module with no name Reflect leaves out
       # of the facts and says why on the owner; a mixin or a method_missing

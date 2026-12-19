@@ -152,7 +152,10 @@ class PlainShadowTest < Minitest::Test
       "eval" => "eval('class B; def title = 42; end')",
       "singleton" => "B.new.define_singleton_method(:title) { 42 }",
       "remove" => "B.send(:remove_method, :title)",
-      "undef" => "B.send(:undef_method, :title)"
+      "undef" => "B.send(:undef_method, :title)",
+      "method" => "B.method(:define_method).call(:title) { 42 }",
+      "bind_call" => "Module.instance_method(:define_method).bind_call(B, :title) { 42 }",
+      "module new" => "B.prepend(Module.new { define_method(:title) { 42 } })"
     }
     forms.each do |label, form|
       Dir.mktmpdir do |root|
@@ -183,7 +186,7 @@ class PlainShadowTest < Minitest::Test
         methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
         types = methods.to_h { [[_1["owner"], _1["name"]], _1["type"]] }
         assert_nil types.fetch(["::A", "label"]), label
-        assert_equal "::String", types.fetch(["::Plain", "shown"]), label unless %w[named\ send eval].include?(label)
+        assert_equal "::String", types.fetch(["::Plain", "shown"]), label unless ["named send", "eval", "method", "bind_call", "module new"].include?(label)
       end
     end
   end

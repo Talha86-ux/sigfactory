@@ -24,8 +24,11 @@ module Sigfactory
     # The calls that call the method their first argument names.
     SENDS = %i[send public_send __send__].freeze #: Array[Symbol]
 
+    # The calls that hand out a method as an object, to be called later.
+    REFLECTS = %i[method instance_method public_method public_instance_method singleton_method].freeze #: Array[Symbol]
+
     # A text that names none of these defines nothing PlainShadows reads.
-    MENTIONS = Regexp.union(*(DEFINERS + EVALS + SENDS + %i[eval]).map(&:to_s)) #: Regexp
+    MENTIONS = Regexp.union(*(DEFINERS + EVALS + SENDS + REFLECTS + %i[eval new]).map(&:to_s)) #: Regexp
 
     # @rbs texts: Hash[String, String]
     # @rbs hierarchy: Receivers::Hierarchy
@@ -66,6 +69,22 @@ module Sigfactory
             owner = name && !name.start_with?("::") && !outer.empty? ? "#{outer}::#{name}" : name.to_s.delete_prefix("::")
           when Prism::CallNode
             called, args = called(node)
+            # The block of Module.new or Class.new defines on a module the
+            # text may mix into any class.
+            if called == :new && node.block && %w[Module Class ::Module ::Class].include?(Outline.written(node.receiver).to_s)
+              node.compact_child_nodes.each { queue << [_1, _1.equal?(node.block) ? "*" : outer] }
+              next
+            end
+            # A Method or UnboundMethod of a definer can be called later on
+            # any receiver, with any name.
+            if REFLECTS.include?(called)
+              name = args.first
+              literal = name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? name.unescaped.to_sym : nil
+              if literal.nil? || (DEFINERS + EVALS + SENDS + %i[eval]).include?(literal)
+                wildcard = ["*", nil] #: [String, String?]
+                @names[wildcard] = [@names.fetch(wildcard, nil), "#{called} at #{path}:#{node.location.start_line}"].compact.join(", ")
+              end
+            end
             if EVALS.include?(called) && node.block
               scope = target(node.receiver, outer)
               node.compact_child_nodes.each { queue << [_1, _1.equal?(node.block) ? scope : outer] }

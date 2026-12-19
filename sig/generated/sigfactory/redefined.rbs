@@ -145,13 +145,13 @@ module Sigfactory
 
     # One walk of one text.
     class Walk
-      @path: String
-
-      @tables: Hash[Symbol, Prism::ArrayNode]
+      @at: Prism::Node?
 
       @found: Array[Definition]
 
-      @at: Prism::Node?
+      @tables: Hash[Symbol, Prism::ArrayNode]
+
+      @path: String
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
@@ -195,6 +195,12 @@ module Sigfactory
       # @rbs scope: Scope
       # : (Prism::Node?, Scope) -> Array[String | Regexp]?
       def names: (Prism::Node?, Scope) -> Array[String | Regexp]?
+
+      # The method a call runs and the arguments it gets: for a send of a
+      # literal name, the named method with the arguments after the name.
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> [Symbol, Array[Prism::Node]]
+      def sent: (Prism::CallNode) -> [ Symbol, Array[Prism::Node] ]
 
       # The literal table a receiver holds: a literal array, or a constant
       # written once to one.

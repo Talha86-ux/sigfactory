@@ -130,6 +130,8 @@ class RedefinedTest < Minitest::Test
     "class << the constant" => "class Box\n  def self.x = 1\nend\nclass << Box\n  attr_reader :x\nend\n",
     "instance_eval block" => "class Box\n  def x = 1\nend\nBox.instance_eval { define_method(:x) { 2 } }\n",
     "class_eval string" => "class Box\n  def x = 1\nend\nBox.class_eval(\"def x = 2\")\n",
+    "public_send of a module_eval string" => "class Box\n  def x = 1\nend\nBox.public_send(:module_eval, \"def x = 2\")\n",
+    "__send__ of instance_eval" => "class Box\n  def x = 1\nend\nBox.__send__(\"instance_eval\") { define_method(:x) { 2 } }\n",
     "class_eval computed string" => "class Box\n  def x = 1\n  class_eval(code)\nend\n",
     "eval in the body" => "class Box\n  def x = 1\n  eval(\"def x = 2\")\nend\n",
     "method object" => "class Box\n  def x = 1\n  method(:define_method).call(:x) { 2 }\nend\n",
@@ -180,6 +182,7 @@ class RedefinedTest < Minitest::Test
     "superclass" => "class Box\n  def x = 1\nend\nclass Crate < Box\nend\nCrate.superclass.define_method(:x) { 2 }\n",
     "const_get" => "class Box\n  def x = 1\nend\nObject.const_get(:Box).alias_method(:x, :to_s)\n",
     "def on a local" => "class Box\n  def self.x = 1\n  def self.wrap(type)\n    def type.x = 2\n  end\nend\n",
+    "send of class_eval with a def in a block" => "class Box\n  def x = 1\nend\nBox.send(:class_eval) { def x = 2 }\n",
     "eval at the top" => "class Box\n  def x = 1\nend\neval(\"class Box; def x = 2; end\")\n"
   }.freeze
 

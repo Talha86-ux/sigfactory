@@ -241,19 +241,21 @@ module Sigfactory
             visit(block, scope.with(nesting: nesting + [Redefined::ANY], singleton: false, settled: false, instance: false))
             return
           end
-          if Redefined::EVALS.include?(node.name) && (text = arguments&.arguments&.first)
+          # `send(:class_eval, ...)` runs as `class_eval(...)` does.
+          called, given = sent(node)
+          if Redefined::EVALS.include?(called) && (text = given.first)
             # A literal string is read as Ruby; any other may define any name.
-            owners = node.name == :eval ? Redefined.here(nesting) : owners_of(receiver, nesting)
+            owners = called == :eval ? Redefined.here(nesting) : owners_of(receiver, nesting)
             # `eval` runs its text where it stands, the others on their receiver.
-            inner = node.name == :eval ? nesting : nesting + [entry(owners)]
+            inner = called == :eval ? nesting : nesting + [entry(owners)]
             parsed = Prism.parse(text.unescaped) if text.is_a?(Prism::StringNode)
             if parsed&.success?
-              Walk.new(@path, @tables, @found, @at || node).visit(parsed.value, scope.with(nesting: inner, singleton: node.name == :instance_eval, settled: false, instance: node.name == :eval && scope.instance))
+              Walk.new(@path, @tables, @found, @at || node).visit(parsed.value, scope.with(nesting: inner, singleton: called == :instance_eval, settled: false, instance: called == :eval && scope.instance))
             else
-              add(node, scope, owners, nil, nil, "#{node.name} of a string")
+              add(node, scope, owners, nil, nil, "#{called} of a string")
             end
           end
-          if Redefined::BODIES.include?(node.name) && block
+          if Redefined::BODIES.include?(called) && block
             visit(receiver, scope) if receiver
             visit(arguments, scope) if arguments
             owners = owners_of(receiver, nesting)
@@ -427,6 +429,19 @@ module Sigfactory
           # Anchored at both ends, unlike the =~ of a bare pattern.
           [Regexp.new("\\A#{pieces.join}\\z")]
         end
+      end
+
+      # The method a call runs and the arguments it gets: for a send of a
+      # literal name, the named method with the arguments after the name.
+      # @rbs node: Prism::CallNode
+      #: (Prism::CallNode) -> [Symbol, Array[Prism::Node]]
+      def sent(node)
+        given = node.arguments&.arguments || []
+        first = given.first
+        return [node.name, given] unless Redefined::SENDS.include?(node.name)
+        return [node.name, given] unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+
+        [first.unescaped.to_sym, given.drop(1)]
       end
 
       # The literal table a receiver holds: a literal array, or a constant

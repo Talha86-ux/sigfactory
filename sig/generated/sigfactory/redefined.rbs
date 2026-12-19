@@ -12,14 +12,10 @@ module Sigfactory
     # Calls that define the names their arguments give.
     DEFINERS: Array[Symbol]
 
-    # Calls that run their first argument as a method name on the receiver.
     SENDS: Array[Symbol]
 
-    # Calls whose block runs with the receiver as self, as a class body.
     BODIES: Array[Symbol]
 
-    # Calls that run a string as Ruby, with the receiver as self where
-    # there is one.
     EVALS: Array[Symbol]
 
     # Calls whose block runs later on a class the text does not name, as a
@@ -33,7 +29,6 @@ module Sigfactory
     # The macros that define on the class and on its instances.
     BOTH_SIDES: Array[Symbol]
 
-    # Calls that return a callable of the method they name.
     METHOD_OBJECTS: Array[Symbol]
 
     # Whether a name may be one that defines, runs code, or hands on a

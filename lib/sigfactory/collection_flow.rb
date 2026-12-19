@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "closed_world"
 require "set"
 
 module Sigfactory
@@ -17,7 +18,7 @@ module Sigfactory
 
     # A send by a literal name is the call it names; one by any other name
     # may be any mutator, so it changes its receiver too.
-    SENDS = %i[send public_send __send__].freeze #: Array[Symbol]
+    SENDS = ClosedWorld::SENDS #: Array[Symbol]
 
     attr_reader :defs #: Set[[String, Integer]]
     attr_reader :lines #: Set[[String, Integer]]

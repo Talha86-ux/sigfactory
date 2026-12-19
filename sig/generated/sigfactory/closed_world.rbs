@@ -1,0 +1,27 @@
+# Generated from lib/sigfactory/closed_world.rb with RBS::Inline
+
+module Sigfactory
+  # The names of the calls that may replace a method or write an instance
+  # variable where the text does not settle it, which every rule that asks
+  # whether a method or a variable is closed reads from here. A rule that
+  # keeps its own list answers the same question with another list, and
+  # the place where the lists disagree is a hole in one of them, so each
+  # list here is the union of what the rules read. It knows no Prism, no
+  # checker, and no file.
+  module ClosedWorld
+    # Calls that run their first argument as a method name on the receiver.
+    SENDS: Array[Symbol]
+
+    # Calls that return a callable of the method they name, which may be
+    # called or bound anywhere: Module#public_instance_method hands out
+    # the same UnboundMethod as instance_method.
+    METHOD_OBJECTS: Array[Symbol]
+
+    # Calls whose block runs with the receiver as self, as a class body.
+    BODIES: Array[Symbol]
+
+    # Calls that run a string as Ruby, with the receiver as self where
+    # there is one.
+    STRING_EVALS: Array[Symbol]
+  end
+end

@@ -40,6 +40,9 @@ module Sigfactory
       return nil unless reached && reached[1] == [MIME_RESPONDS]
 
       return nil if block.nil?
+      # A break in the block, or a next or break in an arm, hands respond_to
+      # or the arm a value that no arm ends with.
+      return nil if jumps?(block)
 
       statements = block.type == :begin ? block.children : [block] #: Array[untyped]
 
@@ -76,11 +79,26 @@ module Sigfactory
     #: (untyped, Symbol, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?, Enumerable[Symbol]) -> Array[String]?
     def self.arm(node, format, results, defined)
       if node.type == :send
+        # An arm given a block with & runs it as written in a block.
+        return nil if node.children.drop(2).any? { _1.is_a?(::Parser::AST::Node) && _1.type == :block_pass }
+
         return format_call?(node, format) ? ["nil"] : nil
       end
       return nil unless node.type == :block && format_call?(node.children[0], format) && node.children[1].children.empty?
 
       value(node.children[2], results, defined)
+    end
+
+    # Whether a break, next, or redo is written anywhere in the node.
+    # A nested block or loop may be the jump target, which costs only
+    # precision.
+    # @rbs node: untyped
+    #: (untyped) -> bool
+    def self.jumps?(node)
+      return false unless node.is_a?(::Parser::AST::Node)
+      return true if %i[break next redo].include?(node.type)
+
+      node.children.any? { jumps?(_1) }
     end
 
     # @rbs node: untyped

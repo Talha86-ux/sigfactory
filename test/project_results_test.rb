@@ -971,6 +971,39 @@ end
     end
   end
 
+  def test_the_declared_results_an_override_must_fit
+    with_probe_shop do |dir|
+      File.write(File.join(dir, "sig/probe_bounds.rbs"), <<~SIG)
+        class ProbeBound
+          def label: () -> String?
+                   | (Integer) -> (Symbol | bool)
+          def mine: () -> self
+          def each_one: [T] () { (T) -> void } -> T
+          def run: (*untyped) -> untyped
+          def done: () -> void
+          def table: () -> Hash[String, untyped]
+          def compare: (untyped) -> 0?
+          def self.make: () -> Integer
+        end
+      SIG
+      project = Sigfactory::Project.new(dir)
+      project.reading(Shop.facts.libraries&.loaded || [])
+      # The checker reads the project's own signature files when it checks.
+      project.results([PATH])
+      assert_equal [["::String"]], project.declared_bounds("Object", "to_s", false)
+      assert_equal [["::String", "nil"], ["::Symbol", "bool"]], project.declared_bounds("::ProbeBound", "label", false)
+      assert_nil project.declared_bounds("ProbeBound", "mine", false)
+      assert_nil project.declared_bounds("ProbeBound", "each_one", false)
+      assert_equal [["untyped"]], project.declared_bounds("ProbeBound", "run", false)
+      assert_equal [["untyped"]], project.declared_bounds("ProbeBound", "done", false)
+      assert_equal [["::Hash[::String, untyped]"]], project.declared_bounds("ProbeBound", "table", false)
+      assert_equal [["::Integer"]], project.declared_bounds("ProbeBound", "make", true)
+      assert_equal [["0", "nil"]], project.declared_bounds("ProbeBound", "compare", false)
+      assert_nil project.declared_bounds("ProbeBound", "missing", false)
+      assert_nil project.declared_bounds("NoSuchClass", "to_s", false)
+    end
+  end
+
   private
 
   def with_probe_shop

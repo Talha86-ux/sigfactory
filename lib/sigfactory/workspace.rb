@@ -69,9 +69,9 @@ module Sigfactory
     # @rbs @closed_world_unread: Hash[String, String]?
     # @rbs @foreign: [Hash[String, String], String?]?
 
-    # The contracts given, less those that assume a premise the app says
-    # does not hold (`Sigfactory.does_not_hold` in config/sigfactory.rb):
-    # their types stay untyped. A config that cannot be read that way, or
+    # The contracts given, with those that assume a premise the app says
+    # does not hold (`Sigfactory.does_not_hold` in config/sigfactory.rb)
+    # marked withdrawn: they never stand, so their types stay untyped. A config that cannot be read that way, or
     # a sentence no contract assumes, stops the next read of the facts.
     # @rbs root: String
     # @rbs contracts: Array[Contracts::Contract]

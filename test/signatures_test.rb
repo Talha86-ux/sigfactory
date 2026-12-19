@@ -277,6 +277,25 @@ class SignaturesTest < Minitest::Test
                     "  def self.in_batches: (*untyped, **untyped) #{Sigfactory::Signatures::LIBRARY_BLOCK} -> untyped\n"
   end
 
+  # A sentence the app withdraws takes its contract's types away, and the
+  # registry's types of the same methods with them: they stand on the
+  # same bodies, so the methods stay untyped, with the sentence.
+  def test_a_withdrawn_contract_leaves_its_methods_untyped
+    shipped = Sigfactory::Contracts.shipped
+    sentence = shipped.find { _1.name.start_with?("activerecord/record_finders") }.assumed.first
+    withdrawn, unknown = Sigfactory::Contracts.withdraw(shipped, [sentence])
+    assert_empty unknown
+    relation = ->(files) { files.fetch("order.rbs")[/^class ::Order::ActiveRecord_Relation .*?^end$/m] }
+    assert_includes relation.(Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, shipped)), "  def first: () -> ::Order? | (::Integer) -> ::Array[::Order]\n"
+    files = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, withdrawn)
+    assert_includes relation.(files), "  def first: (*untyped, **untyped) #{Sigfactory::Signatures::LIBRARY_BLOCK} -> untyped\n"
+    assert_match(/^  def self\.first: \(\*untyped, \*\*untyped\) .* -> untyped$/, files.fetch("order.rbs"))
+    refute_match(/^  def (self\.)?first: \(\) -> ::Order\?/, files.fetch("order.rbs"))
+    left = Sigfactory::Signatures.untyped(Shop.facts, Shop.declarations, Shop.outlines, withdrawn)
+    reason = left.find { _1 == "Order::ActiveRecord_Relation" && _2.subject == "method first" }&.last&.reason
+    assert_equal "sigfactory types it only on assumptions, and config/sigfactory.rb says that #{sentence.inspect} does not hold, so it stays untyped", reason
+  end
+
   def test_a_scoped_association_runs_its_lambda_on_the_target_relation
     customer = written.fetch("customer.rbs")
     # The orders extend a module, so the macro takes a block too.

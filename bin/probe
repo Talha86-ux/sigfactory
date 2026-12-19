@@ -89,9 +89,11 @@ module ProbeTool
     __probe_holder.module_eval(__probe_text, __probe_path)
   end
 
-  # Bumped when the way a row is decided changes, so no cached row of the
-  # old way is read.
-  VERDICTS = 2
+  # The text of this script, so a row decided by another version of it is
+  # never read: a version that reads cases another way gives other rows
+  # for the same case, and a shared cache holds rows of every version the
+  # roles run.
+  VERDICTS = Digest::SHA256.file(__FILE__).hexdigest
   CACHE = ENV["SIGFACTORY_PROBE_CACHE"] || File.join(Dir.home, ".cache/sigfactory/probe")
 
   # What a cached row stands on: the trees of the code that writes the

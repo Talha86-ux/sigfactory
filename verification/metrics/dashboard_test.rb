@@ -174,6 +174,9 @@ class DashboardTest < Minitest::Test
 
       assert_includes related, %(<a href="https://github.com/meganemura/tydy">tydy</a>: )
       refute_includes related, "<section", "nothing comes after it"
+      footer = page[page.index('<footer class="foot">')..]
+      assert_operator page.index('id="related"'), :<, page.index("<footer"), "but the footer"
+      assert_includes footer, %(<a href="https://github.com/meganemura">meganemura</a>)
     end
   end
 

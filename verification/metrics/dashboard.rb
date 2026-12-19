@@ -301,11 +301,21 @@ module Dashboard
       <p class="note">sigfactory writes RBS for a Rails app from the booted app. These charts show how much of each target app it types, whether its check tells the truth, and what the types stand on. The numbers come from the scheduled runs of the Targets workflow on main, as <a href="#{REPOSITORY}/blob/main/docs/metrics.md">docs/metrics.md</a> defines them. A missing number shows its reason. It is never shown as 0.</p>
       #{body}
       #{related}
+      #{FOOTER}
       </main>
       </body>
       </html>
     HTML
   end
+
+  # The end of the page: a rule that fades at both ends around a small
+  # ornament, then the author. Its parts sit in one flex row, so they share
+  # one center line, and they take the text color, so they follow light and
+  # dark mode.
+  FOOTER = <<~HTML.chomp
+    <footer class="foot"><div class="rule" role="separator"><span class="line"></span><span class="dot"></span><span class="gem"></span><span class="dot"></span><span class="line"></span></div>
+    <p><a href="https://github.com/meganemura">meganemura</a></p></footer>
+  HTML
 
   # The projects that work with sigfactory, each with what it does and how
   # it meets sigfactory. Only public repositories go here, since the page is
@@ -821,6 +831,15 @@ module Dashboard
     .parts summary { font-size: 0.9rem; }
     .parts th[scope=row] { width: 40%; }
     th.cause { white-space: normal; min-width: 14em; }
+    .foot { margin: 56px auto 8px; text-align: center; }
+    .foot .rule { display: flex; align-items: center; gap: 10px; width: 80%; margin: 0 auto 18px; color: var(--text-secondary); }
+    .foot .line { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, currentColor 75%); }
+    .foot .gem ~ .line { background: linear-gradient(90deg, currentColor 25%, transparent); }
+    .foot .dot { flex: none; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+    .foot .gem { flex: none; width: 9px; height: 9px; margin: 0 4px; border: 1px solid currentColor; transform: rotate(45deg); }
+    .foot p { margin: 0; font-size: 0.85rem; letter-spacing: 0.08em; }
+    .foot a { color: var(--text-secondary); text-decoration: none; }
+    .foot a:hover, .foot a:focus-visible { color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
     .about-open { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left;
       text-decoration: underline dotted var(--text-secondary); text-underline-offset: 3px; }
     .about-open .info { display: inline-grid; place-items: center; width: 1.1em; height: 1.1em; margin-left: 6px; border-radius: 50%;

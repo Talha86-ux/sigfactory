@@ -13,12 +13,11 @@ Work from the sigfactory root. Read [the repository instructions](../../../AGENT
 - The queue of this skill is `contract`. Take an item so no other agent takes it, and end the hold when you finish or stop:
 
   ~~~sh
-  bin/queue contract next             # the issue to take: the oldest nobody holds
-  bin/queue contract claim NUMBER     # hold it
-  bin/queue contract done NUMBER      # at the end, with the pull request and the gain
+  ruby bin/queue contract next --claim --as NAME   # take and hold the oldest free issue; exits 3 when none is free
+  ruby bin/queue contract done NUMBER --as NAME --note "PR #N: +S slots"   # at the end; closes the issue
   ~~~
 
-  The head of `bin/queue` gives the options: who you are, how long a hold lasts, and how to give an item back when you stop before the end. A hold runs out, so claim again while you still work on it.
+  The head of `bin/queue` gives the rest: how long a hold lasts, and how to give an item back (`release`) when you stop before the end. A hold runs out, so claim again (`claim NUMBER --as NAME`) while you still work on it.
 - With no issue, start from the cause table of a Targets run (`kpi.slots.causes` in the `numbers-*` artifact, written by `verification/targets/slots.rb`): a row `library method with no type: NAME` counts the slots that lose their type at a call of NAME and that no app method answers. Read the reasons in the `untyped.jsonl` of the `signatures-*` artifact to see the expressions, and so the receiver and the library that owns the method. A row can name an app's own method on an untyped receiver; that is no contract's work.
 
 ## 2. Find out why it is untyped

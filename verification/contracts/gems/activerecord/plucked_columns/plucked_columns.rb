@@ -68,6 +68,16 @@ module Contracts
       page.note(columns: rows, kinds:)
     end
 
+    # PluckedColumns.lean holds the kinds the conformance saw give a
+    # value for each row to every kind the model knows, and each column
+    # the run typed to a kind it saw.
+    def self.certify(lean, report, _signatures)
+      seen = report.fetch("observations").fetch("kinds")
+      columns = report.fetch("columns").map { _1.fetch("kind").to_s }
+      lean.decide "agrees", lean.tags(seen), lean.tags(columns),
+        about: "Every kind gave a value for each row, and each typed column is of a kind that did."
+    end
+
     class << self
       # The columns of one sheet that the contract speaks of: those that
       # a saved record reads as a value (saved_column_readers), whose

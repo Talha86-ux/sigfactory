@@ -748,7 +748,7 @@ pluck of a NOT NULL integer, string, text, boolean, or datetime column on the cl
 - Conformance: runs on the gems that the conformances share
 - Takes for true: Each stored value is one that the column's own type wrote: a row that other SQL wrote can hold a value that the type reads as nil
 - Takes for true: The code does not assign nil to a column of a record in a loaded relation before it plucks the relation
-- Lean model: none
+- Lean model: [PluckedColumns.lean](gems/activerecord/plucked_columns/PluckedColumns.lean)
 
 ### subqueries
 

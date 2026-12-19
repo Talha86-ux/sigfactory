@@ -128,6 +128,17 @@ module Sigfactory
     #: (String) -> Array[Integer]
     def self.defs(text) = scan(text).defs
 
+    # The locals of a body that is no def, such as a block Ruby makes a
+    # method of, that the checker keeps at the type of a first write past
+    # a write it does not follow, as scan says for a def.
+    # @rbs body: Prism::Node
+    #: (Prism::Node) -> Array[Symbol]
+    def self.unfollowed_in(body)
+      locals = Locals.new
+      walk(body, 0, false, false, locals, [])
+      locals.unfollowed
+    end
+
     # @rbs text: String
     #: (String) -> Found
     def self.scan(text)

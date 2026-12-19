@@ -60,6 +60,9 @@ module Sigfactory
     # A test that is true when the variable holds a value.
     HELD: Set[Symbol]
 
+    # Calls on self that reach a method by the name in their first argument.
+    BY_NAME: Set[Symbol]
+
     # The notes for the variables, each given as its owner, its name with
     # the @, and the type of it the signatures write. taken holds, by
     # path, the lines that have a note already. seen holds the public
@@ -183,9 +186,11 @@ module Sigfactory
       def clears?: (String, Prism::Node) -> bool
 
       # Whether the call alone can write the variable: a call of a block
-      # held in a local, instance_variable_set or a send of a name the
-      # text does not give on self, or a call on self that can write it.
-      # A call on another receiver cannot.
+      # held in a local, self handed to any call, instance_variable_set,
+      # binding, a string run as Ruby, a block held elsewhere run with self,
+      # a send or a method object of a name the text does not give on self
+      # (the lists of ClosedWorld), or a call on self that can write it. A
+      # call on another receiver that is not handed self cannot.
       # : (String, Prism::CallNode) -> bool
       def clearing?: (String, Prism::CallNode) -> bool
 

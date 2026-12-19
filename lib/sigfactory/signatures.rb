@@ -64,7 +64,8 @@ module Sigfactory
       ["%s", "() -> %{reads}"],
       ["%s=", "(%{target}?) -> %{target}?"],
       ["build_%s", "(?untyped attributes) ?{ (%{target}) -> void } -> %{target}"],
-      ["create_%s", "(?untyped attributes) ?{ (%{target}) -> void } -> %{target}"],
+      # create_ gives the record whether its save wrote the row or not.
+      ["create_%s", "(?untyped attributes) ?{ (%{target}) -> void } -> %{unsaved}"],
       ["create_%s!", "(?untyped attributes) ?{ (%{target}) -> void } -> %{target}"],
       ["reload_%s", "() -> %{target}?"],
       ["reset_%s", "() -> void"]
@@ -394,8 +395,9 @@ module Sigfactory
     # @rbs decisions: Results::Decisions
     # @rbs written: Hash[String, String]
     # @rbs calls: Hash[String, Array[String]?]?
-    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Hash[String, String]
-    def self.of(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil) = Writer.new(facts, declared, outlines, contracts, decisions, written:, calls:).files
+    # @rbs hypotheses: Array[String]
+    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?hypotheses: Array[String]) -> Hash[String, String]
+    def self.of(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil, hypotheses: []) = Writer.new(facts, declared, outlines, contracts, decisions, written:, calls:, hypotheses:).files
 
     # What the signatures leave untyped that the facts cannot know, because
     # it depends on the declarations: each entry with the class or module it
@@ -969,6 +971,7 @@ module Sigfactory
       # @rbs @guard_types: Hash[String, String]
       # @rbs @written: Hash[String, String]
       # @rbs @module_calls: Hash[String, Array[String]?]?
+      # @rbs @hypotheses: Array[String]
       # @rbs @results: Hash[[String, bool, String], Results::Decision]
       # @rbs @variables: Hash[String, Array[Results::Variable]]
       # @rbs @from_body: Hash[[String, bool, String], Facts::Method]?
@@ -1018,8 +1021,10 @@ module Sigfactory
       # write, or what the contracts assume read none of the files, and
       # writing them took most of the time such a writer took.
       # @rbs files: bool
-      def initialize(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil, files: true) #: void
+      # @rbs hypotheses: Array[String]
+      def initialize(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil, files: true, hypotheses: []) #: void
         @module_calls = calls
+        @hypotheses = hypotheses
         # The modules of the test libraries matter only where a spec group
         # can include them.
         # The rules of Rails' test classes hold only where the contracts
@@ -1424,6 +1429,18 @@ module Sigfactory
         # A union, an intersection, or a proc type is one result only in
         # parentheses.
         Results.arms(type).size > 1 || type.start_with?("^") || type.include?("&") ? "(#{type})" : type
+      end
+
+      # The hypotheses a method's result type stands on, as an annotation:
+      # every type of a run that took one stands on it, since a body's
+      # type reads what the methods it calls return.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> String
+      def hypotheses_of(owner, method)
+        return "" if @hypotheses.empty? || result_type(owner, method).nil?
+
+        @hypotheses.map { "%a{hypothesis: #{_1}} " }.join
       end
 
       # Record only the first hop. A proxy may have a separate proof
@@ -3575,7 +3592,7 @@ module Sigfactory
           result = initialize ? "void" : @writer.result_type(@name, method) || "untyped"
           written = "#{head}#{Signatures.parameters(method.parameters, types: @writer.parameter_types(@name, method))} #{block} -> #{result}"
           written = Signatures.pure(written) if visibility.empty? && @writer.pure_result?(@name, method)
-          own ? "#{@writer.delegate_link(@name, method)}#{written}" : written
+          own ? "#{@writer.delegate_link(@name, method)}#{@writer.hypotheses_of(@name, method)}#{written}" : written
         end
       end
 
@@ -4618,7 +4635,8 @@ module Sigfactory
         # which is the state the unsaved interface speaks of.
         reads = association.held ? target : "#{target}?"
         methods.map do |pattern, type|
-          written = define(format(pattern, association.name), [format(type, reads: reads, target: target)])
+          unsaved = "(#{target} & #{Signatures.unsaved_interface(target.delete_prefix("::"))})"
+          written = define(format(pattern, association.name), [format(type, reads: reads, target: target, unsaved: unsaved)])
           next written unless written && pattern == SINGULAR_METHODS.first.first
 
           @unsaved[association.name] = "#{target}?" if association.held

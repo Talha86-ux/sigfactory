@@ -229,4 +229,96 @@ end
     assert_equal [nil, "app/mailers/receipt_mailer.rb:8 renders before ReceiptMailer#order_mention writes @order, #{LEFT}"],
                  decide([receipt, mention], rows:, files:).fetch([view, "@order"])
   end
+
+  def with_render_callers(flag)
+    previous = ENV["SIGFACTORY_RENDER_CALLERS"]
+    if flag
+      ENV["SIGFACTORY_RENDER_CALLERS"] = "1"
+    else
+      ENV.delete("SIGFACTORY_RENDER_CALLERS")
+    end
+    yield
+  ensure
+    previous.nil? ? ENV.delete("SIGFACTORY_RENDER_CALLERS") : ENV["SIGFACTORY_RENDER_CALLERS"] = previous
+  end
+
+  def outside_respond(arms)
+    PARCELS.sub("class ParcelsController < ApplicationController\n", <<~RUBY)
+      class ParcelsController < ApplicationController
+        rescue_from RuntimeError do
+          respond_to do |format|
+      #{arms}
+          end
+        end
+
+    RUBY
+  end
+
+  def test_with_the_switch_off_a_respond_to_that_renders_no_template_still_keeps_the_page_untyped
+    text = outside_respond(<<~ARMS.chomp)
+            format.html { render plain: "missing" }
+            format.json { render json: { error: "missing" } }
+            format.any { head :not_found }
+    ARMS
+    show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
+
+    with_render_callers(false) do
+      found = decide(show, text:)
+      assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
+                   found.fetch([VIEW, "@parcel"]).last)
+    end
+  end
+
+  def test_with_the_switch_on_a_respond_to_whose_every_arm_renders_no_template_is_no_render_of_the_page
+    text = outside_respond(<<~ARMS.chomp)
+            format.html { render plain: "missing" }
+            format.json { render json: { error: "missing" } }
+            format.any { head :not_found }
+    ARMS
+    show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
+
+    with_render_callers(true) do
+      assert_equal ["::Parcel", nil], decide(show, text:).fetch([VIEW, "@parcel"])
+    end
+  end
+
+  def test_with_the_switch_on_a_respond_to_that_renders_a_template_stays_untyped
+    show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
+    bare = outside_respond("            format.html\n            format.json { render json: { error: \"missing\" } }")
+    named = outside_respond("            format.html { render :show }\n            format.json { render json: { error: \"missing\" } }")
+
+    with_render_callers(true) do
+      assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
+                   decide(show, text: bare).fetch([VIEW, "@parcel"]).last)
+      assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
+                   decide(show, text: named).fetch([VIEW, "@parcel"]).last)
+    end
+  end
+
+  def test_with_the_switch_on_a_named_render_in_a_private_method_is_typed_when_every_caller_writes_first
+    text = PARCELS.sub("    @parcel = Parcel.find(params[:id])\n  end\n\n  def index",
+                       "    @parcel = Parcel.find(params[:id])\n    draw_show\n  end\n\n  def index")
+                 .sub("  def find_parcel\n", "  def draw_show\n    render :show\n  end\n\n  def find_parcel\n")
+    show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
+
+    with_render_callers(false) do
+      assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
+                   decide(show, text:).fetch([VIEW, "@parcel"]).last)
+    end
+    with_render_callers(true) do
+      assert_equal ["::Parcel", nil], decide(show, text:).fetch([VIEW, "@parcel"])
+    end
+  end
+
+  def test_with_the_switch_on_a_named_render_whose_caller_has_not_written_stays_untyped
+    text = PARCELS.sub("  def show\n    @parcel = Parcel.find(params[:id])\n  end",
+                       "  def show\n    draw_show\n    @parcel = Parcel.find(params[:id])\n  end")
+                 .sub("  def find_parcel\n", "  def draw_show\n    render :show\n  end\n\n  def find_parcel\n")
+    show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
+
+    with_render_callers(true) do
+      assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
+                   decide(show, text:).fetch([VIEW, "@parcel"]).last)
+    end
+  end
 end

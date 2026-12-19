@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "facts"
 require_relative "assigned"
+require_relative "closed_world"
 require_relative "results"
 
 module Sigfactory
@@ -55,6 +56,9 @@ module Sigfactory
 
     # A test that is true when the variable holds a value.
     HELD = %i[present? presence].to_set.freeze #: Set[Symbol]
+
+    # Calls on self that reach a method by the name in their first argument.
+    BY_NAME = [*ClosedWorld::SENDS, *ClosedWorld::METHOD_OBJECTS].to_set.freeze #: Set[Symbol]
 
     # The notes for the variables, each given as its owner, its name with
     # the @, and the type of it the signatures write. taken holds, by
@@ -365,16 +369,21 @@ module Sigfactory
       end
 
       # Whether the call alone can write the variable: a call of a block
-      # held in a local, instance_variable_set or a send of a name the
-      # text does not give on self, or a call on self that can write it.
-      # A call on another receiver cannot.
+      # held in a local, self handed to any call, instance_variable_set,
+      # binding, a string run as Ruby, a block held elsewhere run with self,
+      # a send or a method object of a name the text does not give on self
+      # (the lists of ClosedWorld), or a call on self that can write it. A
+      # call on another receiver that is not handed self cannot.
       #: (String, Prism::CallNode) -> bool
       def clearing?(klass, node)
         receiver = node.receiver
         return true if node.name == :call && receiver.is_a?(Prism::LocalVariableReadNode)
+        return true if node.arguments&.arguments&.any?(Prism::SelfNode)
         return false unless receiver.nil? || receiver.is_a?(Prism::SelfNode)
-        return true if node.name == :instance_variable_set
-        return writes?(klass, node.name) unless %i[send public_send __send__].include?(node.name)
+        return true if node.name == :instance_variable_set || node.name == :binding
+        return true if ClosedWorld::STRING_EVALS.include?(node.name) && node.arguments
+        return true if ClosedWorld::BODIES.include?(node.name) && node.block.is_a?(Prism::BlockArgumentNode)
+        return writes?(klass, node.name) unless BY_NAME.include?(node.name)
 
         first = node.arguments&.arguments&.first
         case first

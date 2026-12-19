@@ -695,16 +695,14 @@ A controller's redirect_to and redirect_back_or_to give the Integer status they 
 
 ### controller_renders
 
-A controller's render gives the String body it set, for an ordinary render: no stream:, string values for plain:, html:, and body:, and Rails' own renderers.
+A controller's render gives the String body it set when it passes only template options and String values for plain:, html:, inline:, and body:; any other render is untyped.
 
 - Folder: [gems/actionpack/controller_renders](gems/actionpack/controller_renders/)
 - Reads the signatures after: `controller_results`
 - Stands on actionpack: 8 lines of 5 files
 - Stands on actionview: 1 line of 1 file
 - Conformance: runs on the gems that the conformances share
-- Takes for true: no render passes stream: true; a streamed render gives a streaming body, not a String
-- Takes for true: the values of plain:, html:, and body: are Strings, and json:, js:, and xml: are values Rails turns into a String
-- Takes for true: no app or gem adds a renderer with ActionController.add_renderer, and no module defines render ahead of Action Pack's in a controller
+- Takes for true: no module defines render ahead of Action Pack's in a controller where the booted app cannot see it
 - Lean model: [ControllerRenders.lean](gems/actionpack/controller_renders/ControllerRenders.lean)
 
 ### rate_limit

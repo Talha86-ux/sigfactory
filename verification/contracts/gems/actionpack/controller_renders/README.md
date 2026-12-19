@@ -1,11 +1,12 @@
 # Controller renders
 
 What a controller's `render` gives when it returns: the String body it set.
-This is a conditional type. It holds for the ordinary use of `render`, and the gem lists what it takes for true (`sigfactory assumed`).
+The type has two overloads: the first, for a render that passes only the options listed below, gives `::String`; the second, for any other render, gives `untyped`. The gem lists what it still takes for true (`sigfactory assumed`).
 
 ## What the gem writes
 
-- `ActionController::Instrumentation#render` returns `::String`. The parameters stay as the skeleton writes them.
+- `ActionController::Instrumentation#render`: `(?(::String | ::Symbol) template, ...) -> ::String`, whose keywords are `action:`, `template:`, `partial:`, `layout:`, `status:`, `formats:`, `content_type:`, `locals:`, `location:`, and `plain:`, `html:`, `inline:` with a `::String`, and `body:` with a `::String?`; and `(*untyped, **untyped) -> untyped`.
+- `stream:`, `json:`, `js:`, `xml:`, a `body:` of another value, a positional Hash, and a keyword splat reach only the second overload. Where an untyped argument could reach either, sigfactory keeps no type, since the two overloads disagree.
 
 ## What it stands on
 
@@ -17,15 +18,13 @@ This is a conditional type. It holds for the ordinary use of `render`, and the g
 
 ## What it assumes
 
-- No render passes `stream: true`.
-- The values of `plain:`, `html:`, and `body:` are Strings, and `json:`, `js:`, and `xml:` are values that Rails turns into a String.
-- No app or gem adds a renderer with `ActionController.add_renderer`, and no module defines `render` ahead of Action Pack's.
+- No app or gem adds a renderer with `ActionController.add_renderer` under a key the first overload takes, and no module defines `render` ahead of Action Pack's.
 
 ## What Lean proves
 
 `ControllerRenders.lean` models the chain for every application: a renderer's value, Action View's body, and the value of `plain:`, `html:`, or `body:`, each taken with Ruby's `||`, the statements that may raise before each method's end, and any number of forwarders around Abstract Controller's `render`.
 
-- `render_gives_a_string`: a render that returns gives a String, under the hypothesis that each of the three sources is a String, nil, or false. The assumptions above stand for that hypothesis.
+- `render_gives_a_string`: a render that returns gives a String, under the hypothesis that each of the three sources is a String, nil, or false. The first overload's keys give that hypothesis: no renderer's key, no `stream:`, and Strings for `plain:`, `html:`, `inline:`, and `body:`.
 - `a_stream_breaks_it` and `a_body_of_another_value_breaks_it`: a streamed render, and a `body:` that is not a String, give another value, so the hypothesis cannot be dropped.
 - `render_gives_what_it_assigned` and `forwards_give_the_inner_result`: the result is the body `render` assigned, through every forwarder.
 - `agrees_sound`: the checker that `certify` asks about one run holds each observed render to a String that is the response's body.

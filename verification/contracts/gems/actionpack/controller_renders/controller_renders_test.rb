@@ -26,7 +26,7 @@ class ControllerRendersTest < Minitest::Test
 
   def test_the_checker_holds_the_uses_of_the_examples
     text, report = written("controller_renders", text: BEFORE, sources: SOURCES, seen: SEEN)
-    assert_equal 1, Contracts::ControllerRenders.probe(text, report.merge(written: true))
+    assert_equal 2, Contracts::ControllerRenders.probe(text, report.merge(written: true))
   end
 
   def test_no_conformance_leaves_the_signatures_as_they_are

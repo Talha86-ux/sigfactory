@@ -8,12 +8,18 @@
 # template's body, a String), else the value of plain:, html:, or body:,
 # else " ". The instrumented render gives what the method it calls gave.
 #
-# This is a conditional type, kept apart from the exact ones: it holds
-# for the ordinary use of render, and the gem says what it takes for
-# true. A streamed render (stream: true) gives a streaming body, a body:
-# that is not a String gives that value, and a renderer that an app or a
-# gem adds gives whatever it returns. README.md beside this file says
-# what it stands on.
+# The type has two overloads. The first takes only the keys whose
+# value the chain above settles: a template name, the template and
+# layout options, and plain:, html:, inline:, and body: with Strings.
+# A streamed render (stream: true), a body: of another value, and a
+# renderer's key such as json: are not among them, so such a render
+# reaches the second overload, which gives untyped, and sigfactory
+# keeps the value of a call with an untyped argument only where both
+# overloads agree.
+# What is left to take for true is that no renderer is added under a
+# key the first overload takes, and that no module answers render
+# ahead of Action Pack's. README.md beside this file says what it
+# stands on.
 #
 # Boundary: this file writes no signature of its own: the gem ships the
 # type. It loads no gem; controller_renders_conformance.rb loads Action
@@ -23,7 +29,7 @@ require_relative "../../../contract"
 
 module Contracts
   class ControllerRenders < Contract
-    about "A controller's render gives the String body it set, for an ordinary render: no stream:, string values for plain:, html:, and body:, and Rails' own renderers."
+    about "A controller's render gives the String body it set when it passes only template options and String values for plain:, html:, inline:, and body:; any other render is untyped."
     after "controller_results"
 
     stands_on "actionpack",
@@ -49,13 +55,21 @@ module Contracts
       "lib/action_view/rendering.rb" => [
         "ActionView::Rendering#render_to_body: _render_template(options)"
       ]
-    at_run_time "ActionController::Renderers::RENDERERS", assumed: "the renderers are the ones Rails adds, which give a String for a String or a value that turns into one"
+    at_run_time "ActionController::Renderers::RENDERERS", assumed: "no renderer is added under a key the first overload takes, so a render through it reaches no renderer"
     observed_by "controller_renders_conformance"
-    assumes "no render passes stream: true; a streamed render gives a streaming body, not a String"
-    assumes "the values of plain:, html:, and body: are Strings, and json:, js:, and xml: are values Rails turns into a String"
-    assumes "no app or gem adds a renderer with ActionController.add_renderer, and no module defines render ahead of Action Pack's in a controller"
+    assumes "no module defines render ahead of Action Pack's in a controller where the booted app cannot see it"
 
-    gives "ActionController::Instrumentation#render", "(*untyped) -> ::String",
+    # The keys the first overload takes. A render that passes another key,
+    # stream: true among them, a renderer's key such as json:, or a hash
+    # the text does not spell, reaches only the second overload, which
+    # gives untyped. plain:, html:, inline:, and body: take a String, so
+    # the body render_to_body gives back is that String; body: nil gives
+    # " ".
+    OPTIONS = "?action: untyped, ?template: untyped, ?partial: untyped, ?plain: ::String, ?html: ::String, ?inline: ::String, " \
+              "?body: ::String?, ?status: untyped, ?layout: untyped, ?formats: untyped, ?content_type: untyped, ?locals: untyped, ?location: untyped"
+    TYPE = "(?(::String | ::Symbol) template, #{OPTIONS}) -> ::String | (*untyped, **untyped) -> untyped"
+
+    gives "ActionController::Instrumentation#render", TYPE,
       by: ["ActionController::Instrumentation#render", "ActionController::Rendering#render", "AbstractController::Rendering#render",
            "ActionController::Rendering#render_to_body", "ActionController::Renderers#render_to_body", "ActionView::Rendering#render_to_body",
            "ActionView::Rendering#_render_template", "ActionController::Streaming#_render_template"]
@@ -87,10 +101,14 @@ module Contracts
 
     def self.examples(probe, _report)
       rbs = "class Desk\n  include ActionController::Instrumentation\nend\n" \
-            "module ActionController\n  module Instrumentation\n    def render: (*untyped) -> ::String\n  end\nend\n"
+            "module ActionController\n  module Instrumentation\n    def render: #{TYPE}\n  end\nend\n"
       probe.with(ruby: "", rbs:)
       probe.accepts "desk.render(plain: \"ok\")", desk: "::Desk", as: "::String"
-      probe.accepts "desk.render(json: { a: 1 })", desk: "::Desk", as: "::String"
+      # An untyped value passes for any type, so a refusal shows the String
+      # and an Integer that passes shows untyped.
+      probe.refuses "desk.render(:show, status: 422)", desk: "::Desk", as: "::Integer"
+      probe.accepts "desk.render(json: {}, stream: true)", desk: "::Desk", as: "::Integer"
+      probe.accepts "desk.render(body: 1)", desk: "::Desk", as: "::Integer"
       probe.refuses "desk.render(plain: \"ok\").nothing", desk: "::Desk", because: "Ruby::NoMethod"
     end
   end

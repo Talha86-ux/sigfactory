@@ -60,7 +60,9 @@ module Sigfactory
         next unless text.match?(MENTIONS)
 
         bounded = {} #: Hash[Integer, Array[String]]
-        queue = [[Prism.parse(text).value, ""]] #: Array[[Prism::Node, String]]
+        tree = Prism.parse(text).value
+        literal = literal_reads(tree)
+        queue = [[tree, ""]] #: Array[[Prism::Node, String]]
         queue.each do |node, outer|
           owner = outer
           case node
@@ -72,6 +74,13 @@ module Sigfactory
           when Prism::CallNode
             called, args = called(node)
             literal_selectors(node, bounded) if node.name == :each
+            # A local that only ever holds a literal holds no module, and its
+            # own methods define nothing on any class.
+            receiver = node.receiver
+            if receiver.is_a?(Prism::LocalVariableReadNode) && literal.include?(receiver.location.start_offset)
+              node.compact_child_nodes.each { queue << [_1, outer] }
+              next
+            end
             # The block of Module.new or Class.new defines on a module the
             # text may mix into any class.
             if called == :new && node.block && %w[Module Class ::Module ::Class].include?(Outline.written(node.receiver).to_s)
@@ -167,6 +176,61 @@ module Sigfactory
       return [first.unescaped.to_sym, rest] if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
 
       [:define_method, []]
+    end
+
+    # The literals that are never a module.
+    LITERALS = [
+      Prism::ArrayNode, Prism::HashNode, Prism::StringNode, Prism::InterpolatedStringNode, Prism::XStringNode,
+      Prism::SymbolNode, Prism::InterpolatedSymbolNode, Prism::IntegerNode, Prism::FloatNode, Prism::RationalNode,
+      Prism::ImaginaryNode, Prism::RangeNode, Prism::RegularExpressionNode, Prism::InterpolatedRegularExpressionNode,
+      Prism::NilNode, Prism::TrueNode, Prism::FalseNode
+    ].freeze #: Array[singleton(Prism::Node)]
+
+    # The reads of a def's locals that only ever hold a literal: each write
+    # of the local in the def is a plain `x = literal`. Any other write (a
+    # parameter, a multiple, operator, or block write) holds what it may,
+    # and so does every local of a def that holds a block, a lambda, a
+    # block argument, binding, or eval: code that gets a block's binding
+    # can write a local by name.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Set[Integer]
+    def literal_reads(tree)
+      found = Set.new #: Set[Integer]
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::DefNode)
+
+        held = Set.new #: Set[Symbol]
+        other = Set.new #: Set[Symbol]
+        reads = [] #: Array[Prism::LocalVariableReadNode]
+        open = false
+        inner = [node.parameters, node.body].compact #: Array[Prism::Node]
+        inner.each do |each|
+          case each
+          when Prism::DefNode then next
+          when Prism::BlockNode, Prism::LambdaNode, Prism::BlockArgumentNode then open = true
+          when Prism::CallNode then open = true if %i[binding eval local_variable_set].include?(each.name)
+          when Prism::LocalVariableReadNode then reads << each
+          when Prism::LocalVariableWriteNode
+            value = each.value
+            LITERALS.any? { value.is_a?(_1) } ? held << each.name : other << each.name
+          when Prism::LocalVariableTargetNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode,
+               Prism::LocalVariableAndWriteNode, Prism::RequiredParameterNode, Prism::OptionalParameterNode,
+               Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode, Prism::BlockLocalVariableNode
+            other << each.name
+          when Prism::RestParameterNode, Prism::KeywordRestParameterNode, Prism::BlockParameterNode
+            name = each.name
+            other << name if name
+          end
+          inner.concat(each.compact_child_nodes)
+        end
+        next if open
+
+        only = held - other
+        reads.each { found << _1.location.start_offset if only.include?(_1.name) }
+      end
+      found
     end
 
     # A relative constant in a nested scope may resolve outside that

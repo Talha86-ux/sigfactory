@@ -43,6 +43,19 @@ module Sigfactory
     # : (Prism::CallNode) -> [Symbol, Array[Prism::Node]]
     def called: (Prism::CallNode) -> [ Symbol, Array[Prism::Node] ]
 
+    # The literals that are never a module.
+    LITERALS: Array[singleton(Prism::Node)]
+
+    # The reads of a def's locals that only ever hold a literal: each write
+    # of the local in the def is a plain `x = literal`. Any other write (a
+    # parameter, a multiple, operator, or block write) holds what it may,
+    # and so does every local of a def that holds a block, a lambda, a
+    # block argument, binding, or eval: code that gets a block's binding
+    # can write a local by name.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Set[Integer]
+    def literal_reads: (Prism::Node) -> Set[Integer]
+
     # A relative constant in a nested scope may resolve outside that
     # namespace. Keep its selector for every host until lookup is known.
     # @rbs receiver: Prism::Node?

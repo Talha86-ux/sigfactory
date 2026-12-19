@@ -500,7 +500,7 @@ A model's errors: ActiveModel::Validations#errors gives the record's ActiveModel
 - Stands on activemodel: 3 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no gem writes a record's @errors; the gem withholds the type where a checked file of the application writes it on an object that is not plain
-- Lean model: none
+- Lean model: [ModelErrors.lean](gems/activemodel/model_errors/ModelErrors.lean)
 
 ### redirects
 
@@ -549,7 +549,7 @@ ActiveModel::Errors#add gives the ActiveModel::Error it appended.
 - Stands on activemodel: 4 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no code of the app reopens ActiveModel::Errors to define add; the gem withholds the type where the booted app shows another def
-- Lean model: none
+- Lean model: [ErrorAdd.lean](gems/activemodel/error_add/ErrorAdd.lean)
 
 ### mailbox_mail
 
@@ -588,7 +588,7 @@ The readers delegated_type makes for each listed class: <singular>? is a bool, a
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no file of the application defines <role> or <role>_type again on a model with delegated_type
 - Takes for true: no model with delegated_type sets store_full_class_name to false
-- Lean model: none
+- Lean model: [DelegatedTypes.lean](gems/activerecord/delegated_types/DelegatedTypes.lean)
 
 ### mailer_mail
 
@@ -612,7 +612,7 @@ The reader of each fixture set that `fixtures :all` names: with a fixture's name
 - Stands on activerecord: 14 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no code of the app defines method_missing on a test class ahead of TestFixtures
-- Lean model: none
+- Lean model: [FixtureReaders.lean](gems/activerecord/fixture_readers/FixtureReaders.lean)
 
 ### mailer_actions
 
@@ -746,7 +746,7 @@ pluck of a NOT NULL integer, string, text, boolean, or datetime column on the cl
 - Conformance: runs on the gems that the conformances share
 - Takes for true: Each stored value is one that the column's own type wrote: a row that other SQL wrote can hold a value that the type reads as nil
 - Takes for true: The code does not assign nil to a column of a record in a loaded relation before it plucks the relation
-- Lean model: none
+- Lean model: [PluckedColumns.lean](gems/activerecord/plucked_columns/PluckedColumns.lean)
 
 ### subqueries
 
@@ -770,7 +770,7 @@ The implicit integer id of a model takes a String where it takes an Integer: Act
 - Stands on activerecord: 20 lines of 9 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: A model with the implicit id column does not set another primary key or another type for id outside its class body
-- Lean model: none
+- Lean model: [IntegerKeys.lean](gems/activerecord/integer_keys/IntegerKeys.lean)
 
 ## After the stage `model_members`
 
@@ -1297,7 +1297,7 @@ A column writer of Active Record changes what the column's reader gives and what
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no file of the app defines the column writer, _write_attribute, or the belongs_to reader again, and no module the app or a gem puts in front of Active Record's does
 - Takes for true: the reader of a has_one, which can read through a belongs_to of the record, is taken as changed by every column writer
-- Lean model: none
+- Lean model: [ColumnWrites.lean](gems/activerecord/column_writes/ColumnWrites.lean)
 
 ### configure_block
 
@@ -1334,7 +1334,7 @@ The helper a test of Action View tests: a direct subclass of ActionView::TestCas
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: the test does not set helper_class itself, and calls `tests` with a constant written in its body or not at all
 - Takes for true: no file of the application defines the methods below again
-- Lean model: none
+- Lean model: [HelperTests.lean](gems/actionview/helper_tests/HelperTests.lean)
 
 ### memoized_helpers
 
@@ -1360,7 +1360,7 @@ A migration and a schema file: the names a migration answers through its connect
 - Its part `behavior` stands on activerecord: 1 line of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no code of the app defines method_missing, execute_operation, compatible_table_definition, create_table, or change_table on a migration ahead of Active Record's, nor method_missing on its compatibility behavior, and no code of the app replaces the adapter's create_table_definition or update_table_definition
-- Lean model: none
+- Lean model: [Migrations.lean](gems/activerecord/migrations/Migrations.lean)
 
 ### partial_renders
 
@@ -1375,7 +1375,7 @@ A partial Action View renders by a name written as a literal: `render "name"` an
 - Takes for true: a variable a template renders holds a name its controller wrote as a literal, and nothing else writes it, as by instance_variable_set
 - Takes for true: a render given a layout: or a block renders the partial in the same view, which the conformance does not see
 - Takes for true: no file of the application defines render, render_to_body, or view_context again
-- Lean model: none
+- Lean model: [PartialRenders.lean](gems/actionview/partial_renders/PartialRenders.lean)
 
 ### predicate_matchers
 
@@ -1399,7 +1399,7 @@ The route helpers of a test of Action Dispatch: an integration test, and any cla
 - Takes for true: the test app is the Rails application, as the Action Dispatch railtie sets it
 - Takes for true: no file of the application defines the methods below again, or method_missing in a test
 - Takes for true: a class that includes the runner defines no method_missing that comes before the runner's
-- Lean model: none
+- Lean model: [RoutedTests.lean](gems/actionpack/routed_tests/RoutedTests.lean)
 
 ### rule_blocks
 
@@ -1467,7 +1467,7 @@ A typed store yields its builder. Its string, boolean and integer declarations r
 - Stands on activerecord-typedstore: 3 lines of 3 files
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: the standard constructors of the store builder and field
-- Lean model: none
+- Lean model: [StoreFields.lean](gems/activerecord-typedstore/store_fields/StoreFields.lean)
 
 ### stream_partials
 

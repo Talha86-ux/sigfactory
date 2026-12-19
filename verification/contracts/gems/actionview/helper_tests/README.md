@@ -22,4 +22,15 @@ The contract writes no signature. It ships as a contract with `helper_tests "Act
 - The test does not set `helper_class` itself, and calls `tests` with a constant written in its body or not at all. The gem leaves a `tests` with a symbol or a string out.
 - No file of the app defines the methods above again.
 
-The contract has no Lean model: it gives no type, only the module a test is read with, and the conformance sees that module.
+## What Lean proves
+
+`HelperTests.lean` models the bodies the contract stands on: `tests` sets the helper class, else `determine_default_helper_class` splits the test's name at `::`, takes `Test` off the end of the last part, keeps the constant when it is a module and no class, and else drops the last part and goes on; `include_helper_modules!` includes what that gives.
+
+- `tests_comes_first`: a test that calls `tests` includes the module it names.
+- `default_is_a_module`: for every app, a test that does not call `tests` includes a module of the app, never a class or a name the app does not define.
+- `own_name_first`: when the test's own name, with `Test` taken off, is a module of the app, the test includes that module.
+- `no_module_none`: when no path the name can lead to is a module of the app, the test includes none, and `a_class_is_passed_over` shows a class on the way.
+- `agrees_sound`: the checker that `certify` asks about one run holds the module each test of the conformance included to the module the model gives for its name.
+
+The theorems for every app rest on `propext` and `Quot.sound` alone; the checker of one run reads the names as Strings, whose characters bring in `Classical.choice`.
+The contract gives no type, only the module a test is read with.

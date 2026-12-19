@@ -60,5 +60,13 @@ module Contracts
     def self.write(page)
       page.observed(**SEEN)
     end
+
+    # RoutedTests.lean holds the path each kind of test gave to the path
+    # the model's route helper gives for the conformance's route.
+    def self.certify(lean, report, _signatures)
+      paths = report.fetch("observations").fetch("paths")
+      lean.decide "agrees", lean.list(PATHS.keys.map { lean.string(paths.fetch(_1)) }),
+        about: "Each kind of test gave the path of the named route."
+    end
   end
 end

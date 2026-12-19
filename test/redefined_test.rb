@@ -149,6 +149,8 @@ class RedefinedTest < Minitest::Test
     "send of module_function" => "module Box\n  def self.x = 1\n  send(:module_function)\n  def x = 2\nend\n",
     "computed send before a def" => "module Box\n  def self.x = 1\n  send(name)\n  def x = 2\nend\n",
     "method object of module_function" => "module Box\n  def self.x = 1\n  method(:module_function).call(:x)\nend\n",
+    "alias of module_function" => "module Box\n  def self.x = 1\n  def x = 2\n  alias mf module_function\n  mf :x\nend\n",
+    "bind_call of module_function" => "module Box\n  def self.x = 1\n  Module.instance_method(:module_function).bind_call(self)\nend\n",
     "module_function of a name" => "module Box\n  def self.x = 1\n  def x = 2\n  module_function :x\nend\n",
     "delegate_missing_to" => "class Box\n  def method_missing(*) = 1\n  delegate_missing_to :other\nend\n"
   }.freeze

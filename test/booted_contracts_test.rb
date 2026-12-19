@@ -247,7 +247,7 @@ class BootedContractsTest < Minitest::Test
     Shop.require!(self)
     { "app/views/notes/sum.html.ruby" => "1 + 1\n", "app/views/notes/early.html.erb" => "<% return 5 %>\n",
       "app/views/notes/swap.html.erb" => "<% @output_buffer = 5 %>\n",
-      "app/views/notes/named.html.erb" => "<% instance_variable_set(\"@#{action_name}\", 5) %>\n" }.each do |path, text|
+      "app/views/notes/named.html.erb" => "<% instance_variable_set(\"@\#{action_name}\", 5) %>\n" }.each do |path, text|
       Dir.mktmpdir do |dir|
         Shop.copy(dir, database: true)
         Probe.write(dir, path, text)

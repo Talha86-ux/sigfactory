@@ -360,6 +360,13 @@ jobs:
                 timed full_check ruby verification/targets/full_check.rb "$app" "$revision" "$RUNNER_TEMP/renamable/full_check.json" >> "$RUNNER_TEMP/own.log" 2>&1 ||
                   fullstatus=$?
                 full=(--full-check "$RUNNER_TEMP/renamable/full_check.json" "$fullstatus")
+                # The type slots and what keeps each untyped, from the results of
+                # the check above, before the tests' check writes them again.
+                if [[ $fullstatus == 0 ]]; then
+                  split=(); if [[ -f $RUNNER_TEMP/own/gamma/split.json ]]; then split=(--gamma "$RUNNER_TEMP/own/gamma/split.json"); fi
+                  timed slots ruby verification/targets/slots.rb "$app/.sigfactory/results.json" "$RUNNER_TEMP/own/slots" ${split[@]+"${split[@]}"} >> "$RUNNER_TEMP/own.log" 2>&1 ||
+                    echo "slots.rb failed; see own.log"
+                fi
                 # The same with both switches on, which the check KPI reads.
                 timed untyped_full keep_signatures full
                 # The tests as well, as a KPI of their own. Last again: it
@@ -479,6 +486,8 @@ jobs:
             ${{ runner.temp }}/renamable/full_check.json
             ${{ runner.temp }}/renamable/full_check_tests.json
             ${{ runner.temp }}/renamable/renamable.log
+            ${{ runner.temp }}/own/slots/slots.json
+            ${{ runner.temp }}/own/slots/slots.tsv
 
           if-no-files-found: warn
           retention-days: 7

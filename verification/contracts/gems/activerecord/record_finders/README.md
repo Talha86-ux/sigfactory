@@ -25,4 +25,13 @@ The pipeline types `first` on its own sheets through the query conditions contra
 
 - A model's relation class, its collection class, and its own object answer `first`, `last`, and `take` with Active Record's own defs. The gem withholds the type where the app holds another.
 
-The contract has no Lean model: the types it gives are one record or nil, and an Array, which the conformance sees on each receiver.
+## What Lean proves
+
+`RecordFinders.lean` models the finders on the rows a relation loads: without a count `first` and `take` give the first row or nil and `last` the last, with a count each gives an Array of rows, and a form ending in ! gives the plain form's record or raises.
+
+- `one_is_a_row_or_nil` and `one_on_no_rows_is_nil`: for every app, a finder without a count gives one of the loaded rows, or nil on no rows.
+- `many_are_rows`: with a count it gives an Array of loaded rows, never nil.
+- `bang_is_a_row`: a form ending in ! gives a loaded row or raises.
+- `agrees_sound`: the checker that `certify` asks about holds the type the gem ships for each finder on each receiver to those shapes.
+
+Each loaded row is an instance of the model, which the conformance sees on each receiver.

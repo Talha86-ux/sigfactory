@@ -113,6 +113,30 @@ module Contracts
       nil
     end
 
+    # RecordFinders.lean holds the types the gem ships, for each finder
+    # on each receiver, to the shapes the model gives: one record or nil
+    # without a count, an Array with one, and one record from the form
+    # ending in !. The contract writes no signature of its own, so the
+    # types are read from `gives`.
+    def self.certify(lean, _report, _signatures)
+      shipped = gives.to_h { [_1.fetch(:method), _1.fetch(:type)] }
+      shape = lambda do |text|
+        case text.strip
+        when "::%{model}?" then ".optional"
+        when "::Array[::%{model}]" then ".array"
+        when "::%{model}" then ".single"
+        else ".other"
+        end
+      end
+      returns = ->(type) { type.split(" | ").map { _1[/-> (.+)\z/, 1].to_s } }
+      rows = %w[ActiveRecord_Relation ActiveRecord_Associations_CollectionProxy <<self].product(BY.keys).map do |receiver, method|
+        owner = receiver == "<<self" ? "%{model}::<<self" : "%{model}::#{receiver}"
+        plain = returns.(shipped.fetch("#{owner}##{method}"))
+        lean.tuple(shape.(plain[0].to_s), shape.(plain[1].to_s), shape.(returns.(shipped.fetch("#{owner}##{method}!")).first.to_s))
+      end
+      lean.decide "agrees", lean.list(rows), about: "Each finder's shipped type is one record or nil, an Array with a count, and one record with !."
+    end
+
     def self.examples(_probe, _report) = nil
   end
 end

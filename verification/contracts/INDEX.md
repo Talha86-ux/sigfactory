@@ -990,7 +990,7 @@ first, last, and take on a model, its relation, and its collection: one record o
 - Stands on activesupport: 2 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; the gem withholds the type where the app holds another
-- Lean model: none
+- Lean model: [RecordFinders.lean](gems/activerecord/record_finders/RecordFinders.lean)
 
 ### record_persistence
 

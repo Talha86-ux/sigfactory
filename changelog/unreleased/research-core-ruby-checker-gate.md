@@ -1,1 +1,1 @@
-- Add default-off `SIGFACTORY_CORE_IVAR=1` switch (with `SIGFACTORY_CORE_CHECKER=<path>`) to gate instance-variable types through the proved Lean checker, failing closed to `untyped` when unavailable or refused.
+- Add default-off `SIGFACTORY_CORE_IVAR=1` switch (with `SIGFACTORY_CORE_CHECKER=<path>`) to gate instance-variable types through the proved Lean checker, failing closed to `untyped` when unavailable or refused. The gate only withdraws: a type stays only when the rounds decided it and the checker accepts the same type.

@@ -12,8 +12,13 @@ module Sigfactory
   #
   # Responsibility: serialize the checked Ruby files to a temporary JSON file,
   # invoke the executable named by SIGFACTORY_CORE_CHECKER, and keep only the
-  # instance-variable types accepted by the checker. Fails closed to untyped
+  # instance-variable types the checker accepts. Fails closed to untyped
   # whenever the checker is unavailable, exits non-zero, or refuses a variable.
+  #
+  # The gate only withdraws. A type stays only when the rounds decided it and
+  # the checker accepts the same type; a type the checker names alone is never
+  # written, because the checker proves a bound for the variable, not that the
+  # rounds' other premises (the checked files, Steep's answers) hold for it.
   #
   # Boundary: does not depend on Lean at gem runtime and never ships Lean.
   module CoreIvar
@@ -44,27 +49,55 @@ module Sigfactory
       accepted = run_checker(checker, texts)
       return refuse_all(variables, "core_ivar: checker failed") if accepted.nil?
 
-      variables.map do |var|
-        key = [var.owner.delete_prefix("::"), var.name]
-        types = accepted[key]
-        if types.nil? || types.empty?
-          var.with(type: nil, reason: "core_ivar: refused by Lean checker")
-        else
-          rbs = map_types(types)
-          if rbs.nil?
-            var.with(type: nil, reason: "core_ivar: unmapped type from Lean checker")
-          else
-            var.with(type: rbs, reason: nil)
+      variables.map { |var| decide(var, accepted) }
+    end
+
+    # @rbs var: Results::Variable
+    # @rbs accepted: Hash[[String, String], Array[String]?]
+    #: (Results::Variable, Hash[[String, String], Array[String]?]) -> Results::Variable
+    def self.decide(var, accepted)
+      product = var.type
+      # An untyped decision keeps its own reason: the checker cannot add a type.
+      return var if product.nil?
+
+      types = accepted[[var.owner.delete_prefix("::"), var.name]]
+      return var.with(type: nil, reason: "core_ivar: refused by Lean checker") if types.nil? || types.empty?
+
+      rbs = map_types(types)
+      return var.with(type: nil, reason: "core_ivar: unmapped type from Lean checker") if rbs.nil?
+      return var if members(rbs) == members(product)
+
+      var.with(type: nil, reason: "core_ivar: Lean type #{rbs} differs from rounds #{product}")
+    end
+
+    # The members of a union written at the top level, so the order the
+    # checker and the rounds print them in does not count.
+    # @rbs type: String
+    #: (String) -> Array[String]
+    def self.members(type)
+      parts = [] #: Array[String]
+      depth = 0
+      start = 0
+      type.each_char.with_index do |char, index|
+        case char
+        when "[", "(" then depth += 1
+        when "]", ")" then depth -= 1
+        when "|"
+          if depth.zero?
+            parts << type[start...index].to_s.strip
+            start = index + 1
           end
         end
       end
+      parts << type[start..].to_s.strip
+      parts.uniq.sort
     end
 
     # @rbs variables: Array[Results::Variable]
     # @rbs reason: String
     #: (Array[Results::Variable], String) -> Array[Results::Variable]
     def self.refuse_all(variables, reason)
-      variables.map { _1.with(type: nil, reason: reason) }
+      variables.map { _1.type.nil? ? _1 : _1.with(type: nil, reason: reason) }
     end
 
     # @rbs types: Array[String]

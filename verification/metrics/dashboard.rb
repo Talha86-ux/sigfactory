@@ -308,13 +308,14 @@ module Dashboard
     HTML
   end
 
-# The end of the page: a rule that fades at both ends around a small
-# ornament, then the author. The ornament is drawn by CSS, so it follows
-# light and dark mode.
-FOOTER = <<~HTML.chomp
-  <footer class="foot"><div class="rule" role="separator"><span class="gem" aria-hidden="true"></span></div>
-  <p><a href="https://github.com/meganemura">meganemura</a></p></footer>
-HTML
+  # The end of the page: a rule that fades at both ends around a small
+  # ornament, then the author. Its parts sit in one flex row, so they share
+  # one center line, and they take the text color, so they follow light and
+  # dark mode.
+  FOOTER = <<~HTML.chomp
+    <footer class="foot"><div class="rule" role="separator"><span class="line"></span><span class="dot"></span><span class="gem"></span><span class="dot"></span><span class="line"></span></div>
+    <p><a href="https://github.com/meganemura">meganemura</a></p></footer>
+  HTML
 
   # The projects that work with sigfactory, each with what it does and how
   # it meets sigfactory. Only public repositories go here, since the page is
@@ -830,17 +831,15 @@ HTML
     .parts summary { font-size: 0.9rem; }
     .parts th[scope=row] { width: 40%; }
     th.cause { white-space: normal; min-width: 14em; }
-.foot { margin: 56px auto 8px; text-align: center; }
-.foot .rule { position: relative; width: 80%; height: 1px; margin: 0 auto 18px;
-  background: linear-gradient(90deg, transparent, var(--text-secondary) 20%, var(--text-secondary) 80%, transparent); }
-.foot .rule::before, .foot .rule::after { content: ""; position: absolute; top: 50%; transform: translateY(-50%); width: 4px; height: 4px; border-radius: 50%;
-  background: var(--text-secondary); }
-.foot .rule::before { left: calc(50% - 26px); } .foot .rule::after { right: calc(50% - 26px); }
-.foot .gem { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; transform: translate(-50%, -50%) rotate(45deg);
-  background: var(--surface-1); border: 1px solid var(--text-secondary); box-shadow: 0 0 0 5px var(--surface-1); }
-.foot p { margin: 0; font-size: 0.85rem; letter-spacing: 0.08em; }
-.foot a { color: var(--text-secondary); text-decoration: none; }
-.foot a:hover, .foot a:focus-visible { color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
+    .foot { margin: 56px auto 8px; text-align: center; }
+    .foot .rule { display: flex; align-items: center; gap: 10px; width: 80%; margin: 0 auto 18px; color: var(--text-secondary); }
+    .foot .line { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, currentColor 75%); }
+    .foot .gem ~ .line { background: linear-gradient(90deg, currentColor 25%, transparent); }
+    .foot .dot { flex: none; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+    .foot .gem { flex: none; width: 9px; height: 9px; margin: 0 4px; border: 1px solid currentColor; transform: rotate(45deg); }
+    .foot p { margin: 0; font-size: 0.85rem; letter-spacing: 0.08em; }
+    .foot a { color: var(--text-secondary); text-decoration: none; }
+    .foot a:hover, .foot a:focus-visible { color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
     .about-open { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left;
       text-decoration: underline dotted var(--text-secondary); text-underline-offset: 3px; }
     .about-open .info { display: inline-grid; place-items: center; width: 1.1em; height: 1.1em; margin-left: 6px; border-radius: 50%;

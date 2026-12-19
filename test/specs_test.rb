@@ -322,6 +322,7 @@ class SpecsTest < Minitest::Test
         let(:x) { 1 }
         extend Helpers
         before { send(:x) }
+        it { expect([x]).to include(1) }
         context "plain" do
           let(:u) { 1 }
         end
@@ -336,7 +337,7 @@ class SpecsTest < Minitest::Test
       ["v", 14, nil],
       ["x", 18, "`prepend` at line 19 may define a name of the example again"],
       ["x", 23, "`it_behaves_like` at line 24 may define a name of the example again"],
-      ["x", 30, nil], ["u", 34, nil]
+      ["x", 30, nil], ["u", 35, nil]
     ], found
     refute Sigfactory::Outline.prepends_to_groups?("RSpec.configure { |config| config.include Helpers }")
     assert Sigfactory::Outline.prepends_to_groups?("RSpec.configure { |config| config.prepend Helpers }")

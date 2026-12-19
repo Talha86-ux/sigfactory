@@ -1375,7 +1375,10 @@ module Sigfactory
         when Prism::CallNode
           name = part.name.to_s
           return [:self, at, "a group the text does not read"] if Specs::GROUPS.include?(name) && Specs.group?(part)
-          return [:self, at, "`#{name}`"] if OPENERS.include?(name) && on_self?(part.receiver) && !sent_plainly?(part)
+          # In an example or a hook, `include` with no receiver is RSpec's
+          # matcher, not Module#include.
+          matcher = name == "include" && (part.receiver.nil? || part.receiver.is_a?(Prism::SelfNode))
+          return [:self, at, "`#{name}`"] if OPENERS.include?(name) && on_self?(part.receiver) && !matcher && !sent_plainly?(part)
         end
         parts.concat(part.compact_child_nodes)
       end

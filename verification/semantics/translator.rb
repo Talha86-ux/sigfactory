@@ -51,6 +51,7 @@ module Sigfactory
         allocate singleton_class
         class_variable_set
         load require_relative
+        unsafe_load unsafe_load_file unsafe_load_stream restore
       ].to_set.freeze
 
       MIXIN_CALLS = %i[include prepend extend].to_set.freeze

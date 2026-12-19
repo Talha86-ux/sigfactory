@@ -230,7 +230,7 @@ A one-line model method that compares a foreign key of a has_many item with the 
 - Conformance: none
 - Takes for true: the item's foreign key column and the target's id column hold values of the one type that the schema gives both
 - Takes for true: a foreign-key comparison gives a candidate parameter class, not the one class a caller passes at run time
-- Lean model: none
+- Lean model: [Predicates.lean](shapes/predicates/Predicates.lean)
 
 ### actions
 

@@ -17,7 +17,15 @@ Its report, `rows`, lists each method it typed, an empty list too: the probes of
 
 ## Why it is right
 
-No Lean model is about this rule, so the contract has no `certify`. `examples` shows that the checker takes the record of the key and refuses nil in its place, for each method it typed.
+`examples` shows that the checker takes the record of the key and refuses nil in its place, for each method it typed.
+
+## What Lean proves
+
+`Predicates.lean` models `any?` and `find` over the items as a list, with the key and the id of one type, and the reader as a function to an optional value.
+
+- `any_is_bool`: for every app, `any?` gives true or false.
+- `find_read_is_nil_or_a_match` and `no_match_reads_nil`: the safe read gives nil, or the reader's value of an item whose key equals the id, and nil when no item matches; so the reader's type, which allows nil, holds it.
+- `agrees_sound`: the checker that `certify` asks about one run holds each typed method's written return to its result: `bool` for `any?`, and a type that allows nil for `find`.
 
 ## What it assumes
 

@@ -477,7 +477,7 @@ A delegate line of the application: each method it names calls the same name onc
 - Stands on activesupport: 2 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no file of the application defines a method of the same name on the class again after the delegate line
-- Lean model: none
+- Lean model: [Delegations.lean](gems/activesupport/delegations/Delegations.lean)
 
 ### helper_methods
 

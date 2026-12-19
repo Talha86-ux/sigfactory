@@ -698,7 +698,7 @@ module Sigfactory
           plain = PLAIN_LOADS[receiver.name.to_s]
           keywords = [] #: Array[Prism::Node]
           (node.arguments&.arguments || []).each { keywords.concat(_1.elements) if _1.is_a?(Prism::KeywordHashNode) }
-          building = keywords.any? { !_1.is_a?(Prism::AssocNode) || !_1.key.is_a?(Prism::SymbolNode) || BUILDING.include?(_1.key.unescaped.to_sym) }
+          building = keywords.any? { !_1.is_a?(Prism::AssocNode) || !_1.key.is_a?(Prism::SymbolNode) || BUILDING.include?(Literal.symbol(_1.key.unescaped)) }
           quiet << receiver if plain&.include?(node.name) && !building
         end
         false
@@ -709,7 +709,7 @@ module Sigfactory
         REVIVE_HOOKS.include?(node.name)
       when Prism::SymbolNode, Prism::StringNode
         text = node.unescaped
-        REVIVERS.include?(text) || PLAIN_LOADS.key?(text) || REVIVE_HOOKS.include?(text.to_sym)
+        REVIVERS.include?(text) || PLAIN_LOADS.key?(text) || REVIVE_HOOKS.include?(Literal.symbol(text))
       else
         false
       end

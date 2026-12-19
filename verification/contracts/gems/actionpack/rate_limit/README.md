@@ -24,6 +24,10 @@ controller as self.
   `by`, builds the cache key, increments the store, and runs `with` when
   the count exceeds `to`.
 - Active Support's memory store increments a key and returns the count.
+  The memory store prepends Active Support's local cache strategy, whose
+  `increment` answers first and returns what the memory store's returns,
+  with a local cache or without; its body is reviewed too, so the check of
+  the active definitions counts the memory store's def as the one that runs.
 - `rate_limit_conformance.rb` runs `rate_limiting` on a controller of the
   locked gems with named and unnamed keys, counts at and above the limit,
   a store that returns nil, Symbol forms of `by:` and `with:`, and

@@ -714,7 +714,7 @@ rate_limit on a controller: a cache key from the scope, name, and by identity, a
 - Folder: [gems/actionpack/rate_limit](gems/actionpack/rate_limit/)
 - Reads the signatures after: `action_callbacks`
 - Stands on actionpack: 7 lines of 1 file
-- Stands on activesupport: 1 line of 1 file
+- Stands on activesupport: 2 lines of 2 files
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: ordinary controller request and cache dispatch
 - Takes for true: no application replacement of rate_limit or rate_limiting

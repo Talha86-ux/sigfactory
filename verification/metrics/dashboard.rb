@@ -205,7 +205,39 @@ module Dashboard
   ]].freeze
 
   # A run of one line of kpi.jsonl.
-  Run = Data.define(:name, :at, :sigfactory, :targets)
+  # A run's numbers are official unless the commit it measured holds a
+  # merged change whose review is still open (pending counts those);
+  # then they are preliminary.
+  Run = Data.define(:name, :at, :sigfactory, :targets, :pending) do
+    def initialize(name:, at:, sigfactory:, targets:, pending: 0) = super
+    def official? = pending.zero?
+  end
+
+  # Each run with the count of merged changes awaiting review that its
+  # commit holds. ancestor answers whether a merge commit is in a run's
+  # commit, or nil when it cannot tell, as in a shallow checkout; then the
+  # merge counts when it came before the run started. The answer is decided
+  # when the page is built, since a review that ends after a run makes that
+  # run official.
+  def self.standing(runs, pending, ancestor:)
+    runs.map do |run|
+      held = pending.count do |change|
+        known = ancestor.call(change.fetch("merge_commit_sha"), run.sigfactory)
+        known.nil? ? Time.iso8601(change.fetch("merged_at")) <= run.at : known
+      end
+      run.with(pending: held)
+    end
+  end
+
+  # Whether commit a is in the history of commit b, by git in the checkout.
+  def self.git_ancestor(a, b)
+    return nil unless a && b
+
+    known = ->(sha) { system("git", "cat-file", "-e", "#{sha}^{commit}", out: File::NULL, err: File::NULL) }
+    return nil unless known.(a) && known.(b)
+
+    system("git", "merge-base", "--is-ancestor", a, b, out: File::NULL, err: File::NULL)
+  end
 
   def self.runs(text)
     text.each_line.filter_map do |line|
@@ -263,12 +295,30 @@ module Dashboard
   # The value to show for a line: the last one a run gave. A failed run
   # gives none, so it does not hide the run before it. A run that did not
   # fail but has no number does, since the number is gone for a reason.
+  # The newest official point that did not fail.
   def self.current(points)
-    points.reverse.find { !_1.failed }
+    points.reverse.find { !_1.failed && _1.run.official? }
   end
 
-  def self.build(text, folder)
+  # The newest point after the official one, when its run is preliminary
+  # and has a value.
+  def self.preliminary(points)
+    newest = points.reverse.find { !_1.failed }
+    newest if newest && !newest.run.official? && newest.value
+  end
+
+  # The preliminary value beside an official one, with how many merged
+  # changes it waits on.
+  def self.early(points, target, chart)
+    point = preliminary(points) or return ""
+    "<span class=\"early-value\" title=\"#{h("#{said(point, chart.format)}, #{awaiting(point.run)}")}\">preliminary #{link(point, target, say(point.value, chart.format))} (#{point.run.pending} awaiting review)</span>"
+  end
+
+  def self.awaiting(run) = "#{run.pending} merged #{run.pending == 1 ? 'change' : 'changes'} awaiting review"
+
+  def self.build(text, folder, pending: nil, ancestor: method(:git_ancestor))
     runs = runs(text)
+    runs = standing(runs, pending, ancestor:) if pending
     FileUtils.mkdir_p(folder)
     File.write(File.join(folder, "index.html"), page(runs))
     badges(runs).each { |name, badge| File.write(File.join(folder, name), "#{JSON.generate(badge)}\n") }
@@ -342,6 +392,16 @@ module Dashboard
     "<section id=\"related\"><h2>Related projects</h2><ul class=\"related\">#{items.join}</ul></section>"
   end
 
+  # Official numbers come from a commit whose merged changes have all been
+  # reviewed. A later commit's numbers are preliminary until the reviews of
+  # the changes it holds are done.
+  def self.preliminary_note(run)
+    return "" if run.official?
+
+    " Its commit holds #{awaiting(run)}, so its numbers are preliminary: they stand beside the official ones, " \
+      "with a dashed line and a hollow dot in the charts."
+  end
+
   def self.summary(run, targets)
     commit = run.sigfactory.to_s
     failed = targets.select { (row = run.targets[_1]) && !row["status"].to_i.zero? }
@@ -351,7 +411,7 @@ module Dashboard
                   "Their values are from the last run that did not fail."
               end
     "<p class=\"note\">Latest run <a href=\"#{REPOSITORY}/tree/targets/runs/#{h(run.name)}\">#{h(day(run.at))}</a>, " \
-      "sigfactory <a href=\"#{REPOSITORY}/commit/#{h(commit)}\">#{h(commit[0, 7])}</a>.#{warning}</p>"
+      "sigfactory <a href=\"#{REPOSITORY}/commit/#{h(commit)}\">#{h(commit[0, 7])}</a>.#{warning}#{preliminary_note(run)}</p>"
   end
 
   # The first chart of the first two sections as big numbers, a tile per
@@ -364,7 +424,7 @@ module Dashboard
                  elsif point.value.nil? then "<span class=\"why\">not measured: #{h(point.reason)}</span>"
                  else
                    counts = point.counts ? " <span class=\"dim\">#{h(point.counts.join(' of '))}</span>" : ""
-                   "<span>#{counts} <span class=\"big\">#{link(point, target, say(point.value, chart.format))}</span></span>"
+                   "<span>#{counts} <span class=\"big\">#{link(point, target, say(point.value, chart.format))}</span>#{early(series(runs, chart, target), target, chart)}</span>"
                  end
         "<div class=\"tile\"><span class=\"name\">#{swatch(targets, target)}#{h(NAMES.fetch(target, target))}</span>#{number}</div>"
       end
@@ -437,7 +497,7 @@ module Dashboard
       klass = "s#{slot(targets, target)}"
       # A failed run is skipped, so the line goes on; a run with no number
       # breaks it.
-      points.reject(&:failed).chunk_while { |a, b| !a.value.nil? && !b.value.nil? }.each do |run|
+      points.reject { _1.failed || !_1.run.official? }.chunk_while { |a, b| !a.value.nil? && !b.value.nil? }.each do |run|
         shown = run.reject { _1.value.nil? }
         next if shown.size < 2
 
@@ -445,9 +505,16 @@ module Dashboard
         parts << "<polyline class=\"line #{klass}\" points=\"#{path}\"/>"
       end
       point = current(points)
-      next unless point&.value
-
-      parts << "<circle class=\"dot #{klass}\" cx=\"#{x.(point.run.at).round(1)}\" cy=\"#{y.(point.value).round(1)}\" r=\"4\"/>"
+      parts << "<circle class=\"dot #{klass}\" cx=\"#{x.(point.run.at).round(1)}\" cy=\"#{y.(point.value).round(1)}\" r=\"4\"/>" if point&.value
+      # The preliminary runs come after the official ones: a dashed line
+      # from the last official value, and a hollow dot at the newest.
+      early = preliminary(points) or next
+      tail = points.select { !_1.failed && !_1.run.official? && _1.value }
+      tail.unshift(point) if point&.value
+      if tail.size > 1
+        parts << "<polyline class=\"line early #{klass}\" points=\"#{tail.map { "#{x.(_1.run.at).round(1)},#{y.(_1.value).round(1)}" }.join(' ')}\"/>"
+      end
+      parts << "<circle class=\"dot early #{klass}\" cx=\"#{x.(early.run.at).round(1)}\" cy=\"#{y.(early.value).round(1)}\" r=\"4\"/>"
     end
     "<svg viewBox=\"0 0 #{WIDTH} #{HEIGHT}\" role=\"img\" aria-label=\"#{h(chart.title)}\">#{parts.join}</svg>"
   end
@@ -505,7 +572,7 @@ module Dashboard
                day = points.reverse.find { !_1.failed && _1.run.at <= point.run.at - DAY && _1.value }
                old = point.run.at == newest ? "" : " <span class=\"dim\">(#{h(day(point.run.at))})</span>"
                count = counted ? "<td class=\"num\">#{h(point.counts&.join(' of '))}</td>" : ""
-               "<td class=\"num\">#{link(point, target, say(point.value, chart.format))}#{old}</td>#{count}" \
+               "<td class=\"num\">#{link(point, target, say(point.value, chart.format))}#{old}#{early(points, target, chart)}</td>#{count}" \
                  "<td class=\"num\">#{change(point, day, chart.format)}</td>"
              end
       "<tr><th scope=\"row\">#{swatch(targets, target)}#{h(NAMES.fetch(target, target))}</th>#{cell}</tr>"
@@ -520,7 +587,7 @@ module Dashboard
   def self.parts(runs, targets, chart)
     return "" unless chart.parts
 
-    found, run = runs.reverse_each.lazy.filter_map do |each|
+    found, run = runs.select(&:official?).reverse_each.lazy.filter_map do |each|
       split = targets.filter_map { each.targets.dig(_1, "kpi", chart.parts.group, chart.parts.key) }.first
       [split, each] if split
     end.first
@@ -550,7 +617,7 @@ module Dashboard
     return "" unless chart.stands_on
 
     rows = targets.filter_map do |target|
-      run = runs.reverse.find { (row = _1.targets[target]) && row["status"].to_i.zero? && row.dig("kpi", "gamma", "methods_typed") }
+      run = runs.reverse.find { (row = _1.targets[target]) && _1.official? && row["status"].to_i.zero? && row.dig("kpi", "gamma", "methods_typed") }
       next unless run
 
       split = run.targets[target].dig("kpi", "gamma")
@@ -573,7 +640,7 @@ module Dashboard
   # The newest run of each target that did not fail and wrote the slots.
   def self.slot_runs(runs, targets)
     targets.filter_map do |target|
-      run = runs.reverse.find { (row = _1.targets[target]) && row["status"].to_i.zero? && row.dig("kpi", "slots", "total") }
+      run = runs.reverse.find { (row = _1.targets[target]) && _1.official? && row["status"].to_i.zero? && row.dig("kpi", "slots", "total") }
       [target, run, run.targets[target].dig("kpi", "slots")] if run
     end
   end
@@ -717,7 +784,7 @@ module Dashboard
   # not fail for that target.
   def self.find(runs, targets, value, shared: false)
     targets.each do |target|
-      run = runs.reverse.find { (row = _1.targets[target]) && (shared || row["status"].to_i.zero?) }
+      run = runs.reverse.find { (row = _1.targets[target]) && _1.official? && (shared || row["status"].to_i.zero?) }
       found = run && value.call(run.targets[target]["kpi"] || {}).first
       return found unless found.nil?
     end
@@ -840,6 +907,11 @@ module Dashboard
     .foot p { margin: 0; font-size: 0.85rem; letter-spacing: 0.08em; }
     .foot a { color: var(--text-secondary); text-decoration: none; }
     .foot a:hover, .foot a:focus-visible { color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
+    .line.early { stroke-dasharray: 4 4; }
+    .dot.early { fill: var(--surface-1); stroke-width: 2; }
+    .dot.early.s1 { stroke: var(--s1); } .dot.early.s2 { stroke: var(--s2); } .dot.early.s3 { stroke: var(--s3); } .dot.early.s4 { stroke: var(--s4); }
+    .dot.early.s0 { stroke: var(--text-primary); }
+    .early-value { display: block; font-size: 0.75rem; font-weight: normal; color: var(--text-secondary); }
     .about-open { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left;
       text-decoration: underline dotted var(--text-secondary); text-underline-offset: 3px; }
     .about-open .info { display: inline-grid; place-items: center; width: 1.1em; height: 1.1em; margin-left: 6px; border-radius: 50%;
@@ -862,7 +934,10 @@ module Dashboard
 end
 
 if $PROGRAM_NAME == __FILE__
-  history, folder = ARGV
-  abort "usage: dashboard.rb <kpi.jsonl> <folder>" unless history && folder
-  Dashboard.build(File.read(history, encoding: "UTF-8"), folder)
+  history, folder, reviews = ARGV
+  abort "usage: dashboard.rb <kpi.jsonl> <folder> [<bin/review-pending --json --all>]" unless history && folder
+  # Without the list of changes awaiting review, every run is official, as
+  # before the list existed.
+  pending = reviews && File.file?(reviews) ? JSON.parse(File.read(reviews)).fetch("pending") : nil
+  Dashboard.build(File.read(history, encoding: "UTF-8"), folder, pending:)
 end

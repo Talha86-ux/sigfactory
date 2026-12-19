@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- In a plain project, body inference leaves untyped a def whose lines hold a `#:` assertion or a `# @type` or `# @implements` annotation, and what those lines pass or write. The checker takes such a comment as given, and it is the author's claim, not something a run has shown.
 - `sigfactory facts` no longer fails on an app with a has_many :through whose through association the model does not have. Reading which associations may group a model's records asked Active Record for that association's class, which raises NoMethodError there. Such an association raises on every read, so it groups no model's records.
 - Body inference leaves a result untyped where the checker dropped an untyped member from a union, as a branch that returns an untyped value beside one it typed. The union the checker printed claimed less than the method returns.
 - A named scope whose body ends with `where` called with only a splat or a keyword splat, such as `where(*conditions)` or `where(**{})`, is untyped, with the reason: with nothing to pass, `where` gives a WhereChain, not the relation. The facts are read again (format 72).

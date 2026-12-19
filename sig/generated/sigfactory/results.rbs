@@ -278,7 +278,8 @@ module Sigfactory
     # an association's or a column's: a target or a called method with no
     # decision of its own takes it. nil_answers names the
     # methods nil answers: a nil target gets such a call, so its delegate
-    # stays untyped.
+    # stays untyped. asserted holds the places of the defs whose body holds
+    # a type comment the checker takes as given (Asserted).
     # @rbs in_blocks: Array[String]
     # @rbs unfollowed: Array[String]
     # @rbs readers: Hash[[String, String], String]
@@ -291,8 +292,9 @@ module Sigfactory
     # @rbs undelegated: String?
     # @rbs nil_answers: Set[String]
     # @rbs written: Hash[[String, String], String]
-    # : (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String]) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?readers: Hash[[ String, String ], String], ?variables: Array[Variable], ?forwards: Hash[[ String, String ], [ String, String ]], ?unforwarded: Hash[[ String, String ], String], ?class_forwards: Hash[[ String, String ], [ String, String ]], ?class_unforwarded: Hash[[ String, String ], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[ String, String ], String]) -> Array[Decision]
+    # @rbs asserted: Array[String]
+    # : (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?asserted: Array[String]) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?readers: Hash[[ String, String ], String], ?variables: Array[Variable], ?forwards: Hash[[ String, String ], [ String, String ]], ?unforwarded: Hash[[ String, String ], String], ?class_forwards: Hash[[ String, String ], [ String, String ]], ?class_unforwarded: Hash[[ String, String ], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[ String, String ], String], ?asserted: Array[String]) -> Array[Decision]
 
     # One class named from the root, as a type prints it, with whether nil
     # is beside it: `::Parcel`, `::Parcel?`, `::Parcel | nil`.
@@ -332,8 +334,9 @@ module Sigfactory
     # @rbs readers: Hash[[String, String], String]
     # @rbs variables: Hash[[String, String], Variable]
     # @rbs unfollowed: Set[String]
-    # : (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String]) -> [String?, String?]
-    def self.verdict: (Method, Array[Result], Set[String], ?readers: Hash[[ String, String ], String], ?variables: Hash[[ String, String ], Variable], ?unfollowed: Set[String]) -> [ String?, String? ]
+    # @rbs asserted: Set[String]
+    # : (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?asserted: Set[String]) -> [String?, String?]
+    def self.verdict: (Method, Array[Result], Set[String], ?readers: Hash[[ String, String ], String], ?variables: Hash[[ String, String ], Variable], ?unfollowed: Set[String], ?asserted: Set[String]) -> [ String?, String? ]
 
     # The variables of the classes, from the writes of one round. declared
     # holds the variables (owner, name) a signature already declares, and

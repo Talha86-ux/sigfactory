@@ -6,6 +6,7 @@ require "fileutils"
 require "json"
 require "open3"
 require "rbconfig"
+require_relative "asserted"
 require_relative "assigned"
 require_relative "baseline"
 require_relative "contracts"
@@ -1148,6 +1149,11 @@ module Sigfactory
       texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
       hierarchy = receivers(texts.values, facts)
       shadows = PlainShadows.new(texts, hierarchy) if plain?
+      # A plain project's type comments are its author's claims, which the
+      # checker takes as given (Asserted): the defs that hold one stay
+      # untyped, and so does what their lines pass or write.
+      asserted = plain? ? texts.flat_map { |path, text| Asserted.scan(text).map { [path, _1] } } : [] #: Array[[String, Asserted::Found]]
+      asserted_lines = asserted.flat_map { |path, found| found.lines.map { [path, _1] } }.to_set #: Set[[String, Integer]]
       code = Assigned::Code.new(texts)
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       replaced = Replaced.writes(code, facts.controllers)
@@ -1166,6 +1172,7 @@ module Sigfactory
         literal_exits = Set.new #: Set[String]
         results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits) : project.results(typed)
         unfollowed, unfollowed_lines = unfollowed_locals(project, reassigned, typed, literal_exits)
+        unfollowed_lines.merge(asserted_lines)
         observed = project.calls(typed)
         reasons = {} #: Hash[[String, Integer], String]
         if shadows
@@ -1194,7 +1201,7 @@ module Sigfactory
         variables += view_variables(texts, facts, variables, assignments)
         variables = foreign_writes(variables)
         found = Results::Decisions.new(
-          methods: Results.decide(methods, results, in_blocks: in_blocks, unfollowed: unfollowed, readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
+          methods: Results.decide(methods, results, in_blocks: in_blocks, unfollowed: unfollowed, asserted: asserted.map { |path, found| "#{path}:#{found.line}" }, readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
                                    delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written) +
                    CurrentAttributes.decide(current, reached, names, unchecked, read_only: hash_reads),

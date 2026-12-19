@@ -6,7 +6,7 @@
 # classes, as `.sigfactory/results.json` holds them after a run with
 # types_from_bodies on.
 #
-#   ruby verification/targets/slots.rb <results.json> <output folder> [--gamma SPLIT_JSON] [--roles FILE]
+#   ruby verification/targets/slots.rb <results.json> <output folder> [--ledger LEDGER_TSV] [--gamma SPLIT_JSON] [--roles FILE]
 #
 # It writes slots.json (the shape of the KPI group) and slots.tsv (one row
 # a cause). --roles names a tab-separated file of cause and owner, which
@@ -115,7 +115,7 @@ module Slots
     expression.strip.split(/\.|&\./).last.to_s[/\A@?\w+[?!]?/] || expression
   end
 
-  def self.report(results, split = nil)
+  def self.report(results, split = nil, ledger = nil)
     all = slots(results)
     untyped = all.reject(&:typed)
     methods = Hash.new { |h, k| h[k] = [] }
@@ -148,6 +148,18 @@ module Slots
         links[slot] = targets.reject(&:typed)
       end
     end
+if ledger
+  ids = untyped.to_h { [id(_1), _1] }
+  untyped.each do |slot|
+    next if RULES.any? { |pattern, _| slot.reason.to_s.match?(pattern) }
+
+    ups = ledger.fetch(id(slot), []).filter_map { ids[_1] }.reject { _1.equal?(slot) }
+    next if ups.empty?
+
+    direct.delete(slot)
+    links[slot] = ups
+  end
+end
     memo = {}
     causes_of = lambda do |slot, seen|
       return memo[slot] if memo.key?(slot)
@@ -173,20 +185,38 @@ module Slots
       "by_kind" => by_kind,
       "gamma" => split && gamma(all, split),
       "causes" => counts.sort_by { |name, c| [-c["freed_alone"], -c["untyped"], name] }.map { |name, c| { "cause" => name, **c } },
-      "estimate" => "causes follow the names in each reason's text, matched by owner and then across the app",
+      "estimate" => ledger ? "causes follow the untyped slots each def reads, as the rounds ledger records them" : "causes follow the names in each reason's text, matched by owner and then across the app",
       "reasons" => { "gamma" => split ? UNSPLIT : NO_GAMMA },
     }
   end
 
-def self.gamma(all, split)
-  unconditional = split.dig("methods", "unconditional").to_set
-  conditional = split.dig("methods", "conditional").map { _1.fetch("method") }.to_set
-  typed = all.select(&:typed)
-  keys = typed.select { _1.kind == "results" }.map { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }
-  u = keys.count { unconditional.include?(_1) }
-  c = keys.count { conditional.include?(_1) }
-  { "unconditional" => u, "conditional" => c, "unsplit" => typed.size - u - c }
-end
+  # The id the rounds ledger (SIGFACTORY_LEDGER=1, .sigfactory/ledger.tsv)
+  # gives a slot.
+  def self.id(slot)
+    case slot.kind
+    when "results" then "m:#{slot.owner}#{slot.singleton ? "." : "#"}#{slot.name}"
+    when "ivars" then "v:#{slot.owner}#{slot.name}"
+    else "p:#{slot.owner}##{slot.method}(#{slot.name})"
+    end
+  end
+
+  # Each row's deps, from the ledger's text.
+  def self.ledger(text)
+    text.lines(chomp: true).drop(1).to_h do |line|
+      id, _layer, _assumes, deps = line.split("\t", -1)
+      [id, deps.to_s.split(",")]
+    end
+  end
+
+  def self.gamma(all, split)
+    unconditional = split.dig("methods", "unconditional").to_set
+    conditional = split.dig("methods", "conditional").map { _1.fetch("method") }.to_set
+    typed = all.select(&:typed)
+    keys = typed.select { _1.kind == "results" }.map { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }
+    u = keys.count { unconditional.include?(_1) }
+    c = keys.count { conditional.include?(_1) }
+    { "unconditional" => u, "conditional" => c, "unsplit" => typed.size - u - c }
+  end
 
   def self.tsv(report, roles = {})
     lines = ["cause\tuntyped\tfreed_alone\trole"]
@@ -198,14 +228,16 @@ end
 if $PROGRAM_NAME == __FILE__
   roles = {}
   split = nil
+  ledger = nil
   OptionParser.new do |o|
-    o.banner = "usage: ruby verification/targets/slots.rb RESULTS_JSON OUTPUT_FOLDER [--gamma SPLIT_JSON] [--roles FILE]"
+    o.banner = "usage: ruby verification/targets/slots.rb RESULTS_JSON OUTPUT_FOLDER [--ledger LEDGER_TSV] [--gamma SPLIT_JSON] [--roles FILE]"
+    o.on("--ledger FILE") { |file| ledger = Slots.ledger(File.read(file)) }
     o.on("--gamma FILE") { |file| split = JSON.parse(File.read(file)) }
-  o.on("--roles FILE") { |file| File.readlines(file, chomp: true).each { cause, role = _1.split("\t", 2); roles[cause] = role.to_s } }
+    o.on("--roles FILE") { |file| File.readlines(file, chomp: true).each { cause, role = _1.split("\t", 2); roles[cause] = role.to_s } }
   end.parse!(ARGV)
-  abort "usage: ruby verification/targets/slots.rb RESULTS_JSON OUTPUT_FOLDER [--gamma SPLIT_JSON] [--roles FILE]" unless ARGV.size == 2
+  abort "usage: ruby verification/targets/slots.rb RESULTS_JSON OUTPUT_FOLDER [--ledger LEDGER_TSV] [--gamma SPLIT_JSON] [--roles FILE]" unless ARGV.size == 2
   results, out = ARGV
-  report = Slots.report(JSON.parse(File.read(results)), split)
+  report = Slots.report(JSON.parse(File.read(results)), split, ledger)
   FileUtils.mkdir_p(out)
   File.write(File.join(out, "slots.json"), "#{JSON.pretty_generate(report)}\n")
   File.write(File.join(out, "slots.tsv"), Slots.tsv(report, roles))

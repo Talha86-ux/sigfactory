@@ -73,6 +73,7 @@ module Sigfactory
 
     # @rbs @unheld: String?
     # @rbs @closed_world: bool
+    # @rbs @hypotheses: Array[String]
     # @rbs @closed_world_unread: Hash[String, String]?
     # @rbs @foreign: [Hash[String, String], String?]?
 
@@ -86,6 +87,8 @@ module Sigfactory
       @root = File.expand_path(root)
       @contracts = contracts
       @unheld = nil
+      # The hypotheses the types of a run stand on, recorded with them.
+      @hypotheses = [] #: Array[String]
       # Research: the closed-world rule for public parameters (Parameters.decide_public).
       @closed_world = ENV["SIGFACTORY_CLOSED_WORLD"] == "1" #: bool
       config = File.join(@root, Init::CONFIG)
@@ -986,7 +989,7 @@ module Sigfactory
     # @rbs calls: Hash[String, Array[String]?]?
     #: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Array[String]
     def write_signatures(facts, declared, outlines = [], decisions = Results::NONE, written: {}, calls: nil)
-      wanted = Signatures.of(facts, declared, outlines, @contracts, decisions, written:, calls:).transform_keys { File.join(SIGNATURES, _1) }
+      wanted = Signatures.of(facts, declared, outlines, @contracts, decisions, written:, calls:, hypotheses: @hypotheses).transform_keys { File.join(SIGNATURES, _1) }
       touched = [] #: Array[String]
       wanted.each do |path, text|
         full = File.join(@root, path)
@@ -1287,6 +1290,15 @@ module Sigfactory
       # A def whose name the texts define again on its owner is not
       # evidence of what a call returns: Ruby keeps the last definition.
       redefined = ClosedWorld.replaceable_defs(texts)
+      # Research: the static hypothesis (Redefined.places), for a plain
+      # project, as a gem's derivation reads it. Every type of the run then
+      # stands on it, so the signatures and the kept decisions say so.
+      @hypotheses = []
+      if plain? && ENV["SIGFACTORY_STATIC_HYPOTHESIS"] == "1"
+        static = ClosedWorld.replaceable_defs(texts, static: true)
+        @hypotheses = [STATIC_HYPOTHESIS] if static.size < redefined.size
+        redefined = static
+      end
       sets = Workspace.variable_sets(texts)
       mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
       code = Assigned::Code.new(texts)
@@ -1481,6 +1493,7 @@ module Sigfactory
       found = JSON.parse(File.read(path, encoding: "UTF-8"))
       return nil unless found.is_a?(Hash) && found["key"] == key
 
+      @hypotheses = found.fetch("hypotheses", []).map(&:to_s)
       Results::Decisions.new(
         methods: found.fetch("methods").map do
           Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1["type"], reason: _1["reason"], pure: _1["pure"] == true)
@@ -1509,10 +1522,14 @@ module Sigfactory
     # rounds decide. test/workspace_switches_test.rb holds every
     # `ENV["SIGFACTORY_..."]` of lib to this list, so a new switch cannot
     # leave a kept decision of the other setting in place.
+    # The name a type that stands on the static hypothesis carries, in the
+    # signatures (`%a{hypothesis: H_static}`) and in the kept decisions.
+    STATIC_HYPOTHESIS = "H_static" #: String
+
     KEYED_SWITCHES = %w[
       SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_IVAR SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FOREIGN_IVARS
       SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MODULE_VARIABLES SIGFACTORY_OVERRIDES_ALIASES
-      SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RESPOND_TO SIGFACTORY_TEST_SELF
+      SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RESPOND_TO SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_TEST_SELF
       SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM
     ].freeze #: Array[String]
 
@@ -1667,7 +1684,7 @@ module Sigfactory
       path = File.join(@root, RESULTS)
       FileUtils.mkdir_p(File.dirname(path))
       text = JSON.pretty_generate({ key: key, methods: decisions.methods.map { |decision| decision.pure ? decision.to_h : decision.to_h.except(:pure) }, variables: decisions.variables.map(&:to_h),
-                                    parameters: decisions.parameters.map(&:to_h) })
+                                    parameters: decisions.parameters.map(&:to_h), hypotheses: @hypotheses })
       File.write(path, "#{text}\n")
     end
 

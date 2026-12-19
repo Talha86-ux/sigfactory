@@ -171,15 +171,22 @@ module Sigfactory
       found
     end
 
-    # The defs of the texts that another definition may replace, by path and
-    # line, each with the reason.
+    # The place of each def ("path", line) that another definition may
+    # replace, with the reason. With static, only the definitions the text
+    # settles count: one whose names or owners it leaves open (a computed
+    # name, a string of code, a send, method object, or alias that may be
+    # any runner, a receiver it does not name) is taken to define nothing.
+    # That is the static hypothesis: the defs a static reading of the
+    # source finds are the ones that answer at run time. The caller records
+    # it beside every type it gives under it.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Hash[[String, Integer], String]
-    def self.places(texts)
+    # @rbs static: bool
+    #: (Hash[String, String], ?static: bool) -> Hash[[String, Integer], String]
+    def self.places(texts, static: false)
       found = definitions(texts)
       reasons = {} #: Hash[[String, Integer], String]
       found.select(&:def).each do |mine|
-        other = found.find { |each| !each.equal?(mine) && same?(mine, each) && !before?(each, mine) }
+        other = found.find { |each| !each.equal?(mine) && !(static && open?(each)) && same?(mine, each) && !before?(each, mine) }
         next unless other
 
         why = other.def ? "a def at #{other.path}:#{other.line} defines it again" : "#{other.label} at #{other.path}:#{other.line} may replace it"
@@ -187,6 +194,12 @@ module Sigfactory
       end
       reasons
     end
+
+    # Whether a definition leaves its names or its owners open, so only
+    # what runs can say what it defines.
+    # @rbs definition: Definition
+    #: (Definition) -> bool
+    def self.open?(definition) = !definition.def && (definition.names.nil? || definition.owners.nil?)
 
     # The methods that define, run code, or hand on a name to one that
     # does, by name: an alias of one of them is one too.

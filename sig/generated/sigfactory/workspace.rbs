@@ -46,6 +46,8 @@ module Sigfactory
 
     @closed_world_unread: Hash[String, String]?
 
+    @hypotheses: Array[String]
+
     @closed_world: bool
 
     @unheld: String?
@@ -556,6 +558,10 @@ module Sigfactory
     # rounds decide. test/workspace_switches_test.rb holds every
     # `ENV["SIGFACTORY_..."]` of lib to this list, so a new switch cannot
     # leave a kept decision of the other setting in place.
+    # The name a type that stands on the static hypothesis carries, in the
+    # signatures (`%a{hypothesis: H_static}`) and in the kept decisions.
+    STATIC_HYPOTHESIS: String
+
     KEYED_SWITCHES: Array[String]
 
     # The switches whose value names a file the rounds read.

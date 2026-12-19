@@ -2201,7 +2201,8 @@
           "path": "lib/action_controller/metal/strong_parameters.rb",
           "key": "ActionController::Parameters#hash_filter@0",
           "bodies": [
-            "15ec75cface8f47b2e10546c88900d1fe337d97bc480f3b8f2b055989f0a1631"
+            "15ec75cface8f47b2e10546c88900d1fe337d97bc480f3b8f2b055989f0a1631",
+            "a130514af18d14db3fe874dfdd513ce1603598789d209611ad82d451977014f7"
           ],
           "where_loaded": false,
           "where_written": false

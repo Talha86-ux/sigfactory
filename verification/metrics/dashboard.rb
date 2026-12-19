@@ -936,8 +936,9 @@ end
 if $PROGRAM_NAME == __FILE__
   history, folder, reviews = ARGV
   abort "usage: dashboard.rb <kpi.jsonl> <folder> [<bin/review-pending --json --all>]" unless history && folder
-  # Without the list of changes awaiting review, every run is official, as
-  # before the list existed.
-  pending = reviews && File.file?(reviews) ? JSON.parse(File.read(reviews)).fetch("pending") : nil
+  # The pages workflow always names the list, and a list it names but
+  # cannot read stops the build, so no run awaiting review shows as
+  # official. Run by hand without it, every run is official.
+  pending = reviews && JSON.parse(File.read(reviews)).fetch("pending")
   Dashboard.build(File.read(history, encoding: "UTF-8"), folder, pending:)
 end

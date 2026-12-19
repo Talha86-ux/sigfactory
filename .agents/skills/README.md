@@ -19,6 +19,10 @@ Each folder here holds one skill: a procedure that an agent runs from start to e
 - A skill holds a procedure and what earlier runs learned.
   The rules of the repository stay in `AGENTS.md`, and a skill links to them in place of a copy, so the two do not drift.
 
+## Work a queue
+
+A skill whose work comes as items names its queue of `bin/queue`, such as `review` or `contract`, and runs in a loop: take the next item, hold it, do the work, end the hold, and take the next one, until the queue is empty. The hold keeps two agents off one item, and an item given back with a note lets the next agent go on from there.
+
 ## Keep a skill current
 
 A skill is a record that each run improves.

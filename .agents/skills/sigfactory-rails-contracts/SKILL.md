@@ -10,7 +10,15 @@ Work from the sigfactory root. Read [the repository instructions](../../../AGENT
 ## 1. Choose the work
 
 - The open issues with the label `contract wanted` are the list, the largest gain first. Each names the library method, the slots it holds untyped in the measured apps, and the contracts near it.
-- Take one with `bin/claim next` and `bin/claim claim ISSUE`, so no other agent takes it, and give it back with `bin/claim done ISSUE` at the end. If you stop before the end, say where you are on the issue. Where `bin/claim` is not in `bin/` yet, assign the issue to yourself and say so on it.
+- The queue of this skill is `contract`. Take an item so no other agent takes it, and end the hold when you finish or stop:
+
+  ~~~sh
+  bin/queue contract next             # the issue to take: the oldest nobody holds
+  bin/queue contract claim NUMBER     # hold it
+  bin/queue contract done NUMBER      # at the end, with the pull request and the gain
+  ~~~
+
+  The head of `bin/queue` gives the options: who you are, how long a hold lasts, and how to give an item back when you stop before the end. A hold runs out, so claim again while you still work on it.
 - With no issue, start from the cause table of a Targets run (`kpi.slots.causes` in the `numbers-*` artifact, written by `verification/targets/slots.rb`): a row `library method with no type: NAME` counts the slots that lose their type at a call of NAME and that no app method answers. Read the reasons in the `untyped.jsonl` of the `signatures-*` artifact to see the expressions, and so the receiver and the library that owns the method. A row can name an app's own method on an untyped receiver; that is no contract's work.
 
 ## 2. Find out why it is untyped
@@ -54,6 +62,10 @@ Follow the README: one folder under `verification/contracts/gems/<gem>/<contract
 
 - A contract that changes the default output, such as a new `gives`, changes what users get: it adds a file under `changelog/unreleased/`, and the review that follows a merge checks it at run time.
 - Close the issue from the pull request, with the gain in slots and the run URLs.
+
+## 8. Take the next one
+
+Go back to step 1 and take the next item of the `contract` queue. Stop when `bin/queue contract next` gives nothing, or when you cannot go on: then give the item back with a note on where you stopped.
 
 ## Traps
 

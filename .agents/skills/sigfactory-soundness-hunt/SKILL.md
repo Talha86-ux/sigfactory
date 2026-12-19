@@ -1,6 +1,6 @@
 ---
 name: sigfactory-soundness-hunt
-description: Hunt for soundness holes in sigfactory, where the type it writes does not hold a value the code gives at run time, and keep each one as a case in test/probes. Use after a change that types a new shape has merged or before it merges, when you attack a typing rule's premises, or when you add or run bin/probe cases.
+description: Hunt for soundness holes in sigfactory, where the type it writes does not hold a value the code gives at run time, and keep each one as a case in test/probes. Use to work the review queue of merged changes, to attack a typing rule's premises, or to add or run bin/probe cases.
 ---
 
 # Hunt for soundness holes and keep them as probes
@@ -23,6 +23,17 @@ sigfactory's rule is that a type is exact or `untyped`, never close. A hole is a
 | `error` | sigfactory failed or wrote no such target |
 
 A union with `nil` is sound when the run gives `nil`. Read the value before you call a row a hole.
+
+## 0. Take a change
+
+The queue of this skill is `review`: merged pull requests whose new types still wait for a check after merge (the label `review: soundness`, which `bin/review-pending` lists). Take one so no other agent checks the same change:
+
+~~~sh
+bin/queue review next             # the oldest merged change nobody holds
+bin/queue review claim NUMBER     # hold it
+~~~
+
+The head of `bin/queue` gives the options. With the queue empty, hunt on main itself: take a family of `test/probes/` and attack the rules it reaches.
 
 ## 1. Read the change
 
@@ -83,6 +94,13 @@ Every counterexample becomes a case in `test/probes/`, also one that main still 
 ## 5. Report
 
 Tell the author of the rule, with each hole: the case name and file, the source, the type sigfactory wrote, and the value the run gave. A hole found after a change merged is fixed forward on main by the author of that change, and the case in `test/probes/` shows when it is gone.
+
+## 6. End the hold and take the next one
+
+- No new hole: `bin/queue review done NUMBER`, which takes the label off, with a note of what you attacked and the branch of new cases.
+- A new hole: keep the label, so a release waits for the fix, and end your hold with a note that names the cases. The author fixes forward; check the fix as a new item when it merges.
+
+Then go back to step 0 and take the next item. Stop when the queue is empty and the hunt on main finds nothing new in a family you chose, or when you cannot go on: then give the item back with a note on where you stopped.
 
 ## Traps
 

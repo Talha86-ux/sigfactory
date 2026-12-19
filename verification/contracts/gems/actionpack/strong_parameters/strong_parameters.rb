@@ -45,6 +45,28 @@ module Contracts
     gives "ActionController::StrongParameters#params", PARAMS,
       by: ["ActionController::StrongParameters#params"]
     stands_on "rack-test", "lib/rack/test/uploaded_file.rb" => ["class UploadedFile"]
+    # permit builds a new Parameters of its own class and returns it once
+    # permit! has marked it, whatever the request holds. The call shapes of
+    # Sigfactory::CallShapes end in this result: require(:key).permit, since
+    # only Parameters among the values a parameter can be answers permit,
+    # and expect(key: [:a]), since permit_hash keeps the key only when its
+    # value is Parameters and expect returns the one value it required.
+    stands_on "actionpack", "lib/action_controller/metal/strong_parameters.rb" => [
+      "ActionController::Parameters#permit: permit_filters(filters, on_unpermitted: self.class.action_on_unpermitted_parameters, explicit_arrays: false)",
+      "ActionController::Parameters#permit_filters: params = self.class.new",
+      "ActionController::Parameters#permit_filters: params.permit!",
+      "ActionController::Parameters#permit!: @permitted = true",
+      "ActionController::Parameters#require: value = self[key]",
+      "ActionController::Parameters#hash_filter: params[key] = result unless result.nil?",
+      "ActionController::Parameters#permit_value: elsif explicit_arrays # Declaration { user: { address: ... } } or { user: [:name, ...] } (only allows hash value)",
+      "ActionController::Parameters#permit_hash: return unless value.is_a?(Parameters)"
+    ]
+    PERMIT = "(*untyped) -> ::ActionController::Parameters"
+    # The type itself reads permit, permit_filters, and permit!. The call
+    # shapes stand on this member, so it also names the methods they read:
+    # a change in one of them takes the type away, which is never wrong.
+    gives "ActionController::Parameters#permit", PERMIT,
+      by: %w[permit permit_filters permit! require expect hash_filter permit_value permit_hash].map { "ActionController::Parameters##{_1}" }
     at_run_time "ActionController::Parameters::PERMITTED_SCALAR_TYPES",
       guarded: "the classes in SCALARS; the contract stops when the locked source lists other classes. The list is read from the source, not from the running app. The Lean checker of the alias takes the list as an argument, as the source gives it"
     # It reads each Lean case through Parameters and a controller.
@@ -66,9 +88,11 @@ module Contracts
       probe.accepts "p.expect(order: [:note, :status])", p: PARAMETERS, as: "untyped"
       probe.accepts "p[:value]", p: PARAMETERS, as: "::ActionController::parameter_value"
       probe.accepts "v.presence", v: "::String", as: "::String?"
+      probe.accepts "p.permit(:note, :status)", p: PARAMETERS, as: PARAMETERS
       probe.refuses "p.expect(:value)", p: PARAMETERS, as: "::String"
       probe.refuses "p[:value]", p: PARAMETERS, as: "::ActionController::scalar_parameter"
       probe.refuses "v.presence", v: "::String", as: "::String"
+      probe.refuses "p.permit(:note)", p: PARAMETERS, as: "::String"
     end
 
     def self.write(page)
@@ -105,6 +129,7 @@ module Contracts
           def []: (::String | ::Symbol) -> ::ActionController::parameter_value
           def expect: (::Symbol) -> ::ActionController::scalar_parameter
                       | (::Hash[::Symbol, ::Array[::Symbol]]) -> untyped
+          def permit: #{PERMIT}
         end
         class ::ActionController::Base
           def params: #{PARAMS}

@@ -10,8 +10,9 @@ class PlainShadowTest < Minitest::Test
       File.write(File.join(root, "lib/probe.rb"), <<~'APP')
         module Nodes
           OPS = [%i[equals = ==]].freeze
-          OPS.each do |(name, op, other)|
-            define_method(name) { |rhs| Node.new }
+          OPS.each { |(name, _op, _other)| define_method(name) { |rhs| Node.new } }
+          ALIASES = [%i[equals ==]].freeze
+          ALIASES.each do |(name, other)|
             alias_method other, name if other
           end
           def helper = "known"
@@ -136,6 +137,58 @@ class PlainShadowTest < Minitest::Test
       assert_includes shown["reason"], "singleton(::Base)#label"
       assert_equal "::String", types.fetch(["::Other", false, "uses"])
       assert_equal "::String", types.fetch(["::Other", true, "calls"])
+    end
+  end
+
+  # Each of these runs a definition of title on a subclass of A, so
+  # A#label may return 42 there and stays untyped; Plain has none.
+  def test_definitions_through_send_eval_and_removal_reach_their_hosts
+    forms = {
+      "send" => "B.send(:define_method, :title) { 42 }",
+      "public_send" => "B.public_send(:define_method, :title) { 42 }",
+      "named send" => "B.__send__(which, :title) { 42 }",
+      "instance_eval" => "B.instance_eval { define_method(:title) { 42 } }",
+      "instance_exec" => "B.instance_exec { define_method(:title) { 42 } }",
+      "string eval" => "::B.class_eval('def title = 42')",
+      "eval" => "eval('class B; def title = 42; end')",
+      "singleton" => "B.new.define_singleton_method(:title) { 42 }",
+      "remove" => "B.send(:remove_method, :title)",
+      "undef" => "B.send(:undef_method, :title)",
+      "method" => "B.method(:define_method).call(:title) { 42 }",
+      "bind_call" => "Module.instance_method(:define_method).bind_call(B, :title) { 42 }",
+      "module new" => "B.prepend(Module.new { define_method(:title) { 42 } })"
+    }
+    forms.each do |label, form|
+      Dir.mktmpdir do |root|
+        FileUtils.mkdir_p(File.join(root, "lib"))
+        File.write(File.join(root, "probe.gemspec"), "Gem::Specification.new { |s| s.name = 'probe' }")
+        File.write(File.join(root, "lib/probe.rb"), <<~APP)
+          class A
+            def title = "t"
+            def label = title
+          end
+          class B < A
+          end
+          class Plain
+            def name = "p"
+            def shown = Plain.new.name
+          end
+          class Setup
+            def run(which)
+              #{form}
+            end
+          end
+        APP
+        status, _, err = Shop.sigfactory(root, "init")
+        assert_equal 0, status, err
+        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+        status, _, err = Shop.sigfactory(root, "rbs")
+        assert_equal 0, status, err
+        methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
+        types = methods.to_h { [[_1["owner"], _1["name"]], _1["type"]] }
+        assert_nil types.fetch(["::A", "label"]), label
+        assert_equal "::String", types.fetch(["::Plain", "shown"]), label unless ["named send", "eval", "method", "bind_call", "module new"].include?(label)
+      end
     end
   end
 end

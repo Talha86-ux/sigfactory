@@ -257,7 +257,10 @@ class CollectionFlowTest < Minitest::Test
       assert_match(/def flat: .* -> untyped$/, text)
       assert_match(/def sent: .* -> untyped$/, text)
       assert_match(/def named: .* -> untyped$/, text)
-      assert_match(/def read: .* -> ::Array\[::Integer\]$/, text)
+      # named sends a name the text does not give to a literal, which may be
+      # instance_eval of a string that defines any method, so read keeps no
+      # result that a library signature gives.
+      assert_match(/def read: .* -> untyped$/, text)
     end
   end
 end

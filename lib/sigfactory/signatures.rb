@@ -977,6 +977,8 @@ module Sigfactory
       # @rbs @delegates: bool
       # @rbs @string_ids: bool
       # @rbs @relation_forwards: bool
+      # @rbs @namespaces_by_name: Hash[String, Facts::Namespace]?
+      # @rbs @patches_by_name: Hash[String, Facts::Patch]?
 
       attr_reader :files #: Hash[String, String]
       attr_reader :untyped #: Array[[String, Facts::Untyped]]
@@ -1146,7 +1148,7 @@ module Sigfactory
       def known?(name)
         return application_object? if name == Facts::APPLICATION_OBJECT
 
-        @declared.declared?(name) || (!@facts.namespace(name).nil? && name.match?(CONSTANT_PATH))
+        @declared.declared?(name) || (!namespace_named(name).nil? && name.match?(CONSTANT_PATH))
       end
 
       # The helper module Rails includes in a test of Action View
@@ -1193,7 +1195,7 @@ module Sigfactory
       # @rbs name: String
       #: (String) -> bool
       def self_typed?(name)
-        type = @facts.namespace(name)&.self_type
+        type = namespace_named(name)&.self_type
         # The implicit Object self of another module meets BasicObject.
         !type.nil? && !(@facts.read_from == "text" && type == "BasicObject")
       end
@@ -1204,11 +1206,11 @@ module Sigfactory
       #: (String) -> bool
       def controller?(name)
         seen = Set.new #: Set[String]
-        current = @facts.namespace(name)&.superclass
+        current = namespace_named(name)&.superclass
         while current && seen.add?(current)
           return true if CONTROLLERS.include?(current)
 
-          current = @facts.namespace(current)&.superclass || break
+          current = namespace_named(current)&.superclass || break
         end
         false
       end
@@ -1271,7 +1273,7 @@ module Sigfactory
 
         fellows = views.map { _1.helpers.to_set }.reduce(:&).to_a.sort - [name]
         shared = views.map { |view| view.helper_methods.map(&:name).to_set }.reduce(:&)
-        helpers = fellows.flat_map { |fellow| @facts.namespace(fellow)&.defined_methods || [] }
+        helpers = fellows.flat_map { |fellow| namespace_named(fellow)&.defined_methods || [] }
         given = views.first&.helper_methods || []
         [*helpers, *given.select { shared.include?(_1.name) }].select { !_1.singleton && _1.visibility == "public" }.uniq(&:name)
       end
@@ -1289,12 +1291,27 @@ module Sigfactory
         @models[name] ||= Model.new(@facts.model(name) || raise(ArgumentError, name), @facts, Skeleton.new(namespace_of(name), self))
       end
 
+      # The first namespace of the facts with the name, nil when there is
+      # none. The writer asks for names thousands of times, and a walk of
+      # the list for each took a fifth of a check of the shop, so the list
+      # is read into an index once. The facts do not change after
+      # initialize sets them.
+      # @rbs name: String
+      #: (String) -> Facts::Namespace?
+      def namespace_named(name) = (@namespaces_by_name ||= @facts.namespaces.reverse.to_h { [_1.name, _1] })[name]
+
+      # The first patch of the facts with the name, nil when there is none,
+      # from an index as namespace_named keeps one.
+      # @rbs name: String
+      #: (String) -> Facts::Patch?
+      def patch_named(name) = (@patches_by_name ||= @facts.patches.reverse.to_h { [_1.name, _1] })[name]
+
       # The namespace of the class or module named, or a bare class for a
       # model the autoloaded files do not define.
       # @rbs name: String
       #: (String) -> Facts::Namespace
       def namespace_of(name)
-        @facts.namespace(name) || Facts::Namespace.new(
+        namespace_named(name) || Facts::Namespace.new(
           name: name, kind: "class", superclass: @facts.model(name)&.superclass, includes: [], extends: [], self_type: nil,
           constants: [], defined_methods: [], record: nil, url_helpers: nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: []
         )
@@ -1459,7 +1476,7 @@ module Sigfactory
       def answered_on_class?(owner, method)
         return false unless method.singleton && method.visibility == "public" && superclasses(owner).include?(CURRENT_ATTRIBUTES)
 
-        namespace = @facts.namespace(owner) or return false
+        namespace = namespace_named(owner) or return false
         namespace.defined_methods.any? { !_1.singleton && _1.name == method.name && _1.visibility == "public" && !namespace.gem_method?(_1) }
       end
 
@@ -1610,7 +1627,7 @@ module Sigfactory
         return "it is the initialize of a module, which runs through super from each class that includes it" if found.kind == "module"
         return "#{owner} is a #{found.record&.kind} class, whose new hands initialize what it takes" if found.record
 
-        outside = superclasses(owner).find { @facts.namespace(_1).nil? || outside?(_1) }
+        outside = superclasses(owner).find { namespace_named(_1).nil? || outside?(_1) }
         return "#{owner} inherits from #{outside}, whose code may build it" if outside
 
         maker = [owner, *superclasses(owner)].find { |name| namespace_of(name).defined_methods.any? { _1.singleton && %w[new allocate].include?(_1.name) } }
@@ -1796,8 +1813,8 @@ module Sigfactory
         names.flat_map do |name|
           next [] unless seen.add?(name)
 
-          found = @facts.namespace(name)
-          patch = @facts.patches.find { _1.name == name }
+          found = namespace_named(name)
+          patch = patch_named(name)
           mixins = (found&.prepends || []) + (found&.includes || []) + (patch&.prepends || []) + (patch&.includes || [])
           [name, *lineage(mixins + [found&.superclass].compact, seen)]
         end
@@ -1824,8 +1841,8 @@ module Sigfactory
       # @rbs name: String
       #: (String, String) -> bool
       def instance_method?(owner, name)
-        patch = @facts.patches.find { _1.name == owner }
-        reported = (@facts.namespace(owner)&.defined_methods || []) + (patch&.defined_methods || []) + (patch&.library_methods || [])
+        patch = patch_named(owner)
+        reported = (namespace_named(owner)&.defined_methods || []) + (patch&.defined_methods || []) + (patch&.library_methods || [])
         reported.any? { !_1.singleton && _1.name == name } || @declared.answers?(owner, :instance, name)
       end
 
@@ -1836,7 +1853,7 @@ module Sigfactory
       # @rbs name: String
       #: (String, String) -> bool
       def own_singleton_method?(owner, name)
-        (@facts.namespace(owner)&.defined_methods || []).any? { _1.singleton && _1.name == name } || @declared.member?(owner, :singleton, name)
+        (namespace_named(owner)&.defined_methods || []).any? { _1.singleton && _1.name == name } || @declared.member?(owner, :singleton, name)
       end
 
       # Whether the module named is one outside the app's code that no
@@ -1867,7 +1884,7 @@ module Sigfactory
           else
             lists = includers.map { |includer| model_of(includer.name).record_methods.to_h { [_1[DECLARED, 1].to_s, _1] } }
             # The module's own methods are its already.
-            own = @facts.namespace(name)&.defined_methods&.map { Signatures.method_name(_1.name) } || []
+            own = namespace_named(name)&.defined_methods&.map { Signatures.method_name(_1.name) } || []
             names = lists.map { _1.keys.to_set }.reduce(:&).to_a.sort - ["class", "", *own]
             names.filter_map do |method|
               texts = lists.map { _1[method] }.uniq
@@ -1974,7 +1991,7 @@ module Sigfactory
       # when it includes none or is not the app's.
       # @rbs name: String?
       #: (String?) -> String?
-      def url_helpers_of(name) = name && @facts.namespace(name)&.url_helpers
+      def url_helpers_of(name) = name && namespace_named(name)&.url_helpers
 
       # Whether the signature of the class or module includes the route
       # interfaces. A class whose superclass is the app's and includes the
@@ -2091,7 +2108,7 @@ module Sigfactory
       #: (String, String) -> String?
       def definer(owner, method)
         [owner, *ancestors_of(owner, false).map(&:first)].each do |name|
-          return "::#{name}##{method}" if (@facts.namespace(name)&.defined_methods || []).any? { !_1.singleton && _1.name == method }
+          return "::#{name}##{method}" if (namespace_named(name)&.defined_methods || []).any? { !_1.singleton && _1.name == method }
           return nil if @declared.answers?(name, :instance, method)
         end
         nil
@@ -2111,7 +2128,7 @@ module Sigfactory
         return ((lineage([name]) - [name]) | OBJECT_ANCESTORS).map { [_1, :instance] } unless singleton
 
         chain = superclasses(name)
-        extended = [name, *chain].flat_map { lineage(@facts.namespace(_1)&.extends || []) }
+        extended = [name, *chain].flat_map { lineage(namespace_named(_1)&.extends || []) }
         [*chain.map { [_1, :singleton] }, *(extended | CLASS_ANCESTORS).map { [_1, :instance] }]
       end
 
@@ -2122,7 +2139,7 @@ module Sigfactory
       def superclasses(name)
         found = [] #: Array[String]
         below = name
-        while (above = @facts.namespace(below)&.superclass) && !found.include?(above) && above != name
+        while (above = namespace_named(below)&.superclass) && !found.include?(above) && above != name
           found << above
           below = above
         end
@@ -2139,7 +2156,7 @@ module Sigfactory
       def answers?(name, kind, method)
         return true if @declared.answers?(name, kind, method)
 
-        (@facts.namespace(name)&.defined_methods || []).any? { _1.name == method && _1.singleton == (kind == :singleton) }
+        (namespace_named(name)&.defined_methods || []).any? { _1.name == method && _1.singleton == (kind == :singleton) }
       end
 
       # The types the contracts give, by owner and method name, for the
@@ -2274,7 +2291,7 @@ module Sigfactory
         singleton = base != owner
         methods = if outside?(base) then namespace_of(base).defined_methods
                   elsif !singleton && (model = @facts.model(base)) then model.generated_methods
-                  elsif (patch = @facts.patches.find { _1.name == base }) then patch.library_methods
+                  elsif (patch = patch_named(base)) then patch.library_methods
                   end
         return unless methods
 
@@ -2837,7 +2854,7 @@ module Sigfactory
       # @rbs view: Facts::View
       #: (Facts::View) -> Array[String]
       def route_helpers_of(view)
-        ROUTE_HELPERS.fetch(@facts.namespace(view.owner.delete_prefix("::"))&.url_helpers || "", [])
+        ROUTE_HELPERS.fetch(namespace_named(view.owner.delete_prefix("::"))&.url_helpers || "", [])
       end
 
       # One view class: Ruby looks up the helpers nearest first, and RBS
@@ -2910,7 +2927,7 @@ module Sigfactory
             # Every object answers such a module through Object already,
             # and a module with a self type of its own, as Enumerable has,
             # cannot stand under BasicObject.
-            next false if !OBJECT_ANCESTORS.include?(patch.name) && @facts.namespace(name)&.self_type == "BasicObject"
+            next false if !OBJECT_ANCESTORS.include?(patch.name) && namespace_named(name)&.self_type == "BasicObject"
             # A module that names its self, as Enumerable names what
             # answers each, takes no module that stands under Object.
             next false if patch.kind == "module" && !OBJECT_ANCESTORS.include?(patch.name) && @declared.self_type?(patch.name)
@@ -2933,7 +2950,7 @@ module Sigfactory
         # A library's model gets its own signature, which writes the methods
         # it found in the app's autoloaded files.
         model = @facts.models.find { _1.name == patch.name }
-        outlined = @facts.namespace(patch.name)
+        outlined = namespace_named(patch.name)
         patch.defined_methods.filter_map do |method|
           next if @declared.member?(patch.name, method.singleton ? :singleton : :instance, method.name)
           # A method in a file the autoloaders skip is in its outline's skeleton already.

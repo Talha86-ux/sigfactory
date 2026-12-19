@@ -64,7 +64,7 @@ class ::ActionController::Parameters
   private def new_instance_with_inherited_permitted_status: (untyped hash) ?{ (untyped) -> untyped } -> untyped
   private def non_scalar?: (untyped value) ?{ (untyped) -> untyped } -> untyped
   def parameters: () ?{ (untyped) -> untyped } -> untyped
-  def permit: (*untyped filters) ?{ (untyped) -> untyped } -> untyped
+  def permit: (*untyped) -> ::ActionController::Parameters
   def permit!: () ?{ (untyped) -> untyped } -> untyped
   private def permit_any_in_array: (untyped array) ?{ (untyped) -> untyped } -> untyped
   private def permit_any_in_parameters: (untyped params) ?{ (untyped) -> untyped } -> untyped

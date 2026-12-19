@@ -1,0 +1,1 @@
+- A hash in an instance variable gets no type where the code names the variable as a value, as Forwardable's `def_delegator :@h, :store` does, or where a delegator's accessor is not written out: such code changes the hash with no read of the variable in the text.

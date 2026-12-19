@@ -200,8 +200,7 @@ end
     contract.gives("ParcelPost::<<self#stamp", "() -> ::%{application}", by: "ParcelPost::<<self#stamp", keeps: "@stamp", writers: ["stamp="], expands: "rails_application")
     assert_equal({ method: "ParcelPost::<<self#stamp", type: "() -> ::%{application}", by: ["ParcelPost::<<self#stamp"], defined_by: nil, shape: nil, reads: nil, writers: ["stamp="],
                    through: nil, keeps: "@stamp", generator: nil, expands: "rails_application", answered_by: nil, registry: nil, partial: false, assumes: [], calls: [] }, contract.gives.last)
-    assert_match(/the type holds %\{...\} exactly when expands:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::<<self#stamp", "() -> ::%{application}", by: "ParcelPost::<<self#stamp") }.message)
-    assert_match(/the type holds %\{...\} exactly when expands:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::<<self#stamp", "() -> ::String", by: "ParcelPost::<<self#stamp", expands: "rails_application") }.message)
+    assert_match(/the type holds %\{...\} only with expands:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::<<self#stamp", "() -> ::%{application}", by: "ParcelPost::<<self#stamp") }.message)
     assert_match(/not "ink="/, assert_raises(ArgumentError) { contract.gives("ParcelPost::<<self#stamp", "() -> ::String", by: "ParcelPost::<<self#stamp", keeps: "@stamp", writers: ["ink="]) }.message)
     assert_match(/or a method of the object as Owner::<<self#name/, assert_raises(ArgumentError) { contract.gives("ParcelPost.stamp", "() -> ::String", by: "ParcelPost::<<self#stamp") }.message)
   end

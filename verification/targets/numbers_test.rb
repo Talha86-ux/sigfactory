@@ -65,6 +65,54 @@ class NumbersTest < Minitest::Test
     end
   end
 
+  # gamma_split.rb's counts, under own_results.rb's folder, reach the KPIs;
+  # without them the KPI says why.
+  def test_the_split_of_the_typed_methods_by_their_hypotheses
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p("#{dir}/own/gamma")
+      File.write("#{dir}/own/check-before.jsonl", "")
+      File.write("#{dir}/own/summary.json", JSON.generate("untyped_roots" => {}, "defs_in_checked_files" => 9, "methods_typed" => 4, "ivars" => 3, "ivars_typed" => 1,
+                                                          "untyped_calls" => [40, 31], "check_lines" => [2, 5]))
+      output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 12)
+      of = -> { Numbers.of(target: "parcels", output:, status: 0, sigfactory: "a" * 40, gem: { folder: "#{dir}/own", status: 0 }) }
+      assert_match(/gamma_split/, of.call.dig("kpi", "gamma", "reasons", "unconditional"))
+
+      File.write("#{dir}/own/gamma/split.json", JSON.generate("measure" => "gem", "hypotheses" => 99, "methods_typed" => 4, "unconditional" => 3,
+                                                               "conditional" => 1, "typed_only_withdrawn" => [], "methods" => {}))
+      assert_equal({ "methods_typed" => 4, "unconditional" => 3, "conditional" => 1, "hypotheses" => 99, "typed_only_withdrawn" => 0 }, of.call.dig("kpi", "gamma"))
+    end
+  end
+
+  # The count of the typed slots, under own_results.rb's folder, reaches the
+  # KPIs with only the keys the page reads; without it the KPI says why.
+  def test_the_typed_slots_by_kind_and_by_cause
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p("#{dir}/own/slots")
+      File.write("#{dir}/own/check-before.jsonl", "")
+      File.write("#{dir}/own/summary.json", JSON.generate("untyped_roots" => {}, "defs_in_checked_files" => 9, "methods_typed" => 4, "ivars" => 3, "ivars_typed" => 1,
+                                                          "untyped_calls" => [40, 31], "check_lines" => [2, 5]))
+      output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 12)
+      of = -> { Numbers.of(target: "parcels", output:, status: 0, sigfactory: "a" * 40, gem: { folder: "#{dir}/own", status: 0 }) }
+      assert_match(/typed slots/, of.call.dig("kpi", "slots", "reasons", "total"))
+
+      kinds = { "results" => { "total" => 9, "typed" => 4, "extra" => 1 }, "parameters" => { "total" => 6, "typed" => 2 },
+                "ivars" => { "total" => 3, "typed" => 1 } }
+      File.write("#{dir}/own/slots/slots.json", JSON.generate("total" => 18, "typed" => 7, "by_kind" => kinds,
+                                                              "gamma" => { "unconditional" => 5, "conditional" => 2 },
+                                                              "causes" => [{ "cause" => "Redefined", "untyped" => 6, "freed_alone" => 4, "slots" => ["A#a"] }]))
+      assert_equal({ "total" => 18, "typed" => 7,
+                     "by_kind" => { "results" => { "total" => 9, "typed" => 4 }, "parameters" => { "total" => 6, "typed" => 2 }, "ivars" => { "total" => 3, "typed" => 1 } },
+                     "gamma" => { "unconditional" => 5, "conditional" => 2 },
+                     "causes" => [{ "cause" => "Redefined", "untyped" => 6, "freed_alone" => 4 }] }, of.call.dig("kpi", "slots"))
+
+      File.write("#{dir}/own/slots/slots.json", JSON.generate("total" => 18, "typed" => 7, "by_kind" => kinds, "gamma" => nil,
+                                                              "reasons" => { "gamma" => "no split yet" }, "causes" => []))
+      assert_nil of.call.dig("kpi", "slots", "gamma")
+      assert_equal "no split yet", of.call.dig("kpi", "slots", "reasons", "gamma"), "the counts stand without the split"
+      assert_equal 7, of.call.dig("kpi", "slots", "typed")
+    end
+  end
+
   def test_a_failed_gem_run_has_no_numbers
     Dir.mktmpdir do |dir|
       File.write("#{dir}/own.log", "bundle failed\n")

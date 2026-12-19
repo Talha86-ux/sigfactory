@@ -24,4 +24,13 @@ The contract writes no signature. It ships as three contracts, with `routed_test
 - No file of the app defines the methods above again, or `method_missing` in a test.
 - A class that includes the runner defines no `method_missing` that comes before the runner's.
 
-The contract has no Lean model: it gives no type, only which tests answer the route helpers, and the conformance sees them answer.
+## What Lean proves
+
+`RoutedTests.lean` models the bodies the contract stands on: a test passes a name it does not define to the object that includes the app's route helpers (the integration session, or the system test's url_helpers), and a route helper gives the path of its route with the arguments in place.
+
+- `answers_every_route_helper`: for every app, each route helper of its routes answers with the path of its route, when the test class does not define the name itself.
+- `no_route_no_answer`: a name the routes do not give gets no answer, so the test raises.
+- `a_def_of_its_own_comes_first`: a def of the test class's own answers ahead of the route helper, which is why the contract assumes none.
+- `agrees_sound`: the checker that `certify` asks about one run holds the path each kind of test gave to the path the model gives for the conformance's route.
+
+The contract gives no type, only which tests answer the route helpers.

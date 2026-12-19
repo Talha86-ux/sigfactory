@@ -155,6 +155,7 @@ module Sigfactory
     # The calls that hand a method its name as a value: one of these with
     # a name that is no literal may call any private method of self, or of
     # its receiver.
+    # The sends and method objects are ClosedWorld's, which every rule reads.
     BY_NAME: Array[String]
 
     # A Method object can receive its arguments later. Only immediate
@@ -183,8 +184,9 @@ module Sigfactory
     # @rbs calls: Array[Call]
     # @rbs names: Array[Name]
     # @rbs unchecked: Hash[String, String]
-    # : (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String]) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String]) -> Array[Decision]
+    # @rbs arity: bool
+    # : (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool) -> Array[Decision]
 
     # Research, on only with SIGFACTORY_CLOSED_WORLD=1: the parameters of
     # the app's public methods, from every call of the method's name in the
@@ -205,6 +207,14 @@ module Sigfactory
     # @rbs unread: Hash[String, String]
     # : (Array[Method], Array[Call], Array[Name], Hash[String, String]) -> Array[Decision]
     def self.decide_public: (Array[Method], Array[Call], Array[Name], Hash[String, String]) -> Array[Decision]
+
+    # How many positional arguments a call of the send family hands the
+    # method it names, when that count is plain: no splat, no keyword, and
+    # a call that consumes its selector at once (IMMEDIATE). nil otherwise,
+    # as for a method object, which takes its arguments later.
+    # @rbs call: Call
+    # : (Call) -> Integer?
+    def self.passed: (Call) -> Integer?
 
     # Whether a call that hands the method count positional arguments and
     # no keyword can run it, as Ruby matches them: a call with too few or
@@ -278,8 +288,9 @@ module Sigfactory
     # @rbs calls: Array[Call]
     # @rbs names: Array[Name]
     # @rbs any_receiver: bool
-    # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool) -> String?
-    def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool) -> String?
+    # @rbs arity: bool
+    # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool) -> String?
+    def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool) -> String?
 
     # Whether an unresolved call of new is written on a constant whose type
     # the checker still knows as one class that is none of the callers. Such

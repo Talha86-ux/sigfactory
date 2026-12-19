@@ -15,17 +15,20 @@ require_relative "declarations"
 require_relative "facts"
 require_relative "false_signatures"
 require_relative "init"
+require_relative "ledger"
 require_relative "inputs"
 require_relative "outline"
 require_relative "reassigned"
 require_relative "parameters"
 require_relative "plain"
 require_relative "plain_shadows"
+require_relative "closed_world"
 require_relative "redefined"
 require_relative "rake_files"
 require_relative "receivers"
 require_relative "replaced"
 require_relative "spec_constants"
+require_relative "core_ivar"
 require_relative "results"
 require_relative "signatures"
 require_relative "view_variables"
@@ -41,6 +44,10 @@ module Sigfactory
     FACTS = ".sigfactory/facts.json" #: String
     BASELINE = ".sigfactory/baseline.json" #: String
     RESULTS = ".sigfactory/results.json" #: String
+    # Research (SIGFACTORY_LEDGER=1): each decision with what it stands on
+    # (Ledger), and the untyped rows where a type is first lost.
+    LEDGER = ".sigfactory/ledger.tsv" #: String
+    LEDGER_ROOTS = ".sigfactory/ledger_roots.tsv" #: String
     CACHE = ".sigfactory/cache/declarations.json" #: String
     SIGNATURES = "sig/sigfactory" #: String
     RUNNER = File.expand_path("runner.rb", File.dirname(__FILE__)) #: String
@@ -66,12 +73,13 @@ module Sigfactory
 
     # @rbs @unheld: String?
     # @rbs @closed_world: bool
+    # @rbs @hypotheses: Array[String]
     # @rbs @closed_world_unread: Hash[String, String]?
     # @rbs @foreign: [Hash[String, String], String?]?
 
-    # The contracts given, less those that assume a premise the app says
-    # does not hold (`Sigfactory.does_not_hold` in config/sigfactory.rb):
-    # their types stay untyped. A config that cannot be read that way, or
+    # The contracts given, with those that assume a premise the app says
+    # does not hold (`Sigfactory.does_not_hold` in config/sigfactory.rb)
+    # marked withdrawn: they never stand, so their types stay untyped. A config that cannot be read that way, or
     # a sentence no contract assumes, stops the next read of the facts.
     # @rbs root: String
     # @rbs contracts: Array[Contracts::Contract]
@@ -79,6 +87,8 @@ module Sigfactory
       @root = File.expand_path(root)
       @contracts = contracts
       @unheld = nil
+      # The hypotheses the types of a run stand on, recorded with them.
+      @hypotheses = [] #: Array[String]
       # Research: the closed-world rule for public parameters (Parameters.decide_public).
       @closed_world = ENV["SIGFACTORY_CLOSED_WORLD"] == "1" #: bool
       config = File.join(@root, Init::CONFIG)
@@ -195,6 +205,7 @@ module Sigfactory
         end
         group_names = groups.flat_map { _1.spec_groups.values }
         group_rules = @contracts.select { (_1.helper_tests + _1.routed_tests).intersect?(group_names) }
+        lets = @contracts.select { _1.forwards.include?(Specs::LET) }
         matchers = @contracts.select { _1.forwards.include?(Specs::DECLARATION) || _1.answered.any? { |answer| %w[custom_matchers negated_matchers].include?(answer.expands.to_s) } }
         bodies = Contracts.asked(@contracts).map(&:to_h)
         answering = Contracts.answering(@contracts)
@@ -213,7 +224,7 @@ module Sigfactory
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
                                             expansions: (expanded unless expanded.empty?),
                                             test_libraries: ({ patches: patches, requires: helpers.map { |feature, helper| { feature: feature, helper: helper } }, modules: Specs::FRAMEWORKS.keys,
-                                                               matcher_bodies: Contracts.asked(matchers).map(&:to_h), groups: groups.flat_map { _1.spec_groups.to_a }.to_h, shared: groups.flat_map(&:spec_shared), delegates: delegates, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups + group_rules).map(&:to_h) } if declared),
+                                                               matcher_bodies: Contracts.asked(matchers).map(&:to_h), groups: groups.flat_map { _1.spec_groups.to_a }.to_h, shared: groups.flat_map(&:spec_shared), delegates: delegates, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups + group_rules + lets).map(&:to_h) } if declared),
                                             rake_files: ({ feature: RakeFiles::FEATURE } if declared && rake) }),
                    encoding: "UTF-8")
         output, status = unbundled { Open3.capture2e(RbConfig.ruby, rails, "runner", RUNNER, scratch, request, chdir: @root) }
@@ -978,7 +989,7 @@ module Sigfactory
     # @rbs calls: Hash[String, Array[String]?]?
     #: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Array[String]
     def write_signatures(facts, declared, outlines = [], decisions = Results::NONE, written: {}, calls: nil)
-      wanted = Signatures.of(facts, declared, outlines, @contracts, decisions, written:, calls:).transform_keys { File.join(SIGNATURES, _1) }
+      wanted = Signatures.of(facts, declared, outlines, @contracts, decisions, written:, calls:, hypotheses: @hypotheses).transform_keys { File.join(SIGNATURES, _1) }
       touched = [] #: Array[String]
       wanted.each do |path, text|
         full = File.join(@root, path)
@@ -1135,8 +1146,9 @@ module Sigfactory
       # A class that a constant write may name may be another class, so its
       # writes on self count on every class.
       written = texts.values.flat_map { Outline.constant_writes(_1) }
-      # A def of instance_variable_set may send the write elsewhere.
-      redefined = texts.values.any? { _1.match?(/\bdef\s+(self\.)?instance_variable_set\b/) }
+      # A definition of instance_variable_set, by a def or another way, may
+      # send the write elsewhere.
+      redefined = ClosedWorld.may_define?(texts, "instance_variable_set")
       own.reject! do |(owner, name), place|
         next false unless redefined || written.include?(nil) || written.include?(owner.delete_prefix("::"))
 
@@ -1274,20 +1286,37 @@ module Sigfactory
       reads = checked.flat_map { |path| Outline.variable_reads(File.read(File.join(@root, path), encoding: "UTF-8")).map { |line, written, read| [path, line, written, read] } } #: Array[[String, Integer, String, String]]
       texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
       hierarchy = receivers(texts.values, facts)
-      shadows = PlainShadows.new(texts, hierarchy) if plain?
+      shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
       # A def whose name the texts define again on its owner is not
       # evidence of what a call returns: Ruby keeps the last definition.
-      redefined = Redefined.places(texts)
+      redefined = ClosedWorld.replaceable_defs(texts)
+      # Research: the static hypothesis (Redefined.places), for a plain
+      # project, as a gem's derivation reads it. Every type of the run then
+      # stands on it, so the signatures and the kept decisions say so.
+      @hypotheses = []
+      if plain? && ENV["SIGFACTORY_STATIC_HYPOTHESIS"] == "1"
+        static = ClosedWorld.replaceable_defs(texts, static: true)
+        @hypotheses = [STATIC_HYPOTHESIS] if static.size < redefined.size
+        redefined = static
+      end
       sets = Workspace.variable_sets(texts)
       mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
       code = Assigned::Code.new(texts)
-      collections = CollectionFlow.new(code)
+      # A variable an attribute reader hands out, or one the texts read by
+      # reflection, may hold a collection that code outside changes.
+      exposed = { CollectionFlow::ANY_OWNER => CollectionFlow.reflected(texts.values) } #: Hash[String, Set[String]]
+      readers.each { |(owner, _), variable| (exposed[code.modules.key?(owner) ? CollectionFlow::ANY_OWNER : owner] ||= Set.new) << variable }
+      collections = CollectionFlow.new(code, exposed, related, CollectionFlow.named(texts.values), CollectionFlow.held_hashes(texts.values).last)
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       shapes = call_shapes(texts, facts)
       replaced = Replaced.writes(code, facts.controllers)
+      lets = memoized(texts, facts)
       decisions = Results::NONE
+      # What the last round saw, which the ledger reads its deps from.
+      seen = nil #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]?
       touched = [] #: Array[String]
       rounds = 0
+      core_hypotheses = {} #: Hash[String, Array[String]]
       bounded = false
       project.returning_nil(true)
       # A file whose target the switch did not reach answers nothing, so
@@ -1315,6 +1344,11 @@ module Sigfactory
         observed = project.calls(typed)
         results = shaped(results, shapes, observed) unless shapes.empty?
         reasons = redefined.dup
+        unless lets.empty?
+          rows, refused = let_results(project, lets)
+          results += rows
+          reasons = reasons.merge(refused)
+        end
         results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 } unless reasons.empty?
         if shadows
           shadowed, affected = shadows.affected(results, observed)
@@ -1333,6 +1367,7 @@ module Sigfactory
           end
         end
         reached = reached.map { collections.arguments(_1) }
+        seen = [results, reached, assignments]
         unchecked = Parameters.words(project.failed.keys.select { checked.include?(_1) }.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] })
         rounds += 1
         written = assignments.map { [_1.owner.to_s, _1.name] }.uniq #: Array[[String, String]]
@@ -1354,7 +1389,7 @@ module Sigfactory
                                    delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, aliases: aliases) +
                    CurrentAttributes.decide(current, reached, names, unchecked, read_only: hash_reads),
           variables: variables,
-          parameters: Parameters.decide(takers, reached, names, unchecked: unchecked) +
+          parameters: Parameters.decide(takers, reached, names, unchecked: unchecked, arity: ENV["SIGFACTORY_SEND_ARITY"] == "1") +
                       (@closed_world ? Parameters.decide_public(writer.own_publics, reached, names, closed_world_unread(checked).merge(unchecked)) : [])
         )
         unless reasons.empty?
@@ -1370,6 +1405,17 @@ module Sigfactory
         end
         if Results.settled?(decisions, found)
           decisions = decisions.with(variables: Results.explain_concerns(decisions.variables, assignments, concerns))
+          if ENV["SIGFACTORY_CORE_IVAR"] == "1"
+            decisions = decisions.with(
+              variables: CoreIvar.gate(
+                decisions.variables,
+                texts,
+                rails_generated: CoreIvar.rails_generated(facts),
+                site_types: CoreIvar.site_types(assignments),
+                used_hypotheses: core_hypotheses
+              )
+            )
+          end
           break
         end
 
@@ -1384,6 +1430,7 @@ module Sigfactory
         decisions = found
       end
       write_decisions(key, decisions)
+      write_ledger(decisions, seen, texts, readers, delegations, aliases, core_hypotheses) if seen && ENV["SIGFACTORY_LEDGER"] == "1"
       Settled.new(decisions: decisions, rounds: rounds, touched: touched.sort, bounded: bounded)
     ensure
       project.returning_nil(false)
@@ -1457,6 +1504,7 @@ module Sigfactory
       found = JSON.parse(File.read(path, encoding: "UTF-8"))
       return nil unless found.is_a?(Hash) && found["key"] == key
 
+      @hypotheses = found.fetch("hypotheses", []).map(&:to_s)
       Results::Decisions.new(
         methods: found.fetch("methods").map do
           Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1["type"], reason: _1["reason"], pure: _1["pure"] == true)
@@ -1485,10 +1533,14 @@ module Sigfactory
     # rounds decide. test/workspace_switches_test.rb holds every
     # `ENV["SIGFACTORY_..."]` of lib to this list, so a new switch cannot
     # leave a kept decision of the other setting in place.
+    # The name a type that stands on the static hypothesis carries, in the
+    # signatures (`%a{hypothesis: H_static}`) and in the kept decisions.
+    STATIC_HYPOTHESIS = "H_static" #: String
+
     KEYED_SWITCHES = %w[
-      SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FOREIGN_IVARS
-      SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LAST_STATEMENT SIGFACTORY_LITERAL_EXIT SIGFACTORY_MODULE_VARIABLES SIGFACTORY_OVERRIDES_ALIASES
-      SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RESPOND_TO SIGFACTORY_TEST_SELF
+      SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_IVAR SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FOREIGN_IVARS
+      SIGFACTORY_HELPER_RENDERS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MODULE_VARIABLES SIGFACTORY_OVERRIDES_ALIASES
+      SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_TEST_SELF
       SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM
     ].freeze #: Array[String]
 
@@ -1499,6 +1551,66 @@ module Sigfactory
     # app's own signature files, the Steepfile and the collection's lock,
     # which say what the library signatures declare, every checked file,
     # and sigfactory's own code.
+    # The memoized helpers of the checked spec files (Outline.lets), each
+    # with its path, where tests are checked: what the method of each
+    # returns is what its block gives, where a shipped contract that
+    # forwards let stands in the app (rspec-core's bodies are read in the
+    # child that requires the test helper), and the reason it stays untyped
+    # where not.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> Array[[String, String, String, Integer, String?]]
+    def memoized(texts, facts)
+      return [] unless facts.check_tests
+
+      found = texts.sort.flat_map do |path, text|
+        Outline.lets(text, path: path, hooks: HOOKS).map { |owner, name, line, refused| [path, owner, name, line, refused] } #: Array[[String, String, String, Integer, String?]]
+      end
+      return found if found.empty?
+
+      why = Contracts.unforwarded(@contracts, (facts.test_libraries || []).flat_map(&:group_bodies), Specs::LET)
+      # A module prepended to every group answers ahead of each group's
+      # own lets, wherever the configuration is written.
+      prepending = texts.keys.sort.find { Outline.prepends_to_groups?(texts.fetch(_1)) }
+      why ||= "#{prepending} may prepend a module to every group" if prepending
+      # A file of the tests that adds lets where the text does not settle
+      # which group they reach may reach any group.
+      why ||= texts.keys.sort.lazy.select { _1.start_with?("spec/", "test/") }
+                   .filter_map { Outline.adds_lets(texts.fetch(_1), path: _1) }.first
+      lines = found.map { [_1[0], _1[3]] }.tally
+      found.map do |path, owner, name, line, refused|
+        # Two calls on one line share the place a reason is keyed by.
+        refused ||= "another memoized helper is called on line #{line} too" if lines.fetch([path, line]) > 1
+        [path, owner, name, line, why || refused] #: [String, String, String, Integer, String?]
+      end
+    end
+
+    # The checker's value of each memoized helper's block as a result of
+    # the method the helper defines, and the reasons, keyed by path and
+    # line, of the ones that stay untyped.
+    # @rbs project: Project | ScarpProject
+    # @rbs lets: Array[[String, String, String, Integer, String?]]
+    #: (Project | ScarpProject, Array[[String, String, String, Integer, String?]]) -> [Array[Results::Result], Hash[[String, Integer], String]]
+    def let_results(project, lets)
+      wanted = lets.reject { _1[4] }.map(&:first).uniq
+      none = {} #: Hash[[String, Integer], Array[Results::Result]]
+      blocks = wanted.empty? ? none : project.block_results(wanted, Outline::MEMOIZED).group_by { [_1.path, _1.line] }
+      refused = {} #: Hash[[String, Integer], String]
+      nothing = [] #: Array[String]
+      rows = lets.map do |path, owner, name, line, why|
+        found = blocks.fetch([path, line], [])
+        why ||= "the checker read no block of it at line #{line}" unless found.one?
+        refused[[path, line]] = "#{why}, so sigfactory leaves its result untyped" if why
+        row = found.first
+        if row && !why
+          row.with(owner: owner, name: name)
+        else
+          Results::Result.new(path: path, line: line, owner: owner, name: name, singleton: false, body: "untyped", body_text: nil, returns: nothing, input: nil, built: false)
+        end
+      end
+      [rows, refused]
+    end
+
     # The member a contract types whose standing lets the call shapes of
     # CallShapes give their type: permit's result is what both shapes end in.
     SHAPED_MEMBER = ["ActionController::Parameters", "permit"].freeze #: [String, String]
@@ -1583,8 +1695,36 @@ module Sigfactory
       path = File.join(@root, RESULTS)
       FileUtils.mkdir_p(File.dirname(path))
       text = JSON.pretty_generate({ key: key, methods: decisions.methods.map { |decision| decision.pure ? decision.to_h : decision.to_h.except(:pure) }, variables: decisions.variables.map(&:to_h),
-                                    parameters: decisions.parameters.map(&:to_h) })
+                                    parameters: decisions.parameters.map(&:to_h), hypotheses: @hypotheses })
       File.write(path, "#{text}\n")
+    end
+
+    # The ledger of the settled decisions, from what the last round saw.
+    # The hypotheses of a library's method are the shipped contract that
+    # types it and the sentences that contract assumes, as `sigfactory
+    # assumed` prints them and `Sigfactory.does_not_hold` withdraws them.
+    # The switch is keyed, so a kept result is read back only where a run
+    # with it on wrote the ledger beside it.
+    # @rbs decisions: Results::Decisions
+    # @rbs seen: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]
+    # @rbs texts: Hash[String, String]
+    # @rbs readers: Hash[[String, String], String]
+    # @rbs delegations: Array[Results::Delegation]
+    # @rbs aliases: Hash[[String, String, bool], String]
+    # @rbs core_hypotheses: Hash[String, Array[String]]
+    #: (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String], ?Hash[String, Array[String]]) -> void
+    def write_ledger(decisions, seen, texts, readers, delegations, aliases, core_hypotheses = {})
+      hypotheses = Hash.new { |hash, key| hash[key] = [] } #: Hash[String, Array[String]]
+      @contracts.each do |contract|
+        contract.typed.each do |member|
+          hypotheses["::#{member.owner.delete_prefix("::")}##{member.name}"] |= ["contract:#{contract.name}", *contract.assumed.map { "assumed:#{_1}" }]
+        end
+      end
+      core_hypotheses.each { |key, hyps| hypotheses[key] |= hyps }
+      results, calls, assignments = seen
+      rows = Ledger.rows(decisions:, results:, calls:, assignments:, texts:, readers:, delegations:, aliases:, hypotheses:)
+      File.write(File.join(@root, LEDGER), Ledger.tsv(rows))
+      File.write(File.join(@root, LEDGER_ROOTS), Ledger.roots_tsv(Ledger.roots(rows)))
     end
 
     # The decisions two rounds agree on; each other one stays untyped,

@@ -33,4 +33,12 @@ Its report, `models`, lists each model and whether its key takes a String.
 - A model with the implicit id column keeps id as its primary key, of the integer type, outside its class body too.
 - The adapter's type of the id column serializes as Active Model's integer type. SQLite's, Postgres', and MySQL's integer types inherit its `serialize`.
 
-The contract has no Lean model: what it writes is one more arm of a key that the where conditions certify.
+## What Lean proves
+
+`IntegerKeys.lean` models the bodies the arm stands on: every way to the query binds the id with the key's type, whose `serialize` gives no value for a String that is not numeric and else its `to_i`, and a value out of the key's range finds no row.
+
+- `text_of_an_id_finds_the_same` and `several_texts_find_the_same`: for every app, the text of an id finds what the id finds, one or several, where the text of an Integer is numeric and reads back as it, as Ruby's `to_s` and `to_i` give.
+- `non_numeric_finds_none` and `out_of_range_finds_none`: any other String finds no row, so the result is the record an Integer gives, or none.
+- `agrees_sound`: the checker that `certify` asks about one run holds what the conformance saw on each way to the query to the model.
+
+What the contract writes is one more arm of a key that the where conditions certify.

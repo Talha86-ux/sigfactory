@@ -1,10 +1,12 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "literal"
 require "prism"
 require "set"
 require_relative "facts"
 require_relative "receivers"
+require_relative "closed_world"
 
 module Sigfactory
   # Decides, for each instance variable that a class of the app writes in
@@ -160,6 +162,12 @@ module Sigfactory
       # @rbs @readers: Hash[String?, Set[Symbol]]
       # @rbs @fetched: Set[Symbol]
       # @rbs @fetches_any: bool
+      # @rbs @files: Hash[String, String]
+      # @rbs @definitions: Array[Redefined::Definition]?
+      # @rbs @loud: bool
+      # @rbs @opened: Set[String]
+      # @rbs @hooked: Set[String]
+      # @rbs @mixes: Hash[String, Array[Prism::Node]]
 
       # @rbs files: Hash[String, String]
       #: (Hash[String, String]) -> void
@@ -171,27 +179,52 @@ module Sigfactory
         @readers = {}
         @fetched = Set.new
         @fetches_any = false
+        @loud = false
+        @opened = Set.new
+        @hooked = Set.new
+        @mixes = {}
+        trees = [] #: Array[Prism::Node]
         files.sort.each do |path, text|
-          tree = Prism.parse(text).value
+          result = Prism.parse(text)
+          tree = result.value
+          trees << tree
+          @loud ||= !result.success?
           visit(tree, [], path, nil)
           fetches(tree)
           allocations(tree, nil)
         end
+        # The modules whose own body defines a hook that runs when they are
+        # mixed in, read before any mixin of them is judged.
+        trees.each { |tree| modules_of(tree, nil) }
+        trees.each { |tree| opens(tree, nil, nil) }
         @written = {} #: Hash[String, Set[Symbol]]
         @defined = files.values.flat_map { Code.defined_names(Prism.parse(_1).value) }.to_set
+        @files = files
       end
 
       # Whether a call of the name with no receiver ends the path. raise and
       # fail end it, and render and the redirects end a before_action's,
-      # only as the library defines them: a def of the name anywhere in the
-      # app's texts may be the one the call reaches, and it may return.
+      # only as the library defines them: a definition of the name anywhere in
+      # the app's texts, by any way ClosedWorld reads, may be the one the
+      # call reaches, and it may return.
       #: (Symbol, bool) -> bool
-      def ends?(name, halts) = (halts ? HALTS : ENDS).include?(name) && !defines?(name)
+      def ends?(name, halts) = (halts ? HALTS : ENDS).include?(name) && !may_define?(name)
 
       # Whether a text of the app defines a method of the name anywhere, or
       # defines one under a name the text does not spell.
       #: (Symbol) -> bool
       def defines?(name) = @defined.include?(name) || @defined.include?(UNKNOWN)
+
+      # Whether any definition of the texts, on any owner, by any way
+      # ClosedWorld reads (a def, an alias, a definer, a send of one, a
+      # string of code), may give a method the name.
+      #: (Symbol) -> bool
+      def may_define?(name)
+        return true if defines?(name)
+
+        definitions = (@definitions ||= Redefined.definitions(@files))
+        ClosedWorld.may_define?(@files, name.to_s, definitions:)
+      end
 
       # What defined_names gives for a method defined under a name the text
       # does not spell, which may be any name.
@@ -238,7 +271,7 @@ module Sigfactory
       # The name a symbol or a string spells, nil for any other node.
       #: (Prism::Node?) -> Symbol?
       def self.literal_name(node)
-        node.unescaped.to_sym if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+        Literal.symbol(node.unescaped) if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
       end
 
       # Whether some text can fetch the variable's value without a read
@@ -307,6 +340,223 @@ module Sigfactory
         names = Set.new #: Set[Symbol]
         @classes.fetch(owner).defs.each_value { |written| Code.writes(written.node).each { names << _1 } }
         @written[owner] = names
+      end
+
+      # Whether initialize can be the one way an instance of the class
+      # comes to be, so a write in it holds for every reader. That is shown
+      # only where the texts name none of the ways Ruby builds or fills an
+      # object behind initialize, listed here, and every other program
+      # settles nothing through initialize. Some ways reach any class: a
+      # loader that allocates (Psych, YAML, Marshal, Oj, Ox, and the hooks
+      # they call), a string eval, and a call by a name the text does not
+      # spell. Others reach the classes they are on: a mixin of a module the
+      # texts do not give whole, a prepend, a block eval or a definition by
+      # call, and a loader hook the class defines. Blocking the bad ways one
+      # at a time did not converge, so this lists the quiet shapes. Callers
+      # outside the texts are taken to build the classes with new: the same
+      # closed world the other verdicts take.
+      #: (String) -> bool
+      def built_by_new?(owner)
+        return false if @loud
+
+        chain(owner).none? { @opened.include?(_1) } && family(owner).none? { @opened.include?(_1) }
+      end
+
+      # The names that mark a program loud wherever the text spells them,
+      # as a call, a symbol, or a string.
+      LOUD = %i[
+        unsafe_load unsafe_load_file safe_load safe_load_file load_file load_stream parse_stream to_ruby
+        init_with encode_with marshal_load marshal_dump _load _dump yaml_tag revive
+        remove_instance_variable eval binding bind bind_call
+      ].to_set.freeze #: Set[Symbol]
+
+      # A def of one of these says that a loader builds the class.
+      HOOKS = %i[init_with encode_with marshal_load marshal_dump _load _dump].to_set.freeze #: Set[Symbol]
+
+      # The libraries that build objects from data without initialize.
+      LOADERS = %w[Marshal YAML Psych Oj Ox].to_set.freeze #: Set[String]
+
+      # The calls that reach a method by a name given as an argument.
+      BY_NAME = %i[send __send__ public_send method public_method instance_method public_instance_method singleton_method].to_set.freeze #: Set[Symbol]
+
+      # The calls that run a block or a string with a class as self, or
+      # define, remove, or rename a method of it.
+      REOPENS = %i[
+        instance_eval instance_exec class_eval class_exec module_eval module_exec
+        define_method define_singleton_method remove_method undef_method alias_method
+      ].to_set.freeze #: Set[Symbol]
+
+      # The calls that mix a module into their receiver.
+      MIXERS = %i[include extend prepend].to_set.freeze #: Set[Symbol]
+
+      # Modules of Ruby's own that define no initialize and no hook.
+      PLAIN_MIXINS = %w[Comparable Enumerable].to_set.freeze #: Set[String]
+
+      # A class body gives its class as host; a module body gives the
+      # module's last name as mod, since its own mixins and definitions by
+      # call decide whether it is plain; anything else, a def, a block, or
+      # the top of a text, gives neither, and a reopening there may be on
+      # any class.
+      # inst says that self is an instance of a class of the texts, as in
+      # the body of its instance method, where a send by a name the text
+      # does not spell reaches no class method such as allocate.
+      #: (Prism::Node, String?, String?, ?bool) -> void
+      def opens(node, host, mod, inst = false)
+        case node
+        when Prism::ClassNode
+          host = absolute(node.constant_path.slice, host ? [host] : [])
+          mod = nil
+          inst = false
+        when Prism::ModuleNode
+          host = nil
+          inst = false
+          mod = node.constant_path.slice.split("::").last
+        when Prism::BlockNode, Prism::SingletonClassNode, Prism::LambdaNode
+          host = mod = nil
+          inst = false
+        when Prism::DefNode
+          @opened << host if host && HOOKS.include?(node.name)
+          inst = !host.nil? && node.receiver.nil?
+          host = mod = nil
+        when Prism::AliasMethodNode
+          names = [node.new_name, node.old_name]
+          touch(nil, host, mod) unless names.all? { _1.is_a?(Prism::SymbolNode) && !BUILDERS.include?(_1.unescaped) }
+        when Prism::SymbolNode, Prism::StringNode
+          @loud = true if LOUD.include?(Literal.symbol(node.unescaped))
+        when Prism::ConstantReadNode, Prism::ConstantPathNode
+          @loud = true if LOADERS.include?(node.name.to_s)
+        when Prism::CallNode
+          @loud = true if LOUD.include?(node.name)
+          args = node.arguments&.arguments || []
+          if BY_NAME.include?(node.name)
+            first = args.first
+            on_self = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+            @loud = true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) || (inst && on_self)
+          elsif REOPENS.include?(node.name)
+            # A literal string is read as the code it is, run where the text
+            # gives no host; any other string is code the text does not give.
+            # A block is given, but the defs in it are not the ones the
+            # verdict reads, so the receiver is opened, except for an object
+            # that instance_eval or instance_exec runs on, which is built
+            # already.
+            args.each do |arg|
+              if arg.is_a?(Prism::StringNode)
+                code = Prism.parse(arg.unescaped)
+                code.success? && !Code.allocates?(code.value) ? opens(code.value, nil, nil) : @loud = true
+              elsif %i[instance_eval class_eval module_eval].include?(node.name) && arg.equal?(args.first)
+                @loud = true
+              end
+            end
+            @loud = true if node.block.nil? && args.empty? && %i[instance_eval class_eval module_eval].include?(node.name)
+            touch(node.receiver, host, mod) unless %i[instance_eval instance_exec].include?(node.name) || builds_nothing?(node.name, args)
+          elsif MIXERS.include?(node.name)
+            on_self = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+            # A module's own mixins are read when the module is mixed in,
+            # and extend changes no instance.
+            unless mod && on_self
+              known = node.name == :extend ? on_self && host : node.name == :include && args.all? { plain_mixin?(_1) }
+              touch(node.receiver, host, mod) unless known
+            end
+          end
+        end
+        node.compact_child_nodes.each { opens(_1, host, mod, inst) }
+      end
+
+      # The receiver of a reopening call names the classes it opens: self
+      # in a class body is that class, in a module body it makes the
+      # module not plain, a constant names the classes of the texts it may
+      # be, `X.singleton_class` is X's, and anything else may be any class.
+      #: (Prism::Node?, String?, String?) -> void
+      def touch(receiver, host, mod)
+        receiver = receiver.receiver if receiver.is_a?(Prism::CallNode) && receiver.name == :singleton_class && receiver.receiver
+        case receiver
+        when nil, Prism::SelfNode
+          if host then @opened << host
+          elsif mod then @hooked << mod
+          else @loud = true
+          end
+        when Prism::ConstantReadNode, Prism::ConstantPathNode
+          written = receiver.slice.delete_prefix("::")
+          @classes.each_key { @opened << _1 if _1 == "::#{written}" || _1.end_with?("::#{written}") }
+          @hooked << written.split("::").last
+        else
+          @loud = true
+        end
+      end
+
+      # The calls that remove or rename a method by literal names. A
+      # define_method stays open: the writes in its block are not a def's.
+      BY_LITERAL = %i[remove_method undef_method alias_method].to_set.freeze #: Set[Symbol]
+
+      # The names whose def decides how an object is built.
+      BUILDERS = %w[initialize new allocate].to_set.freeze #: Set[String]
+
+      # Whether a removal or renaming by call names only methods that do
+      # not build: every name is a literal and none is initialize, new, or
+      # allocate.
+      #: (Symbol, Array[Prism::Node]) -> bool
+      def builds_nothing?(name, args)
+        return false unless BY_LITERAL.include?(name)
+
+        !args.empty? && args.all? { (_1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode)) && !BUILDERS.include?(_1.unescaped) }
+      end
+
+      # Whether a tree names allocate, which the allocations of the texts
+      # read only outside strings.
+      #: (Prism::Node) -> bool
+      def self.allocates?(node)
+        case node
+        when Prism::CallNode then return true if node.name == :allocate
+        when Prism::SymbolNode, Prism::StringNode then return true if node.unescaped == "allocate"
+        end
+        node.compact_child_nodes.any? { allocates?(_1) }
+      end
+
+      # The hooks Ruby runs when a module is mixed in, and Active Support's
+      # blocks that run on the class that includes a concern.
+      MIX_HOOKS = %i[included extended prepended append_features prepend_features extend_object].to_set.freeze #: Set[Symbol]
+
+      # Reads each module body of the texts: whether it defines initialize
+      # or a hook, and the modules its own body mixes in.
+      #: (Prism::Node, String?) -> void
+      def modules_of(node, mod)
+        case node
+        when Prism::ModuleNode
+          mod = node.constant_path.slice.split("::").last
+          @mixes[mod] ||= []
+        when Prism::ClassNode
+          mod = nil
+        when Prism::DefNode
+          @hooked << mod if mod && (node.name == :initialize && node.receiver.nil? || MIX_HOOKS.include?(node.name))
+          mod = nil unless node.receiver.nil? && MIX_HOOKS.include?(node.name)
+        when Prism::BlockNode, Prism::LambdaNode
+          mod = nil
+        when Prism::CallNode
+          if mod
+            @hooked << mod if node.receiver.nil? && node.block && MIX_HOOKS.include?(node.name)
+            on_self = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+            (@mixes[mod] ||= []).concat(node.arguments&.arguments || []) if on_self && %i[include prepend].include?(node.name)
+          end
+        end
+        node.compact_child_nodes.each { modules_of(_1, mod) }
+      end
+
+      # A module the texts give whole, with no initialize and no hook that
+      # runs when it is mixed in, whose own mixins are plain too, or one of
+      # Ruby's own listed above.
+      #: (Prism::Node, ?Set[String]) -> bool
+      def plain_mixin?(node, seen = Set.new)
+        return false unless node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+
+        written = node.slice.delete_prefix("::")
+        return true if PLAIN_MIXINS.include?(written)
+
+        short = written.split("::").last.to_s
+        return true if seen.include?(short)
+
+        seen << short
+        mixes = @mixes[short] or return false
+        !@hooked.include?(short) && mixes.all? { plain_mixin?(_1, seen) }
       end
 
       # A call to allocate can hand an instance to a reader without ever
@@ -456,7 +706,7 @@ module Sigfactory
           case child.name
           when :instance_variable_get
             case first
-            when Prism::SymbolNode, Prism::StringNode then @fetched << first.unescaped.to_sym
+            when Prism::SymbolNode, Prism::StringNode then @fetched << Literal.symbol(first.unescaped)
             else @fetches_any = true
             end
           when :eval, :instance_eval, :class_eval, :module_eval
@@ -545,7 +795,7 @@ module Sigfactory
               case argument
               when Prism::DefNode then body.defs[argument.name] = Def.new(node: argument, path:, visibility: child.name)
               when Prism::SymbolNode
-                name = argument.unescaped.to_sym
+                name = Literal.symbol(argument.unescaped)
                 found = body.defs[name]
                 body.defs[name] = found.with(visibility: child.name) if found
               end
@@ -567,7 +817,7 @@ module Sigfactory
         pending = [node] #: Array[Prism::Node]
         until pending.empty?
           child = pending.pop or break
-          found << child.unescaped.to_sym if child.is_a?(Prism::SymbolNode)
+          found << Literal.symbol(child.unescaped) if child.is_a?(Prism::SymbolNode)
           pending.concat(child.compact_child_nodes)
         end
         found
@@ -619,8 +869,9 @@ module Sigfactory
         constructor = @code.find(@owner, :initialize)&.last unless @code.record?(@owner, models)
         if constructor && Code.writes(constructor.node).include?(@name)
           return verdict(nil, nil, "allocate can bypass initialize") if @code.bypass?(@owner)
+          return verdict(nil, nil, "a loader or reflection in the program can build or fill the object without initialize") unless @code.built_by_new?(@owner)
 
-          flow = Flow.new(self, @owner, @name, halts: false)
+          flow = Flow.new(self, @owner, @name, halts: false, inline: Set[constructor.node], at: @code.find(@owner, :initialize)&.first)
           if reader?
             # A descendant can expose the reader without running this initializer.
             unless @code.family(@owner).all? { @code.find(_1, :initialize)&.last == constructor }
@@ -694,6 +945,49 @@ module Sigfactory
 
       #: () -> bool
       def reader? = @code.reader?(@owner, @name)
+
+      # Whether a def of the class's family or ancestors, a module, a
+      # generated reader, or a fetch by name may read the variable.
+      #: () -> bool
+      def read_anywhere?
+        return true if reader? || fetched? || module_read?
+
+        (@code.family(@owner) + @code.chain(@owner)).uniq.any? do |klass|
+          @code.classes[klass]&.defs&.each_value&.any? { |found| Code.reads(found.node).any? { _1.name == @name } }
+        end
+      end
+
+      #: () -> bool
+      def module_read? = @code.module_reads.include?(@name)
+
+      #: (Symbol) -> bool
+      def may_define?(name) = @code.may_define?(name)
+
+      # Each def a call on self of the name may reach from an object of the
+      # class or of a class the texts derive from it.
+      #: (String, Symbol) -> Array[[String, Def]]
+      def reached(klass, name) = @code.family(klass).filter_map { @code.find(_1, name) }.uniq { _1.last.node }
+
+      # The def of the name above the class, where super goes.
+      #: (String, Symbol) -> [String, Def]?
+      def above(klass, name)
+        parent = @code.chain(klass)[1] or return nil
+        @code.find(parent, name)
+      end
+
+      # The name of the def whose body holds the node, read from the
+      # family's defs.
+      #: (Prism::Node) -> Symbol?
+      def enclosing(node)
+        offset = node.location.start_offset
+        (@code.family(@owner) + @code.chain(@owner)).uniq.each do |klass|
+          @code.classes[klass]&.defs&.each do |name, found|
+            location = found.node.location
+            return name if location.start_offset <= offset && offset < location.end_offset
+          end
+        end
+        nil
+      end
 
       # Whether some text can fetch the value without a read the flow sees.
       #: () -> bool
@@ -813,11 +1107,20 @@ module Sigfactory
       # @rbs @name: Symbol
       # @rbs @halts: bool
       # @rbs @probes: Set[Integer]
+      # @rbs @inline: Set[Prism::DefNode]?
+      # @rbs @at: String
 
-      #: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer]) -> void
-      def initialize(verdict, klass, name, halts:, probes: Set.new)
+      # With inline, the flow follows every call on self that runs while the
+      # variable is unset into each def it may reach, and counts that def's
+      # reads at the state of the call: the constructor settles the variable
+      # only when nothing it runs before the write reads it. `at` is the
+      # class whose body holds the def the flow reads, where super starts.
+      #: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?) -> void
+      def initialize(verdict, klass, name, halts:, probes: Set.new, inline: nil, at: nil)
         @verdict = verdict
         @klass = klass
+        @inline = inline
+        @at = at || klass
         @name = name
         @halts = halts
         @early_return = false
@@ -907,8 +1210,16 @@ module Sigfactory
         when Prism::BlockNode, Prism::LambdaNode
           step(node.body, state)
           state
-        when Prism::SelfNode, Prism::SuperNode, Prism::ForwardingSuperNode, Prism::YieldNode
+        when Prism::SuperNode, Prism::ForwardingSuperNode
           @unsettled << node.location if !state && @verdict.reader?
+          after = node.compact_child_nodes.inject(state) { |at, child| step(child, at) }
+          inline_super(node, after)
+          after
+        when Prism::SelfNode, Prism::YieldNode
+          @unsettled << node.location if !state && @verdict.reader?
+          # Self handed on before the write lets any def that reads the
+          # variable run on it.
+          @unsettled << node.location if !state && @inline && node.is_a?(Prism::SelfNode) && @verdict.read_anywhere?
           node.compact_child_nodes.inject(state) { |at, child| step(child, at) }
         when Prism::DefNode then state
         when Prism::CallNode then call(node, state)
@@ -925,7 +1236,8 @@ module Sigfactory
 
       #: (Prism::CallNode, state) -> state
       def call(node, state)
-        at = step(node.receiver, state)
+        # A call on self is the call's own business below, not self handed on.
+        at = node.receiver.is_a?(Prism::SelfNode) ? state : step(node.receiver, state)
         at = step(node.arguments, at)
         block = node.block
         step(block, at) if block
@@ -938,9 +1250,66 @@ module Sigfactory
 
         # A helper can call the reader before the first write.
         @unsettled << node.location if !at && @verdict.reader?
+        inline_call(node) if !at && @inline
         key = @verdict.target(@klass, node.name) or return at
         @verdict.called(key, at == true)
         at == true || @verdict.writes?(@klass, node.name, @halts) ? true : at
+      end
+
+      # The calls on self that reach a method by a name the text does not
+      # give, hand out a callable of one, run a string, or fetch the variable
+      # itself. Each is read as reaching every def of the class.
+      DYNAMIC = [*ClosedWorld::SENDS, *ClosedWorld::METHOD_OBJECTS, *ClosedWorld::STRING_EVALS,
+                 :instance_variable_get, :binding, :method_missing].to_set.freeze #: Set[Symbol]
+
+      # Counts the reads of each def a call on self may reach while the
+      # variable is unset, at that state. A block handed over by a variable
+      # to a call that runs it with the object as self can be any code.
+      #: (Prism::CallNode) -> void
+      def inline_call(node)
+        inline = @inline or return
+        handed = node.block.is_a?(Prism::BlockArgumentNode) && ClosedWorld::BODIES.include?(node.name)
+        if DYNAMIC.include?(node.name) || handed
+          @unsettled << node.location if @verdict.read_anywhere?
+          return
+        end
+
+        reached = @verdict.reached(@klass, node.name)
+        # A method the texts do not define may yield self or return it, as
+        # tap, then, and itself do, and the read comes first through it.
+        # Only the methods of Kernel known to do neither keep the variable,
+        # and only while no text gives the name a method of its own.
+        unresolved = reached.empty? && !(NEITHER_YIELD_NOR_RETURN_SELF.include?(node.name) && !@verdict.may_define?(node.name))
+        @unsettled << node.location if unresolved && @verdict.read_anywhere?
+        @unsettled << node.location if reached.empty? && @verdict.module_read?
+        reached.each { |klass, found| inline_def(klass, found.node, inline) }
+      end
+
+      # Kernel's methods that hand self to no block and do not return it.
+      NEITHER_YIELD_NOR_RETURN_SELF = %i[
+        raise fail puts print warn format sprintf Integer Float String Array Hash Rational Complex
+        require require_relative rand srand sleep lambda proc loop block_given? caller abort exit at_exit
+      ].to_set.freeze #: Set[Symbol]
+
+      # super in the constructor, or in a def the constructor runs, reaches
+      # the def of the same name above the class that holds it.
+      #: (Prism::Node, state) -> void
+      def inline_super(node, state)
+        inline = @inline or return
+        return unless state == false
+
+        method = @verdict.enclosing(node) or return
+        above = @verdict.above(@at, method) or return
+        inline_def(above.first, above.last.node, inline)
+      end
+
+      #: (String, Prism::DefNode, Set[Prism::DefNode]) -> void
+      def inline_def(klass, found, inline)
+        return unless inline.add?(found)
+
+        flow = Flow.new(@verdict, @klass, @name, halts: false, inline:, at: klass)
+        flow.run(found.body, false)
+        @unsettled.concat(flow.unsettled)
       end
     end
   end

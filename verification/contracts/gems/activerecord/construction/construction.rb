@@ -49,8 +49,11 @@ module Contracts
       owner = "::#{row.fetch('name')}"
       probe.accepts "#{owner}.new(id: 1) { |record| record }", as: owner
       probe.accepts "#{owner}.new", as: owner
-      probe.refuses "#{owner}.new(unknown_sigfactory_field: 1)", as: owner, because: "Ruby::UnresolvedOverloading"
-      probe.refuses "#{owner}.new([{ id: 1 }])", as: owner, because: "Ruby::UnresolvedOverloading"
+      # With the Parameters overload beside it no overload takes the
+      # value; without it the one overload refuses the argument.
+      refused = row.fetch("parameters") ? "Ruby::UnresolvedOverloading" : "Ruby::ArgumentTypeMismatch"
+      probe.refuses "#{owner}.new(unknown_sigfactory_field: 1)", as: owner, because: refused
+      probe.refuses "#{owner}.new([{ id: 1 }])", as: owner, because: refused
       probe.refuses "#{owner}.new(id: 1)", as: "::String"
     end
 

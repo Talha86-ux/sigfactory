@@ -67,5 +67,17 @@ module Contracts
     def self.write(page)
       page.observed(**SEEN)
     end
+
+    # HelperTests.lean holds the module each test of the conformance
+    # included to the module the model's lookup gives for its name.
+    def self.certify(lean, report, _signatures)
+      included = report.fetch("observations").fetch("included")
+      parts = ->(name) { lean.list(name.split("::").map { lean.string(_1) }) }
+      rows = INCLUDED.keys.map do |name|
+        helper = included.fetch(name)
+        lean.tuple(parts.(name), helper.nil? ? "none" : "(some #{parts.(helper)})")
+      end
+      lean.decide "agrees", lean.list(rows), about: "Each test included the helper module its name or its tests call leads to."
+    end
   end
 end

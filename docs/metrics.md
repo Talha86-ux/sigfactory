@@ -77,6 +77,33 @@ So this group adds no pass of its own.
 
 With types from bodies on: `methods` and `methods_typed`, `ivars` and `ivars_typed`, and `untyped_calls`, the calls in the checked code whose receiver is still untyped.
 
+### What the types stand on (`gamma`)
+
+[`gamma_split.rb`](../verification/targets/README.md#split-the-typed-methods-by-the-hypotheses-they-stand-on) writes the signatures again in a copy of the app whose config withdraws every hypothesis a shipped contract assumes, and compares the methods the gem's own rounds type in the two copies.
+
+| Key | Meaning |
+| --- | --- |
+| `methods_typed` | The methods the gem's rounds type, with types from bodies on |
+| `unconditional` | Of those, the methods still typed with every hypothesis withdrawn: they stand on the booted app's facts and the core and standard library signatures alone |
+| `conditional` | The methods typed only while the hypotheses hold |
+| `hypotheses` | The sentences the shipped contracts assume, all withdrawn in the second copy |
+| `typed_only_withdrawn` | Methods typed only with the hypotheses withdrawn; withdrawing a premise should never add a type, so this is 0 |
+
+The counts are of the gem's rounds, not of `own_results.rb`, so `methods_typed` here can differ from the one of `types`.
+
+### The type slots (`slots`)
+
+A type slot is a place in the app's own code that can hold a type: a method's result, a parameter, or an instance variable.
+The job writes `slots/slots.json` under `own_results.rb`'s folder, and this group keeps these keys of it; without the file each key is null with the reason.
+
+| Key | Meaning |
+| --- | --- |
+| `total` | Every slot of the app's own code |
+| `typed` | The slots the gem writes a type for, with types from bodies on |
+| `by_kind` | `total` and `typed` for each kind: `results`, `parameters`, `ivars` |
+| `gamma` | Of the typed slots, `unconditional` (on the booted app's facts and the core and standard library signatures alone) and `conditional` (also on a hypothesis a shipped contract assumes); the two add up to `typed` |
+| `causes` | For each cause that keeps a slot untyped, its name (`cause`), the slots it keeps untyped (`untyped`), and the slots it alone keeps untyped (`freed_alone`), which get a type once it goes away |
+
 ## E. Refusals (`refusals`)
 
 | Key | Meaning |
@@ -122,13 +149,15 @@ What the gem and `verification/` stand on, read from the sigfactory commit the r
 `verification/metrics/dashboard.rb` reads `kpi.jsonl` on the `targets` branch: one line per main run, written by `keep_runs.rb` and never trimmed, so the charts go back further than the twenty kept runs.
 The page draws at most ten charts, chosen to say what sigfactory gives an app, with one line per target:
 
-- Types: the share of the app's own methods with a type, the share of its instance variables with a type, and the calls on an untyped receiver (`types`).
+- Type slots: the share of the slots with a type, with the roadmap's gates at 70% (phase 2) and 100% (phase 3), and under it the counts by kind, what the typed slots stand on, and each cause with the slots it alone keeps untyped in each target (`slots`).
+- Types: the share of the app's own methods with a type and the calls on an untyped receiver (`types`), with what the gem's types stand on under the first (`gamma`).
 - Truth of the check: the false findings and the share of places with a verdict, on the app and its tests together (`everything_on`).
 - Reach: the share of Ruby files the checker reads (`read`).
 - Evidence: the shipped contracts and the Lean theorems (`trust`), which are the same for every target, each with the latest count split by gem or by part.
 - Rename (goal 2): the two renamable shares of free names, folded under the charts.
 
-The first chart of the types and of the check are also big numbers at the top.
+The type slots and the false findings are also big numbers at the top.
+A run whose commit holds a merged change still labeled for a soundness or run-time review is preliminary. The pages workflow asks `bin/review-pending --json --all` when it builds the page, since a review that ends later makes the run official, and stops when it cannot read the list, so the published page stays. The page leads with the newest official value and shows a preliminary one beside it, with the number of changes it awaits, dashed and hollow in the charts.
 Each chart has a table with the last value of each target and its change over a day. Hover a run to see each target's value there.
 A failed run is not drawn: a line goes on from the run before, a value from an earlier run says its time, and the folded health table lists the last twenty runs.
 A number that a run does not have shows its reason, never a zero. Every other number of this document stays in `kpi.jsonl` and in each run's document.

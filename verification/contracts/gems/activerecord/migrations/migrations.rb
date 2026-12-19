@@ -213,6 +213,21 @@ module Contracts
       page.note(statements: page.app_facts("migration_statements").size, tables: page.app_facts("migration_tables"))
     end
 
+    # Migrations.lean holds what the conformance saw in the shop to the
+    # model: the class each block got, where a statement went, and the
+    # self of define.
+    def self.certify(lean, report, _signatures)
+      seen = report.fetch("observations")
+      flag = ->(value) { value == true ? "true" : "false" }
+      tables = seen.fetch("tables")
+      statements = seen.fetch("statements")
+      schema = seen.fetch("schema")
+      lean.decide "agrees", lean.list(SEEN.fetch("tables").keys.map { lean.string(tables.fetch(_1).to_s) }),
+        flag.(statements.fetch("defined")), flag.(statements.fetch("answered")), lean.string(statements.fetch("sent_to").to_s),
+        lean.list(SEEN.fetch("schema").keys.map { flag.(schema.fetch(_1)) }),
+        about: "Each block got the adapter's class, a statement went to the connection, and define ran on a Current."
+    end
+
     def self.examples(probe, _report)
       probe.with(ruby: "", rbs: "class MigrationTable\n  def index: (*untyped) -> untyped\nend\nclass MigrationStep\n  def create_table: #{format(CREATE, definition: "MigrationTable")}\n" \
                                 "  def define: #{DEFINE.gsub("::ActiveRecord::Migration::Current", "::MigrationStep")}\nend\n")

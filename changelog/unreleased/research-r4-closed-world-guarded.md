@@ -1,0 +1,1 @@
+- A guard of an instance variable (`return unless @x`) no longer narrows a later read when a call between them can reach a writer in a way the text does not settle: a method object, a string run as Ruby, `binding`, a block held elsewhere run with `self`, or `self` handed to another call.

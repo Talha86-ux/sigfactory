@@ -102,14 +102,20 @@ class ContractsTest < Minitest::Test
     assert_equal [["Paper::Sheet", "fold", nil]], C.typed([FOLDS, INKS])
   end
 
-  # A contract that assumes a premise the app says does not hold is left
-  # out, so its types stay untyped; a sentence no contract assumes is named.
-  def test_a_premise_the_app_says_does_not_hold_takes_its_contract_out
+  # A contract that assumes a premise the app says does not hold is kept,
+  # marked with the sentence, and never stands, so its types stay untyped
+  # and the methods it governs take no other type; a sentence no contract
+  # assumes is named.
+  def test_a_premise_the_app_says_does_not_hold_withdraws_its_contract
     flat = FOLDS.with(assumed: ["no sheet is folded twice", "ink dries"])
     wet = INKS.with(assumed: ["ink dries"])
     assert_equal [[flat, wet], []], C.withdraw([flat, wet], [])
-    assert_equal [[wet], []], C.withdraw([flat, wet], ["no sheet is folded twice"])
-    assert_equal [[], ["paper is white"]], C.withdraw([flat, wet], ["ink dries", "paper is white"])
+    assert_equal [[flat.with(withdrawn: "no sheet is folded twice"), wet], []], C.withdraw([flat, wet], ["no sheet is folded twice"])
+    assert_equal [[flat.with(withdrawn: "ink dries"), wet.with(withdrawn: "ink dries")], ["paper is white"]], C.withdraw([flat, wet], ["ink dries", "paper is white"])
+    withdrawn = C.standing(C.withdraw([flat], ["ink dries"]).first, [body(FOLD, digest: "bb"), body(CREASE)]).first
+    refute withdrawn.stands?
+    assert_equal [C::Broken.new(premise: FOLD, state: "withdrawn", detail: "ink dries", version: nil)], withdrawn.broken
+    assert_equal 'config/sigfactory.rb says that "ink dries" does not hold', withdrawn.broken.first.here
   end
 
   def test_a_contract_stands_while_each_method_runs_a_body_that_was_checked
@@ -201,8 +207,13 @@ class ContractsTest < Minitest::Test
   def test_a_template_reads_back_and_names_its_values
     assert_equal [DESKS], C.read(C.dump([DESKS]))
     refusal = ->(member) { assert_raises(C::Invalid) { C.read(C.dump([DESKS.with(typed: [member])])) }.message }
-    assert_match(/exactly when its owner, name, type, or reaches holds %\{\.\.\.\}/, refusal.(CURRENT.with(expands: nil)))
-    assert_match(/exactly when/, refusal.(FOLDS.typed.first.with(expands: "desk_seats")))
+    assert_match(/owner, name, type, or reaches holds %\{\.\.\.\} names the values it is filled with/, refusal.(CURRENT.with(expands: nil)))
+    # A member that is no template and names an expansion is a gate: it
+    # stands once where the app holds a value, and not where it holds none.
+    gated = FOLDS.typed.first.with(expands: "desk_seats")
+    assert_equal [DESKS.with(typed: [gated])], C.read(C.dump([DESKS.with(typed: [gated])]))
+    assert_equal [gated.with(expands: nil)], C.filled(gated, { "desk_seats" => [{}] })
+    assert_empty C.filled(gated, { "desk_seats" => [] })
     assert_match(/owner, name, or reaches holds %\{\.\.\.\} exactly when a generator makes the method/, refusal.(CURRENT.with(generator: nil)))
     # A plain def keeps its name, and only its type is filled.
     plain = FOLDS.typed.first.with(type: "() -> ::%{model}", expands: "desk_seats")

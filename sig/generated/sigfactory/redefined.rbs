@@ -12,19 +12,26 @@ module Sigfactory
     # Calls that define the names their arguments give.
     DEFINERS: Array[Symbol]
 
-    # Calls that run their first argument as a method name on the receiver.
     SENDS: Array[Symbol]
 
-    # Calls whose block runs with the receiver as self, as a class body.
     BODIES: Array[Symbol]
+
+    EVALS: Array[Symbol]
 
     # The calls that put a module's methods ahead of a class's own:
     # `Box.prepend(M)`, and `M.prepend_features(Box)`, which prepend runs.
     PREPENDERS: Array[Symbol]
 
-    # Calls that run a string as Ruby, with the receiver as self where
-    # there is one.
-    EVALS: Array[Symbol]
+    # A singleton definition on a receiver the texts do not name may be on
+    # any object, and an object's singleton class answers ahead of its
+    # class's instance methods: such a definition is on either side.
+    # @rbs owners: Array[String]?
+    # @rbs singleton: bool?
+    # : (Array[String]?, bool?) -> bool?
+    def self.side: (Array[String]?, bool?) -> bool?
+
+    # Calls an object answers itself that put a method ahead of its class's.
+    OBJECT_DEFINERS: Array[Symbol]
 
     # Calls whose block runs later on a class the text does not name, as a
     # concern's included block runs on each class that includes it.
@@ -37,7 +44,6 @@ module Sigfactory
     # The macros that define on the class and on its instances.
     BOTH_SIDES: Array[Symbol]
 
-    # Calls that return a callable of the method they name.
     METHOD_OBJECTS: Array[Symbol]
 
     # Whether a name may be one that defines, runs code, or hands on a
@@ -122,7 +128,7 @@ module Sigfactory
     # namespace around makes of an instance method's self: "object" in a
     # class whose instances are no modules, "module" where they may be.
     # @rbs nesting: Array[String]
-    # @rbs singleton: bool
+    # @rbs singleton: bool?
     # @rbs settled: bool
     # @rbs bound: Hash[Symbol, Array[String]]
     # @rbs instance: bool
@@ -172,11 +178,24 @@ module Sigfactory
       def members: () -> [ :exposures, :statements, :loops ]
     end
 
-    # The place of each def ("path", line) that another definition may
-    # replace, with the reason.
+    # Every definition the texts make, by a def or another way, with the
+    # owners and names it may reach (nil for any).
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Hash[[String, Integer], String]
-    def self.places: (Hash[String, String]) -> Hash[[ String, Integer ], String]
+    # : (Hash[String, String]) -> Array[Definition]
+    def self.definitions: (Hash[String, String]) -> Array[Definition]
+
+    # The place of each def ("path", line) that another definition may
+    # replace, with the reason. With static, only the definitions the text
+    # settles count: one whose names or owners it leaves open (a computed
+    # name, a string of code, a send, method object, or alias that may be
+    # any runner, a receiver it does not name) is taken to define nothing.
+    # That is the static hypothesis: the defs a static reading of the
+    # source finds are the ones that answer at run time. The caller records
+    # it beside every type it gives under it.
+    # @rbs texts: Hash[String, String]
+    # @rbs static: bool
+    # : (Hash[String, String], ?static: bool) -> Hash[[String, Integer], String]
+    def self.places: (Hash[String, String], ?static: bool) -> Hash[[ String, Integer ], String]
 
     # The definitions with the names of each prepend: the instance methods
     # the texts define on the module it names, or any name where it names
@@ -190,6 +209,12 @@ module Sigfactory
     # @rbs static: bool
     # : (Array[Definition], Array[[Definition, Array[String]?]], Hierarchy, ?static: bool) -> Array[Definition]
     def self.prepended: (Array[Definition], Array[[ Definition, Array[String]? ]], Hierarchy, ?static: bool) -> Array[Definition]
+
+    # Whether a definition leaves its names or its owners open, so only
+    # what runs can say what it defines.
+    # @rbs definition: Definition
+    # : (Definition) -> bool
+    def self.open?: (Definition) -> bool
 
     # The methods that define, run code, or hand on a name to one that
     # does, by name: an alias of one of them is one too.
@@ -229,6 +254,12 @@ module Sigfactory
     # : (Array[Prism::Node]) -> bool
     def self.runner_objects?: (Array[Prism::Node]) -> bool
 
+    # The constants some text writes with `=`, `||=`, or as a target, by
+    # their last name.
+    # @rbs trees: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Set[Symbol]
+    def self.assigned_constants: (Array[Prism::Node]) -> Set[Symbol]
+
     # The constants written once in all the texts, each to a frozen
     # literal array, by name. A constant written twice, anywhere,
     # settles nothing.
@@ -254,6 +285,20 @@ module Sigfactory
     # @rbs nesting: Array[String]
     # : (Array[String]) -> Array[String]?
     def self.here: (Array[String]) -> Array[String]?
+
+    # The parameters of a method_missing that may pass the missed call on
+    # as it came: the name, the rest, and the keyword rest, none of them
+    # written again in the body.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> [Symbol, Symbol?, Symbol?]?
+    def self.forwarded: (Prism::DefNode) -> [ Symbol, Symbol?, Symbol? ]?
+
+    # Whether a send passes on the missed call of the method_missing it is
+    # in: its name, then its rest and keyword rest, spread.
+    # @rbs forwarding: [Symbol, Symbol?, Symbol?]?
+    # @rbs arguments: Array[Prism::Node]
+    # : ([Symbol, Symbol?, Symbol?]?, Array[Prism::Node]) -> bool
+    def self.passed_on?: ([ Symbol, Symbol?, Symbol? ]?, Array[Prism::Node]) -> bool
 
     # The classes the texts define and what each inherits from, so a
     # definer whose self a subclass may be reaches the subclasses, and a
@@ -408,6 +453,8 @@ module Sigfactory
 
       @keys: Set[Integer]
 
+      @assigned: Set[Symbol]
+
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
       # @rbs path: String
@@ -418,8 +465,9 @@ module Sigfactory
       # @rbs aliases: Hash[Symbol | Regexp, Symbol]
       # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
       # @rbs prepends: Array[[Definition, Array[String]?]]
-      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]], ?Array[[Definition, Array[String]?]]) -> void
-      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol ]], ?Array[[ Definition, Array[String]? ]]) -> void
+      # @rbs assigned: Set[Symbol]
+      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]], ?Array[[Definition, Array[String]?]], ?Set[Symbol]) -> void
+      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol ]], ?Array[[ Definition, Array[String]? ]], ?Set[Symbol]) -> void
 
       # The bodies that `module_function` with no arguments changes the
       # defs of, from the call to the body's end.
@@ -528,15 +576,11 @@ module Sigfactory
       # : (Prism::DefNode, Scope, Array[String]?) -> Scope
       def inside: (Prism::DefNode, Scope, Array[String]?) -> Scope
 
-      # The parameters of a method_missing that may pass the missed call on
-      # as it came: the name, the rest, and the keyword rest, none of them
-      # written again in the body.
+      # Through Redefined.forwarded, which PlainShadows reads too.
       # @rbs node: Prism::DefNode
       # : (Prism::DefNode) -> [Symbol, Symbol?, Symbol?]?
       def forwarded: (Prism::DefNode) -> [ Symbol, Symbol?, Symbol? ]?
 
-      # Whether a send passes on the missed call of the method_missing it is
-      # in: its name, then its rest and keyword rest, spread.
       # @rbs arguments: Array[Prism::Node]
       # : (Array[Prism::Node]) -> bool
       def passed_on?: (Array[Prism::Node]) -> bool
@@ -626,6 +670,16 @@ module Sigfactory
       # @rbs scope: Scope
       # : (Prism::Node?, Scope) -> Array[String]?
       def owners_of: (Prism::Node?, Scope) -> Array[String]?
+
+      # The owners and the side a body or a string runs on. instance_eval
+      # and instance_exec run on the receiver's singleton class for a def,
+      # and on the receiver itself for a call of define_method, so either
+      # side. A body on `X.singleton_class` runs on X's singleton class.
+      # @rbs called: Symbol
+      # @rbs receiver: Prism::Node?
+      # @rbs scope: Scope
+      # : (Symbol, Prism::Node?, Scope) -> [Array[String]?, bool?]
+      def body_owners: (Symbol, Prism::Node?, Scope) -> [ Array[String]?, bool? ]
 
       # The nesting entry for a block that runs on the owners: any, none,
       # or each that a constant may name.

@@ -25,7 +25,17 @@ Its report, `columns` and `kinds`, lists each column it typed and the kinds that
 
 ## Why it is right
 
-A NOT NULL column holds no NULL in a row of the database. pluck on the class or a relation reads the rows of the table, unless the relation is loaded, and a relation of the class is loaded only from the table. The deserializers give a value for every stored value that the column's own type writes. No Lean model is about this rule: the contract has no `certify`.
+A NOT NULL column holds no NULL in a row of the database. pluck on the class or a relation reads the rows of the table, unless the relation is loaded, and a relation of the class is loaded only from the table. The deserializers give a value for every stored value that the column's own type writes.
+
+## What Lean proves
+
+`PluckedColumns.lean` models the deserializers and the rows pluck reads: a stored nil reads as nil, Integer and Boolean read a blank or empty value as nil, a datetime reads through its codec, and a record built on a collection and not saved reads as nil.
+
+- `deserialize_of_written_is_a_value`: for every app, each kind reads a value from every stored value its own type writes.
+- `pluck_of_stored_rows_gives_values`: so pluck of stored rows, as on the class or a relation, gives a value for each element.
+- `a_built_record_gives_nil`: a record built on a collection gives nil, which is why the pluck of a collection keeps the nil.
+- `boolean_reads_empty_as_nil`: a value no type writes can read as nil, which is why the contract assumes the stored values are the type's own.
+- `agrees_sound`: the checker that `certify` asks about one run holds the kinds the conformance saw to every kind the model knows, and each column the run typed to a kind it saw.
 
 ## What it assumes
 

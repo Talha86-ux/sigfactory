@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "closed_world"
 require_relative "facts"
 require_relative "results"
 
@@ -110,8 +111,8 @@ module Sigfactory
     # The calls that hand a method its name as a value: one of these with
     # a name that is no literal may call any private method of self, or of
     # its receiver.
-    BY_NAME = %w[send public_send __send__ method public_method instance_method public_instance_method define_method alias_method
-                 try try!].freeze #: Array[String]
+    # The sends and method objects are ClosedWorld's, which every rule reads.
+    BY_NAME = [*ClosedWorld::SENDS, *ClosedWorld::METHOD_OBJECTS, :define_method, :alias_method, :try, :try!].map(&:to_s).uniq.freeze #: Array[String]
 
     # A Method object can receive its arguments later. Only immediate
     # dispatch consumes one selector and forwards the remaining arguments.
@@ -139,8 +140,9 @@ module Sigfactory
     # @rbs calls: Array[Call]
     # @rbs names: Array[Name]
     # @rbs unchecked: Hash[String, String]
-    #: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String]) -> Array[Decision]
-    def self.decide(methods, calls, names, unchecked: {})
+    # @rbs arity: bool
+    #: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool) -> Array[Decision]
+    def self.decide(methods, calls, names, unchecked: {}, arity: false)
       by_name = calls.group_by(&:name)
       methods.flat_map do |method|
         typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
@@ -149,7 +151,7 @@ module Sigfactory
         # A reason the checked code gives holds whichever checker read it,
         # so it comes before a file one checker gave no answer for: the
         # same code then gets the same reason from Steep and from scarp.
-        reason = method.open || opening(method, by_name, calls, names) || unread(method, unchecked)
+        reason = method.open || opening(method, by_name, calls, names, arity:) || unread(method, unchecked)
         if reason
           next typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) }
         end
@@ -201,6 +203,17 @@ module Sigfactory
       end
     end
 
+    # How many positional arguments a call of the send family hands the
+    # method it names, when that count is plain: no splat, no keyword, and
+    # a call that consumes its selector at once (IMMEDIATE). nil otherwise,
+    # as for a method object, which takes its arguments later.
+    # @rbs call: Call
+    #: (Call) -> Integer?
+    def self.passed(call)
+      plain = IMMEDIATE.include?(call.name) && !call.spread && call.keywords.empty? && !call.arguments.empty?
+      plain ? call.arguments.size - 1 : nil
+    end
+
     # Whether a call that hands the method count positional arguments and
     # no keyword can run it, as Ruby matches them: a call with too few or
     # too many raises before the body runs, so it passes the parameters
@@ -241,8 +254,7 @@ module Sigfactory
       sent = calls.find do |call|
         next false unless by_name_on_any?(call, callers)
 
-        plain = IMMEDIATE.include?(call.name) && !call.spread && call.keywords.empty? && !call.arguments.empty?
-        accepts?(method, plain ? call.arguments.size - 1 : nil)
+        accepts?(method, passed(call))
       end
       return "a call of #{sent.name} at #{sent.path}:#{sent.line} names its method at run time, #{left}" if sent
 
@@ -331,8 +343,9 @@ module Sigfactory
     # @rbs calls: Array[Call]
     # @rbs names: Array[Name]
     # @rbs any_receiver: bool
-    #: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool) -> String?
-    def self.opening(method, by_name, calls, names, any_receiver: false)
+    # @rbs arity: bool
+    #: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool) -> String?
+    def self.opening(method, by_name, calls, names, any_receiver: false, arity: false)
       left = "so sigfactory leaves its parameters untyped"
       callers = method.callers.to_set
       named = names.find { %w[symbol string].include?(_1.how) && _1.name == method.name }
@@ -341,10 +354,14 @@ module Sigfactory
         return "#{spelled} at #{named.path}:#{named.line} names it, and something may call it by that name, #{left}"
       end
 
-      dynamic = names.find { (_1.how == "dynamic" || (any_receiver && _1.how == "public")) && callers.include?(_1.owner.to_s) }
+      # Research (SIGFACTORY_SEND_ARITY): a send by a computed name that
+      # passes a plain count of arguments reaches only a method that accepts
+      # that many, as public_opening reads it; any other raises before its
+      # body runs, so it passes the parameters nothing.
+      dynamic = names.find { (_1.how == "dynamic" || (any_receiver && _1.how == "public")) && callers.include?(_1.owner.to_s) && (!arity || accepts?(method, _1.passes)) }
       return "a call at #{dynamic.path}:#{dynamic.line} names the method it calls at run time, #{left}" if dynamic
 
-      sent = calls.find { by_name_on_any?(_1, callers) && (any_receiver || !PUBLIC_BY_NAME.include?(_1.name)) }
+      sent = calls.find { by_name_on_any?(_1, callers) && (any_receiver || !PUBLIC_BY_NAME.include?(_1.name)) && (!arity || accepts?(method, passed(_1))) }
       return "a call of #{sent.name} at #{sent.path}:#{sent.line} on a receiver that may be any object names its method at run time, #{left}" if sent
 
       initialize = method.name == "initialize"

@@ -1,0 +1,423 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Lets several agents share named lists of work on GitHub without two of
+# them taking the same item, so a work skill can loop: take the next item of
+# its queue, do it, finish it, take the next.
+#
+#   bin/queue QUEUE list                          every item, with who holds it
+#   bin/queue QUEUE next [--claim --as NAME]      the oldest item nobody holds
+#   bin/queue QUEUE claim NUMBER --as NAME [--for 60]
+#   bin/queue QUEUE done NUMBER --as NAME [--note TEXT]
+#   bin/queue QUEUE release NUMBER --as NAME [--note TEXT]
+#   bin/queue QUEUE add --title TEXT --body-file FILE    open an issue in an issue queue
+#   bin/queue contract fill CAUSES.json... [--top 10] [--min 5] [--only a,b] [--open]
+#
+# The queues (`bin/queue --queues` lists them):
+#
+#   soundness  merged pull requests labelled `review: soundness`; done takes the label off
+#   runtime    merged pull requests labelled `review: runtime`; done takes the label off
+#   review     both of those; done takes off the labels --remove names
+#   contract   open issues labelled `queue: contract`; done closes the issue
+#   NAME       any other name: open issues labelled `queue: NAME`; done closes the issue
+#
+# An item enters an issue queue when someone opens an issue with its label,
+# one issue per piece of work; `add` opens one unless an issue of that title
+# exists, open or closed. `contract fill` opens one issue per library method
+# that holds the most untyped slots in the cause tables of Targets runs
+# (verification/targets/slots.rb), with the text the contracts skill starts
+# from. A row of the table can name an app's own method on an untyped
+# receiver, which no contract types, so fill only prints what it would open
+# until --open is given: read the rows first, and pick with --only.
+#
+# The comments on the item are the record: a claim is a comment with a
+# marker that names the holder and the time it runs out, and a done or a
+# release by the holder ends it. A label `claimed` shows the hold in
+# GitHub's lists, but only the comments decide, so a label left behind by an
+# agent that stopped holds nothing once the claim runs out. Two agents that
+# claim at once both post; the earlier comment wins, and the later one
+# deletes its own comment and fails, so `next --claim` takes the next item.
+# A contributor from a fork may comment but not label or close: those steps
+# warn and the comment stands, so claim, done, and release work for them too.
+#
+# It asks GitHub through the gh command, for the repository
+# GITHUB_REPOSITORY names or meganemura/sigfactory. QUEUE_FOOTER, or
+# --footer, is added under each comment it writes. It is a tool of this
+# repository and ships in no gem.
+
+require "json"
+require "open3"
+require "optparse"
+require "time"
+require "erb"
+
+module WorkQueue
+SOUNDNESS = "review: soundness"
+RUNTIME = "review: runtime"
+# What each named queue holds, and what done does to an item of it.
+QUEUES = {
+  "soundness" => { labels: [SOUNDNESS], remove: [SOUNDNESS] },
+  "runtime" => { labels: [RUNTIME], remove: [RUNTIME] },
+  "review" => { labels: [SOUNDNESS, RUNTIME], remove: [] }
+}.freeze
+  CLAIMED = "claimed"
+  MARKER = %r{<!-- bin/queue (\{.*?\}) -->}
+  DEFAULT_MINUTES = 60
+
+  Hold = Struct.new(:by, :at, :until, :comment_id, keyword_init: true) do
+    def active?(now) = self.until > now
+  end
+
+module_function
+
+# A queue by name: a fixed one, or the open issues labelled `queue: NAME`.
+def queue(name)
+  raise ArgumentError, "a queue name is letters, digits, and dashes" unless name.match?(/\A[a-z0-9][a-z0-9-]*\z/)
+
+  QUEUES.fetch(name) { { issues: "queue: #{name}", remove: [], close: true } }
+end
+
+  # One request through gh. A DELETE answers with no body, which reads as nil.
+  def gh(*args)
+    out, err, status = Open3.capture3("gh", "api", *args)
+    raise "gh api #{args.reject { _1.start_with?("body=") }.join(" ")}: #{err.strip}" unless status.success?
+
+    out.strip.empty? ? nil : JSON.parse(out)
+  end
+
+  def pages(path)
+    rows = []
+    page = 1
+    loop do
+      sep = path.include?("?") ? "&" : "?"
+      batch = gh("#{path}#{sep}per_page=100&page=#{page}")
+      rows.concat(batch)
+      break if batch.size < 100
+
+      page += 1
+    end
+    rows
+  end
+
+  # The items of a queue, oldest first, each with number, title, url, the
+  # labels that put it there, and the time it joined the queue (the merge for
+  # a pull request, the opening for an issue).
+  def items(repo, queue)
+    if queue[:issues]
+      pages("repos/#{repo}/issues?state=open&labels=#{ERB::Util.url_encode(queue[:issues])}&sort=created&direction=asc")
+        .reject { _1.key?("pull_request") }
+        .map { { "number" => _1["number"], "title" => _1["title"], "url" => _1["html_url"], "labels" => [queue[:issues]], "since" => _1["created_at"] } }
+    else
+      found = {}
+      queue.fetch(:labels).each do |label|
+        query = %(repo:#{repo} is:pr is:merged label:"#{label}")
+        page = 1
+        loop do
+          result = gh("-X", "GET", "search/issues", "-f", "q=#{query}", "-f", "per_page=100", "-f", "page=#{page}")
+          result.fetch("items").each do |item|
+            row = found[item["number"]] ||= { "number" => item["number"], "title" => item["title"], "url" => item["html_url"], "labels" => [], "since" => item.dig("pull_request", "merged_at") || item["closed_at"] }
+            row["labels"] |= [label]
+          end
+          break if result.fetch("items").size < 100
+
+          page += 1
+        end
+      end
+      found.values.sort_by { _1["since"].to_s }
+    end
+  end
+
+  def events(comments)
+    comments.filter_map do |comment|
+      match = MARKER.match(comment["body"].to_s) or next
+      event = JSON.parse(match[1]) rescue next
+      event.merge("comment_id" => comment["id"])
+    end
+  end
+
+  # Who holds the item at `now`, read from its comments in order. A claim
+  # counts only when nobody else holds the item at the claim's own time, so
+  # of two claims at once the earlier one wins; the holder's own claim again
+  # extends the hold.
+  def holder(comments, now)
+    current = nil
+    events(comments).each do |event|
+      at = Time.parse(event["at"])
+      current = nil if current && !current.active?(at)
+      case event["event"]
+      when "claim"
+        next if current && current.by != event["by"]
+
+        current = Hold.new(by: event["by"], at: at, until: Time.parse(event["until"]), comment_id: event["comment_id"])
+      when "done", "release"
+        current = nil if current&.by == event["by"]
+      end
+    end
+    current&.active?(now) ? current : nil
+  end
+
+  def comments(repo, number) = pages("repos/#{repo}/issues/#{number}/comments")
+
+  def comment(repo, number, event, text, footer)
+    body = +"<!-- bin/queue #{JSON.generate(event)} -->\n#{text}"
+    body << "\n\n#{footer}" if footer && !footer.empty?
+    gh("-X", "POST", "repos/#{repo}/issues/#{number}/comments", "-f", "body=#{body}")
+  end
+
+  def clock(time) = time.utc.strftime("%H:%MZ")
+
+  # WorkQueue the item for `by`, or raises when someone else holds it. The
+  # comments are read again after the claim is posted, since another agent
+  # may have posted at the same moment.
+  def claim(repo, number, by:, minutes: DEFAULT_MINUTES, now: Time.now, footer: nil)
+    held = holder(comments(repo, number), now)
+    raise Taken, "##{number} is held by #{held.by} until #{clock(held.until)}" if held && held.by != by
+
+    till = now + (minutes * 60)
+    posted = comment(repo, number, { "event" => "claim", "by" => by, "at" => now.utc.iso8601, "until" => till.utc.iso8601 },
+                     "Taken by #{by} until #{clock(till)}.", footer)
+    held = holder(comments(repo, number), now)
+    unless held && held.by == by
+      gh("-X", "DELETE", "repos/#{repo}/issues/comments/#{posted["id"]}")
+      raise Taken, "##{number} was taken by #{held&.by || "someone else"} at the same moment"
+    end
+    if_allowed("label ##{number} #{CLAIMED}") { gh("-X", "POST", "repos/#{repo}/issues/#{number}/labels", "-f", "labels[]=#{CLAIMED}") }
+    held
+  end
+
+  # Ends the hold of `by`: the label `claimed` and each label in `remove`
+  # come off, and the note says what was found. Refuses when `by` does not
+  # hold the item, so a finished review never lands on someone else's.
+  def finish(repo, number, by:, event:, remove: [], close: false, note: nil, now: Time.now, footer: nil)
+    held = holder(comments(repo, number), now)
+    raise Taken, "##{number} is not held by #{by}#{held ? " (#{held.by} holds it)" : ""}; claim it first" unless held&.by == by
+
+    word = event == "done" ? "Done" : "Released"
+    text = "#{word} by #{by}.#{remove.empty? ? "" : " Removed #{remove.map { "`#{_1}`" }.join(", ")}."}"
+    text += "\n\n#{note}" if note && !note.empty?
+    comment(repo, number, { "event" => event, "by" => by, "at" => now.utc.iso8601 }, text, footer)
+    ([CLAIMED] + remove).each { unlabel(repo, number, _1) }
+    if_allowed("close ##{number}") { gh("-X", "PATCH", "repos/#{repo}/issues/#{number}", "-f", "state=closed") } if close
+  end
+
+def unlabel(repo, number, label)
+  if_allowed("take #{label} off ##{number}") { gh("-X", "DELETE", "repos/#{repo}/issues/#{number}/labels/#{ERB::Util.url_encode(label)}") }
+rescue RuntimeError => e
+  raise unless e.message.include?("Label does not exist") || e.message.include?("404")
+end
+
+# Labels and closing need write access, which a contributor from a fork
+# does not have, while a comment needs none. The comment is the record, so
+# a refused label or close leaves the hold or its end standing: the step is
+# named in a warning, and the pull request's "Closes #N" closes the issue.
+def if_allowed(step)
+  yield
+rescue RuntimeError => e
+  raise unless e.message.match?(/HTTP 403|Resource not accessible|Must have (admin|push) rights/)
+
+  warn "not allowed to #{step}; the comment stands"
+  nil
+end
+
+  # The items of the queue with their holders, oldest first.
+  def board(repo, queue, now: Time.now)
+    items(repo, queue).map { |item| item.merge("holder" => holder(comments(repo, item["number"]), now)) }
+  end
+
+  # Opens an issue in an issue queue, unless an issue of the same title is
+  # already there, open or closed: a closed one means the work was done or
+  # refused, and a second issue would hide that history. Returns the issue
+  # and whether it is new.
+  def add(repo, queue, title:, body:)
+    label = queue[:issues] or raise ArgumentError, "only an issue queue takes new items"
+    found = pages("repos/#{repo}/issues?state=all&labels=#{ERB::Util.url_encode(label)}").find { _1["title"] == title }
+    return [found, false] if found
+
+    [gh("-X", "POST", "repos/#{repo}/issues", "-f", "title=#{title}", "-f", "body=#{body}", "-f", "labels[]=#{label}"), true]
+  end
+
+  LIBRARY_CAUSE = "library method with no type: "
+
+  # The library methods that hold slots untyped, from the cause tables of
+  # one or more Targets runs: a slots.json that verification/targets/slots.rb
+  # writes, or a numbers file that holds it under kpi.slots. The counts add
+  # up over the tables, largest first.
+  def contract_wants(tables)
+    wants = Hash.new { |h, k| h[k] = { "untyped" => 0, "freed_alone" => 0, "tables" => 0 } }
+    tables.each do |table|
+      slots = table["kpi"] ? table.dig("kpi", "slots") : table
+      Array(slots && slots["causes"]).each do |row|
+        next unless row["cause"].start_with?(LIBRARY_CAUSE)
+
+        want = wants[row["cause"].delete_prefix(LIBRARY_CAUSE)]
+        want["untyped"] += row["untyped"]
+        want["freed_alone"] += row["freed_alone"]
+        want["tables"] += 1
+      end
+    end
+    wants.sort_by { |name, w| [-w["untyped"], name] }
+  end
+
+  # The contract folders whose text names the method as Owner#name, the
+  # place to read first.
+  def nearby_contracts(name, root: File.expand_path("../verification/contracts", __dir__))
+    top = File.dirname(File.dirname(root))
+    Dir.glob("#{root}/**/*.{rb,md,json}")
+       .select { File.read(_1).match?(/##{Regexp.escape(name)}\b/) }
+       .map { File.dirname(_1) }.reject { _1 == root }
+       .map { _1.delete_prefix("#{top}/") }.uniq.sort.first(5)
+  end
+
+  # The title and text of the issue that asks for a contract of `name`.
+  # The cause table names the method and not its owner, so the text says
+  # where to find the receiver rather than guess it.
+  def contract_issue(name, want, nearby)
+    tables = want["tables"] == 1 ? "1 cause table" : "#{want["tables"]} cause tables"
+    near = nearby.empty? ? "No contract names `##{name}` yet." : nearby.map { "- `#{_1}`" }.join("\n")
+    body = <<~MD
+      A library method named `#{name}` has no type, and the slots that read its result stay untyped.
+
+      ## Untyped slots
+
+      #{want["untyped"]} slots in the measured apps (#{tables}), #{want["freed_alone"]} of them held by this cause alone.
+
+      ## Library method
+
+      The cause table names the method, not its owner. The `untyped.jsonl` of a Targets run's `signatures-*` artifact gives the expressions, and so the receiver and the library that owns the method. A row can name an app's own method on an untyped receiver; that is no contract's work, so say so here and close the issue.
+
+      ## Nearby contracts
+
+      #{near}
+
+      ## Where to start
+
+      Follow the `sigfactory-rails-contracts` skill in `.agents/skills/`. Take this issue first: `bin/queue contract claim NUMBER --as NAME`.
+
+      ## Done when
+
+      A contract types the method for the shapes its bodies settle, a Targets run on the branch shows the slots it frees, and the pull request names the gain. A smaller gain names the next call that loses the type.
+    MD
+    ["Contract wanted: #{name}", body]
+  end
+
+  class Taken < StandardError; end
+end
+
+if $PROGRAM_NAME == __FILE__
+  usage = "usage: bin/queue QUEUE list|next|claim|done|release [NUMBER] [options]  (bin/queue --queues lists the queues)"
+  if ARGV.first == "--queues"
+    WorkQueue::QUEUES.each { |name, q| puts "#{name}: merged pull requests labelled #{q[:labels].join(" or ")}" }
+    puts "contract, or any other NAME: open issues labelled `queue: NAME`"
+    exit
+  end
+  name = ARGV.shift or abort usage
+  command = ARGV.shift or abort usage
+  queue = begin
+    WorkQueue.queue(name)
+  rescue ArgumentError => e
+    abort e.message
+  end
+  options = { minutes: WorkQueue::DEFAULT_MINUTES, remove: queue[:remove].dup, close: queue[:close], footer: ENV["QUEUE_FOOTER"] }
+  parser = OptionParser.new do |o|
+    o.banner = usage
+    o.on("--as NAME", "who takes the item") { options[:as] = _1 }
+    o.on("--for MINUTES", Integer, "how long a claim holds (default #{WorkQueue::DEFAULT_MINUTES})") { options[:minutes] = _1 }
+    o.on("--claim", "with next: claim the item it finds") { options[:claim] = true }
+    o.on("--remove LABEL", "with done: also take this label off (repeatable)") { options[:remove] |= [_1] }
+    o.on("--note TEXT", "with done or release: what was found") { options[:note] = _1 }
+    o.on("--footer TEXT", "added under each comment") { options[:footer] = _1 }
+    o.on("--json", "print JSON") { options[:json] = true }
+    o.on("--title TEXT", "with add: the issue's title") { options[:title] = _1 }
+    o.on("--body-file FILE", "with add: the issue's text") { options[:body] = File.read(_1) }
+    o.on("--top N", Integer, "with fill: open at most N issues (default 10)") { options[:top] = _1 }
+    o.on("--min SLOTS", Integer, "with fill: only methods that hold this many slots (default 5)") { options[:min] = _1 }
+    o.on("--dry-run", "with add: print what it would open") { options[:dry_run] = true }
+    o.on("--open", "with fill: open the issues (without it, fill only prints them)") { options[:open] = true }
+    o.on("--only NAMES", Array, "with fill: only these methods") { options[:only] = _1 }
+    o.on("--show", "with fill: print each issue's text") { options[:show] = true }
+  end
+  parser.parse!
+  repo = ENV.fetch("GITHUB_REPOSITORY", "meganemura/sigfactory")
+  need_name = -> { options[:as] or abort "#{command} needs --as NAME" }
+  number = -> { Integer(ARGV.shift || abort("#{command} needs a NUMBER")) }
+  show = lambda do |row|
+    held = row["holder"] ? "held by #{row["holder"].by} until #{WorkQueue.clock(row["holder"].until)}" : "free"
+    "##{row["number"]} #{row["title"]} [#{row["labels"].join(", ")}] #{held} #{row["url"]}"
+  end
+
+  begin
+    case command
+    when "list"
+      rows = WorkQueue.board(repo, queue)
+      if options[:json]
+        puts JSON.pretty_generate(rows.map { |r| r.merge("holder" => r["holder"]&.then { { "by" => _1.by, "until" => _1.until.utc.iso8601 } }) })
+      else
+        puts "#{rows.size} item#{"s" unless rows.size == 1} in #{name}, #{rows.count { _1["holder"].nil? }} free"
+        rows.each { puts "  #{show.(_1)}" }
+      end
+    when "next"
+      who = options[:as]
+      need_name.() if options[:claim]
+      taken = nil
+      WorkQueue.board(repo, queue).select { _1["holder"].nil? || _1["holder"].by == who }.each do |row|
+        unless options[:claim]
+          taken = row
+          break
+        end
+        begin
+          row["holder"] = WorkQueue.claim(repo, row["number"], by: who, minutes: options[:minutes], footer: options[:footer])
+          taken = row
+          break
+        rescue WorkQueue::Taken => e
+          warn e.message
+        end
+      end
+      unless taken
+        warn "nothing free in #{name}"
+        exit 3
+      end
+      puts options[:json] ? JSON.generate(taken.merge("holder" => taken["holder"]&.by)) : show.(taken)
+    when "add"
+      title = options[:title] or abort "add needs --title"
+      body = options[:body] or abort "add needs --body-file"
+      if options[:dry_run]
+        puts "would open in #{name}: #{title}"
+      else
+        issue, fresh = WorkQueue.add(repo, queue, title: title, body: body)
+        puts "#{fresh ? "opened" : "already there"}: ##{issue["number"]} #{issue["title"]} #{issue["html_url"]}"
+      end
+    when "fill"
+      abort "fill knows the contract queue only" unless name == "contract"
+      abort "fill needs one or more cause tables (slots.json, or a numbers file with kpi.slots)" if ARGV.empty?
+      tables = ARGV.map { JSON.parse(File.read(_1)) }
+      min = options[:min] || 5
+      wants = WorkQueue.contract_wants(tables)
+                       .select { |method, want| want["untyped"] >= min && (options[:only].nil? || options[:only].include?(method)) }
+                       .first(options[:top] || 10)
+      warn "no library method holds #{min} or more slots" if wants.empty?
+      wants.each do |method, want|
+        title, body = WorkQueue.contract_issue(method, want, WorkQueue.nearby_contracts(method))
+        unless options[:open]
+          puts "would open: #{title} (#{want["untyped"]} slots)"
+          puts body, "" if options[:show]
+          next
+        end
+        issue, fresh = WorkQueue.add(repo, queue, title: title, body: body)
+        puts "#{fresh ? "opened" : "already there (#{issue["state"]})"}: ##{issue["number"]} #{title} (#{want["untyped"]} slots)"
+      end
+    when "claim"
+      n = number.()
+      held = WorkQueue.claim(repo, n, by: need_name.(), minutes: options[:minutes], footer: options[:footer])
+      puts "##{n} held by #{held.by} until #{WorkQueue.clock(held.until)}"
+    when "done", "release"
+      n = number.()
+      done = command == "done"
+      WorkQueue.finish(repo, n, by: need_name.(), event: command, remove: done ? options[:remove] : [], close: done && options[:close], note: options[:note], footer: options[:footer])
+      puts "##{n} #{command}"
+    else
+      abort usage
+    end
+  rescue WorkQueue::Taken => e
+    abort e.message
+  end
+end

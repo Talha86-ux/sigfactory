@@ -12,6 +12,7 @@ Nobody pushes a `v*` tag or runs `gem push` by hand.
 2. Push the commit to `main`.
 3. The push to `main` starts the Release workflow.
    The `check` job reads the version and stops with nothing to do when the tag `v<version>` exists.
+   It also fails while a pull request merged since the latest release still carries `review: soundness` or `review: runtime` (`bin/review-pending --check` lists them with their age), since such a change merged before its review.
    Otherwise it reads the `## [<version>]` section of `CHANGELOG.md`, and fails when that section is missing or empty, or when an entry is left in `changelog/unreleased/`, before anything is published.
    The `test` job then runs `.github/workflows/ci.yml` on the commit.
 4. Approve the `release` environment when the `publish` job asks for it.

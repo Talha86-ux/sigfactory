@@ -18,6 +18,39 @@ module Sigfactory
   # one in another controller of the template's full name keep the
   # variable untyped, with the reason.
   #
+  # SIGFACTORY_RENDER_CALLERS=1 turns on two further shapes, both off by
+  # default so a run without the switch writes what it writes today. A
+  # `respond_to` whose block the text settles, and whose every arm
+  # performs a response that renders no template, is no render of any
+  # page: an arm with no block, or a block that returns without
+  # performing, still lets Rails render a template. A named-template
+  # `render` in a method that is no action is typed only when every
+  # call of that name anywhere in the texts sits in a def of a class in
+  # the chain, that def is an action or an unconditional symbol
+  # callback, and Assigned's flow shows the variable written before
+  # that call on every path. A call in a class-body block, a module
+  # def, a lambda, or another class keeps the variable untyped. Any
+  # other render outside an action stays untyped with the same reason.
+  #
+  # SIGFACTORY_HELPER_RENDERS=1 turns on one further shape, off by
+  # default so a run without the switch writes what it writes today. A
+  # helper whose `render` the text does not name is typed only when the
+  # helper forwards its parameters to that `render`, every call of the
+  # helper in the texts and the templates is one this decision can see,
+  # and every such call passes a literal template name. A splat, a
+  # variable, a computed name, or a call the texts and the templates
+  # do not show keeps the variable untyped with the same reason. A
+  # `send`, `public_send`, `__send__`, or `method` on
+  # self or with no receiver, in a controller, a helper, or a
+  # template, can reach the helper, including a send whose name is
+  # not a literal, so those keep the variable untyped too. A send on
+  # a receiver that cannot be the view is no call of the helper. If
+  # the texts and the templates show no call of the helper, and no
+  # such send or method can reach it, the render does not run. A
+  # literal that is not this template is no render of it. A literal
+  # that is this template is a render of it, and the write still has
+  # to come first.
+  #
   # It is pure: the app's Ruby texts, the facts, the templates as Action
   # View runs them, and the controllers' variables in, the variables of
   # the view classes out. It knows Prism and the facts, and nothing of
@@ -40,6 +73,19 @@ module Sigfactory
 
     # Where the view folder of a template's path starts.
     VIEWS: String
+
+    # Macros whose symbol argument names a callback Rails runs. A
+    # `skip_*` does not call the method; it still names it, so a symbol
+    # there is not a hidden caller.
+    CALLBACK_MACROS: Set[Symbol]
+
+    # Visibility macros whose symbol argument only changes who can call
+    # the method, and does not itself call it.
+    VISIBILITY: Set[Symbol]
+
+    # Calls that end an arm of `respond_to` without a template, as the
+    # library defines them.
+    ARM_HALTS: Set[Symbol]
 
     # What a render renders: the action's own template (:default), one by
     # its bare name (:action) or its full name (:template), a partial or
@@ -90,10 +136,85 @@ module Sigfactory
     # : (Prism::CallNode) -> Target
     def self.target: (Prism::CallNode) -> Target
 
+    # What `render` with these arguments renders.
+    # @rbs arguments: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Target
+    def self.target_of: (Array[Prism::Node]) -> Target
+
     # A symbol or a string with no interpolation.
     # @rbs node: Prism::Node
     # : (Prism::Node) -> String?
     def self.literal: (Prism::Node) -> String?
+
+    # Whether the research allowlist for renders outside an action is on.
+    # : () -> bool
+    def self.render_callers?: () -> bool
+
+    # Whether the research allowlist for a helper `render` the text does
+    # not name is on.
+    # : () -> bool
+    def self.helper_renders?: () -> bool
+
+    # Whether a `respond_to` on self is a block the text settles, whose
+    # every arm performs a response that renders no template. A missing
+    # block, an arm with no block, a variant arm, a statement that is no
+    # arm, or an arm that can finish without performing all leave Rails
+    # to render a template, so they keep today's reading of `respond_to`.
+    # `defined` is true for a name the app defines, because a def of
+    # `head` or `render` may return without performing.
+    # @rbs call: Prism::CallNode
+    # @rbs defined: ^(Symbol) -> bool
+    # : (Prism::CallNode, ?^(Symbol) -> bool) -> bool
+    def self.no_template_respond?: (Prism::CallNode, ?^(Symbol) -> bool) -> bool
+
+    # The one required block parameter of a `respond_to` block.
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> Symbol?
+    def self.format_parameter: (Prism::BlockNode) -> Symbol?
+
+    # Whether the statement is `format.name` or `format.name { ... }` on
+    # the block parameter, with no arguments: a variant chain is another
+    # shape, and the text does not settle it here.
+    # @rbs node: Prism::Node
+    # @rbs format: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def self.format_arm?: (Prism::Node, Symbol) -> bool
+
+    # Whether an arm performs a response that renders no template on
+    # every path. An arm with no block is `format.html`, which leaves
+    # Rails to render the template.
+    # @rbs arm: Prism::Node
+    # @rbs defined: ^(Symbol) -> bool
+    # : (Prism::Node, ^(Symbol) -> bool) -> bool
+    def self.arm_without_template?: (Prism::Node, ^(Symbol) -> bool) -> bool
+
+    # How a piece of an arm ends: `:ok` when every path has performed a
+    # response that renders no template, `:open` when a path can leave
+    # the arm without performing, `:bad` when a path renders a template
+    # or a template the text does not name.
+    # @rbs node: Prism::Node?
+    # @rbs defined: ^(Symbol) -> bool
+    # : (Prism::Node?, ^(Symbol) -> bool) -> Symbol
+    def self.performed_without_template?: (Prism::Node?, ^(Symbol) -> bool) -> Symbol
+
+    # @rbs left: Symbol
+    # @rbs right: Symbol
+    # : (Symbol, Symbol) -> Symbol
+    def self.meet_arm: (Symbol, Symbol) -> Symbol
+
+    # `:ok` when the call is a library halt that renders no template,
+    # `:bad` when it renders a template or a template the text does not
+    # name, nil when it is no halt.
+    # @rbs node: Prism::CallNode
+    # @rbs defined: ^(Symbol) -> bool
+    # : (Prism::CallNode, ^(Symbol) -> bool) -> Symbol?
+    def self.halt_without_template: (Prism::CallNode, ^(Symbol) -> bool) -> Symbol?
+
+    # Whether `render` names a key that renders no template, and does
+    # not also name a partial.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.no_template_render?: (Prism::CallNode) -> bool
 
     # The instance variables a text reads and writes.
     # @rbs text: String
@@ -118,6 +239,8 @@ module Sigfactory
       @actions: Hash[String, Set[[ String, Integer ]]]
 
       @sites: Array[Site]
+
+      @texts: Hash[String, String]
 
       @code: Assigned::Code
 
@@ -223,12 +346,245 @@ module Sigfactory
       # : (Site, String, String, Set[String]) -> bool
       def renders?: (Site, String, String, Set[String]) -> bool
 
+      # The targets a helper `render` the text does not name becomes,
+      # one per caller, an empty list when no call and no reachable
+      # send or method can run the helper, or nil when the switch is
+      # off or the callers and their arguments are not all settled.
+      # @rbs site: Site
+      # : (Site) -> Array[Target]?
+      def helper_targets: (Site) -> Array[Target]?
+
+      # Whether a resolved helper render of this template has the
+      # variable written before every caller that names it. True when
+      # that holds, a reason when a caller names it and the write is
+      # not shown, and nil when this site is not such a helper render.
+      # @rbs site: Site
+      # @rbs name: String
+      # @rbs owner: String
+      # @rbs template: Facts::Template
+      # @rbs full: String
+      # @rbs action: String
+      # : (Site, String, String, Facts::Template, String, String) -> (bool | String | nil)
+      def allowed_helper?: (Site, String, String, Facts::Template, String, String) -> (bool | String | nil)
+
+      # The helper method and its def, when the site sits in a module
+      # the texts hold.
+      # @rbs site: Site
+      # : (Site) -> [Symbol, Prism::DefNode]?
+      def helper_host: (Site) -> [ Symbol, Prism::DefNode ]?
+
+      # Whether this is the only def of the name in the texts.
+      # @rbs method: Symbol
+      # @rbs site: Site
+      # : (Symbol, Site) -> bool
+      def unique_helper?: (Symbol, Site) -> bool
+
+      # Whether the helper passes its parameters to `render` as the
+      # caller passed them: `render(*args)` of a rest parameter,
+      # `render(name)` of a parameter, or `render` with `template:` or
+      # `action:` of a parameter.
+      # @rbs node: Prism::DefNode
+      # @rbs call: Prism::CallNode
+      # : (Prism::DefNode, Prism::CallNode) -> bool
+      def forwarded_render?: (Prism::DefNode, Prism::CallNode) -> bool
+
+      # @rbs node: Prism::DefNode
+      # : (Prism::DefNode) -> Array[Symbol]
+      def helper_param_names: (Prism::DefNode) -> Array[Symbol]
+
+      # @rbs node: Prism::DefNode
+      # : (Prism::DefNode) -> Symbol?
+      def helper_rest_name: (Prism::DefNode) -> Symbol?
+
+      # Every call of the helper in the texts and in the templates.
+      # @rbs method: Symbol
+      # : (Symbol) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
+      def helper_callers: (Symbol) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
+
+      # Whether the call is one this decision can read: on self, with
+      # no splat, in a template or in a def the texts hold.
+      # @rbs caller: { path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }
+      # : ({ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }) -> bool
+      def settled_helper_caller?: ({ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }) -> bool
+
+      # The target the helper `render` has for this caller.
+      # @rbs node: Prism::DefNode
+      # @rbs render: Prism::CallNode
+      # @rbs caller: Prism::CallNode
+      # : (Prism::DefNode, Prism::CallNode, Prism::CallNode) -> Target
+      def caller_target: (Prism::DefNode, Prism::CallNode, Prism::CallNode) -> Target
+
+      # Whether a target names this page.
+      # @rbs target: Target
+      # @rbs full: String
+      # @rbs action: String
+      # : (Target, String, String) -> bool
+      def page_target?: (Target, String, String) -> bool
+
+      # Why a caller that names this template can render it before a
+      # write, or nil when the write is shown first.
+      # @rbs caller: { path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }
+      # @rbs name: String
+      # @rbs owner: String
+      # @rbs template: Facts::Template
+      # : ({ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }, String, String, Facts::Template) -> String?
+      def helper_caller_written?: ({ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }, String, String, Facts::Template) -> String?
+
       # Whether a site is in the body of an action the owner runs, which
       # the owner's actions are read for.
       # @rbs site: Site
       # @rbs owner: String
       # : (Site, String) -> bool
       def in_action?: (Site, String) -> bool
+
+      # Whether a named-template render outside an action is one the
+      # switch can type: every call of the name anywhere in the texts
+      # is a call in a def of a class in the chain, that def is an
+      # action or an unconditional symbol callback, and Assigned's
+      # flow shows the variable written before that call, or before
+      # the render when Rails itself calls the method as a callback.
+      # A call in a class-body block, a module def, a lambda, or
+      # another class stays untyped with today's reason.
+      # @rbs site: Site
+      # @rbs name: String
+      # @rbs owner: String
+      # @rbs full: String
+      # @rbs action: String
+      # : (Site, String, String, String, String) -> bool
+      def allowed_outside?: (Site, String, String, String, String) -> bool
+
+      # Whether the site is a `render` of this template by its bare or
+      # full name.
+      # @rbs site: Site
+      # @rbs full: String
+      # @rbs action: String
+      # : (Site, String, String) -> bool
+      def named_render_of?: (Site, String, String) -> bool
+
+      # The class, name, and def the site is written in, when the texts
+      # hold that def as an instance method.
+      # @rbs site: Site
+      # : (Site) -> [String, Symbol, Assigned::Def]?
+      def host_method: (Site) -> [ String, Symbol, Assigned::Def ]?
+
+      # Whether a family controller runs this def as an action.
+      # @rbs method: Symbol
+      # @rbs found: Assigned::Def
+      # : (Symbol, Assigned::Def) -> bool
+      def family_action?: (Symbol, Assigned::Def) -> bool
+
+      # Every call of the name in the texts, with the class or module
+      # and the instance def that hold it when the text shows those.
+      # @rbs method: Symbol
+      # : (Symbol) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
+      def callers_of: (Symbol) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
+
+      # Walk a tree for calls of the name, keeping the instance def and
+      # whether that def sits in a module.
+      # @rbs path: String
+      # @rbs node: Prism::Node
+      # @rbs owner: String?
+      # @rbs def_node: Prism::DefNode?
+      # @rbs in_module: bool
+      # @rbs method: Symbol
+      # @rbs nesting: Array[String]
+      # : (String, Prism::Node, String?, Prism::DefNode?, bool, Symbol, ?Array[String]) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
+      def calls_in: (String, Prism::Node, String?, Prism::DefNode?, bool, Symbol, ?Array[String]) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
+
+      # Whether the call is on self, in an instance def of a class in
+      # the chain.
+      # @rbs caller: { path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }
+      # @rbs klass: String
+      # : ({ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }, String) -> bool
+      def enumerated_caller?: ({ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }, String) -> bool
+
+      # Controllers whose callbacks name the method, with that callback.
+      # @rbs method: Symbol
+      # : (Symbol) -> Array[[Facts::Controller, Facts::ActionCallback]]
+      def callback_hosts: (Symbol) -> Array[[ Facts::Controller, Facts::ActionCallback ]]
+
+      # Whether a send, a method object, or a call of the name outside
+      # the class family can reach the method.
+      # @rbs method: Symbol
+      # : (Symbol) -> bool
+      def opaque_reach?: (Symbol) -> bool
+
+      # Whether a controller, a helper, or a template can reach the
+      # helper through send, public_send, __send__, or method on self
+      # or with no receiver. A send on a receiver that cannot be the
+      # view is no call of the helper. A send whose name is not a
+      # literal can name the helper too.
+      # @rbs method: Symbol
+      # : (Symbol) -> bool
+      def helper_opaque_reach?: (Symbol) -> bool
+
+      # Whether this path is a controller or a helper, whose self in a
+      # view or an action can be the view that calls the helper.
+      # @rbs path: String
+      # : (String) -> bool
+      def helper_view_path?: (String) -> bool
+
+      # Whether this text can reach the method through send,
+      # public_send, __send__, or method. view_send counts only a send
+      # on self or with no receiver, which is the send that can be a
+      # call of a helper on the view.
+      # @rbs text: String
+      # @rbs method: Symbol
+      # @rbs view_send: bool
+      # : (String, Symbol, ?view_send: bool) -> bool
+      def opaque_in?: (String, Symbol, ?view_send: bool) -> bool
+
+      # Whether every symbol of the name is a visibility or callback
+      # macro argument: any other symbol can hand the name to Rails or
+      # to `send`.
+      # @rbs method: Symbol
+      # : (Symbol) -> bool
+      def symbols_accounted?: (Symbol) -> bool
+
+      # Whether the call sits in an action or a callback, and Assigned's
+      # flow shows the variable written before it on every path.
+      # @rbs caller: { path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }
+      # @rbs name: String
+      # : ({ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }, String) -> bool
+      def caller_written?: ({ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }, String) -> bool
+
+      # Whether a callback that holds the render writes the variable
+      # before that render, for every action the callback runs for.
+      # @rbs controller: Facts::Controller
+      # @rbs callback: Facts::ActionCallback
+      # @rbs found: Assigned::Def
+      # @rbs site: Site
+      # @rbs name: String
+      # : (Facts::Controller, Facts::ActionCallback, Assigned::Def, Site, String) -> bool
+      def callback_render_written?: (Facts::Controller, Facts::ActionCallback, Assigned::Def, Site, String) -> bool
+
+      # @rbs callback: Facts::ActionCallback
+      # @rbs action: String
+      # : (Facts::ActionCallback, String) -> bool
+      def callback_applies?: (Facts::ActionCallback, String) -> bool
+
+      # Whether initialize or an earlier unconditional callback has
+      # written the variable before this callback runs.
+      # @rbs controller: Facts::Controller
+      # @rbs method: String
+      # @rbs action: String
+      # @rbs name: String
+      # : (Facts::Controller, String, String, String) -> bool
+      def written_before_callback?: (Facts::Controller, String, String, String) -> bool
+
+      # Whether Assigned's flow of the def finds the variable written at
+      # the call.
+      # @rbs controller: Facts::Controller
+      # @rbs action: String
+      # @rbs node: Prism::DefNode
+      # @rbs call: Prism::CallNode
+      # @rbs start: bool
+      # @rbs name: String
+      # : (Facts::Controller, String, Prism::DefNode, Prism::CallNode, bool, String) -> bool
+      def probed_written?: (Facts::Controller, String, Prism::DefNode, Prism::CallNode, bool, String) -> bool
+
+      # : () -> Array[Facts::Controller]
+      def family_controllers: () -> Array[Facts::Controller]
 
       # The class and the classes the texts derive from it or it derives
       # from, all of which run the class's actions or its callbacks.

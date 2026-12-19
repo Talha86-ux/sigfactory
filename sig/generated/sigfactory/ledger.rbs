@@ -1,0 +1,166 @@
+# Generated from lib/sigfactory/ledger.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: what the last round of the rounds saw and decided in, a ledger
+  # out. Each decision (a method's result, an instance variable, a
+  # parameter) is one row with the hypotheses it stands on (`assumes`) and
+  # the other rows its type reads (`deps`), so a type is a conditional
+  # theorem whose context is what the rows reach. A checker of the ledger
+  # (verification/lean/LedgerCheck.lean) withdraws exactly the rows whose
+  # context holds a refuted hypothesis.
+  #
+  # The deps are wider than what the checker used, never narrower: a row
+  # takes every call, instance variable read, and parameter of each def
+  # that gives it a value, not only the ones its value flows from. A wider
+  # set withdraws more than it must; a narrower one would keep a type
+  # standing on a refuted hypothesis. A typed row with no evidence found
+  # assumes `untraced`, so the reader sees where the ledger cannot say.
+  #
+  # Knows Prism and the values Project and Results answer with. Knows
+  # nothing of Steep, files, or Rails.
+  module Ledger
+    # One row. layer is 0 for a row that stands on hypotheses alone and one
+    # more than its highest dep otherwise, so every dep sits on a lower
+    # layer, as the checker requires. kind is method, variable, parameter,
+    # or group: a group stands for rows whose types read each other (a
+    # recursion), which the checker cannot hold apart, and its members
+    # depend on it alone.
+    class Row < Data
+      attr_reader id(): String
+
+      attr_reader kind(): String
+
+      attr_reader layer(): Integer
+
+      attr_reader assumes(): Array[String]
+
+      attr_reader deps(): Array[String]
+
+      attr_reader type(): String?
+
+      attr_reader reason(): String?
+
+      def self.new: (String id, String kind, Integer layer, Array[String] assumes, Array[String] deps, String? type, String? reason) -> instance
+                  | (id: String, kind: String, layer: Integer, assumes: Array[String], deps: Array[String], type: String?, reason: String?) -> instance
+
+      def self.members: () -> [ :id, :kind, :layer, :assumes, :deps, :type, :reason ]
+
+      def members: () -> [ :id, :kind, :layer, :assumes, :deps, :type, :reason ]
+    end
+
+    # An untyped row whose deps are all typed: the place where a type is
+    # first lost. below is how many other untyped rows read it, directly
+    # or through others, which a type here may settle.
+    class Root < Data
+      attr_reader id(): String
+
+      attr_reader below(): Integer
+
+      attr_reader reason(): String?
+
+      def self.new: (String id, Integer below, String? reason) -> instance
+                  | (id: String, below: Integer, reason: String?) -> instance
+
+      def self.members: () -> [ :id, :below, :reason ]
+
+      def members: () -> [ :id, :below, :reason ]
+    end
+
+    # A def of a text, by its lines, with the instance variables it reads.
+    class Def < Data
+      attr_reader path(): String
+
+      attr_reader first(): Integer
+
+      attr_reader last(): Integer
+
+      attr_reader reads(): Array[String]
+
+      def self.new: (String path, Integer first, Integer last, Array[String] reads) -> instance
+                  | (path: String, first: Integer, last: Integer, reads: Array[String]) -> instance
+
+      def self.members: () -> [ :path, :first, :last, :reads ]
+
+      def members: () -> [ :path, :first, :last, :reads ]
+    end
+
+    # The hypothesis a typed row assumes where the ledger found no def,
+    # write, or call that gives it its type.
+    UNTRACED: String
+
+    # The columns LedgerCheck reads, and after them what a person reads.
+    HEAD: Array[String]
+
+    # The id of a method's row.
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs singleton: bool
+    # : (String, String, bool) -> String
+    def self.method_id: (String, String, bool) -> String
+
+    # The rows of one settled run. hypotheses maps a declaration's method
+    # name, as the checker prints it ("::Owner#name"), to the hypotheses a
+    # type of it stands on, such as the shipped contract that gives it.
+    # @rbs decisions: Results::Decisions
+    # @rbs results: Array[Results::Result]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs assignments: Array[Results::Assignment]
+    # @rbs texts: Hash[String, String]
+    # @rbs readers: Hash[[String, String], String]
+    # @rbs delegations: Array[Results::Delegation]
+    # @rbs aliases: Hash[[String, String, bool], String]
+    # @rbs hypotheses: Hash[String, Array[String]]
+    # : (decisions: Results::Decisions, results: Array[Results::Result], calls: Array[Parameters::Call], assignments: Array[Results::Assignment], texts: Hash[String, String], ?readers: Hash[[String, String], String], ?delegations: Array[Results::Delegation], ?aliases: Hash[[String, String, bool], String], ?hypotheses: Hash[String, Array[String]]) -> Array[Row]
+    def self.rows: (decisions: Results::Decisions, results: Array[Results::Result], calls: Array[Parameters::Call], assignments: Array[Results::Assignment], texts: Hash[String, String], ?readers: Hash[[ String, String ], String], ?delegations: Array[Results::Delegation], ?aliases: Hash[[ String, String, bool ], String], ?hypotheses: Hash[String, Array[String]]) -> Array[Row]
+
+    # The rows with their layers: each group of rows that read each other
+    # becomes a group row, and every row sits one layer above its deps.
+    # @rbs ids: Array[String]
+    # @rbs kinds: Hash[String, String]
+    # @rbs types: Hash[String, String?]
+    # @rbs reasons: Hash[String, String?]
+    # @rbs assumed: Hash[String, Set[String]]
+    # @rbs reading: Hash[String, Set[String]]
+    # : (Array[String], Hash[String, String], Hash[String, String?], Hash[String, String?], Hash[String, Set[String]], Hash[String, Set[String]]) -> Array[Row]
+    def self.layered: (Array[String], Hash[String, String], Hash[String, String?], Hash[String, String?], Hash[String, Set[String]], Hash[String, Set[String]]) -> Array[Row]
+
+    # The strongly connected components of the reading graph (Tarjan's),
+    # walked with a stack of its own.
+    # @rbs ids: Array[String]
+    # @rbs reading: Hash[String, Set[String]]
+    # : (Array[String], Hash[String, Set[String]]) -> Array[Array[String]]
+    def self.components: (Array[String], Hash[String, Set[String]]) -> Array[Array[String]]
+
+    # The untyped rows where a type is first lost, the ones that the most
+    # other untyped rows read first.
+    # @rbs rows: Array[Row]
+    # : (Array[Row]) -> Array[Root]
+    def self.roots: (Array[Row]) -> Array[Root]
+
+    # The ledger as LedgerCheck reads it: tab-separated, with a head line.
+    # A tab or a line break in a reason would split a row, so they read as
+    # spaces.
+    # @rbs rows: Array[Row]
+    # : (Array[Row]) -> String
+    def self.tsv: (Array[Row]) -> String
+
+    # The roots as a person reads them.
+    # @rbs roots: Array[Root]
+    # : (Array[Root]) -> String
+    def self.roots_tsv: (Array[Root]) -> String
+
+    # The defs of a text, each with its lines and the instance variables
+    # its own body reads (a def inside it reads for itself).
+    # @rbs path: String
+    # @rbs text: String
+    # : (String, String) -> Array[Def]
+    def self.defs_of: (String, String) -> Array[Def]
+
+    # The def that holds a line most closely, or nil at the top of a text
+    # or in a class body.
+    # @rbs defs: Array[Def]
+    # @rbs line: Integer
+    # : (Array[Def], Integer) -> Def?
+    def self.innermost: (Array[Def], Integer) -> Def?
+  end
+end

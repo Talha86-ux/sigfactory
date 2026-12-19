@@ -24,6 +24,7 @@ A new contract does not go into an area directory: it gets a folder of its own u
 | [lean/](lean) | The Lean models of the area directories |
 | [metrics/](metrics) | The daily counts of the Lean models and of what a target calls and types, and the Rails features they are counted by |
 | [targets/](targets) | The target applications, as submodules at their pinned commits: CodeTriage, Lobsters, Writebook, and Campfire. `run.sh` prepares CodeTriage or Lobsters and runs the static portable check on it |
+| [semantics/](semantics) | Core Ruby semantics, total Prism translation with havoc, and soundness experiments |
 
 `check.sh` is the one entry point here: it checks what a plain checkout can. `pipeline/lean_smoke.sh` runs the shop smoke plan.
 `check.sh` finds what it runs: every `*_test.rb` and every `.lean` file under `verification/`, several at a time. So a new test or model adds no line to it, and a test that nothing runs cannot exist. It goes on after a failure and names each failed step at the end.

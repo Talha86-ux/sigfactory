@@ -1101,6 +1101,17 @@ module Sigfactory
           name ? names[name] ||= place : all ||= place
         end
       end
+      # A class that a constant write may name may be another class, so its
+      # writes on self count on every class.
+      written = texts.values.flat_map { Outline.constant_writes(_1) }
+      # A def of instance_variable_set may send the write elsewhere.
+      redefined = texts.values.any? { _1.match?(/\bdef\s+(self\.)?instance_variable_set\b/) }
+      own.reject! do |(owner, name), place|
+        next false unless redefined || written.include?(nil) || written.include?(owner.delete_prefix("::"))
+
+        names[name] ||= place
+        true
+      end
       [names, all, own]
     end
 
@@ -1298,6 +1309,9 @@ module Sigfactory
         variables = Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related, attributes: attributes, reads: reads, before: decisions.variables, unchecked: unchecked,
                                       ancestors: ancestors, hosted: (hierarchy if ENV["SIGFACTORY_MODULE_VARIABLES"] == "1"))
         variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known, attributes:, unchecked:, ancestors:, reads:, before: decisions.variables)
+        # A view's variable takes its controllers' types, so the writes the
+        # checker does not see withhold the controllers' rows first.
+        variables = Workspace.set_writes(variables, sets, related)
         variables += view_variables(texts, facts, variables, assignments)
         variables = foreign_writes(variables)
         variables = Workspace.set_writes(variables, sets, related)

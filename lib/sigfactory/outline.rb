@@ -444,7 +444,7 @@ module Sigfactory
       result = Prism.parse(text)
       return [] unless result.success?
 
-      own = own_variable_sets_in(result.value, []).to_set { _1[3] }
+      own = own_variable_sets_in(result.value).to_set { _1[3] }
       variable_sets_in(result.value, own)
     end
 
@@ -460,36 +460,62 @@ module Sigfactory
       result = Prism.parse(text)
       return [] unless result.success?
 
-      own_variable_sets_in(result.value, [])
+      own_variable_sets_in(result.value)
     end
 
-    # @rbs node: Prism::Node
-    # @rbs nesting: Array[String]
-    #: (Prism::Node, Array[String]) -> Array[[String, String, Integer, Integer]]
-    def self.own_variable_sets_in(node, nesting)
-      case node
-      when Prism::ClassNode, Prism::ModuleNode
-        name = written(node.constant_path)
-        return [] unless name
-
-        full = name.start_with?("::") ? name.delete_prefix("::") : [*nesting, name].join("::")
-        inner = [*full.split("::")]
-        body = node.body
-        return [] unless body
-
-        return body.compact_child_nodes.flat_map { own_variable_sets_in(_1, inner) } unless node.is_a?(Prism::ClassNode)
+    # Only a class statement at the top of the text with a plain name is
+    # sure to name the class it opens: a name in a module, or a path, may
+    # resolve elsewhere. The caller drops a class a constant write names.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Array[[String, String, Integer, Integer]]
+    def self.own_variable_sets_in(tree)
+      statements = tree.is_a?(Prism::ProgramNode) ? tree.statements.body : [] #: Array[Prism::Node]
+      statements.flat_map do |node|
+        path = node.is_a?(Prism::ClassNode) ? node.constant_path : nil
+        body = node.is_a?(Prism::ClassNode) ? node.body : nil
+        next [] unless path.is_a?(Prism::ConstantReadNode) && body
 
         body.compact_child_nodes.flat_map do |child|
-          if child.is_a?(Prism::DefNode) && child.receiver.nil?
-            own_calls(child).map { |call, variable| ["::#{full}", variable, call.location.start_line, call.location.start_offset] }
-          else
-            own_variable_sets_in(child, inner)
+          next [] unless child.is_a?(Prism::DefNode) && child.receiver.nil?
+
+          own_calls(child).map { |call, variable| ["::#{path.name}", variable, call.location.start_line, call.location.start_offset] }
+        end
+      end
+    end
+
+    # The last segment of each constant a text writes, by assignment or by
+    # const_set, or nil for a const_set whose name the text does not give.
+    # A class a constant write names may be another class's object.
+    # @rbs text: String
+    #: (String) -> Array[String?]
+    def self.constant_writes(text)
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      found = [] #: Array[String?]
+      nodes = [result.value] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantAndWriteNode
+          found << node.name.to_s
+        when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathOperatorWriteNode, Prism::ConstantPathAndWriteNode
+          found << node.target.name&.to_s
+        when Prism::ConstantTargetNode then found << node.name.to_s
+        when Prism::ConstantPathTargetNode then found << node.name&.to_s
+        when Prism::CallNode
+          if %i[const_set send public_send __send__].include?(node.name)
+            first = node.arguments&.arguments&.first
+            name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
+            if node.name == :const_set
+              found << name
+            elsif name.nil? || name == "const_set"
+              found << nil
+            end
           end
         end
-      when Prism::ProgramNode, Prism::StatementsNode
-        node.compact_child_nodes.flat_map { own_variable_sets_in(_1, nesting) }
-      else []
       end
+      found
     end
 
     # @rbs definition: Prism::DefNode

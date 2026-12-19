@@ -105,4 +105,26 @@ class VariableSetTest < Minitest::Test
       end
     end
   end
+  # Only a class statement at the top with a plain name surely opens the
+  # class it names; otherwise a write on self counts on every class.
+  def test_a_write_on_self_in_a_class_the_text_may_not_name_counts_everywhere
+    [
+      "Box = Crate\nclass Box\n  def reset = instance_variable_set(:@x, \"s\")\nend\n",
+      "module Other\n  class Crate\n    def reset = instance_variable_set(:@x, \"s\")\n  end\nend\n",
+      "class Box\n  def initialize(c) = @c = c\n  def instance_variable_set(*) = @c.instance_variable_set(*)\n  def reset = instance_variable_set(:@x, \"s\")\nend\n"
+    ].each do |extra|
+      Dir.mktmpdir do |root|
+        FileUtils.mkdir_p(File.join(root, "lib"))
+        File.write(File.join(root, "probe.gemspec"), "Gem::Specification.new { |s| s.name = 'probe' }")
+        File.write(File.join(root, "lib/probe.rb"), "class Crate\n  def initialize = @x = 1\n  def v = @x\nend\n#{extra}")
+        status, _, err = Shop.sigfactory(root, "init")
+        assert_equal 0, status, err
+        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+        status, _, err = Shop.sigfactory(root, "rbs")
+        assert_equal 0, status, err
+        methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
+        assert_nil methods.find { _1["owner"] == "::Crate" && _1["name"] == "v" }.fetch("type"), extra
+      end
+    end
+  end
 end

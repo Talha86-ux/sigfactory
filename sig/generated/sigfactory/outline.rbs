@@ -255,10 +255,19 @@ module Sigfactory
     # : (String) -> Array[[String, String, Integer, Integer]]
     def self.own_variable_sets: (String) -> Array[[ String, String, Integer, Integer ]]
 
-    # @rbs node: Prism::Node
-    # @rbs nesting: Array[String]
-    # : (Prism::Node, Array[String]) -> Array[[String, String, Integer, Integer]]
-    def self.own_variable_sets_in: (Prism::Node, Array[String]) -> Array[[ String, String, Integer, Integer ]]
+    # Only a class statement at the top of the text with a plain name is
+    # sure to name the class it opens: a name in a module, or a path, may
+    # resolve elsewhere. The caller drops a class a constant write names.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[[String, String, Integer, Integer]]
+    def self.own_variable_sets_in: (Prism::Node) -> Array[[ String, String, Integer, Integer ]]
+
+    # The last segment of each constant a text writes, by assignment or by
+    # const_set, or nil for a const_set whose name the text does not give.
+    # A class a constant write names may be another class's object.
+    # @rbs text: String
+    # : (String) -> Array[String?]
+    def self.constant_writes: (String) -> Array[String?]
 
     # @rbs definition: Prism::DefNode
     # : (Prism::DefNode) -> Array[[Prism::CallNode, String]]

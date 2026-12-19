@@ -47,6 +47,9 @@ module Sigfactory
     # The calls that run a block or a string with their receiver as self.
     EVALS = %i[instance_eval instance_exec class_eval class_exec module_eval module_exec].freeze #: Array[Symbol]
 
+    # The calls that make a method from a block.
+    DEFINES = %i[define_method define_singleton_method].freeze #: Array[Symbol]
+
     # The calls that make a method public or protected by its name.
     VISIBILITY = %i[public protected public_class_method public_constant module_function].freeze #: Array[Symbol]
 
@@ -80,6 +83,12 @@ module Sigfactory
               arguments = arguments.drop(1)
             end
             if EVALS.include?(called) && (node.block || !arguments.empty?)
+              found << ANY_NAME
+              next
+            end
+            # A method made from a block runs it with the object as self,
+            # so its body calls private methods the text does not name.
+            if DEFINES.include?(called) && (node.block || arguments.length > 1)
               found << ANY_NAME
               next
             end

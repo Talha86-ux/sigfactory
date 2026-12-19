@@ -42,6 +42,9 @@ module Sigfactory
     # The calls that run a block or a string with their receiver as self.
     EVALS: Array[Symbol]
 
+    # The calls that make a method from a block.
+    DEFINES: Array[Symbol]
+
     # The calls that make a method public or protected by its name.
     VISIBILITY: Array[Symbol]
 

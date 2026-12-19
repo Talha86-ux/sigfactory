@@ -60,6 +60,14 @@ module Contracts
     SAME = ACTIONS.to_h { [_1, true] }.freeze
     SEEN = { "same" => SAME }.freeze
 
+    # Lean decides what the conformance saw for each action against the
+    # actions the contract names.
+    def self.certify(lean, report, _signatures)
+      seen = report.fetch("observations").fetch("same").map { |action, same| lean.tuple(lean.string(action), (same == true).to_s) }
+      lean.decide "agrees", lean.list(ACTIONS.map { lean.string(_1) }), lean.list(seen),
+        about: "Each action rendered its partial with the view that called turbo_stream."
+    end
+
     def self.write(page)
       page.observed(**SEEN)
     end

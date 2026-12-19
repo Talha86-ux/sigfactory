@@ -109,6 +109,15 @@ The machine of a gem user has no Lean. A proof helps that user only when it hold
 - **Give a new contract a folder of its own.** `verification/contracts/README.md` has the layout: `gems/<gem name>/<contract>/` or `shapes/<rule>/`, with the contract class, its Lean model, its conformance, and its tests. The README also has the one form of a contract: a class that inherits from `Contracts::Contract`, with a head (`about`, `after`, `stands_on`, `at_run_time`, `observed_by`, `assumes`) and three methods (`write`, `examples`, `certify`). The pipeline finds the folder, so a new contract changes no shared script.
 - **Give a writer a table before you write another.** Each contract came with a certificate writer of its own, and `ls verification/*/*certificate*.rb` listed 44 on 2026-12-14. Before you add one, find a writer whose evidence has the same shape and give it the new contract as a row. That count goes down, not up.
 
+## Traps when writing a contract's Lean model
+
+- **A contract that only observes is never certified by the pipeline.** A `write` that calls `page.observed` and adds nothing leaves the run unwritten, so `certificate` skips it and its `certify` runs only in its certificate test. Read a type the gem ships from `gives` there, not from `signatures`, which hold only what `write` added.
+- **Strings bring a classical axiom.** `String` equality and `String.toList` depend on `Classical.choice`. State the theorem for every application over a type variable (`{N : Type} [DecidableEq N]`) or `List Char`, and let only the checker of one run read Strings. `#print axioms` each theorem.
+- **Some String functions stop `decide`.** With `String.toLower`, `toUpper`, or `splitOn` in the computed side, a refused certificate prints that evaluation got stuck instead of "is false", and the test that holds a refusal fails. Map `Char.toLower` over `toList` and write the recursion over the list.
+- **`given`, `show`, `scoped`, `instance`, and `prefix` are keywords** in the Lean the repository pins: name a variable or a def otherwise.
+- **Take the last arrow of a method type** when reading its return in Ruby (`type[/.*-> (.+)\z/, 1]`): a block type has an arrow of its own before it.
+- **Change `gives` in a test without a mock library.** The bundle has no `minitest/mock`. Define the singleton method on the contract in the test and remove it in an `ensure`, so the inherited one answers again.
+
 ## Tie a contract to the code by premises
 
 A contract is keyed on premises about the library's code, never on a gem version. Its Lean proof is written once, for every code that meets the premises. When a locked gem changes, a machine checks the premises again, and a contract whose premise fails goes back to `untyped` and names the premise. Write no list of versions in the code. [The plan](../../../verification/PLAN.md#current-decision) has the decision, and [the notes](../../../verification/README.md#what-a-contract-stands-on) have the checks.

@@ -150,6 +150,20 @@ module Contracts
       nil
     end
 
+    # RecordPersistence.lean holds the result each shipped type writes to
+    # the result the model of the bodies gives. The contract writes no
+    # signature of its own, so the types are read from `gives`.
+    RESULTS = { "bool?" => ".boolOrNil", "true?" => ".trueOrNil", "bool" => ".bool", "::%{model}" => ".record",
+                "(::%{model} | true)" => ".recordOrTrue", "void" => ".void" }.freeze
+
+    def self.certify(lean, _report, _signatures)
+      rows = gives.map do |given|
+        name = given.fetch(:method).delete_prefix("%{model}#")
+        lean.tuple(lean.string(name), RESULTS.fetch(given.fetch(:type)[/.*-> (.+)\z/, 1].to_s, ".other"))
+      end
+      lean.decide "agrees", lean.list(rows), about: "Each shipped result is the one the bodies give: a bool or nil for save, true or nil for save!, the record or true for destroy!."
+    end
+
     def self.examples(_probe, _report) = nil
   end
 end

@@ -86,6 +86,20 @@ module Contracts
     spec_groups GROUPS, shared: SHARED, folders: FOLDERS, by: BY
     SEEN = { "shared" => SHARED, "groups" => GROUPS, "folders" => FOLDERS, "explicit" => "helper" }.freeze
 
+    # The folder of the group that names its own type in the conformance.
+    NAMED_IN = "requests"
+
+    # Lean decides what the conformance saw against the tables the contract
+    # types, and the type a group named in a folder of another type kept.
+    def self.certify(lean, report, _signatures)
+      seen = report.fetch("observations")
+      strings = ->(list) { lean.list(list.map { lean.string(_1) }) }
+      table = ->(hash) { lean.list(hash.map { |key, value| lean.tuple(lean.string(key), lean.string(value)) }) }
+      lean.decide "agrees", strings.(seen.fetch("shared")), strings.(SHARED), table.(seen.fetch("groups")), table.(GROUPS),
+        table.(seen.fetch("folders")), table.(FOLDERS), lean.string(SEEN.fetch("explicit")), lean.string(seen.fetch("explicit")), lean.string(NAMED_IN),
+        about: "Every group got the matchers, each type its module, each folder its type, and a type the group named stayed."
+    end
+
     def self.write(page)
       page.observed(**SEEN)
     end

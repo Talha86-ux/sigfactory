@@ -53,6 +53,19 @@ module Contracts
       end
     end
 
+    # The owners as Lean names them.
+    OWNERS = { "NilClass" => ".nil", "FalseClass" => ".false", "TrueClass" => ".true" }.freeze
+
+    # Lean decides what each call gave and the returns the signatures of
+    # the run write, against the six literal bodies.
+    def self.certify(lean, report, signatures)
+      rows = report.fetch("observations").fetch("gave").map do |owner, (blank, present)|
+        written = %w[blank? present?].map { lean.string(signatures.returns(owner, _1).to_s) }
+        lean.tuple(OWNERS.fetch(owner), lean.tuple(blank.to_s, present.to_s), lean.tuple(*written))
+      end
+      lean.decide "agrees", lean.list(rows), about: "nil and false gave blank, true gave present, and the written returns are those literals."
+    end
+
     # The uses name only nil, false, and true, so they hold whether or not
     # a stage before declared present? on any other class.
     def self.examples(probe, _report)

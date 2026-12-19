@@ -41,6 +41,21 @@ module Contracts
     }.freeze
     SEEN = { "same" => SAME }.freeze
 
+    # The kinds as Lean names them.
+    KINDS = {
+      "to a method" => ".toMethod", "to an instance variable" => ".toVariable",
+      "arguments and a block" => ".argumentsAndABlock", "a prefix" => ".prefixed",
+      "allow_nil with a nil target gives nil" => ".allowNilGivesNil", "a nil target without allow_nil raises" => ".noAllowNilRaises",
+      "a nil target answers a name nil has" => ".nilAnswers", "the target is called once" => ".calledOnce"
+    }.freeze
+
+    # Lean decides what the conformance saw for each kind of delegate
+    # against the model of the generated method.
+    def self.certify(lean, report, _signatures)
+      seen = report.fetch("observations").fetch("same").map { |kind, same| lean.tuple(KINDS.fetch(kind, ".other"), same.to_s) }
+      lean.decide "agrees", lean.list(seen), about: "Each kind of delegate gave what the target's method gave, nil for allow_nil, or raised."
+    end
+
     def self.write(page)
       page.observed(**SEEN)
     end

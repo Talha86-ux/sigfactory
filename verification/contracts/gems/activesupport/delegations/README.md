@@ -17,8 +17,18 @@ The contract writes no signature. It ships as a contract that `forwards` `Module
 - The marker lines of `stands_on` in the locked Active Support: the `delegate` that hands its names and options to `generate`, and the `module_eval` that writes the methods.
 - `delegations_conformance.rb` runs on the booted application. It writes delegates of each kind on classes of its own (to a method, to an instance variable, with a prefix, with `allow_nil`, with a name nil answers) and sees that each gives the very object its target's method gives, that it calls the target once, and what it does with a nil target.
 
+## What Lean proves
+
+`Delegations.lean` models the method a delegate line makes, with the target as none for nil and nil's own method of the name as none where nil does not answer it.
+
+- `a_target_gives_its_method`: for every app, a target that is not nil gives what its method gives, with the same arguments.
+- `allow_nil_gives_nil` and `no_allow_nil_raises`: a nil target that does not answer the name gives nil with allow_nil, and raises without it.
+- `nil_answers_for_itself`: where nil answers the name, the delegate gives what nil's method gives.
+- `no_allow_nil_never_gives_nil`: without allow_nil, and with a nil that does not answer the name, the delegate never gives nil, so its type has no nil from the delegate itself.
+- `agrees_sound`: the checker that `certify` asks about one run holds that the conformance saw each kind of delegate hold.
+
 ## What it assumes
 
 - No file of the app defines a method of the same name on the class again after the delegate line.
 
-The contract has no Lean model: the type it gives is the type the gem decided for another method, and the conformance sees that the two calls give one object.
+The type it gives is the type the gem decided for another method, and the conformance sees that the two calls give one object.

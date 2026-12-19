@@ -42,6 +42,14 @@ module Contracts
     answers "RSpec::Matchers#%{accessor}", TYPE, by: [DEFINE], answered_by: DEFINE, expands: "custom_matchers"
     answers "RSpec::Matchers#%{accessor}", TYPE, by: [NEGATE, "RSpec::Matchers.alias_matcher", "RSpec::Matchers::DSL#alias_matcher"], answered_by: NEGATE, expands: "negated_matchers"
 
+    # Lean decides what the conformance saw against the model of the
+    # blocks' selves and the negation.
+    def self.certify(lean, report, _signatures)
+      seen = report.fetch("observations")
+      lean.decide "agrees", *%w[positive negative receivers].map { (seen.fetch(_1) == true).to_s },
+        about: "The defined matcher matched, the negated one matched another value, and the blocks ran on the matcher."
+    end
+
     def self.write(page)
       page.observed(positive: true, negative: true, receivers: true)
     end

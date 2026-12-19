@@ -52,6 +52,8 @@ module Contracts
     # It runs the cases of the cable assertions on a test case that
     # includes Turbo's helper, in a child Ruby on the locked archives.
     observed_by "turbo_test_helper_conformance", on: :archives
+    # Its certificate decides the cases with the cable assertions' model.
+    certifies_with "cable_assertions"
     assumes "the test suite loads Active Job, as Rails does, so the engine runs the include",
       "the test process loads Action Cable's server class before a test runs, as drawing the routes of an application that mounts the cable does"
 
@@ -70,6 +72,18 @@ module Contracts
           include ::ActionCable::TestHelper
         end
       RBS
+    end
+
+    # Lean decides that every case of the cable assertions ran through
+    # Turbo's helper, and each case with the cable assertions' checker.
+    def self.certify(lean, report, _signatures)
+      cases = report.fetch("observations").fetch("cases")
+      lean.decide "agrees", lean.list(CableAssertions::CASES.keys.map { lean.string(_1) }), lean.list(cases.keys.map { lean.string(_1) }),
+        about: "Every case of the cable assertions ran through Turbo's helper."
+      cases.each do |name, row|
+        lean.decide lean.of("cable_assertions", "checkRow"), CableAssertions.row(lean, row),
+          about: "What the case #{name} counted through Turbo's helper and what its assertion gave."
+      end
     end
 
     def self.examples(probe, _report)

@@ -40,6 +40,16 @@ module Contracts
       end
     end
 
+    # Lean decides each typed method's result against its operation, and
+    # the return the signatures of the run wrote for it.
+    def self.certify(lean, report, signatures)
+      rows = report.fetch("rows").map do |row|
+        written = signatures.returns(row.fetch("owner"), row.fetch("name")).to_s
+        lean.tuple(lean.string(row.fetch("operation")), lean.string(row.fetch("result")), lean.string(written))
+      end
+      lean.decide "agrees", lean.list(rows), about: "Each predicate over any? gives bool, and each over find the reader's type, which allows nil, as written."
+    end
+
     # A foreign-key comparison supplies a candidate parameter domain, not a
     # unique runtime class. Accept only a single lexical block and direct reads.
     def self.parameter(params)

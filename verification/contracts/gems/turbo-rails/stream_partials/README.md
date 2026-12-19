@@ -24,4 +24,12 @@ The contract writes no signature. It ships as a contract that `renders` through 
 
 Reflect leaves a call with a block out: some versions of turbo-rails render the block in place of the partial.
 
-The contract has no Lean model: it gives no type, only the view a partial is read in, and the conformance sees that view.
+It gives no type, only the view a partial is read in, and the conformance sees that view.
+
+## What Lean proves
+
+`StreamPartials.lean` models `render_template` on whether the target answers `render_in`, the content, a block, and the partial.
+
+- `the_partial_runs_in_the_calling_view`: for every app, every view, and every partial, a call with a target that answers no `render_in`, no content, and no block renders the partial in the view that called turbo_stream.
+- `content_comes_first` and `a_rendering_target_comes_first`: content, or a target that answers `render_in`, takes the partial's place.
+- `agrees_sound`: the checker that `certify` asks about one run holds that each action the contract names rendered its partial in that view.

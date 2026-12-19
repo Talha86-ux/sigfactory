@@ -20,9 +20,18 @@ It writes only where [cable_assertions](../../actioncable/cable_assertions/READM
 
 ## Why it is right
 
-The contract writes one include. What the included assertions give, Lean decides for the cable assertions of the same run, and this contract's conformance shows that Turbo's helper gives the same cases. So there is nothing more of this run for Lean to decide, and the contract has no `certify`.
+The contract writes one include. What the included assertions give, Lean decides for the cable assertions of the same run, and this contract's certificate decides the cases Turbo's helper gave with the same model.
 
 ## What it assumes
 
 - The test suite loads Active Job, as Rails does, so the engine runs the include.
 - The test process loads Action Cable's server class before a test runs, as drawing the routes of an application that mounts the cable does. The engine waits for that load hook, and no conformance boots the application to see it run.
+
+## What Lean proves
+
+`TurboTestHelper.lean` models the conditions around the engine's include, and the concern's include of the cable assertions.
+
+- `includes_iff_every_condition`: for every app, the include runs exactly when every condition around it holds.
+- `the_two_assumptions_decide_it`: with the initializer and the test case's load hook run, the include rests on the two values the contract assumes, Action Cable loaded and Active Job defined.
+- `the_cable_assertions_come_with_it`: once the helper is included, the test case holds `ActionCable::TestHelper`.
+- `agrees_sound`: the checker that `certify` asks about one run holds that every case of the cable assertions ran through Turbo's helper. Each case is decided with `checkRow` of `CableAssertions.lean`.

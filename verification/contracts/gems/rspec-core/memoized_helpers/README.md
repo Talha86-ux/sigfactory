@@ -22,4 +22,13 @@ The contract writes no signature. It ships as a contract that `forwards` `RSpec:
 - No example calls a memoized helper in a `before(:context)` or `after(:context)` hook, where rspec-core raises instead.
 - No file of the app defines a method of the same name on the group again, other than with a memoized helper or a def the text shows.
 
-The contract has no Lean model: the type it gives is the type the checker gave the block, and the conformance sees that the method gives the block's object.
+The type it gives is the type the checker gave the block, and the conformance sees that the method gives the block's object.
+
+## What Lean proves
+
+`MemoizedHelpers.lean` models the memo as a function from a key to a value or none, and a group's methods as a list of definitions.
+
+- `the_first_call_gives_the_block` and `a_later_call_gives_the_first`: for every app, the first call in an example gives the block's value, and a later call the stored one, whatever block it is given.
+- `other_keys_are_left`: a call stores nothing under another name.
+- `the_last_definition_answers`: a later helper of the same name replaces the earlier.
+- `agrees_sound`: the checker that `certify` asks about one run holds that each kind of helper the contract names gave the block's object.

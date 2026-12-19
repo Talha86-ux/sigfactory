@@ -26,4 +26,13 @@ The pipeline writes nothing for these methods, so this contract writes nothing t
 
 - A record answers these methods with Active Record's own defs. The gem withholds the type where the app holds another.
 
-The contract has no Lean model: the results are bool, true, nil, and the record, which the conformance sees on each method.
+## What Lean proves
+
+`RecordPersistence.lean` models the bodies the results stand on: `save` through Suppressor, the transaction that gives nil on ActiveRecord::Rollback, the validations, and `create_or_update`; `save!` with a raise in place of false; `update`, `update!`, and `toggle!` through them; and `destroy!` over what `destroy` gives.
+
+- `save_is_bool_or_nil`: for every app, `save`, `update`, and `toggle!` return a bool or nil for every outcome of a save, and raise for none of them.
+- `save_bang_is_true_or_nil`: `save!` and `update!` give true or nil, or raise.
+- `destroy_bang_is_record_or_true`: `destroy!` gives the record it froze, or true while the record's own destroy callbacks run, or raises.
+- `agrees_sound`: the checker that `certify` asks about holds the result each shipped type writes to the result the model gives, for all fourteen methods.
+
+The counters and `toggle` end in `self`, and `update_columns` in `affected_rows == 1`, which the model takes as written.

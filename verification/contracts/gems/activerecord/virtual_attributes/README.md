@@ -31,9 +31,19 @@ Its report, `models` and `kinds`, lists each attribute it typed, with its line, 
 
 ## Why it is right
 
-The reader gives what the type's cast gives, and the casts above give a value of the kind's class or nil. No Lean model is about this rule: the contract has no `certify`. Its examples hold the reader's type and refuse a write of another type.
+The reader gives what the type's cast gives, and the casts above give a value of the kind's class or nil. Its examples hold the reader's type and refuse a write of another type.
+
+## What Lean proves
+
+`VirtualAttributes.lean` models the three casts on what they read of a written value: whether it is nil, a String and whether it is empty, and the class its own `to_i` and `to_s` give.
+
+- `cast_is_the_kind_or_nil`: for every app and every written value whose `to_i` and `to_s` are Ruby's own, each kind's cast gives a value of the kind's class or nil.
+- `boolean_is_bool_or_nil_for_every_value`: the boolean cast gives true, false, or nil for any value at all.
+- `an_own_to_i_breaks_the_integer_reader`: an object whose own `to_i` gives another class makes the integer reader give that class, which is why the contract assumes Ruby's own `to_i` and `to_s`.
+- `agrees_sound`: the checker that `certify` asks about one run holds each typed attribute's reader to its kind's class, with nil.
 
 ## What it assumes
 
 - The type that the adapter registers under the name casts as Active Model's type of that name. MySQL's adapters register their own string type, which is Active Model's string type with other texts for true and false.
 - The class body declares the attribute once, and no other macro of the class body names it.
+- A value written to an integer or string attribute has Ruby's own `to_i` and `to_s`. An object whose own `to_i` gives another class makes the reader give that class, and only code the checker does not type can write one.

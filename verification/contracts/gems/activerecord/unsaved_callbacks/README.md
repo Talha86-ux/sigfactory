@@ -23,7 +23,16 @@ Its report has `chains`, the chains and kinds its conformance saw run before the
 
 ## Why it is right
 
-The lines above write the row only inside the save, create, and update chains, after the validation; so each callback before that point, and each method it calls, runs while the row holds no values or older ones. No Lean model is about this rule: the contract has no `certify`. The test of [the walk](../../../unsaved_code_test.rb) holds each kind of root and a method that nothing reaches.
+The lines above write the row only inside the save, create, and update chains, after the validation; so each callback before that point, and each method it calls, runs while the row holds no values or older ones. The test of [the walk](../../../unsaved_code_test.rb) holds each kind of root and a method that nothing reaches.
+
+## What Lean proves
+
+`UnsavedCallbacks.lean` models `new` and then `save`, and `save` on a loaded record, as the steps the marker lines run, with the write of the row among them.
+
+- `early_runs_before_the_write`: for every app, each callback the contract names, when it runs in a save, runs before the write.
+- `every_step_before_the_write_is_an_early_hook`: every step before the write is one of those callbacks, so the walk starts from every root that sees the row unwritten.
+- `after_runs_after_the_write`: the after callbacks of save, create, and update run after the write.
+- `agrees_sound`: the checker that `certify` asks about one run holds that the chains the conformance saw run before the write are exactly those of the model.
 
 ## What it assumes
 

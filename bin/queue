@@ -12,14 +12,22 @@
 #   bin/queue QUEUE release NUMBER --as NAME [--note TEXT]
 #   bin/queue QUEUE add --title TEXT --body-file FILE    open an issue in an issue queue
 #   bin/queue contract fill CAUSES.json... [--top 10] [--min 5] [--only a,b] [--open]
+#   bin/queue review open --base SHA --head SHA --changes FILE...   open the reviews a push asks for
+#   bin/queue review open PR_NUMBER --risk high|medium              open them by hand
 #
 # The queues (`bin/queue --queues` lists them):
 #
-#   soundness  merged pull requests labelled `review: soundness`; done takes the label off
-#   runtime    merged pull requests labelled `review: runtime`; done takes the label off
-#   review     both of those; done takes off the labels --remove names
-#   contract   open issues labelled `queue: contract`; done closes the issue
-#   NAME       any other name: open issues labelled `queue: NAME`; done closes the issue
+#   soundness  open issues labelled `queue: soundness`, one per merged change to review
+#   runtime    open issues labelled `queue: runtime`, the same for the run-time review
+#   review     both of those
+#   contract   open issues labelled `queue: contract`
+#   NAME       any other name, such as rule: open issues labelled `queue: NAME`
+#
+# `done` closes the issue. The Reviews workflow runs `review open` on each
+# push to main: a change that gives or changes a type (in test/probes, the
+# fixture's signatures, or the shipped contracts) is high risk and gets a
+# soundness and a run-time issue, one that only takes types away is medium
+# and gets a soundness issue, and one that changes no type gets none.
 #
 # An item enters an issue queue when someone opens an issue with its label,
 # one issue per piece of work; `add` opens one unless an issue of that title
@@ -39,6 +47,12 @@
 # deletes its own comment and fails, so `next --claim` takes the next item.
 # A contributor from a fork may comment but not label or close: those steps
 # warn and the comment stands, so claim, done, and release work for them too.
+# A token that cannot write the comment, or open an issue, holds nothing:
+# the command says so and exits 4, so the agent stops and tells its user
+# instead of working on an item nobody sees taken.
+#
+# Exit codes: 0 done, 3 `next` found nothing free, 4 the token may not
+# write the comment or the issue, 1 anything else.
 #
 # It asks GitHub through the gh command, for the repository
 # GITHUB_REPOSITORY names or meganemura/sigfactory. QUEUE_FOOTER, or
@@ -52,14 +66,20 @@ require "time"
 require "erb"
 
 module WorkQueue
-SOUNDNESS = "review: soundness"
-RUNTIME = "review: runtime"
-# What each named queue holds, and what done does to an item of it.
-QUEUES = {
-  "soundness" => { labels: [SOUNDNESS], remove: [SOUNDNESS] },
-  "runtime" => { labels: [RUNTIME], remove: [RUNTIME] },
-  "review" => { labels: [SOUNDNESS, RUNTIME], remove: [] }
-}.freeze
+  # What each named queue holds: the open issues with one of these labels.
+  # A review issue is opened when a change merges (`review open`), one per
+  # merged pull request and kind of review.
+  QUEUES = {
+    "soundness" => { issues: ["queue: soundness"] },
+    "runtime" => { issues: ["queue: runtime"] },
+    "review" => { issues: ["queue: soundness", "queue: runtime"] }
+  }.freeze
+  # The reviews each risk asks for after a merge. A change that gives or
+  # changes a type is high, since the new type may not hold at run time; one
+  # that only takes types away is medium, since a type written elsewhere may
+  # have stood on what it took.
+  REVIEWS = { "high" => ["soundness", "runtime"], "medium" => ["soundness"] }.freeze
+  TYPED = %w[ok HOLE typed raised].freeze
   CLAIMED = "claimed"
   MARKER = %r{<!-- bin/queue (\{.*?\}) -->}
   DEFAULT_MINUTES = 60
@@ -68,14 +88,14 @@ QUEUES = {
     def active?(now) = self.until > now
   end
 
-module_function
+  module_function
 
-# A queue by name: a fixed one, or the open issues labelled `queue: NAME`.
-def queue(name)
-  raise ArgumentError, "a queue name is letters, digits, and dashes" unless name.match?(/\A[a-z0-9][a-z0-9-]*\z/)
+  # A queue by name: a fixed one, or the open issues labelled `queue: NAME`.
+  def queue(name)
+    raise ArgumentError, "a queue name is letters, digits, and dashes" unless name.match?(/\A[a-z0-9][a-z0-9-]*\z/)
 
-  QUEUES.fetch(name) { { issues: "queue: #{name}", remove: [], close: true } }
-end
+    QUEUES.fetch(name) { { issues: ["queue: #{name}"] } }
+  end
 
   # One request through gh. A DELETE answers with no body, which reads as nil.
   def gh(*args)
@@ -99,32 +119,20 @@ end
     rows
   end
 
-  # The items of a queue, oldest first, each with number, title, url, the
-  # labels that put it there, and the time it joined the queue (the merge for
-  # a pull request, the opening for an issue).
+  # The items of a queue, oldest first: the open issues with any of its
+  # labels, each with number, title, url, the labels that put it there, and
+  # the time it was opened.
   def items(repo, queue)
-    if queue[:issues]
-      pages("repos/#{repo}/issues?state=open&labels=#{ERB::Util.url_encode(queue[:issues])}&sort=created&direction=asc")
-        .reject { _1.key?("pull_request") }
-        .map { { "number" => _1["number"], "title" => _1["title"], "url" => _1["html_url"], "labels" => [queue[:issues]], "since" => _1["created_at"] } }
-    else
-      found = {}
-      queue.fetch(:labels).each do |label|
-        query = %(repo:#{repo} is:pr is:merged label:"#{label}")
-        page = 1
-        loop do
-          result = gh("-X", "GET", "search/issues", "-f", "q=#{query}", "-f", "per_page=100", "-f", "page=#{page}")
-          result.fetch("items").each do |item|
-            row = found[item["number"]] ||= { "number" => item["number"], "title" => item["title"], "url" => item["html_url"], "labels" => [], "since" => item.dig("pull_request", "merged_at") || item["closed_at"] }
-            row["labels"] |= [label]
-          end
-          break if result.fetch("items").size < 100
+    found = {}
+    queue.fetch(:issues).each do |label|
+      pages("repos/#{repo}/issues?state=open&labels=#{ERB::Util.url_encode(label)}&sort=created&direction=asc").each do |issue|
+        next if issue.key?("pull_request")
 
-          page += 1
-        end
+        row = found[issue["number"]] ||= { "number" => issue["number"], "title" => issue["title"], "url" => issue["html_url"], "labels" => [], "since" => issue["created_at"] }
+        row["labels"] |= [label]
       end
-      found.values.sort_by { _1["since"].to_s }
     end
+    found.values.sort_by { [_1["since"].to_s, _1["number"]] }
   end
 
   def events(comments)
@@ -161,10 +169,25 @@ end
   def comment(repo, number, event, text, footer)
     body = +"<!-- bin/queue #{JSON.generate(event)} -->\n#{text}"
     body << "\n\n#{footer}" if footer && !footer.empty?
-    gh("-X", "POST", "repos/#{repo}/issues/#{number}/comments", "-f", "body=#{body}")
+    writing("comment on ##{number}") { gh("-X", "POST", "repos/#{repo}/issues/#{number}/comments", "-f", "body=#{body}") }
   end
 
-  def clock(time) = time.utc.strftime("%H:%MZ")
+  REFUSED = /HTTP 40[13]|Resource not accessible|Must have (admin|push) rights|Bad credentials|auth login/
+
+  # A write that is the record itself: refused, it raises NotAllowed, which
+  # the command turns into exit 4, never a warning.
+  def writing(step)
+    yield
+  rescue RuntimeError => e
+    raise unless e.message.match?(REFUSED)
+
+    raise NotAllowed, "this token may not #{step} in #{ENV.fetch("GITHUB_REPOSITORY", "the repository")}: " \
+                      "#{e.message.lines.last.to_s.strip}. Nothing was taken or opened; stop and tell your user."
+  end
+
+  # A date and a time, since a hold can run past midnight or be read a day
+  # later.
+  def clock(time) = time.utc.strftime("%Y-%m-%dT%H:%MZ")
 
   # WorkQueue the item for `by`, or raises when someone else holds it. The
   # comments are read again after the claim is posted, since another agent
@@ -229,11 +252,14 @@ end
   # refused, and a second issue would hide that history. Returns the issue
   # and whether it is new.
   def add(repo, queue, title:, body:)
-    label = queue[:issues] or raise ArgumentError, "only an issue queue takes new items"
+    labels = queue.fetch(:issues)
+    raise ArgumentError, "add takes a queue of one label" unless labels.size == 1
+
+    label = labels.first
     found = pages("repos/#{repo}/issues?state=all&labels=#{ERB::Util.url_encode(label)}").find { _1["title"] == title }
     return [found, false] if found
 
-    [gh("-X", "POST", "repos/#{repo}/issues", "-f", "title=#{title}", "-f", "body=#{body}", "-f", "labels[]=#{label}"), true]
+    [writing("open an issue") { gh("-X", "POST", "repos/#{repo}/issues", "-f", "title=#{title}", "-f", "body=#{body}", "-f", "labels[]=#{label}") }, true]
   end
 
   LIBRARY_CAUSE = "library method with no type: "
@@ -300,14 +326,71 @@ end
     ["Contract wanted: #{name}", body]
   end
 
+  # The risk of a pushed change, read from what it did to the types written,
+  # with the lines that say why. It reads two things, so a change can not
+  # pass by changing the one that is not looked at:
+  #
+  # - the rows of `bin/probe --changes` over test/probes: a case whose type
+  #   appears or changes gives a type, and one whose type goes away takes one;
+  # - the change to the fixture's committed signatures and to the shipped
+  #   contracts (`git diff` of base and head), where a line that declares a
+  #   type other than untyped is new or changed.
+  #
+  # Anything it cannot read counts as high, so a broken input never reads as
+  # "nothing to review".
+  def risk(probe_changes:, signature_diff:)
+    gained, lost = [], []
+    probe_changes.each do |row|
+      was, now = TYPED.include?(row.dig("base", "verdict")), TYPED.include?(row.dig("now", "verdict"))
+      line = "#{row["file"]}: #{row["label"]} (#{row["checker"]}, #{row["target"]}): #{row.dig("base", "type") || row.dig("base", "verdict")} -> #{row.dig("now", "type") || row.dig("now", "verdict")}"
+      if now && (!was || row.dig("base", "type") != row.dig("now", "type")) then gained << line
+      elsif was && !now then lost << line
+      end
+    end
+    added = signature_diff.lines.select { _1.start_with?("+") && !_1.start_with?("+++") }.map { _1[1..].strip }
+    removed = signature_diff.lines.select { _1.start_with?("-") && !_1.start_with?("---") }.map { _1[1..].strip }
+    declares = ->(line) { line.match?(/\A(def|attr_\w+|@\w+\s*:|self\.\w+|[A-Z]\w*\s*:)|"type"|->/) }
+    (added - removed).select(&declares).each { gained << "signature: #{_1}" unless _1.include?("untyped") }
+    (removed - added).select(&declares).each { lost << "signature: #{_1}" unless _1.include?("untyped") }
+    kind = gained.any? ? "high" : (lost.any? ? "medium" : nil)
+    [kind, gained, lost]
+  end
+
+  # The merged pull requests a push brings, from the commits of its range;
+  # a commit pushed with no pull request stands for itself.
+  def merged_in(repo, base, head)
+    commits = gh("repos/#{repo}/compare/#{base}...#{head}").fetch("commits")
+    pulls = commits.flat_map { |c| gh("repos/#{repo}/commits/#{c["sha"]}/pulls").select { _1["merged_at"] } }.uniq { _1["number"] }
+    pulls.empty? ? [{ "sha" => head, "title" => commits.last&.dig("commit", "message").to_s.lines.first.to_s.strip }] : pulls
+  end
+
+  # Opens the review issues a risk asks for, one per change and kind. Each
+  # issue's first line refers to the pull request (or the commit), so
+  # bin/review-pending finds its merge commit, and a release waits while it
+  # is open. An issue that is already there is left as it is.
+  def open_reviews(repo, change, kind, gained: [], lost: [])
+    ref = change["number"] ? "##{change["number"]}" : change["sha"]
+    shown = ->(lines) { lines.first(20).map { "- `#{_1.gsub("`", "'")}`" }.join("\n") + (lines.size > 20 ? "\n- and #{lines.size - 20} more" : "") }
+    REVIEWS.fetch(kind).map do |queue_name|
+      what = queue_name == "runtime" ? "Run-time" : "Soundness"
+      body = +"Refs #{ref}\n\n#{ref} merged, and what it did to the written types makes it #{kind} risk, so its #{what.downcase} review comes after the merge. A release waits while this issue is open.\n"
+      body << "\n## Types it gave or changed\n\n#{shown.(gained)}\n" if gained.any?
+      body << "\n## Types it took away\n\n#{shown.(lost)}\n" if lost.any?
+      body << "\n## Take it\n\n`bin/queue #{queue_name} next --claim --as NAME`, and when the review is done, `bin/queue #{queue_name} done NUMBER --as NAME --note \"...\"`, which closes this issue.\n"
+      issue, fresh = add(repo, queue(queue_name), title: "#{what} review of #{ref}: #{change["title"]}", body: body)
+      [queue_name, issue, fresh]
+    end
+  end
+
   class Taken < StandardError; end
+  class NotAllowed < StandardError; end
 end
 
 if $PROGRAM_NAME == __FILE__
   usage = "usage: bin/queue QUEUE list|next|claim|done|release [NUMBER] [options]  (bin/queue --queues lists the queues)"
   if ARGV.first == "--queues"
-    WorkQueue::QUEUES.each { |name, q| puts "#{name}: merged pull requests labelled #{q[:labels].join(" or ")}" }
-    puts "contract, or any other NAME: open issues labelled `queue: NAME`"
+    WorkQueue::QUEUES.each { |name, q| puts "#{name}: open issues labelled #{q[:issues].map { "`#{_1}`" }.join(" or ")}" }
+    puts "contract, rule, or any other NAME: open issues labelled `queue: NAME`"
     exit
   end
   name = ARGV.shift or abort usage
@@ -317,7 +400,7 @@ if $PROGRAM_NAME == __FILE__
   rescue ArgumentError => e
     abort e.message
   end
-  options = { minutes: WorkQueue::DEFAULT_MINUTES, remove: queue[:remove].dup, close: queue[:close], footer: ENV["QUEUE_FOOTER"] }
+  options = { minutes: WorkQueue::DEFAULT_MINUTES, remove: [], changes: [], footer: ENV["QUEUE_FOOTER"] }
   parser = OptionParser.new do |o|
     o.banner = usage
     o.on("--as NAME", "who takes the item") { options[:as] = _1 }
@@ -334,6 +417,10 @@ if $PROGRAM_NAME == __FILE__
     o.on("--dry-run", "with add: print what it would open") { options[:dry_run] = true }
     o.on("--open", "with fill: open the issues (without it, fill only prints them)") { options[:open] = true }
     o.on("--only NAMES", Array, "with fill: only these methods") { options[:only] = _1 }
+    o.on("--base SHA", "with review open: the commit before the push") { options[:base] = _1 }
+    o.on("--head SHA", "with review open: the pushed commit") { options[:head] = _1 }
+    o.on("--changes FILE", "with review open: a bin/probe --changes file (repeatable)") { options[:changes] << _1 }
+    o.on("--risk KIND", %w[high medium], "with review open PR_NUMBER: high or medium") { options[:risk] = _1 }
     o.on("--show", "with fill: print each issue's text") { options[:show] = true }
   end
   parser.parse!
@@ -405,6 +492,36 @@ if $PROGRAM_NAME == __FILE__
         issue, fresh = WorkQueue.add(repo, queue, title: title, body: body)
         puts "#{fresh ? "opened" : "already there (#{issue["state"]})"}: ##{issue["number"]} #{title} (#{want["untyped"]} slots)"
       end
+    when "open"
+      abort "open belongs to the review queue" unless name == "review"
+      if options[:head]
+        base = options[:base] or abort "open --head needs --base"
+        changes = options[:changes].flat_map do |path|
+          File.exist?(path) ? JSON.parse(File.read(path)).fetch("changed") : [{ "file" => path, "label" => "no probe changes file", "now" => { "verdict" => "ok" } }]
+        end
+        diff, status = Open3.capture2("git", "diff", base, options[:head], "--", "test/fixture/shop/sig/sigfactory", "test/fixture/collection/facts.json", "lib/sigfactory/contracts.json")
+        abort "git diff #{base} #{options[:head]} failed" unless status.success?
+        kind, gained, lost = WorkQueue.risk(probe_changes: changes, signature_diff: diff)
+        puts "#{base[0, 8]}..#{options[:head][0, 8]}: #{kind || "no"} risk (#{gained.size} gained or changed, #{lost.size} taken away)"
+        exit if kind.nil?
+
+        WorkQueue.merged_in(repo, base, options[:head]).each do |change|
+          WorkQueue.open_reviews(repo, change, kind, gained: gained, lost: lost).each do |queue_name, issue, fresh|
+            puts "#{fresh ? "opened" : "already there"}: ##{issue["number"]} #{queue_name} review of #{change["number"] ? "##{change["number"]}" : change["sha"]}"
+          end
+        end
+      else
+        pr = number.()
+        kind = options[:risk] or abort "open PR_NUMBER needs --risk high or --risk medium"
+        pull = WorkQueue.gh("repos/#{repo}/pulls/#{pr}")
+        WorkQueue.open_reviews(repo, pull, kind).each { |queue_name, issue, fresh| puts "#{fresh ? "opened" : "already there"}: ##{issue["number"]} #{queue_name} review of ##{pr}" }
+      end
+    when "open"
+      abort "open belongs to the review queue: bin/queue review open PR_NUMBER" unless name == "review"
+      pr = number.()
+      opened = WorkQueue.open_reviews(repo, pr)
+      puts "##{pr} asks for no review (no risk: medium or risk: high label, or not merged)" if opened.empty?
+      opened.each { |kind, issue, fresh| puts "#{fresh ? "opened" : "already there"}: ##{issue["number"]} #{kind} review of ##{pr}" }
     when "claim"
       n = number.()
       held = WorkQueue.claim(repo, n, by: need_name.(), minutes: options[:minutes], footer: options[:footer])
@@ -412,12 +529,15 @@ if $PROGRAM_NAME == __FILE__
     when "done", "release"
       n = number.()
       done = command == "done"
-      WorkQueue.finish(repo, n, by: need_name.(), event: command, remove: done ? options[:remove] : [], close: done && options[:close], note: options[:note], footer: options[:footer])
+      WorkQueue.finish(repo, n, by: need_name.(), event: command, remove: done ? options[:remove] : [], close: done, note: options[:note], footer: options[:footer])
       puts "##{n} #{command}"
     else
       abort usage
     end
   rescue WorkQueue::Taken => e
     abort e.message
+  rescue WorkQueue::NotAllowed => e
+    warn e.message
+    exit 4
   end
 end

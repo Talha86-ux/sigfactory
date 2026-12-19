@@ -5,15 +5,15 @@ require "test_helper"
 load File.expand_path("../bin/review-pending", __dir__)
 
 # bin/review-pending stops a release while a merged change waits for its
-# review, so it must find each labelled pull request once, only after the
-# release, and fail loudly when GitHub does not answer.
+# review, so it must find each open review issue, name the change it refers
+# to once with its merge commit, and fail loudly when GitHub does not answer.
 class ReviewPendingToolTest < Minitest::Test
   def with_answers(answers)
     asked = []
     original = ReviewPending.method(:gh)
     ReviewPending.define_singleton_method(:gh) do |*args|
       asked << args
-      key = args.find { _1.start_with?("q=") } || args.first
+      key = args.first
       answers.fetch(answers.keys.find { key.include?(_1) }) { raise "unexpected #{args.inspect}" }
     end
     yield asked
@@ -21,24 +21,20 @@ class ReviewPendingToolTest < Minitest::Test
     ReviewPending.define_singleton_method(:gh, original)
   end
 
-  def item(number, labels) = { "number" => number, "title" => "t#{number}", "labels" => labels.map { { "name" => _1 } }, "html_url" => "u#{number}" }
+  def issue(number, body, created = "2026-12-19T12:00:00Z") = { "number" => number, "title" => "i#{number}", "body" => body, "html_url" => "i#{number}", "created_at" => created }
 
-  def test_a_pull_request_with_both_labels_is_listed_once_after_the_release
+  def test_both_reviews_of_one_change_make_one_row_and_a_commit_counts_too
+    sha = "a" * 40
     answers = {
-      "releases" => [{ "tag_name" => "v1.0.0" }],
-      "commits/v1.0.0" => { "commit" => { "committer" => { "date" => "2026-12-13T12:00:00Z" } } },
-      %(label:"review: soundness") => { "items" => [item(5, ["review: soundness", "review: runtime"]), item(3, ["review: soundness"])] },
-      %(label:"review: runtime") => { "items" => [item(5, ["review: soundness", "review: runtime"])] },
-      "pulls/5" => { "merged_at" => "2026-12-19T10:00:00Z", "merge_commit_sha" => "b" },
-      "pulls/3" => { "merged_at" => "2026-12-19T09:00:00Z", "merge_commit_sha" => "a" }
+      "queue%3A%20soundness" => [issue(20, "Refs #5\n\ntext"), issue(22, "Refs #{sha}\n\ntext"), { "number" => 9, "pull_request" => {} }],
+      "queue%3A%20runtime" => [issue(21, "Refs #5\n\ntext")],
+      "pulls/5" => { "title" => "t5", "merged_at" => "2026-12-19T10:00:00Z", "merge_commit_sha" => "b5", "html_url" => "u5" }
     }
-    with_answers(answers) do |asked|
-      tag, since = ReviewPending.last_release("o/r")
-      rows = ReviewPending.pending("o/r", since)
-      assert_equal "v1.0.0", tag
-      assert_equal [3, 5], rows.map { _1["number"] }
-      assert_equal ["review: soundness", "review: runtime"], rows.last["labels"]
-      assert(asked.any? { |args| args.any? { _1.include?("merged:>2026-12-13T12:00:00Z") } })
+    with_answers(answers) do
+      rows = ReviewPending.pending("o/r")
+      assert_equal [5, 22], rows.map { _1["number"] }
+      assert_equal [["queue: soundness", "queue: runtime"], [20, 21], "b5"], rows.first.values_at("labels", "issues", "merge_commit_sha")
+      assert_equal sha, rows.last["merge_commit_sha"]
     end
   end
 

@@ -26,13 +26,16 @@ name: Targets
 # target in a container of their own:
 #   gh workflow run targets.yml --ref <branch> -f targets='["lobsters"]'
 #   gh workflow run targets.yml -f ref=<commit>
+#   gh workflow run targets.yml -f ref=<branch> -f switches="SIGFACTORY_X=1"
 # The ref of a dispatch is a branch or a tag; a commit goes in the ref
 # input, short or full. The first job turns that input into a full commit,
 # because actions/checkout reads anything but a full commit as the name
 # of a branch or a tag, and stops the run there when it names nothing.
 # Such a run keeps its documents under branches/<ref>/ on the targets
 # branch, never in place of a main run (keep_runs.rb --ref), and the run's
-# page compares them with the last main run (compare.rb).
+# page compares them with the last main run (compare.rb). A run with
+# switches is kept under branches/<ref or main>/with-<switches>/, so a
+# default-off rule is measured off and on at one commit.
 on:
   schedule:
     - cron: "37 1 * * *"
@@ -79,6 +82,10 @@ on:
         description: The full commit of scarp whose rounds a compare run holds to Steep's (empty takes the pinned one)
         type: string
         default: ""
+      switches:
+        description: Switches of sigfactory to set in every target, as space-separated SIGFACTORY_NAME=VALUE (empty sets none); the run is kept apart from main's
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -107,6 +114,7 @@ jobs:
         env:
           REF: ${{ inputs.ref }}
           BRANCH: ${{ github.ref != 'refs/heads/main' && github.ref_name || '' }}
+          SWITCHES: ${{ inputs.switches }}
           GH_TOKEN: ${{ github.token }}
         run: |
           sha=$GITHUB_SHA
@@ -126,6 +134,21 @@ jobs:
           if [[ -n $ref ]] && main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha 2> /dev/null) && [[ $sha == "$main" ]]; then
             echo "$ref is main's head, so the run is a main run"
             ref=
+          fi
+          # A run with switches set measures what main does not run, so it
+          # is kept apart, under the ref it ran on and the switches.
+          if [[ -n $SWITCHES ]]; then
+            tag=
+            for switch in $SWITCHES; do
+              if [[ ! $switch =~ ^SIGFACTORY_[A-Z0-9_]+=[A-Za-z0-9_.,:-]*$ ]]; then
+                echo "::error::A switch is SIGFACTORY_NAME=VALUE, not '$switch'."
+                exit 1
+              fi
+              switch=${switch#SIGFACTORY_}
+              tag+=${tag:+-}${switch//=/-}
+            done
+            ref="${ref:-main}/with-$tag"
+            echo "The run is kept as $ref"
           fi
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
           # The folder of the run on the targets branch, named once, as the
@@ -200,6 +223,7 @@ jobs:
       isolated_results: ${{ inputs.isolated_results || false }}
       rescue_exits: ${{ inputs.rescue_exits || false }}
       rescue_callers: ${{ inputs.rescue_callers || false }}
+      switches: ${{ inputs.switches || '' }}
       compare: ${{ inputs.compare || false }}
 
   # The first scheduled run of the day runs each target again with no kept
@@ -227,6 +251,7 @@ jobs:
       isolated_results: ${{ inputs.isolated_results || false }}
       rescue_exits: ${{ inputs.rescue_exits || false }}
       rescue_callers: ${{ inputs.rescue_callers || false }}
+      switches: ${{ inputs.switches || '' }}
 
   # What needs every target of the run: the table of the run's page, the
   # branch run against main, and the kept results against the run with

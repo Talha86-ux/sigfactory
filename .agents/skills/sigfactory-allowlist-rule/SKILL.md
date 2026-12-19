@@ -17,7 +17,7 @@ A rule types a shape only where every way the code can run is one you listed and
   ruby bin/queue rule next --claim --as NAME   # exits 3 when nothing is free
   ~~~
 
-  The head of `bin/queue` has the rest: extend a hold, give an item back, finish it.
+  If it exits 4, the token may not write the claim comment: stop and tell your user what it printed, and never work on an item without a claim that succeeded. The head of `bin/queue` has the rest: extend a hold, give an item back, finish it.
 - With no issue, start from the cause table of the latest Targets run on main (`kpi.slots.causes` in a `numbers-*` artifact, written by `verification/targets/slots.rb`): take the cause with the largest `freed_alone` whose reason is a rule's refusal in the app's own code, not `library method with no type`.
 
 ## 2. Group the sites first
@@ -54,7 +54,14 @@ A rule types a shape only where every way the code can run is one you listed and
 
 ## 6. Show the slots it frees
 
-- The Targets workflow has no input for a new switch, so a dispatch on your branch measures the switch off. Measure off and on yourself: run `sigfactory rbs` with types from bodies on a copy of an app (or of a plain project), once with the switch unset and once with it set to 1, then compare:
+- Measure on Targets, off and on at one commit: the normal main run is the off side, and a dispatch with the `switches` input is the on side, kept apart as `<ref>/with-<switches>` (`verification/targets/README.md`):
+
+  ~~~sh
+  gh api -X POST repos/meganemura/sigfactory/actions/workflows/targets.yml/dispatches \
+    -f ref=BRANCH -f 'inputs[switches]=SIGFACTORY_NAME=1' -f 'inputs[targets]=["writebook"]'
+  ~~~
+
+  The run's page compares it with the last main run. To see the types before you push, run `sigfactory rbs` with types from bodies on a copy of an app (or of a plain project), once with the switch unset and once with it set to 1, then compare:
 
   ~~~sh
   bin/typediff OFF/.sigfactory/results.json ON/.sigfactory/results.json

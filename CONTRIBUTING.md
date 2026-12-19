@@ -47,6 +47,8 @@ You need the GitHub CLI signed in (`gh auth login`) and Ruby 4.0 (3.4 at least).
 
 The agent leaves a comment on each item before it starts, through `bin/queue`, so nobody does the same work: it says who took the item and until when, and the earlier comment wins when two take one at once. You need no approval to start.
 Without write access, that comment is all a claim needs, and the pull request closes the issue when it merges.
+If `bin/queue` exits 4, the token may not write that comment: the agent stops and says so, and does not start without a claim that succeeded.
+Each prompt names you with `--as`. Use your GitHub login, or your login and the agent's name, such as `octocat-codex`.
 
 ### Type a library method with a contract
 

@@ -463,6 +463,7 @@ parser = OptionParser.new do |o|
 o.on("--holes", "print only HOLE and error rows") { options[:holes_only] = true }
 o.on("--base REF", "run the cases on REF too and print only the verdicts that changed") { options[:base] = ProbeTool.checkout(_1) }
 o.on("--shard I/N", "only every Nth case from the Ith (from 0), so N machines share a gate") { i, n = _1.split("/").map { |part| Integer(part) }; options[:shard] = [i, n] }
+o.on("--changes FILE", "with --base: write every row whose verdict or type changed as JSON, for the review queue") { options[:changes] = _1 }
 o.on("--all", "the whole gate folder that $SIGFACTORY_PROBE_GATE names, against origin/main unless --base names another") { options[:all] = true }
 end
 skipped = []
@@ -560,8 +561,21 @@ if options[:base]
     puts line
     [old.verdict, row.verdict]
   end
-  bad = %w[HOLE error]
-  added = changed.count { !bad.include?(_1) && bad.include?(_2) }
+# The rows go to a file too, so the Review queue workflow can say whether
+# a merged change gave a type, took one away, or changed none.
+if options[:changes]
+  moved = sorted.(rows[:head]).filter_map do |row|
+    old = before[[row.name, row.checker]]
+    next if old.verdict == row.verdict && old.type == row.type
+
+    kase = cases.find { _1.name == row.name }
+    { "file" => kase.file, "label" => kase.label, "target" => kase.target, "checker" => row.checker,
+      "base" => { "verdict" => old.verdict, "type" => old.type }, "now" => { "verdict" => row.verdict, "type" => row.type } }
+  end
+  File.write(options[:changes], JSON.pretty_generate("rows" => rows[:head].size, "changed" => moved))
+end
+bad = %w[HOLE error]
+added = changed.count { !bad.include?(_1) && bad.include?(_2) }
   # The job's log holds every changed row; a new HOLE or error is what
   # stops a change, so it is said again at the end, with the case's file
   # and target, and on GitHub as an annotation and in the job's summary.

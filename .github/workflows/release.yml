@@ -29,6 +29,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      # bin/review-pending reads the open review issues and their pull requests.
+      issues: read
+      pull-requests: read
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       notes: ${{ steps.notes.outputs.notes }}
@@ -51,7 +54,8 @@ jobs:
             echo "tag=$tag" >> "$GITHUB_OUTPUT"
           fi
       # A change that merged on green CI waits for its soundness and run-time
-      # reviews under a `review:` label; none of them may ship unreviewed.
+      # reviews in open `queue: soundness` and `queue: runtime` issues; none of
+      # them may ship unreviewed.
       - name: Check that no merged change waits for review
         if: steps.version.outputs.tag != ''
         env:

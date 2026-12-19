@@ -500,7 +500,7 @@ A model's errors: ActiveModel::Validations#errors gives the record's ActiveModel
 - Stands on activemodel: 3 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no gem writes a record's @errors; the gem withholds the type where a checked file of the application writes it on an object that is not plain
-- Lean model: none
+- Lean model: [ModelErrors.lean](gems/activemodel/model_errors/ModelErrors.lean)
 
 ### redirects
 

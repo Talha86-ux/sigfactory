@@ -52,6 +52,16 @@ module Contracts
       "dup_shares" => false
     }.freeze
 
+    # ModelErrors.lean holds the class errors gave on each kind of record
+    # to the class an Errors is, and to the class the written signature
+    # returns, and that a dup did not share its original's errors.
+    def self.certify(lean, report, signatures)
+      seen = report.fetch("observations")
+      written = signatures.overloads("ActiveModel::Validations", "errors").first.to_s[/-> (.+)\z/, 1].to_s.delete_prefix("::")
+      lean.decide "agrees", lean.list(seen.fetch("classes").map { lean.string(_1.to_s) }), seen.fetch("dup_shares") == false ? "false" : "true",
+        lean.string(written), about: "errors gave an ActiveModel::Errors on each kind of record, as the signature says, and a dup got its own."
+    end
+
     def self.examples(probe, _report)
       probe.with(ruby: "class ErrorsHolder\n  include ActiveModel::Validations\nend\n",
         rbs: "class ErrorsHolder\n  include ::ActiveModel::Validations\nend\n")

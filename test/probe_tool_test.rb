@@ -41,4 +41,17 @@ class ProbeToolTest < Minitest::Test
       assert_match(/^error   steep .*t: .*no class ::Q in the signatures/, out)
     end
   end
+
+  # Against a base, only a verdict that moved is printed, and a second run
+  # on the same commit reads its rows from the cache.
+  def test_a_base_prints_only_changed_verdicts
+    Dir.mktmpdir do |cache|
+      env = { "SIGFACTORY_PROBE_CACHE" => cache }
+      args = [RbConfig.ruby, PROBE, "--checker", "steep", "--base", "HEAD", "-e", "class Q\n  def get = 1\nend\n", "-x", "Q.new.get"]
+      out, status = Open3.capture2e(env, *args)
+      assert status.success?, out
+      assert_match(/^1 rows, 0 changed: 0 new HOLE or error, 0 gone; base has 0 HOLE or error$/, out)
+      refute_empty Dir[File.join(cache, "*.json")]
+    end
+  end
 end

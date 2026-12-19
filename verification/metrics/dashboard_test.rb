@@ -104,6 +104,11 @@ class DashboardTest < Minitest::Test
     assert_operator theorems.index(">activerecord<"), :<, theorems.index(">Rules <"), "the rules follow the gems"
     assert_operator theorems.index(">Rules <"), :<, theorems.index(">Rules of the pipeline<"), "a rule sits under the heading of the rules"
     refute_includes contracts, "rowgroup", "a list of gems alone has no headings"
+    assert_includes theorems, %(<button type="button" class="about-open" popovertarget="about-lean">Rules of the pipeline)
+    assert_includes theorems, %(<div id="about-lean" class="about" popover>)
+    assert_includes theorems, %(href="https://github.com/meganemura/sigfactory/tree/main/verification/lean")
+    refute_includes theorems, %(popovertarget="about-contracts-gems-activerecord"), "a gem has no explanation"
+    assert_equal Dashboard::RULES.keys.sort, %w[contracts/shapes contracts/shared lean], "every rule part has one"
     assert_includes theorems, %(<span style="width: 33.3%"></span></td><td class="num">3</td>)
     assert_includes contracts, %(title="devise: 1")
     refute_includes Dashboard.page(Dashboard.runs(history)), "By gem", "a run that wrote only the total shows no list"

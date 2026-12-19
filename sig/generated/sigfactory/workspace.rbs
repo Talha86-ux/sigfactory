@@ -14,6 +14,12 @@ module Sigfactory
 
     RESULTS: String
 
+    # Research (SIGFACTORY_LEDGER=1): each decision with what it stands on
+    # (Ledger), and the untyped rows where a type is first lost.
+    LEDGER: String
+
+    LEDGER_ROOTS: String
+
     CACHE: String
 
     SIGNATURES: String
@@ -596,6 +602,21 @@ module Sigfactory
     # @rbs decisions: Results::Decisions
     # : (String, Results::Decisions) -> void
     def write_decisions: (String, Results::Decisions) -> void
+
+    # The ledger of the settled decisions, from what the last round saw.
+    # The hypotheses of a library's method are the shipped contract that
+    # types it and the sentences that contract assumes, as `sigfactory
+    # assumed` prints them and `Sigfactory.does_not_hold` withdraws them.
+    # The switch is keyed, so a kept result is read back only where a run
+    # with it on wrote the ledger beside it.
+    # @rbs decisions: Results::Decisions
+    # @rbs seen: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]
+    # @rbs texts: Hash[String, String]
+    # @rbs readers: Hash[[String, String], String]
+    # @rbs delegations: Array[Results::Delegation]
+    # @rbs aliases: Hash[[String, String, bool], String]
+    # : (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String]) -> void
+    def write_ledger: (Results::Decisions, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], Hash[String, String], Hash[[ String, String ], String], Array[Results::Delegation], Hash[[ String, String, bool ], String]) -> void
 
     # The decisions two rounds agree on; each other one stays untyped,
     # with the reason.

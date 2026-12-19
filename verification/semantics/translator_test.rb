@@ -412,4 +412,22 @@ class SemanticsTranslatorTest < Minitest::Test
     assert_nil c.check_program(unscoped)[["A", "@x"]].types
   end
 
+  def test_value_alias_does_not_refuse_but_class_use_does
+    c = Sigfactory::Semantics::IvarChecker.new
+    value = "class Box\n  LIMIT = 3\n  MAX = OTHER_LIMIT\n  def initialize; @x = 1; end\nend\n"
+    prog = Sigfactory::Semantics::Translator.new.translate(value)
+    assert_equal [:int], c.check_program(prog)[["Box", "@x"]].types
+    assert_equal [:int], c.check_program_lean(prog)[["Box", "@x"]].types
+
+    [
+      "Alias = Gem::Thing\nclass Box\n  include Alias\n  def initialize; @x = 1; end\nend\n",
+      "Alias = Gem::Thing\nclass Box < Alias\n  def initialize; @x = 1; end\nend\n",
+      "module Outer\n  Alias = Gem::Thing\nend\nclass Box\n  include Outer::Alias\n  def initialize; @x = 1; end\nend\n",
+      "Alias = Gem::Thing\nclass Alias\nend\nclass Box\n  def initialize; @x = 1; end\nend\n"
+    ].each do |source|
+      prog = Sigfactory::Semantics::Translator.new.translate(source)
+      assert_nil c.check_program(prog)[["Box", "@x"]].types, source
+      assert_nil c.check_program_lean(prog)[["Box", "@x"]].types, source
+    end
+  end
 end

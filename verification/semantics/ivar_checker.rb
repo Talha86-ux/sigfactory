@@ -76,9 +76,16 @@ module Sigfactory
         end
 
         extra_havocs = []
+        used_tails = class_like_tails(program)
         program.const_aliases.each do |ca|
           if defined_names.include?(ca.target)
             unite.call(ca.name, ca.target)
+          elsif !used_tails.include?(tail(ca.name))
+            # An alias of a value the program does not define as a class or module
+            # (e.g. `LIMIT = OTHER_LIMIT`) changes no class unless the alias is used
+            # where a class or module goes. tail compares by the last segment, so a
+            # use written relative to a nesting still counts.
+            next
           else
             extra_havocs << Havoc.new(
               reason: "unresolved_const_alias:#{ca.name}=#{ca.target}",
@@ -332,9 +339,16 @@ module Sigfactory
         end
 
         extra_havocs = []
+        used_tails = class_like_tails(program)
         program.const_aliases.each do |ca|
           if defined_names.include?(ca.target)
             unite.call(ca.name, ca.target)
+          elsif !used_tails.include?(tail(ca.name))
+            # An alias of a value the program does not define as a class or module
+            # (e.g. `LIMIT = OTHER_LIMIT`) changes no class unless the alias is used
+            # where a class or module goes. tail compares by the last segment, so a
+            # use written relative to a nesting still counts.
+            next
           else
             extra_havocs << Havoc.new(
               reason: "unresolved_const_alias:#{ca.name}=#{ca.target}",
@@ -462,6 +476,26 @@ module Sigfactory
       end
 
       private
+
+      # The last segments of every name the program uses where a class or module
+      # goes: a class or module it defines or reopens, a superclass, a mixin's host
+      # or target, a host-scoped havoc, or a constant alias's target.
+      def class_like_tails(program)
+        names = program.classes.map(&:name) + program.modules.map(&:name)
+        names += program.classes.filter_map(&:superclass)
+        names += program.mixins.flat_map { |m| [m.host, m.target] }
+        names += program.const_aliases.map(&:target)
+        havoc_ats = []
+        program.classes.each { |c| (c.methods.map(&:body) + c.body_exprs).each { |e| collect_havoc_ats(e, havoc_ats) } }
+        program.modules.each { |m| (m.methods.map(&:body) + m.body_exprs).each { |e| collect_havoc_ats(e, havoc_ats) } }
+        program.top_level.each { |e| collect_havoc_ats(e, havoc_ats) }
+        names += havoc_ats.map(&:host)
+        names.compact.map { |n| tail(n) }.to_set
+      end
+
+      def tail(name)
+        name.to_s.split("::").last.to_s
+      end
 
       def descendants_of(parents, mixins, target, candidates)
         result = Set[target]

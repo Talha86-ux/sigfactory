@@ -596,8 +596,8 @@ The mail of a mailer action: message is the Mail::Message the mailer made with M
 
 - Folder: [gems/actionmailer/mailer_mail](gems/actionmailer/mailer_mail/)
 - Reads the signatures after: `mailbox_mail`
-- Stands on actionmailer: 4 lines of 1 file
-- Stands on mail: 1 line of 1 file
+- Stands on actionmailer: 1 line of 1 file
+- Stands on mail: 2 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: a mailer's mail and message are read inside its action, while process runs it
 - Takes for true: no file of the application defines mail or message again on a mailer

@@ -85836,6 +85836,15 @@
       "gem": "actionmailer",
       "version": "8.1.4.1",
       "path": "lib/action_mailer/base.rb",
+      "key": "ActionMailer::Base#headers@0",
+      "digest": "58d8a0a574c27b6c506eac8716c7500bf08fa9b04a47693877b1748b1cb9daff",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionmailer",
+      "version": "8.1.4.1",
+      "path": "lib/action_mailer/base.rb",
       "key": "ActionMailer::Base#initialize@0",
       "digest": "7a59295981d081ffbf9ef740fd8000732b8f1fa4f28fc3e18fa6c2ca7144f20b",
       "state": "active",
@@ -88583,6 +88592,15 @@
       "path": "lib/mail/mail.rb",
       "key": "Mail.new@0",
       "digest": "89177dfdd741b97f17bb8df035475930e7c3ded910cc926b43b0cf335058fd61",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "mail",
+      "version": "2.9.1",
+      "path": "lib/mail/message.rb",
+      "key": "Mail::Message#headers@0",
+      "digest": "6811905725acea1466eeb4f841431df170d1a717730a4b55b3f62354f871553c",
       "state": "active",
       "detail": null
     },
@@ -97078,6 +97096,17 @@
       "gem": null,
       "path": null,
       "defined_as": "none",
+      "defined_by": null,
+      "reads": null,
+      "ahead": []
+    },
+    {
+      "owner": "ActionMailer::Base",
+      "name": "headers",
+      "state": "defined",
+      "gem": "actionmailer",
+      "path": "lib/action_mailer/base.rb",
+      "defined_as": "def",
       "defined_by": null,
       "reads": null,
       "ahead": []

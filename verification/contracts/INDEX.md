@@ -1493,7 +1493,7 @@ A partial a Turbo stream action renders: an action called on turbo_stream with a
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: the target of the action answers no render_in, so the action renders the partial and not the target
 - Takes for true: no file of the application defines turbo_stream or the actions again
-- Lean model: none
+- Lean model: [StreamPartials.lean](gems/turbo-rails/stream_partials/StreamPartials.lean)
 
 ### unsaved_callbacks
 

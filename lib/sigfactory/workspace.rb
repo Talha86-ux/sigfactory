@@ -1331,6 +1331,20 @@ module Sigfactory
       notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, Signatures.unsaved(_1.owner.delete_prefix("::"))] } }
     end
 
+    # The research switches, each off unless set, that change what the
+    # rounds decide. test/workspace_switches_test.rb holds every
+    # `ENV["SIGFACTORY_..."]` of lib to this list, so a new switch cannot
+    # leave a kept decision of the other setting in place.
+    KEYED_SWITCHES = %w[
+      SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FOREIGN_IVARS
+      SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_LAST_STATEMENT SIGFACTORY_LITERAL_EXIT SIGFACTORY_MODULE_VARIABLES
+      SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RESPOND_TO SIGFACTORY_TEST_SELF
+      SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM
+    ].freeze #: Array[String]
+
+    # The switches whose value names a file the rounds read.
+    FILE_SWITCHES = %w[SIGFACTORY_FOREIGN_IVARS].freeze #: Array[String]
+
     # The key of the decisions: what the signatures are written from, the
     # app's own signature files, the Steepfile and the collection's lock,
     # which say what the library signatures declare, every checked file,
@@ -1340,14 +1354,16 @@ module Sigfactory
     #: (Facts, Array[String]) -> String
     def results_key(facts, checked)
       digest = Digest::SHA256.new
-      digest << "index-write-value\0" if ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
-      digest << "relation-reads\0" if ENV["SIGFACTORY_RELATION_READS"] == "1"
-      digest << "unsaved-bodies\0" if ENV["SIGFACTORY_UNSAVED_BODIES"] == "1"
-      digest << "permitted-params\0" if ENV["SIGFACTORY_PERMITTED_PARAMS"] == "1"
-      digest << "unsaved-to-param\0" if ENV["SIGFACTORY_UNSAVED_TO_PARAM"] == "1"
-      digest << "module-variables\0" if ENV["SIGFACTORY_MODULE_VARIABLES"] == "1"
-      digest << "literal-exit\0" if ENV["SIGFACTORY_LITERAL_EXIT"] == "1"
-      digest << "current-attributes\0" if ENV["SIGFACTORY_CURRENT_ATTRIBUTES"] == "1"
+      # Every research switch the rounds read changes what they decide, so
+      # each one keys the decisions with its value, and a file a switch
+      # names with what the file holds.
+      KEYED_SWITCHES.each do |name|
+        value = ENV[name]
+        next if value.nil? || value.empty?
+
+        digest << name << "=" << value << "\0"
+        digest << File.read(value, mode: "rb") << "\0" if FILE_SWITCHES.include?(name) && File.file?(value)
+      end
       digest << JSON.generate(facts.to_h) << "\0"
       own = Dir.glob("**/*.rb", base: File.dirname(__FILE__)).sort.map { File.join(File.dirname(__FILE__), _1) }
       files = [*Declarations.app_files(@root), Init::STEEPFILE, "rbs_collection.lock.yaml", *checked].uniq

@@ -184,12 +184,17 @@ module Sigfactory
     # definer whose self a subclass may be reaches the subclasses, and a
     # class whose instances may be modules is told apart.
     class Hierarchy
+      # Calls that mix a module into a class or a module.
+      MIXERS = %i[include prepend extend extend_object append_features prepend_features].freeze #: Array[Symbol]
+
       # @rbs @below: Hash[String, Array[String]]
       # @rbs @modules: Set[String]
       # @rbs @missing: Set[String]
       # @rbs @extended: Hash[String, Array[String]]
       # @rbs @lent: bool
-      # @rbs @mixing: Hash[String, Array[String]]
+      # @rbs @mixes: Hash[String, Array[String]]
+      # @rbs @singleton: Integer
+      # @rbs @pending: Array[[Symbol, Array[String], Array[String]]]
       # @rbs @depth: Integer
 
       # @rbs trees: Array[Prism::Node]
@@ -202,8 +207,18 @@ module Sigfactory
         @extended = {}
         @lent = false
         @depth = 0
+        @singleton = 0
+        @pending = []
+        defined = Set.new #: Set[String]
         trees.each { read(_1, [], supers, answering, mixing) }
-        @mixing = mixing
+        trees.each { defined_modules(_1, [], defined) }
+        @mixes = {} #: Hash[String, Array[String]]
+        @pending.each do |name, targets, modules|
+          found = modules.select { defined.include?(_1) }
+          # A constant that is no module the texts define may be any.
+          @lent = true if found.empty?
+          found.each { |each| (name == :extend ? (@extended[each] ||= []) : (@mixes[each] ||= [])).concat(targets) }
+        end
         supers.each { |name, above| above.each { (@below[_1] ||= []) << name } }
         @modules = Set["Module", "Class"]
         # A class that inherits from Module or Class, at any depth.
@@ -238,8 +253,7 @@ module Sigfactory
         found = [] #: Array[String]
         reached.each do |name|
           found |= @extended[name] || []
-          @mixing.each do |includer, mixed|
-            next unless mixed.include?(name)
+          (@mixes[name] || []).each do |includer|
             return nil if @modules.include?(includer)
 
             reached << includer unless reached.include?(includer)
@@ -273,28 +287,63 @@ module Sigfactory
 
       private
 
-      # Who an extend lends its modules to: the namespace around for a call
-      # on self, a constant's class for a call on it. Any other receiver, or
-      # a module the call does not name, may lend any module to any class.
+      # A call that mixes a module into a class or a module. Only the form
+      # whose effect the texts prove counts: one written on self in a class
+      # or module body, outside any method, block, or singleton class, that
+      # names modules the texts define. Any other (a receiver, a send, a
+      # method object, an alias of a module) may lend any module to any
+      # class.
       # @rbs node: Prism::CallNode
       # @rbs nesting: Array[String]
       #: (Prism::CallNode, Array[String]) -> void
-      def extend(node, nesting)
+      def mix(node, nesting)
+        name = node.name
+        arguments = node.arguments&.arguments || []
+        if Redefined::SENDS.include?(name) || %i[method public_method instance_method].include?(name)
+          first = arguments.first
+          literal = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped.to_sym : nil
+          if literal
+            @lent = true if MIXERS.include?(literal)
+          elsif !arguments.drop(1).all? { |each| Walk::LITERALS.any? { each.is_a?(_1) } }
+            # A computed name may be extend, given a module it passes.
+            @lent = true
+          end
+          return
+        end
+        return unless MIXERS.include?(name)
+
         receiver = node.receiver
-        # Inside a method or a block self is not the namespace around.
-        here = @depth.zero? ? Redefined.here(nesting) : nil
-        targets = if receiver.nil? || receiver.is_a?(Prism::SelfNode) then here
-                  elsif (written = Outline.written(receiver)) then candidates(written, nesting)
-                  end
-        (node.arguments&.arguments || []).each do |argument|
-          written = argument.is_a?(Prism::SelfNode) ? nil : Outline.written(argument)
-          modules = argument.is_a?(Prism::SelfNode) ? here : written && candidates(written, nesting)
-          if targets.nil? || modules.nil?
+        here = Redefined.here(nesting)
+        unless (receiver.nil? || receiver.is_a?(Prism::SelfNode)) && @depth.zero? && @singleton.zero? && here && !arguments.empty?
+          @lent = true
+          return
+        end
+        arguments.each do |argument|
+          written = Outline.written(argument)
+          unless written
             @lent = true
             return
           end
-          modules.each { (@extended[_1] ||= []).concat(targets) }
+          @pending << [name, here, candidates(written, nesting)]
         end
+      end
+
+      # The modules the texts define, by full name.
+      # @rbs node: Prism::Node
+      # @rbs nesting: Array[String]
+      # @rbs found: Set[String]
+      #: (Prism::Node, Array[String], Set[String]) -> void
+      def defined_modules(node, nesting, found)
+        if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+          name = Outline.written(node.constant_path) or return
+          full = if name.start_with?("::") then name.delete_prefix("::")
+                 else nesting.empty? ? name : "#{nesting.last}::#{name}"
+                 end
+          found << full if node.is_a?(Prism::ModuleNode)
+          node.compact_child_nodes.each { defined_modules(_1, nesting + [full], found) }
+          return
+        end
+        node.compact_child_nodes.each { defined_modules(_1, nesting, found) }
       end
 
       # The names a constant may resolve to from where it is written.
@@ -351,6 +400,12 @@ module Sigfactory
           end
           node.compact_child_nodes.each { read(_1, nesting + [full], supers, answering, mixing) }
           return
+        when Prism::SingletonClassNode
+          # In `class << self` an include lends its module to the class.
+          @singleton += 1
+          node.compact_child_nodes.each { read(_1, nesting, supers, answering, mixing) }
+          @singleton -= 1
+          return
         when Prism::DefNode, Prism::BlockNode, Prism::LambdaNode
           # Inside a method or a block self is not the namespace around.
           @depth += 1
@@ -358,7 +413,7 @@ module Sigfactory
           @depth -= 1
           return
         end
-        extend(node, nesting) if node.is_a?(Prism::CallNode) && node.name == :extend
+        mix(node, nesting) if node.is_a?(Prism::CallNode)
         node.compact_child_nodes.each { read(_1, nesting, supers, answering, mixing) }
       end
     end

@@ -268,6 +268,17 @@ class RedefinedTest < Minitest::Test
     assert_empty [[PATH, 6], [PATH, 9]] - places(lent).keys
     hooked = kinds + "module Hook\n  def self.included(base)\n    base.extend(Mk)\n  end\nend\n"
     assert_empty [[PATH, 6], [PATH, 9]] - places(hooked).keys
+    # Only an extend the texts prove counts; any other form lends.
+    [
+      "class Other\n  class << self\n    include Mk\n  end\nend\n",
+      "Other.singleton_class.include(Mk)\n",
+      "module Mk2\nend\nMk2.include(Mk)\nclass Other\n  extend Mk2\nend\n",
+      "module Mk2\n  send(:include, Mk)\nend\nclass Other\n  extend Mk2\nend\n",
+      "Al = Mk\nclass Other\n  extend Al\nend\n",
+      "Other.send(:extend, Mk)\n"
+    ].each do |tail|
+      assert_includes places(kinds + tail).keys, [PATH, 9], tail
+    end
   end
 
   def test_another_name_or_owner_keeps_the_def

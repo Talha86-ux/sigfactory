@@ -159,19 +159,26 @@ module Sigfactory
     # definer whose self a subclass may be reaches the subclasses, and a
     # class whose instances may be modules is told apart.
     class Hierarchy
-      @below: Hash[String, Array[String]]
+      # Calls that mix a module into a class or a module.
+      MIXERS: Array[Symbol]
 
-      @modules: Set[String]
+      @depth: Integer
 
-      @missing: Set[String]
+      @pending: Array[[ Symbol, Array[String], Array[String] ]]
 
-      @extended: Hash[String, Array[String]]
+      @singleton: Integer
+
+      @mixes: Hash[String, Array[String]]
 
       @lent: bool
 
-      @mixing: Hash[String, Array[String]]
+      @extended: Hash[String, Array[String]]
 
-      @depth: Integer
+      @missing: Set[String]
+
+      @modules: Set[String]
+
+      @below: Hash[String, Array[String]]
 
       # @rbs trees: Array[Prism::Node]
       # : (Array[Prism::Node]) -> void
@@ -202,13 +209,23 @@ module Sigfactory
 
       private
 
-      # Who an extend lends its modules to: the namespace around for a call
-      # on self, a constant's class for a call on it. Any other receiver, or
-      # a module the call does not name, may lend any module to any class.
+      # A call that mixes a module into a class or a module. Only the form
+      # whose effect the texts prove counts: one written on self in a class
+      # or module body, outside any method, block, or singleton class, that
+      # names modules the texts define. Any other (a receiver, a send, a
+      # method object, an alias of a module) may lend any module to any
+      # class.
       # @rbs node: Prism::CallNode
       # @rbs nesting: Array[String]
       # : (Prism::CallNode, Array[String]) -> void
-      def extend: (Prism::CallNode, Array[String]) -> void
+      def mix: (Prism::CallNode, Array[String]) -> void
+
+      # The modules the texts define, by full name.
+      # @rbs node: Prism::Node
+      # @rbs nesting: Array[String]
+      # @rbs found: Set[String]
+      # : (Prism::Node, Array[String], Set[String]) -> void
+      def defined_modules: (Prism::Node, Array[String], Set[String]) -> void
 
       # The names a constant may resolve to from where it is written.
       # @rbs written: String

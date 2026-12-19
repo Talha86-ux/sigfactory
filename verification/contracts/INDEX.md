@@ -549,7 +549,7 @@ ActiveModel::Errors#add gives the ActiveModel::Error it appended.
 - Stands on activemodel: 4 lines of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no code of the app reopens ActiveModel::Errors to define add; the gem withholds the type where the booted app shows another def
-- Lean model: none
+- Lean model: [ErrorAdd.lean](gems/activemodel/error_add/ErrorAdd.lean)
 
 ### mailbox_mail
 

@@ -14,3 +14,11 @@
 ## What it assumes
 
 - No code of the app reopens `ActiveModel::Errors` to define `add`. The gem withholds the type where the booted app shows another def.
+
+## What Lean proves
+
+`ErrorAdd.lean` models the body the type stands on: `add` makes one error with `Error.new`, raises with `strict:`, and else appends that error and ends with it.
+
+- `gives_what_it_appended`: for every app, a call that returns gives the very error `Error.new` made, which is now the last error held, so it gives an `ActiveModel::Error` whatever its arguments.
+- `strict_raises` and `plain_returns`: a call with `strict:` raises, and one without returns.
+- `agrees_sound`: the checker that `certify` asks about one run holds the class of each result the conformance saw to the class `Error.new` makes and to the class the written signature returns.

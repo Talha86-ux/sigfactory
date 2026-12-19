@@ -51,7 +51,7 @@ module Sigfactory
         allocate singleton_class
         class_variable_set
         load require_relative
-        unsafe_load unsafe_load_file unsafe_load_stream restore
+        unsafe_load unsafe_load_file unsafe_load_stream safe_load safe_load_file load_file load_stream restore
       ].to_set.freeze
 
       MIXIN_CALLS = %i[include prepend extend].to_set.freeze
@@ -328,9 +328,10 @@ module Sigfactory
       end
 
       def translate_class(node, nesting)
-        inner = nesting + [node.constant_path.slice]
+        raw_path = node.constant_path.slice
+        inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
         name = inner.join("::")
-        superclass = node.superclass&.slice
+        superclass = node.superclass&.slice&.delete_prefix("::")
         methods = []
         singleton_methods = []
         body_exprs = []
@@ -357,7 +358,8 @@ module Sigfactory
       end
 
       def translate_module(node, nesting)
-        inner = nesting + [node.constant_path.slice]
+        raw_path = node.constant_path.slice
+        inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
         name = inner.join("::")
         methods = []
         singleton_methods = []

@@ -328,31 +328,47 @@ class SpecsTest < Minitest::Test
         end
       end
     RUBY
-    unread = ->(call, line) { "`#{call}`, which sigfactory does not read in a group, at line #{line} may define a name of the example again" }
     found = Sigfactory::Outline.lets(text, path: PATH).map { |_, name, line, why| [name, line, why] }
-    assert_equal [
-      ["x", 2, unread.("include", 4)], ["y", 3, unread.("include", 4)], ["z", 6, unread.("include_context", 7)],
-      ["w", 10, unread.("include", 11)],
-      ["v", 14, nil],
-      ["x", 18, unread.("prepend", 19)],
-      ["x", 23, unread.("it_behaves_like", 24)],
-      ["x", 30, unread.("extend", 31)], ["u", 35, nil]
-    ], found
+    dynamic = "the file calls `extend` at line 31, which may add a let or change a method of a group"
+    assert_equal([["x", 2], ["y", 3], ["z", 6], ["w", 10], ["v", 14], ["x", 18], ["x", 23], ["x", 30], ["u", 35]].map { _1 + [dynamic] }, found)
+
+    # Who else may add a let: a module extended in a group's arguments, or
+    # a let called on the class from an example.
+    {
+      "RSpec.describe Order do\n  let(:x) { 1 }\n  describe \"in\", extend(Lets) do\n  end\nend\n" => "`extend` at line 3",
+      "RSpec.describe Order do\n  let(:x) { 1 }\n  it { self.class.let(:x) { 2 } }\nend\n" => "a `let` that is not a statement of a group's body at line 3",
+      "RSpec.describe Order do\n  let(:x) { 1 }\n  it { send(name, :x) }\nend\n" => "`send` at line 3"
+    }.each do |source, call|
+      reasons = Sigfactory::Outline.lets(source, path: PATH).map { _1[3] }
+      assert_equal ["the file calls #{call}, which may add a let or change a method of a group"], reasons, source
+    end
+
+    unread = ->(call, line) { "`#{call}`, which sigfactory does not read in a group, at line #{line} may define a name of the example again" }
     loops = <<~RUBY
       RSpec.describe Order do
         let(:x) { 1 }
         before(:each) { x }
+        around { |example| example.run }
+        describe "later"
         %w[a b].each do |name|
-          it { x }
+          it { expect([x]).to include(1) }
         end
+        it { subject.send(:total) }
       end
       RSpec.describe Customer do
         let(:x) { 1 }
         before(:all) { 1 }
       end
+      RSpec.describe Shop do
+        let(:x) { 1 }
+        context "tagged", :js do
+          let(:y) { 1 }
+        end
+      end
     RUBY
     found = Sigfactory::Outline.lets(loops, path: PATH).map { |_, name, line, why| [name, line, why] }
-    assert_equal [["x", 2, nil], ["x", 9, unread.("before", 10)]], found
+    tagged = "a group inside it takes metadata at line 17, which may mix modules into that group"
+    assert_equal [["x", 2, nil], ["x", 12, unread.("before", 13)], ["x", 16, tagged], ["y", 18, nil]], found
     refute Sigfactory::Outline.prepends_to_groups?("RSpec.configure { |config| config.include Helpers }")
     assert Sigfactory::Outline.prepends_to_groups?("RSpec.configure { |config| config.prepend Helpers }")
   end

@@ -1293,9 +1293,62 @@ module Sigfactory
       reader = Reader.new(hooks, path)
       reader.read(result.value)
       opened = opened_groups(result.value, path)
+      dynamic = dynamic_lets(result.value, reader.let_calls)
       reader.lets.map do |owner, name, node|
-        [owner.start_with?("::") ? owner : "::#{owner}", name, node.location.start_line, opened[owner] || let_refused(node)]
+        [owner.start_with?("::") ? owner : "::#{owner}", name, node.location.start_line, dynamic || opened[owner] || let_refused(node)]
       end
+    end
+
+    # The calls that may add or change a method of a group, or of an
+    # example, from anywhere in a file: a module mixed in, a shared group's
+    # block run, a method made, copied, or removed by name, a block run on
+    # a class or object, or a singleton class opened.
+    DYNAMIC = %w[
+      extend prepend include_context include_examples it_behaves_like it_should_behave_like
+      define_method define_singleton_method alias_method remove_method undef_method
+      instance_eval instance_exec class_eval class_exec module_eval module_exec singleton_class
+    ].freeze #: Array[String]
+
+    # Why no let of a file is read: the file holds something, anywhere,
+    # that may add a let or change a method where the text does not settle
+    # which group it reaches. A let is read only in a file whose every
+    # memoized helper is a statement of a group's body (`read`), and that
+    # holds none of the DYNAMIC calls, no `include` of a constant but as
+    # a statement of a group's body (with no receiver, inside an example,
+    # `include` is RSpec's matcher), no send whose name is not a literal
+    # outside DYNAMIC and the memoized helpers, and no method_missing.
+    # @rbs tree: Prism::Node
+    # @rbs read: Array[Prism::CallNode]
+    #: (Prism::Node, Array[Prism::CallNode]) -> String?
+    def self.dynamic_lets(tree, read)
+      parts = [tree] #: Array[Prism::Node]
+      until parts.empty?
+        part = parts.pop || raise
+        at = part.location.start_line
+        case part
+        when Prism::DefNode
+          return "the file defines #{part.name} at line #{at}" if %i[method_missing respond_to_missing?].include?(part.name)
+        when Prism::CallNode
+          name = part.name.to_s
+          found = if DYNAMIC.include?(name)
+                    "`#{name}`"
+                  elsif name == "include"
+                    arguments = part.arguments&.arguments || []
+                    "`include`" unless part.receiver.nil? && arguments.none? { _1.is_a?(Prism::ConstantReadNode) || _1.is_a?(Prism::ConstantPathNode) }
+                  elsif %w[send public_send __send__].include?(name)
+                    first = part.arguments&.arguments&.first
+                    sent = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
+                    "`#{name}`" if sent.nil? || DYNAMIC.include?(sent) || Specs::LETS.include?(sent) || sent == "include"
+                  # `subject` with no block and no argument reads the subject.
+                  elsif Specs::LETS.include?(name) && (part.block || part.arguments) &&
+                        (!part.receiver.nil? || read.none? { _1.equal?(part) })
+                    "a `#{name}` that is not a statement of a group's body"
+                  end
+          return "the file calls #{found} at line #{at}, which may add a let or change a method of a group" if found
+        end
+        parts.concat(part.compact_child_nodes)
+      end
+      nil
     end
 
     # The calls that may give a group, or a group inside it, a method the
@@ -1329,7 +1382,10 @@ module Sigfactory
         line = Specs.opening(node)
         if line && node.is_a?(Prism::CallNode) && (block = node.block).is_a?(Prism::BlockNode)
           arguments = node.arguments&.arguments || []
-          unless chain.empty? || (arguments.size <= 1 && arguments.none? { _1.is_a?(Prism::KeywordHashNode) })
+          described = arguments.first
+          plain = described.nil? || described.is_a?(Prism::StringNode) || described.is_a?(Prism::SymbolNode) ||
+                  described.is_a?(Prism::ConstantReadNode) || described.is_a?(Prism::ConstantPathNode)
+          unless chain.empty? || (plain && arguments.size <= 1)
             reason = "a group inside it takes metadata at line #{line}, which may mix modules into that group"
             chain.each { opened[_1] ||= reason }
           end
@@ -1369,12 +1425,15 @@ module Sigfactory
         true
       when Prism::CallNode
         name = node.name.to_s
-        if node.receiver.nil? && Specs::INSTANCE_BLOCKS.key?(name)
+        if node.receiver.nil? && (Specs::INSTANCE_BLOCKS.key?(name) || GROUP_HOOKS.include?(name))
           return true unless GROUP_HOOKS.include?(name)
 
           arguments = node.arguments&.arguments || []
           first = arguments.first
           arguments.empty? || (arguments.one? && first.is_a?(Prism::SymbolNode) && %w[each example].include?(first.unescaped))
+        elsif Specs::GROUPS.include?(name) && node.receiver.nil? && node.block.nil?
+          # A group with no block is a pending one: RSpec makes no class.
+          (node.arguments&.arguments || []).all? { _1.is_a?(Prism::StringNode) || _1.is_a?(Prism::SymbolNode) }
         elsif name == "each" && (block = node.block).is_a?(Prism::BlockNode)
           body = block.body
           body.is_a?(Prism::StatementsNode) &&
@@ -1447,6 +1506,42 @@ module Sigfactory
              when Prism::StringNode then first.unescaped
              end
       !name.nil? && !OPENERS.include?(name)
+    end
+
+    # Where a file of the tests may add a let to groups of other files: a
+    # memoized helper that is not a statement of a group's body (in a
+    # module's included block, a method, or a loop), one called on a
+    # receiver, or a send whose name is not a literal or is a memoized
+    # helper's. Nil where it holds none.
+    # @rbs text: String
+    # @rbs path: String
+    #: (String, path: String) -> String?
+    def self.adds_lets(text, path:)
+      return nil unless Specs::LETS.any? { text.include?(_1) } || text.include?("send")
+
+      result = Prism.parse(text)
+      return nil unless result.success?
+
+      reader = Reader.new([], path)
+      reader.read(result.value)
+      read = reader.let_calls
+      parts = [result.value] #: Array[Prism::Node]
+      until parts.empty?
+        part = parts.pop || raise
+        if part.is_a?(Prism::CallNode)
+          name = part.name.to_s
+          if Specs::LETS.include?(name) && (part.block || part.arguments) && (!part.receiver.nil? || read.none? { _1.equal?(part) })
+            return "#{path} calls #{name} at line #{part.location.start_line} outside a group's body"
+          end
+          if %w[send public_send __send__].include?(name)
+            first = part.arguments&.arguments&.first
+            sent = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
+            return "#{path} sends a name that may be let at line #{part.location.start_line}" if sent.nil? || Specs::LETS.include?(sent)
+          end
+        end
+        parts.concat(part.compact_child_nodes)
+      end
+      nil
     end
 
     # Whether a text may prepend a module to every group, as
@@ -1651,6 +1746,13 @@ module Sigfactory
             found
           end
         end.sort_by { _1.join(" ") }
+      end
+
+      # Every memoized helper read as a statement of a group's body, also
+      # one a later statement replaces (Outline.dynamic_lets).
+      #: () -> Array[Prism::CallNode]
+      def let_calls
+        @lets.map { _1[2] }
       end
 
       # Each method a memoized helper defines that no later statement of

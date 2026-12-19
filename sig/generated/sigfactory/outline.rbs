@@ -542,6 +542,25 @@ module Sigfactory
     # : (String, path: String, ?hooks: Array[String]) -> Array[[String, String, Integer, String?]]
     def self.lets: (String, path: String, ?hooks: Array[String]) -> Array[[ String, String, Integer, String? ]]
 
+    # The calls that may add or change a method of a group, or of an
+    # example, from anywhere in a file: a module mixed in, a shared group's
+    # block run, a method made, copied, or removed by name, a block run on
+    # a class or object, or a singleton class opened.
+    DYNAMIC: Array[String]
+
+    # Why no let of a file is read: the file holds something, anywhere,
+    # that may add a let or change a method where the text does not settle
+    # which group it reaches. A let is read only in a file whose every
+    # memoized helper is a statement of a group's body (`read`), and that
+    # holds none of the DYNAMIC calls, no `include` of a constant but as
+    # a statement of a group's body (with no receiver, inside an example,
+    # `include` is RSpec's matcher), no send whose name is not a literal
+    # outside DYNAMIC and the memoized helpers, and no method_missing.
+    # @rbs tree: Prism::Node
+    # @rbs read: Array[Prism::CallNode]
+    # : (Prism::Node, Array[Prism::CallNode]) -> String?
+    def self.dynamic_lets: (Prism::Node, Array[Prism::CallNode]) -> String?
+
     # The calls that may give a group, or a group inside it, a method the
     # text does not settle: a shared group's block run in it, a module
     # mixed in, a method made, copied, or removed by name, a block run on
@@ -597,6 +616,16 @@ module Sigfactory
     # @rbs call: Prism::CallNode
     # : (Prism::CallNode) -> bool
     def self.sent_plainly?: (Prism::CallNode) -> bool
+
+    # Where a file of the tests may add a let to groups of other files: a
+    # memoized helper that is not a statement of a group's body (in a
+    # module's included block, a method, or a loop), one called on a
+    # receiver, or a send whose name is not a literal or is a memoized
+    # helper's. Nil where it holds none.
+    # @rbs text: String
+    # @rbs path: String
+    # : (String, path: String) -> String?
+    def self.adds_lets: (String, path: String) -> String?
 
     # Whether a text may prepend a module to every group, as
     # `config.prepend` in `RSpec.configure` does, ahead of each group's
@@ -712,6 +741,11 @@ module Sigfactory
       # attribute's reader.
       # : () -> Array[[String, String, String]]
       def attribute_readers: () -> Array[[ String, String, String ]]
+
+      # Every memoized helper read as a statement of a group's body, also
+      # one a later statement replaces (Outline.dynamic_lets).
+      # : () -> Array[Prism::CallNode]
+      def let_calls: () -> Array[Prism::CallNode]
 
       # Each method a memoized helper defines that no later statement of
       # its group replaces: the group's class, the name, and the call

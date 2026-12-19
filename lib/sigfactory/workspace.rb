@@ -1528,6 +1528,10 @@ module Sigfactory
       # own lets, wherever the configuration is written.
       prepending = texts.keys.sort.find { Outline.prepends_to_groups?(texts.fetch(_1)) }
       why ||= "#{prepending} may prepend a module to every group" if prepending
+      # A file of the tests that adds lets where the text does not settle
+      # which group they reach may reach any group.
+      why ||= texts.keys.sort.lazy.select { _1.start_with?("spec/", "test/") }
+                   .filter_map { Outline.adds_lets(texts.fetch(_1), path: _1) }.first
       lines = found.map { [_1[0], _1[3]] }.tally
       found.map do |path, owner, name, line, refused|
         # Two calls on one line share the place a reason is keyed by.

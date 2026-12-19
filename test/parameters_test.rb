@@ -335,4 +335,25 @@ end
     assert_match(/instance variable that may be nil there/, public_decide(found, [on_class, held]).fetch("item"))
     assert_match(/:pack at/, public_decide(found, [on_class], [P::Name.new(path: PATH, line: 7, owner: nil, name: "pack", how: "symbol", passes: nil)]).fetch("item"))
   end
+
+  # Research (SIGFACTORY_SEND_ARITY): a send that hands a plain count of
+  # arguments reaches only a method that accepts that many; any other
+  # raises before its body runs.
+  def test_a_send_of_a_plain_count_opens_only_a_method_that_accepts_it
+    sent = call("send", [["lvar", "::Symbol"]], line: 6, reached: ["::BasicObject#__send__"], receiver: "lvar", receiver_type: "untyped")
+    arity = ->(found, calls, names = []) { P.decide([found], calls, names, arity: true).to_h { [_1.parameter, _1.type || _1.reason] } }
+    reason = "a call of send at app/models/crate.rb:6 on a receiver that may be any object names its method at run time, so sigfactory leaves its parameters untyped"
+    assert_equal({ "item" => reason }, decide(method, [call, sent]), "off by default")
+    assert_equal({ "item" => "::Integer" }, arity.(method, [call, sent]), "no argument cannot fill a required one")
+    assert_equal({ "item" => reason }, arity.(method, [call, sent.with(arguments: [["lvar", "::Symbol"], ["int", "::Integer"]])]))
+    optional = method("pack", [parameter("opt", "item")])
+    assert_equal({ "item" => reason }, arity.(optional, [call, sent]), "an optional one may take its default")
+    assert_equal({ "item" => reason }, arity.(method, [call, sent.with(spread: "splat")]))
+    assert_equal({ "item" => reason }, arity.(method, [call, sent.with(keywords: { "x" => "::Integer" })]))
+    unbound = call("method", [["lvar", "::Symbol"]], line: 6, reached: ["::Object#method"], receiver: "lvar", receiver_type: "untyped")
+    assert_match(/names its method at run time/, arity.(method, [call, unbound]).fetch("item"), "a method object takes its arguments later")
+    dynamic = P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "dynamic", passes: 0)
+    assert_equal({ "item" => "::Integer" }, arity.(method, [call], [dynamic]))
+    assert_match(/names the method it calls at run time/, arity.(method, [call], [dynamic.with(passes: nil)]).fetch("item"))
+  end
 end

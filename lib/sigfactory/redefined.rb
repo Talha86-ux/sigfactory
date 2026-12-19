@@ -279,11 +279,11 @@ module Sigfactory
 
         arguments = node.arguments&.arguments || []
         case node.name
-        when :method, :public_method, :instance_method, :singleton_method, :public_instance_method then runs.(arguments.first)
+        when :method, :public_method, :instance_method, :singleton_method, :public_instance_method then ClosedWorld.method_object?(arguments) && runs.(arguments.first)
         when :to_proc then runs.(node.receiver)
         when :send, :public_send, :__send__
           first = literal.(arguments.first)
-          first.nil? ? arguments.drop(1).any? { runs.(_1) } : %i[method public_method instance_method singleton_method public_instance_method to_proc].include?(first) && runs.(arguments[1])
+          first.nil? ? arguments.drop(1).any? { runs.(_1) } : (first == :to_proc || %i[method public_method instance_method singleton_method public_instance_method].include?(first) && ClosedWorld.method_object?(arguments.drop(1))) && runs.(arguments[1])
         else false
         end
       end
@@ -886,7 +886,9 @@ end
         # the texts do not settle may run any of them.
         original = Redefined.lookup(@aliases, name)
         if original
-          if original == Redefined::WILD || !(Redefined::DEFINERS + %i[define_singleton_method module_function] + Redefined::SENDS).include?(original)
+          # An alias of a method-object maker is read as the maker, which
+          # hands out a callable of Module's that may be bound to any module.
+          if original == Redefined::WILD || !(Redefined::DEFINERS + %i[define_singleton_method module_function] + Redefined::SENDS + Redefined::METHOD_OBJECTS).include?(original)
             # An alias of an eval runs a string, which may reopen any class.
             owners = (original == Redefined::WILD || Redefined::EVALS.include?(original)) && Redefined.code?(arguments) ? nil : (on_self ? Redefined.here(scope.nesting) : owners_of(receiver, scope))
             add(node, scope, owners, nil, nil, "#{name}, an alias of a definer")
@@ -947,6 +949,8 @@ end
           arguments = arguments.drop(1)
         end
         if Redefined::METHOD_OBJECTS.include?(name)
+          return unless ClosedWorld.method_object?(arguments)
+
           # A method object of a definer may be called anywhere, with any
           # name: `m = Box.method(:define_method); m.call(:x) { }`. One of
           # Module's instance methods may be bound to any module.

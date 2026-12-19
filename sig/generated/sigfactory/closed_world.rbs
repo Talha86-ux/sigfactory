@@ -26,6 +26,14 @@ module Sigfactory
     # the same UnboundMethod as instance_method.
     METHOD_OBJECTS: Array[Symbol]
 
+    # Whether a call of one of METHOD_OBJECTS with these arguments can hand
+    # out a callable: each takes the name it holds as its one argument and
+    # raises without it, so a call with none, as an HTTP request's own
+    # `request.method`, is another method of the receiver or an error.
+    # @rbs arguments: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def self.method_object?: (Array[Prism::Node]) -> bool
+
     # Calls whose block runs with the receiver as self, as a class body.
     BODIES: Array[Symbol]
 

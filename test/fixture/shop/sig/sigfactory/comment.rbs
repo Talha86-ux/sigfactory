@@ -131,6 +131,7 @@ class ::Comment < ::ApplicationRecord
                     | (::Hash[::String, untyped] attributes) -> bool
   def method_missing: (untyped method, *untyped, **untyped) ?{ (?) -> untyped } -> untyped
 
+  def self.delete_all: () -> ::Integer
   def self.find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Comment) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Comment, nil]
   def self.find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Comment]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Comment], nil]
   def self.first: () -> ::Comment? | (::Integer) -> ::Array[::Comment]
@@ -140,6 +141,7 @@ class ::Comment < ::ApplicationRecord
   def self.last!: () -> ::Comment
   def self.take: () -> ::Comment? | (::Integer) -> ::Array[::Comment]
   def self.take!: () -> ::Comment
+  def self.update_all: (untyped) -> ::Integer
   def self.find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Comment?
   def self.or: ((::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
   def self.none: () -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
@@ -250,6 +252,7 @@ end
 class ::Comment::ActiveRecord_Relation < ::ActiveRecord::Relation
   include ::Enumerable[::Comment]
 
+  def delete_all: () -> ::Integer
   def each: () { (::Comment) -> void } -> ::Array[::Comment] | () -> ::Enumerator[::Comment, ::Array[::Comment]]
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Comment) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Comment, nil]
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Comment]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Comment], nil]
@@ -260,6 +263,7 @@ class ::Comment::ActiveRecord_Relation < ::ActiveRecord::Relation
   def last!: () -> ::Comment
   def take: () -> ::Comment? | (::Integer) -> ::Array[::Comment]
   def take!: () -> ::Comment
+  def update_all: (untyped) -> ::Integer
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Comment?
   def or: ((::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)) -> ::Comment::ActiveRecord_Relation
   def none: () -> ::Comment::ActiveRecord_Relation
@@ -384,9 +388,11 @@ class ::Comment::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationR
   def last!: () -> ::Comment
   def take: () -> ::Comment? | (::Integer) -> ::Array[::Comment]
   def take!: () -> ::Comment
+  def delete_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_each: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
+  def update_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Comment?
   def or: ((::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)) -> ::Comment::ActiveRecord_AssociationRelation
   def none: () -> ::Comment::ActiveRecord_AssociationRelation
@@ -514,6 +520,7 @@ class ::Comment::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Ass
   def last!: () -> ::Comment
   def take: () -> ::Comment? | (::Integer) -> ::Array[::Comment]
   def take!: () -> ::Comment
+  def update_all: (untyped) -> ::Integer
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Comment?
   def or: ((::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)) -> ::Comment::ActiveRecord_AssociationRelation
   def none: () -> ::Comment::ActiveRecord_AssociationRelation

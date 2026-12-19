@@ -131,6 +131,7 @@ class ::GiftCoupon < ::Coupon
   def self.has_many: (:orders, ?untyped, **untyped) ?{ () -> untyped } -> void
                    | ...
   def self.newest_first: (*untyped, **untyped) -> (::GiftCoupon::ActiveRecord_Relation | ::GiftCoupon::ActiveRecord_AssociationRelation)
+  def self.delete_all: () -> ::Integer
   def self.find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::GiftCoupon) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::GiftCoupon, nil]
   def self.find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::GiftCoupon]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::GiftCoupon], nil]
   def self.first: () -> ::GiftCoupon? | (::Integer) -> ::Array[::GiftCoupon]
@@ -140,6 +141,7 @@ class ::GiftCoupon < ::Coupon
   def self.last!: () -> ::GiftCoupon
   def self.take: () -> ::GiftCoupon? | (::Integer) -> ::Array[::GiftCoupon]
   def self.take!: () -> ::GiftCoupon
+  def self.update_all: (untyped) -> ::Integer
   def self.find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::GiftCoupon?
   def self.or: ((::GiftCoupon::ActiveRecord_Relation | ::GiftCoupon::ActiveRecord_AssociationRelation)) -> (::GiftCoupon::ActiveRecord_Relation | ::GiftCoupon::ActiveRecord_AssociationRelation)
   def self.none: () -> (::GiftCoupon::ActiveRecord_Relation | ::GiftCoupon::ActiveRecord_AssociationRelation)
@@ -251,6 +253,7 @@ class ::GiftCoupon::ActiveRecord_Relation < ::ActiveRecord::Relation
   include ::Enumerable[::GiftCoupon]
 
   def newest_first: (*untyped, **untyped) -> ::GiftCoupon::ActiveRecord_Relation
+  def delete_all: () -> ::Integer
   def each: () { (::GiftCoupon) -> void } -> ::Array[::GiftCoupon] | () -> ::Enumerator[::GiftCoupon, ::Array[::GiftCoupon]]
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::GiftCoupon) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::GiftCoupon, nil]
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::GiftCoupon]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::GiftCoupon], nil]
@@ -261,6 +264,7 @@ class ::GiftCoupon::ActiveRecord_Relation < ::ActiveRecord::Relation
   def last!: () -> ::GiftCoupon
   def take: () -> ::GiftCoupon? | (::Integer) -> ::Array[::GiftCoupon]
   def take!: () -> ::GiftCoupon
+  def update_all: (untyped) -> ::Integer
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::GiftCoupon?
   def or: ((::GiftCoupon::ActiveRecord_Relation | ::GiftCoupon::ActiveRecord_AssociationRelation)) -> ::GiftCoupon::ActiveRecord_Relation
   def none: () -> ::GiftCoupon::ActiveRecord_Relation
@@ -394,9 +398,11 @@ class ::GiftCoupon::ActiveRecord_AssociationRelation < ::ActiveRecord::Associati
   def last!: () -> ::GiftCoupon
   def take: () -> ::GiftCoupon? | (::Integer) -> ::Array[::GiftCoupon]
   def take!: () -> ::GiftCoupon
+  def delete_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_each: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
+  def update_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::GiftCoupon?
   def or: ((::GiftCoupon::ActiveRecord_Relation | ::GiftCoupon::ActiveRecord_AssociationRelation)) -> ::GiftCoupon::ActiveRecord_AssociationRelation
   def none: () -> ::GiftCoupon::ActiveRecord_AssociationRelation
@@ -533,6 +539,7 @@ class ::GiftCoupon::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::
   def last!: () -> ::GiftCoupon
   def take: () -> ::GiftCoupon? | (::Integer) -> ::Array[::GiftCoupon]
   def take!: () -> ::GiftCoupon
+  def update_all: (untyped) -> ::Integer
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::GiftCoupon?
   def or: ((::GiftCoupon::ActiveRecord_Relation | ::GiftCoupon::ActiveRecord_AssociationRelation)) -> ::GiftCoupon::ActiveRecord_AssociationRelation
   def none: () -> ::GiftCoupon::ActiveRecord_AssociationRelation

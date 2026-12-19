@@ -27,6 +27,14 @@ module Sigfactory
     # called or bound anywhere: Module#public_instance_method hands out
     # the same UnboundMethod as instance_method.
     METHOD_OBJECTS = %i[method public_method instance_method public_instance_method singleton_method].freeze #: Array[Symbol]
+    # Whether a call of one of METHOD_OBJECTS with these arguments can hand
+    # out a callable: each takes the name it holds as its one argument and
+    # raises without it, so a call with none, as an HTTP request's own
+    # `request.method`, is another method of the receiver or an error.
+    # @rbs arguments: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> bool
+    def self.method_object?(arguments) = !arguments.empty?
+
     # Calls whose block runs with the receiver as self, as a class body.
     BODIES = %i[class_eval module_eval class_exec module_exec instance_eval instance_exec].freeze #: Array[Symbol]
     # Calls that run a string as Ruby, with the receiver as self where

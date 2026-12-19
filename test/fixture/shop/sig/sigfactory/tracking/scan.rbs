@@ -126,6 +126,7 @@ class ::Tracking::Scan < ::Tracking::Record
   private def self.__class_attr_defined_enums: () ?{ (untyped) -> untyped } -> untyped
   private def self.__class_attr_defined_enums=: (untyped new_value) ?{ (untyped) -> untyped } -> untyped
 
+  def self.delete_all: () -> ::Integer
   def self.find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Tracking::Scan) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Tracking::Scan, nil]
   def self.find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Tracking::Scan]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Tracking::Scan], nil]
   def self.first: () -> ::Tracking::Scan? | (::Integer) -> ::Array[::Tracking::Scan]
@@ -135,6 +136,7 @@ class ::Tracking::Scan < ::Tracking::Record
   def self.last!: () -> ::Tracking::Scan
   def self.take: () -> ::Tracking::Scan? | (::Integer) -> ::Array[::Tracking::Scan]
   def self.take!: () -> ::Tracking::Scan
+  def self.update_all: (untyped) -> ::Integer
   def self.find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Tracking::Scan?
   def self.or: ((::Tracking::Scan::ActiveRecord_Relation | ::Tracking::Scan::ActiveRecord_AssociationRelation)) -> (::Tracking::Scan::ActiveRecord_Relation | ::Tracking::Scan::ActiveRecord_AssociationRelation)
   def self.none: () -> (::Tracking::Scan::ActiveRecord_Relation | ::Tracking::Scan::ActiveRecord_AssociationRelation)
@@ -242,6 +244,7 @@ end
 class ::Tracking::Scan::ActiveRecord_Relation < ::ActiveRecord::Relation
   include ::Enumerable[::Tracking::Scan]
 
+  def delete_all: () -> ::Integer
   def each: () { (::Tracking::Scan) -> void } -> ::Array[::Tracking::Scan] | () -> ::Enumerator[::Tracking::Scan, ::Array[::Tracking::Scan]]
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Tracking::Scan) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Tracking::Scan, nil]
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Tracking::Scan]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Tracking::Scan], nil]
@@ -252,6 +255,7 @@ class ::Tracking::Scan::ActiveRecord_Relation < ::ActiveRecord::Relation
   def last!: () -> ::Tracking::Scan
   def take: () -> ::Tracking::Scan? | (::Integer) -> ::Array[::Tracking::Scan]
   def take!: () -> ::Tracking::Scan
+  def update_all: (untyped) -> ::Integer
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Tracking::Scan?
   def or: ((::Tracking::Scan::ActiveRecord_Relation | ::Tracking::Scan::ActiveRecord_AssociationRelation)) -> ::Tracking::Scan::ActiveRecord_Relation
   def none: () -> ::Tracking::Scan::ActiveRecord_Relation
@@ -376,9 +380,11 @@ class ::Tracking::Scan::ActiveRecord_AssociationRelation < ::ActiveRecord::Assoc
   def last!: () -> ::Tracking::Scan
   def take: () -> ::Tracking::Scan? | (::Integer) -> ::Array[::Tracking::Scan]
   def take!: () -> ::Tracking::Scan
+  def delete_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_each: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
+  def update_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Tracking::Scan?
   def or: ((::Tracking::Scan::ActiveRecord_Relation | ::Tracking::Scan::ActiveRecord_AssociationRelation)) -> ::Tracking::Scan::ActiveRecord_AssociationRelation
   def none: () -> ::Tracking::Scan::ActiveRecord_AssociationRelation
@@ -506,6 +512,7 @@ class ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy < ::ActiveReco
   def last!: () -> ::Tracking::Scan
   def take: () -> ::Tracking::Scan? | (::Integer) -> ::Array[::Tracking::Scan]
   def take!: () -> ::Tracking::Scan
+  def update_all: (untyped) -> ::Integer
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Tracking::Scan?
   def or: ((::Tracking::Scan::ActiveRecord_Relation | ::Tracking::Scan::ActiveRecord_AssociationRelation)) -> ::Tracking::Scan::ActiveRecord_AssociationRelation
   def none: () -> ::Tracking::Scan::ActiveRecord_AssociationRelation

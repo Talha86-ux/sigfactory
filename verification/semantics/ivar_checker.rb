@@ -132,10 +132,12 @@ module Sigfactory
           [obj_c, basic_c, kernel_c]
         ).uniq
         reach = {}
+        sub = {}
         queries = []
         program.classes.each do |cls|
           canon = find.call(cls.name)
           reach[canon] ||= all_owners.select { |w| reaches?(hierarchy, canon, w) }
+          sub[canon] ||= descendants_of(parents, mixins, canon, all_owners)
           writes_by_owner[canon].each_key do |ivar_name|
             queries << { "klass" => cls.name, "canon" => canon, "ivar" => ivar_name }
           end
@@ -183,6 +185,7 @@ module Sigfactory
         {
           "program" => { "classes" => lean_classes, "top_level" => top_level },
           "reach" => reach,
+          "sub" => sub,
           "queries" => queries
         }
       end
@@ -396,6 +399,25 @@ module Sigfactory
       end
 
       private
+
+      def descendants_of(parents, mixins, target, candidates)
+        result = Set[target]
+        loop do
+          added = false
+          candidates.each do |k|
+            next if result.include?(k)
+
+            sup = parents[k]
+            mods = mixins[k] || []
+            if (sup && result.include?(sup)) || mods.any? { |m| result.include?(m) }
+              result << k
+              added = true
+            end
+          end
+          break unless added
+        end
+        result.to_a
+      end
 
       def reaches?(hierarchy, reader, writer, seen = Set.new)
         return true if writer == reader

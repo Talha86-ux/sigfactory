@@ -170,10 +170,13 @@ private def dedupSort (xs : List String) : List String :=
 private def runPlan (j : Json) : Except String Json := do
   let prog ← parseProgram (← j.getObjVal? "program")
   let reach ← parseReach (← j.getObjVal? "reach")
+  let sub ← match j.getObjVal? "sub" with
+    | .ok sj => parseReach sj
+    | .error _ => pure (fun c k => c == k)
   let queriesArr ← getArr j "queries"
   let queries ← queriesArr.toList.mapM parseQuery
   let outResults : List Json := queries.map fun q =>
-    let res := Sigfactory.CoreRuby.inferIvarType literalExprTy reach prog q.canon q.ivar
+    let res := Sigfactory.CoreRuby.inferIvarType literalExprTy reach sub prog q.canon q.ivar
     let typesJson : Json := match res with
       | none => .null
       | some (_ :: ts) => .arr ((dedupSort (ts.map tyToString)).map Json.str).toArray

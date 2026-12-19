@@ -410,7 +410,9 @@ class CollectionFlowTest < Minitest::Test
       "class Poke\n  def run(q) = q.instance_eval { table }[\"b\"] = \"s\"\nend\n",
       "class Poke\n  def run(q) = q.class.send(:public, *q.class.private_instance_methods(false))\nend\n",
       "class Q\n  public(*private_instance_methods(false))\nend\n",
-      "class Poke\n  def run(q)\n    q.define_singleton_method(:t2) { table }\n    q.t2[\"b\"] = \"s\"\n  end\nend\n"
+      "class Poke\n  def run(q)\n    q.define_singleton_method(:t2) { table }\n    q.t2[\"b\"] = \"s\"\n  end\nend\n",
+      "class Poke\n  def run(q)\n    q.extend(Module.new { def t2 = table })\n    q.t2[\"b\"] = \"s\"\n  end\nend\n",
+      "class Poke\n  def run(q)\n    Q.send(:alias_method, :dsm, :define_singleton_method)\n    q.dsm(:t2) { table }\n    q.t2[\"b\"] = \"s\"\n  end\nend\n"
     ].each do |poke|
       Dir.mktmpdir do |root|
         FileUtils.mkdir_p(File.join(root, "lib"))

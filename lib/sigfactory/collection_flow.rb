@@ -71,6 +71,9 @@ module Sigfactory
           nodes.concat(node.compact_child_nodes)
           case node
           when Prism::SymbolNode, Prism::StringNode then found << node.unescaped
+          when Prism::AliasMethodNode
+            old = node.old_name
+            found << ANY_NAME unless old.is_a?(Prism::SymbolNode) && !(DEFINES + EVALS + SENDS + VISIBILITY).include?(old.unescaped.to_sym)
           when Prism::CallNode
             # A block or a string run with another object as self calls
             # its private methods, and a visibility call by names the text
@@ -85,6 +88,18 @@ module Sigfactory
             if EVALS.include?(called) && (node.block || !arguments.empty?)
               found << ANY_NAME
               next
+            end
+            # A module made from a block can be mixed into any object, so
+            # a def in it calls private methods the text does not name.
+            if called == :new && node.block && %w[Module Class ::Module ::Class].include?(node.receiver&.slice.to_s)
+              found << ANY_NAME
+              next
+            end
+            # An alias of a definer or an eval is one under another name.
+            if called == :alias_method
+              old = arguments[1]
+              literal = old.is_a?(Prism::SymbolNode) || old.is_a?(Prism::StringNode) ? old.unescaped.to_sym : nil
+              found << ANY_NAME if literal.nil? || (DEFINES + EVALS + SENDS + VISIBILITY).include?(literal)
             end
             # A method made from a block runs it with the object as self,
             # so its body calls private methods the text does not name.

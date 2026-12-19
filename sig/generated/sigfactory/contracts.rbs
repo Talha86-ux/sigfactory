@@ -504,8 +504,10 @@ module Sigfactory
     def self.expanded: (Array[Contract]) -> Array[String]
 
     # The member once for each value of its expansion, filled with that
-    # value; a member that is no template, as it is. A value that lacks a
-    # key the template names fills nothing: no name can be made of it.
+    # value; a member that names no expansion, as it is. A member that is
+    # no template and names one is a gate: once where the app holds a
+    # value, and not at all where it holds none. A value that lacks a key
+    # the template names fills nothing: no name can be made of it.
     # @rbs member: Member
     # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
     # : (Member, Hash[String, Array[Hash[String, String]]]?) -> Array[Member]

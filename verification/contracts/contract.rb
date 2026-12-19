@@ -191,7 +191,11 @@ module Contracts
       # A type that names a class the booted app decides, as the class of
       # Rails.application, holds it as `%{application}`, with `expands:`
       # naming where the app reads it, and no generator: the method is a
-      # plain def, and only its type is filled.
+      # plain def, and only its type is filled. With no `%{...}` anywhere,
+      # `expands:` is a gate: the member stands where the booted app holds
+      # one value of the expansion, and is left untyped where it holds
+      # none, as for a value the reviewed bodies read at run time that
+      # only the booted app can settle.
       # For the methods that one def of the library makes for each value
       # the app holds, as Devise's `define_helpers` makes `current_user`
       # for each mapping, `generator:` names that def, which is in `by:`,
@@ -264,7 +268,7 @@ module Contracts
         raise ArgumentError, "gives #{method}: a made method names the def line that makes it with defined_by: and shape:" if generator && defined_by.nil?
         named = [answered_by ? method.split("#", 2).last : method, keeps].compact.any? { _1.include?("%{") }
         raise ArgumentError, "gives #{method}: the name and keeps: hold %{...} exactly when generator: names the def that makes the method" unless named == !generator.nil?
-        raise ArgumentError, "gives #{method}: the type holds %{...} exactly when expands: names where the app reads the values" unless (named || !answered_by.nil? || type.include?("%{")) == !expands.nil?
+        raise ArgumentError, "gives #{method}: the type holds %{...} only with expands:, which names where the app reads the values" if (named || !answered_by.nil? || type.include?("%{")) && expands.nil?
 
         raise ArgumentError, "gives #{method}: a partial type is made by a generator for each value, so partial: goes with generator: and expands:" if partial && (generator.nil? || expands.nil?)
         assumes = Array(assumes)

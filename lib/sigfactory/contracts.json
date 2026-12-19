@@ -574,14 +574,14 @@
           "gem": "actionpack",
           "path": "lib/action_controller/metal/instrumentation.rb",
           "shape": "(*untyped)",
-          "type": "(*untyped) -> ::String",
+          "type": "(?(::String | ::Symbol) template, ?action: untyped, ?template: untyped, ?partial: untyped, ?plain: ::String, ?html: ::String, ?inline: ::String, ?body: ::String?, ?status: untyped, ?layout: untyped, ?formats: untyped, ?content_type: untyped, ?locals: untyped, ?location: untyped) -> ::String | (*untyped, **untyped) -> untyped",
           "defined_by": null,
           "statement": null,
           "reads": null,
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "plain_renderers",
           "answered_by": null,
           "by": [
             "ActionController::Instrumentation#render",
@@ -601,10 +601,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "the renderers are the ones Rails adds, which give a String for a String or a value that turns into one",
-        "no render passes stream: true; a streamed render gives a streaming body, not a String",
-        "the values of plain:, html:, and body: are Strings, and json:, js:, and xml: are values Rails turns into a String",
-        "no app or gem adds a renderer with ActionController.add_renderer, and no module defines render ahead of Action Pack's in a controller"
+        "no module defines render ahead of Action Pack's in a controller where the booted app cannot see it"
       ],
       "string_ids": false,
       "forwards": [],

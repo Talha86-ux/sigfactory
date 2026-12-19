@@ -214,6 +214,9 @@ class RedefinedTest < Minitest::Test
     "computed send of other names" => "class Box\n  def x = 1\n  def relay(name) = other.public_send(name, :y, 1, nil)\nend\n",
     # A local that only holds literal names sends one of them.
     "send of a literal local" => "class Box\n  def x = 1\n  def pick(key, exact)\n    finder = exact ? :[] : :assoc\n    @row.public_send(finder, key)\n  end\nend\n",
+    "require of a literal path" => "class Box\n  def x = 1\nend\nrequire \"json\"\n",
+    "result with no template" => "class Box\n  def x = 1\nend\nreport.result\n",
+    "load of data" => "class Box\n  def x = 1\nend\nMarshal.load(data)\n"
   }.freeze
 
   # A receiver the text does not name may hold any class: a hook's
@@ -264,7 +267,17 @@ class RedefinedTest < Minitest::Test
     "prepend of a new module a call can reach" => "class Box\n  def x = 1\nend\nhook do\n  fns = Module.new do\n    def y = 2\n  end\n  fns.define_method(:x) { 3 }\n  on_load { prepend fns }\nend\n",
     "prepend of a new module written twice" => "class Box\n  def x = 1\nend\nfns = Module.new { def y = 2 }\nfns = Module.new { def x = 2 }\non_load { prepend fns }\n",
     "prepend of a new module with a definer" => "class Box\n  def x = 1\nend\nfns = Module.new do\n  def y = 2\n  alias_method :x, :y\nend\non_load { prepend fns }\n",
-    "prepend of a new module whose def defines" => "class Box\n  def x = 1\nend\nfns = Module.new do\n  def y\n    def x = 2\n  end\nend\non_load { prepend fns }\n"
+    "prepend of a new module whose def defines" => "class Box\n  def x = 1\nend\nfns = Module.new do\n  def y\n    def x = 2\n  end\nend\non_load { prepend fns }\n",
+    "eval of an instruction sequence" => "class Box\n  def x = 1\nend\nRubyVM::InstructionSequence.compile(code).eval\n",
+    "result of a template" => "class Box\n  def x = 1\nend\nERB.new(code).result\n",
+    "load of a computed path" => "class Box\n  def x = 1\nend\nload File.join(dir, name)\n",
+    "send of load of a computed path" => "class Box\n  def x = 1\nend\nKernel.send(:load, path)\n",
+    "def_method of a template" => "class Box\n  def x = 1\nend\nERB.new(code).def_method(Box, :x)\n",
+    "send of eval of an instruction sequence" => "class Box\n  def x = 1\nend\nRubyVM::InstructionSequence.compile(code).send(:eval)\n",
+    "alias of load" => "class Box\n  def x = 1\nend\nmodule Kernel\n  alias_method :ld, :load\nend\nld(path)\n",
+    "alias of a template result" => "class Box\n  def x = 1\nend\nclass ERB\n  alias_method :go, :result\nend\nERB.new(code).go\n",
+    "method object of load" => "class Box\n  def x = 1\nend\nmethod(:load).call(path)\n",
+    "load in a string a class_eval runs" => "class Box\n  def x = 1\nend\nCrate.class_eval(\"load(path)\")\n"
   }.freeze
 
   def test_a_receiver_the_text_does_not_name_may_hold_any_class

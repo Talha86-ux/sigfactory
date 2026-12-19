@@ -164,6 +164,10 @@ module Sigfactory
         trees << [path, result.value] if result.success?
       end
       tables = tables(trees.map(&:last))
+      # The methods that run text as code by a name other than eval's, as
+      # runners: an alias or a method object of one runs code too.
+      templates = trees.any? { |_, tree| tree.slice.match?(TEMPLATES) }
+      code = CODE_RUNNERS + (templates ? TEMPLATE_RUNNERS : [])
       # A walk reads the aliases of runners the walk before it found, until
       # a walk finds no new one.
       aliases = {} #: Hash[Symbol | Regexp, Symbol]
@@ -175,11 +179,11 @@ module Sigfactory
       walks = 0
       loop do
         walks += 1
-        found = []
+        found = runners(trees, templates)
         pairs = [] #: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
         prepends = []
-        trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, prepends, assigned).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "object")) }
-        seen = alias_map(pairs, procs)
+        trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, prepends, assigned, code).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "object")) }
+        seen = alias_map(pairs, procs, code)
         break if seen == aliases || walks == 5
 
         # Aliases of aliases that four walks did not settle may be any.
@@ -327,6 +331,83 @@ module Sigfactory
       node.compact_child_nodes.any? { nests_def?(_1) }
     end
 
+    # Kernel#load runs a file as code, and a template's methods run its
+    # text as Ruby where the texts name a template class (ERB's, Erubi's).
+    CODE_RUNNERS = %i[load].freeze #: Array[Symbol]
+    TEMPLATE_RUNNERS = %i[result run result_with_hash def_method def_class def_module].freeze #: Array[Symbol]
+    TEMPLATES = /\b(?:ERB|Erubi|Erubis)\b/ #: Regexp
+
+    # The calls that run text as Ruby by a name other than eval's, each a
+    # definition of any name on any owner: an instruction sequence's eval
+    # (`RubyVM::InstructionSequence.compile(text).eval`), a template's
+    # result, run, or def_method where the texts name a template class, and
+    # a `load` of a path the text does not settle (Kernel#load, which
+    # Marshal's load is not), which runs a file again each time, and may
+    # run one that no text is, as a script; each by a send of its literal
+    # name too. A require loads a library file once: one of the texts is
+    # read where it is, and another is code outside the texts, which no
+    # rule here reads.
+    # @rbs trees: Array[[String, Prism::Node]]
+    # @rbs templates: bool
+    #: (Array[[String, Prism::Node]], bool) -> Array[Definition]
+    def self.runners(trees, templates)
+      found = [] #: Array[Definition]
+      trees.each do |path, tree|
+        nodes = [tree] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          next unless node.is_a?(Prism::CallNode)
+
+          arguments = node.arguments&.arguments || []
+          name = node.name
+          # A send of a literal name is the call of that name.
+          sent = ""
+          if %i[send __send__ public_send].include?(name) && (literal = literal_name(arguments.first))
+            sent = "#{name} of "
+            name = literal
+            arguments = arguments.drop(1)
+          end
+          label = case name
+                  when :eval then "eval of an instruction sequence" if arguments.empty? && node.receiver
+                  when :result, :run, :result_with_hash, :def_method, :def_class, :def_module then "#{name} of a template" if templates && node.receiver
+                  when :load then "load of a computed path" if kernel?(node.receiver) && computed?(arguments.first)
+                  end
+          next unless label
+
+          found << Definition.new(path:, offset: node.location.start_offset, line: node.location.start_line, owners: nil, singleton: nil,
+                                  names: nil, label: "#{sent}#{label}", settled: false, def: false)
+        end
+      end
+      found
+    end
+
+    # Whether a call on receiver reaches Kernel#load, which is private:
+    # with no receiver, on self, or on Kernel itself. Marshal's, YAML's,
+    # and JSON's load read data, not code.
+    # @rbs receiver: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.kernel?(receiver)
+      receiver.nil? || receiver.is_a?(Prism::SelfNode) ||
+        (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)) && receiver.slice.delete_prefix("::") == "Kernel"
+    end
+
+    # Whether a path argument is one the text does not settle.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.computed?(node) = !node.nil? && !node.is_a?(Prism::StringNode)
+
+    # The name a literal symbol or string gives, else nil: a send of a
+    # computed name is any call already, and bytes that are no valid text
+    # name no method this reads.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> Symbol?
+    def self.literal_name(node)
+      return unless node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+
+      text = node.unescaped
+      text.to_sym if text.valid_encoding?
+    end
+
     # The methods that define, run code, or hand on a name to one that
     # does, by name: an alias of one of them is one too.
     RUNNERS = [*DEFINERS, :define_singleton_method, :module_function, *SENDS, *BODIES, *EVALS,
@@ -346,9 +427,10 @@ module Sigfactory
     # only where the texts may make a runner's method object (procs).
     # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
     # @rbs procs: bool
-    #: (Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]], bool) -> Hash[Symbol | Regexp, Symbol]
-    def self.alias_map(pairs, procs)
-      runners = RUNNERS.map(&:to_s)
+    # @rbs code: Array[Symbol]
+    #: (Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]], bool, ?Array[Symbol]) -> Hash[Symbol | Regexp, Symbol]
+    def self.alias_map(pairs, procs, code = [])
+      runners = (RUNNERS + code).map(&:to_s)
       found = {} #: Hash[Symbol | Regexp, Symbol]
       loop do
         size = found.size
@@ -927,6 +1009,7 @@ end
       # @rbs @keys: Set[Integer]
       # @rbs @assigned: Set[Symbol]
       # @rbs @new_modules: Hash[Symbol, Array[String]]
+      # @rbs @code: Array[Symbol]
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
@@ -939,8 +1022,10 @@ end
       # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
       # @rbs prepends: Array[[Definition, Array[String]?]]
       # @rbs assigned: Set[Symbol]
-      #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]], ?Array[[Definition, Array[String]?]], ?Set[Symbol]) -> void
-      def initialize(path, tables, found, hierarchy, at = nil, aliases = {}, pairs = [], prepends = [], assigned = Set.new)
+      # @rbs code: Array[Symbol]
+      #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol]) -> void
+      def initialize(path, tables, found, hierarchy, at = nil, aliases = {}, pairs = [], prepends = [], assigned = Set.new, code = [])
+        @code = code
         @assigned = assigned
         @prepends = prepends
         @pathed = 0
@@ -1103,7 +1188,12 @@ end
             parsed = Prism.parse(text.unescaped) if text.is_a?(Prism::StringNode)
             if parsed&.success?
               evaluated = called == :eval ? scope.with(settled: false) : scope.with(nesting: inner, singleton: side, settled: false, instance: false, own: nil, space: "module")
-              Walk.new(@path, @tables, @found, @hierarchy, @at || node, @aliases, @pairs, @prepends, @assigned).visit(parsed.value, evaluated)
+              place = @at || node
+              # A string that loads or runs a template runs code too.
+              Redefined.runners([[@path, parsed.value]], @code.include?(:result)).each do |each|
+                @found << each.with(offset: place.location.start_offset, line: place.location.start_line)
+              end
+              Walk.new(@path, @tables, @found, @hierarchy, place, @aliases, @pairs, @prepends, @assigned, @code).visit(parsed.value, evaluated)
             else
               # Any other string may reopen any class (`class ::Other`) or
               # define on a named one (`def Other.x`), so it counts on every
@@ -1177,7 +1267,8 @@ end
           # hands out a callable of Module's that may be bound to any module.
           if original == Redefined::WILD || !(Redefined::DEFINERS + %i[define_singleton_method module_function] + Redefined::SENDS + Redefined::METHOD_OBJECTS).include?(original)
             # An alias of an eval runs a string, which may reopen any class.
-            owners = (original == Redefined::WILD || Redefined::EVALS.include?(original)) && Redefined.code?(arguments) ? nil : (on_self ? Redefined.here(scope.nesting) : owners_of(receiver, scope))
+            # An alias of one that runs a file or a template may define on any owner.
+            owners = (original == Redefined::WILD || Redefined::EVALS.include?(original)) && Redefined.code?(arguments) || @code.include?(original) ? nil : (on_self ? Redefined.here(scope.nesting) : owners_of(receiver, scope))
             add(node, scope, owners, nil, nil, "#{name}, an alias of a definer")
             return
           end
@@ -1242,12 +1333,13 @@ end
           # name: `m = Box.method(:define_method); m.call(:x) { }`. One of
           # Module's instance methods may be bound to any module.
           held = names(arguments.first, scope)
-          if held.nil? || held.any? { Redefined.runs?(_1) }
+          code = held&.any? { |each| each.is_a?(String) && @code.include?(each.to_sym) }
+          if held.nil? || code || held.any? { Redefined.runs?(_1) }
             # A method object of alias_method may make a runner of any name.
             @pairs << [nil, nil] if held.nil? || held.include?("alias_method")
             # A method object of an eval runs a string on any class.
             evals = held.nil? || held.any? { |each| Redefined::EVALS.map(&:to_s).include?(each) || each.is_a?(Regexp) && Redefined::EVALS.any? { each.match?(_1.to_s) } }
-            add(node, scope, %i[instance_method public_instance_method].include?(name) || evals ? nil : owners_of(receiver, scope), nil, nil, "#{name} of a definer")
+            add(node, scope, %i[instance_method public_instance_method].include?(name) || evals || code ? nil : owners_of(receiver, scope), nil, nil, "#{name} of a definer")
           end
           return
         end

@@ -31,6 +31,10 @@ class TypediffToolTest < Minitest::Test
       assert_match(/^changed type \(1\):\n  method ::Q#c: ::String -> ::String \| nil$/, out)
       assert_match(/^    1  public_send of a computed name at …:N may replace it$/, out)
 
+      out, status = Open3.capture2e(RbConfig.ruby, TOOL, "--names", before, after)
+      assert status.success?, out
+      assert_equal "Q#a,Q#b,Q#c\n", out
+
       out, status = Open3.capture2e(RbConfig.ruby, TOOL, "--reasons", after)
       assert status.success?, out
       assert_match(/^1 untyped of 3$/, out)

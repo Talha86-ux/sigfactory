@@ -16,6 +16,9 @@ on:
 
 permissions:
   contents: read
+  # bin/review-pending searches the merged pull requests by label.
+  issues: read
+  pull-requests: read
 
 concurrency:
   group: pages
@@ -26,7 +29,11 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      # The whole history, so the page can tell which runs measured a
+      # commit that holds a merge still awaiting review.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
         with:
           ruby-version: "3.4"
@@ -40,8 +47,19 @@ jobs:
             : > "$RUNNER_TEMP/kpi.jsonl"
           fi
           wc -l "$RUNNER_TEMP/kpi.jsonl"
+      # The merged changes whose review is still open. A run whose commit
+      # holds one is preliminary. It is asked when the page is built, since
+      # a review that ends later makes that run official. When the list
+      # cannot be read the build stops and the page already published
+      # stays, so a run awaiting review is never shown as official.
+      - name: Read the changes awaiting review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bin/review-pending --json --all > "$RUNNER_TEMP/review.json"
+          ruby -rjson -e 'puts "#{JSON.parse(File.read(ARGV[0])).fetch("pending").size} awaiting review"' "$RUNNER_TEMP/review.json"
       - name: Build the page
-        run: ruby verification/metrics/dashboard.rb "$RUNNER_TEMP/kpi.jsonl" "$RUNNER_TEMP/site"
+        run: ruby verification/metrics/dashboard.rb "$RUNNER_TEMP/kpi.jsonl" "$RUNNER_TEMP/site" "$RUNNER_TEMP/review.json"
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
         with:
           path: ${{ runner.temp }}/site

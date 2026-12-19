@@ -138,5 +138,16 @@ module Contracts
     def self.write(page)
       page.observed(**SEEN)
     end
+
+    # PartialRenders.lean holds what the conformance saw to the model:
+    # every form ran with the rendering view, and a bare name was looked
+    # for in the prefixes the model gives for its controllers.
+    def self.certify(lean, report, _signatures)
+      seen = report.fetch("observations")
+      forms = ->(key) { lean.list(FORMS.map { seen.fetch(key).fetch(_1) == true ? "true" : "false" }) }
+      lean.decide "agrees", forms.("view"), forms.("controller"), seen.fetch("assigned") == true ? "true" : "false",
+        lean.list(seen.fetch("prefixes").map { lean.string(_1) }),
+        about: "Each form ran the partial with the view that rendered it, in the controller's prefixes."
+    end
   end
 end

@@ -174,7 +174,9 @@ module Sigfactory
                             "(its database configurations name several, its migration strategy is not Active Record's own, its adapter picks a compatibility behavior of its own, or its adapter makes tables with code sigfactory did not read), " \
                             "so it stays untyped",
       "migration_statements" => "it sends each name it does not define to the connection of the database being migrated, and the booted app does not settle one adapter " \
-                                "(its database configurations name several, its migration strategy is not Active Record's own, or its adapter picks a compatibility behavior of its own), so sigfactory declares none of them"
+                                "(its database configurations name several, its migration strategy is not Active Record's own, or its adapter picks a compatibility behavior of its own), so sigfactory declares none of them",
+      "plain_renderers" => "sigfactory types a render that passes only template options and Strings, and here a renderer was added under one of those keys " \
+                           "(ActionController.add_renderer), so such a render can reach it and render stays untyped"
     }.freeze #: Hash[String, String]
     # How a contract names the object of a module or class, whose methods
     # the skeleton writes with `self.`: the reviewed list keys a def of
@@ -4818,23 +4820,37 @@ module Sigfactory
         unless joinless.empty?
           @skeleton.leave_on(owner, "methods #{joinless.join(", ")}", "a collection with disable_joins holds #{@model.name}, and its relation is not one the type names")
         end
+        # An association whose records are the model's may extend the
+        # association relation it makes: with extend:, a block, or
+        # extending in a scope that is not shown to give a plain relation.
+        # The extension's first, take, or each then replaces the def the
+        # contract read, so its members stay untyped there.
+        extended = receiver == :associated && extended_relation?(answered.map(&:first)) ? answered.map(&:first) : [] #: Array[String]
+        unless extended.empty?
+          @skeleton.leave_on(owner, "methods #{extended.join(", ")}", "an association that holds #{@model.name} extends its relation, and the extension may answer them in place of the def a contract read")
+        end
+        joinless += extended
         methods += answered.map do |name, type|
           types = joinless.include?(name) ? ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"] : registered(key, name, receiver, type) || [type]
           define(name, types, singleton: singleton, owner: owner)
         end
         withheld = @skeleton.unanswered(key)
-        # No contract types the association relation's own answers yet: the
-        # facts ask which def answers each name on the relation class, not
-        # on this one. So what a contract types on the relation stays
-        # untyped here, and the registry does not write it either.
+        # What a contract types on the relation and on no member of the
+        # association relation stays untyped here, and the registry does
+        # not write it either: the facts ask which def answers each name on
+        # the relation class, not on this one, and the association relation
+        # loads its records with an exec_queries of its own that only a
+        # contract of its own has read.
         if receiver == :associated
           related = owner_of(:relation)
-          withheld = (@skeleton.answered(related).map(&:first) + @skeleton.unanswered(related)).uniq.sort
-          unless withheld.empty?
-            @skeleton.leave_on(owner, "methods #{withheld.join(", ")}",
+          own = answered.map(&:first) + withheld
+          unread = ((@skeleton.answered(related).map(&:first) + @skeleton.unanswered(related)) - own).uniq.sort
+          unless unread.empty?
+            @skeleton.leave_on(owner, "methods #{unread.join(", ")}",
                                "a shipped contract types them on #{related}, and no contract has read the association relation's answers, " \
                                "which load its records with a def of its own (exec_queries), so they stay untyped")
           end
+          withheld = (withheld + unread).uniq.sort
         end
         methods += withheld.map { define(_1, ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"], singleton: singleton, owner: owner) }
         # An association relation answers what a relation answers.
@@ -4863,6 +4879,37 @@ module Sigfactory
 
         # An association relation is made from the proxy, with its scope.
         subjects.include?("grouped proxy") && %i[proxy associated].include?(receiver)
+      end
+
+      # Whether an association that holds the model may extend the
+      # association relation it makes with one of the names: a scope of the
+      # association or the model's default scope that is not shown to give a
+      # plain relation, which may call extending (the reasons Reflect gives
+      # for a grouped proxy), or an extension module that is not the app's
+      # own plain module defining none of them. Only such a module is read:
+      # Rails names a block's module and a gem may ship one, and neither is
+      # among the facts' namespaces; a module with no name Reflect leaves out
+      # of the facts and says why on the owner; a mixin or a method_missing
+      # may answer any name.
+      # @rbs names: Array[String]
+      #: (Array[String]) -> bool
+      def extended_relation?(names)
+        return true if grouped?(:associated)
+
+        replaced = names + %w[method_missing respond_to_missing?]
+        @facts.models.any? do |owner|
+          owner.associations.any? do |association|
+            next false unless association.collection && association.model == @model.name
+            next true if owner.untyped.any? { _1.subject == "association #{association.name}" && _1.reason.start_with?("it extends a module with no name") }
+
+            association.extensions.any? do |name|
+              extension = @facts.namespace(name)
+              next true unless extension && extension.kind == "module" && extension.includes.empty? && extension.extends.empty? && extension.prepends.empty?
+
+              extension.defined_methods.any? { !_1.singleton && replaced.include?(_1.name) }
+            end
+          end
+        end
       end
 
       # The overloads of the registry entry a contract's member names for

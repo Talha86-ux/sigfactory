@@ -8,5 +8,8 @@ CASES = [
   ["AI4 tap block before the write", format(BOX, "tap { break peek }"), "Box.new.y", "::Box#y"],
   ["AI5 super runs a reader before the write",
    "class Base\n  def initialize\n    @y = peek\n  end\n  def y = @y\nend\nclass Box < Base\n  def initialize\n    super\n    @x = 1\n  end\n  def peek = @x\nend\n",
-   "Box.new.y", "::Base#y"]
+   "Box.new.y", "::Base#y"],
+  ["AI6 self through tap before the write", format(BOX, "tap { break _1.peek }"), "Box.new.y", "::Box#y"],
+  ["AI7 self through itself before the write", format(BOX, "itself.peek"), "Box.new.y", "::Box#y"],
+  ["AI8 self through then before the write", format(BOX, "then(&:peek)"), "Box.new.y", "::Box#y"]
 ].freeze

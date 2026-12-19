@@ -23,4 +23,13 @@ The two types are the ones the gem ships (`gives`), as templates of the expansio
 - A record's `<role>_type` and `<role>` are the column reader and the association reader that Active Record makes. No file of the app defines them again.
 - No model with `delegated_type` sets `store_full_class_name` to false, so the column holds the full name of the class.
 
-The contract has no Lean model: every type it writes is a class name or `bool`, which the conformance sees.
+## What Lean proves
+
+`DelegatedTypes.lean` models the methods the types stand on: for each listed name, the predicate compares the type column with the name, and the reader calls the role's reader only when the predicate holds; the role's reader gives a record of the class the stored name finds, or of a subclass of it.
+
+- `predicate_holds_iff`: for every app, the predicate is a bool, true exactly when the column holds the listed name.
+- `reader_nil_otherwise`: the reader gives nil unless the column holds the listed name.
+- `reader_gives_listed`: what the reader gives is of the listed class or a subclass of it, so `() -> ::Listed?` holds.
+- `agrees_sound`: the checker that `certify` asks about one run holds each stored delegate the conformance read to the model, with the subclass the conformance defines.
+
+The singular of each reader's name is read from the booted app, and the model takes it as given.

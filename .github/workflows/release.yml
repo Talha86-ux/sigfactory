@@ -50,6 +50,13 @@ jobs:
           else
             echo "tag=$tag" >> "$GITHUB_OUTPUT"
           fi
+      # A change that merged on green CI waits for its soundness and run-time
+      # reviews under a `review:` label; none of them may ship unreviewed.
+      - name: Check that no merged change waits for review
+        if: steps.version.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ruby bin/review-pending --check
       # Read before the gem is pushed, so a missing section stops the release
       # while nothing is published yet.
       - id: notes

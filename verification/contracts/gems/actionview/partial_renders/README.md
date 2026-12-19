@@ -31,7 +31,17 @@ With types from bodies on, the gem also types an instance variable a template re
 
 Reflect finds a name with no slash in the prefixes of the owner that renders it, and, where that owner is not known, in the folder of the caller and then in application/.
 
-The contract has no Lean model: it gives no type, only the view a partial is read in, and the conformance sees that view.
+## What Lean proves
+
+`PartialRenders.lean` models the bodies the contract stands on: a template's render hands its own view down to the partial, object, or collection renderer, each of which renders the template with that view, and a controller's render makes one view with `view_context`, from its `view_assigns`, and hands it down the same way; `_prefixes` is the class's own path, then its superclass's, up to an abstract one, and a bare name is looked for in them in order.
+
+- `runs_with_its_view`: for every app, a partial rendered from a view by any form runs with that very view, once per item of a collection.
+- `runs_with_the_view_context`: a partial a controller or a mailer renders runs with its one view context.
+- `assigned_reads_the_controller`: a variable a template reads holds what the controller wrote at that name.
+- `prefixes_start_with_its_own` and `bare_name_first_prefix`: a bare name finds the partial in the controller's own path first.
+- `agrees_sound`: the checker that `certify` asks about one run holds what the conformance saw to the model.
+
+The contract gives no type, only the view a partial is read in.
 
 ## Collection paths
 

@@ -1,0 +1,1 @@
+- An instance variable that `initialize` writes is no longer settled when `initialize` first calls a method the checked files do not define, such as `tap`, `then`, `itself`, or `dup`, which may hand `self` to code that reads the variable. Kernel methods that neither yield `self` nor return it, such as `raise`, `puts`, and `format`, keep it settled.

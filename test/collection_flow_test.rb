@@ -469,6 +469,19 @@ class CollectionFlowTest < Minitest::Test
       end
     end
   end
+# Forwardable reads its accessor by name, so a symbol or string that
+# names the variable hands the hash out with no read in the text, and a
+# delegator whose accessor the text does not spell may name any.
+def test_a_name_of_the_variable_hands_the_hash_out
+  held = ->(line) { Sigfactory::CollectionFlow.held_hashes(["class Q\n  def initialize = @h = { \"a\" => 1 }\n  def get = @h[\"b\"]\n  #{line}\nend\n"]).first }
+  assert_equal Set["@h"], held.("def size = @h.size")
+  ["def_delegator :@h, :store", "def_delegator \"@h\", :store", "def_delegators :@h, :merge!",
+   "instance_delegate [:store] => :@h", "delegate :store, to: :@h", "def_delegator accessor, :store",
+   "instance_delegate [:store] => accessor", "def_delegator :\"@\#{name}\", :store"].each do |line|
+    assert_empty held.(line), line
+  end
+end
+
 
   # A string of bytes that are not valid UTF-8, such as an image's magic
   # number, names no method; reading it as a name raised EncodingError.

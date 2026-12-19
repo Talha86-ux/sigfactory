@@ -258,6 +258,20 @@ module Sigfactory
     # : (Array[String]) -> Array[String]?
     def self.here: (Array[String]) -> Array[String]?
 
+    # The parameters of a method_missing that may pass the missed call on
+    # as it came: the name, the rest, and the keyword rest, none of them
+    # written again in the body.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> [Symbol, Symbol?, Symbol?]?
+    def self.forwarded: (Prism::DefNode) -> [ Symbol, Symbol?, Symbol? ]?
+
+    # Whether a send passes on the missed call of the method_missing it is
+    # in: its name, then its rest and keyword rest, spread.
+    # @rbs forwarding: [Symbol, Symbol?, Symbol?]?
+    # @rbs arguments: Array[Prism::Node]
+    # : ([Symbol, Symbol?, Symbol?]?, Array[Prism::Node]) -> bool
+    def self.passed_on?: ([ Symbol, Symbol?, Symbol? ]?, Array[Prism::Node]) -> bool
+
     # The classes the texts define and what each inherits from, so a
     # definer whose self a subclass may be reaches the subclasses, and a
     # class whose instances may be modules is told apart.
@@ -475,15 +489,11 @@ module Sigfactory
       # : (Prism::DefNode, Scope, Array[String]?) -> Scope
       def inside: (Prism::DefNode, Scope, Array[String]?) -> Scope
 
-      # The parameters of a method_missing that may pass the missed call on
-      # as it came: the name, the rest, and the keyword rest, none of them
-      # written again in the body.
+      # Through Redefined.forwarded, which PlainShadows reads too.
       # @rbs node: Prism::DefNode
       # : (Prism::DefNode) -> [Symbol, Symbol?, Symbol?]?
       def forwarded: (Prism::DefNode) -> [ Symbol, Symbol?, Symbol? ]?
 
-      # Whether a send passes on the missed call of the method_missing it is
-      # in: its name, then its rest and keyword rest, spread.
       # @rbs arguments: Array[Prism::Node]
       # : (Array[Prism::Node]) -> bool
       def passed_on?: (Array[Prism::Node]) -> bool

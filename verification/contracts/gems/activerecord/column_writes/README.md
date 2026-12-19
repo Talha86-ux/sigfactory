@@ -22,4 +22,13 @@ The contract writes no signature. It ships as a contract that `writes` through `
 - No file of the app defines the column writer, `_write_attribute`, or the `belongs_to` reader again, and no module the app or a gem puts in front of Active Record's does.
 - The reader of a `has_one` is taken as changed by every column writer.
 
-The contract has no Lean model: it gives no type, only which readers a write can change, and the conformance sees those readers.
+## What Lean proves
+
+`ColumnWrites.lean` models the bodies the contract stands on: a column writer writes the record's attribute set at its one name, and a belongs_to reader gives its loaded target unless the key it was loaded with differs from the key the record holds, and else loads the row of that key.
+
+- `column_reads_its_write` and `other_column_kept`: for every app, after a write the written column's reader gives the value written, and every other column's reader gives what it gave.
+- `unkeyed_belongs_to_kept`: a belongs_to whose key is another column gives what it gave.
+- `keyed_belongs_to_reads_the_new_key`: a belongs_to keyed by the written column gives the row of the new key, loaded or not, where each loaded target is the row of the key it was loaded with.
+- `agrees_sound`: the checker that `certify` asks about one run holds what the conformance saw after each write to the model.
+
+The contract gives no type, only which readers a write can change.

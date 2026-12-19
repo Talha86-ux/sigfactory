@@ -29,4 +29,14 @@ The readers stay untyped when the app's checked code calls `set_fixture_class` o
 - The fixtures a test reads are the ones the fixture files name.
 - No code of the app defines `method_missing` on a test class ahead of `TestFixtures`.
 
-The contract has no Lean model: every type it writes is a model's class, an Array of it, or untyped, which the conformance sees.
+## What Lean proves
+
+`FixtureReaders.lean` models `access_fixture`: it pops a last `:reload` or `true`, notes whether exactly one name is left, takes every fixture's name when none is, and maps each name to its record, raising for a name the set lacks; it gives the one record when one name was left, else the Array.
+
+- `one_name_gives_its_record`: for every app, one name, with or without `:reload`, gives that record.
+- `no_name_gives_every_record`: no name, or `:reload` alone, gives an Array of every fixture's record.
+- `several_names_give_an_array`: two names or more give an Array of their records.
+- `a_missing_name_raises`: a name the set lacks raises.
+- `agrees_sound`: the checker that `certify` asks about one run holds what each call of the conformance's reader gave to the model.
+
+These are the overloads the contract writes; a name in a variable may be `:reload`, which is why such a call gets the last, untyped overload.

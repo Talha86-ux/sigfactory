@@ -146,6 +146,10 @@ module Sigfactory
 
       @loud: bool
 
+      @definitions: Array[Redefined::Definition]?
+
+      @files: Hash[String, String]
+
       @fetches_any: bool
 
       @fetched: Set[Symbol]
@@ -164,8 +168,9 @@ module Sigfactory
 
       # Whether a call of the name with no receiver ends the path. raise and
       # fail end it, and render and the redirects end a before_action's,
-      # only as the library defines them: a def of the name anywhere in the
-      # app's texts may be the one the call reaches, and it may return.
+      # only as the library defines them: a definition of the name anywhere in
+      # the app's texts, by any way ClosedWorld reads, may be the one the
+      # call reaches, and it may return.
       # : (Symbol, bool) -> bool
       def ends?: (Symbol, bool) -> bool
 
@@ -173,6 +178,12 @@ module Sigfactory
       # defines one under a name the text does not spell.
       # : (Symbol) -> bool
       def defines?: (Symbol) -> bool
+
+      # Whether any definition of the texts, on any owner, by any way
+      # ClosedWorld reads (a def, an alias, a definer, a send of one, a
+      # string of code), may give a method the name.
+      # : (Symbol) -> bool
+      def may_define?: (Symbol) -> bool
 
       # What defined_names gives for a method defined under a name the text
       # does not spell, which may be any name.
@@ -451,6 +462,9 @@ module Sigfactory
       # : () -> bool
       def module_read?: () -> bool
 
+      # : (Symbol) -> bool
+      def may_define?: (Symbol) -> bool
+
       # Each def a call on self of the name may reach from an object of the
       # class or of a class the texts derive from it.
       # : (String, Symbol) -> Array[[String, Def]]
@@ -574,6 +588,9 @@ module Sigfactory
       # to a call that runs it with the object as self can be any code.
       # : (Prism::CallNode) -> void
       def inline_call: (Prism::CallNode) -> void
+
+      # Kernel's methods that hand self to no block and do not return it.
+      NEITHER_YIELD_NOR_RETURN_SELF: Set[Symbol]
 
       # super in the constructor, or in a def the constructor runs, reaches
       # the def of the same name above the class that holds it.

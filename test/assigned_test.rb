@@ -376,26 +376,33 @@ end
     end
   end
 
-# A def that initialize runs before its write sees nil there, whatever
-# way it is reached: directly, in a block, by a name, through super, or
-# on self handed on. Only a reader of another variable leaves it settled.
-def test_a_method_initialize_runs_before_the_write_can_read_nil
-  box = "class Box\n  def initialize\n    @y = %s\n    @x = 1\n  end\n  def peek = @x\n  def y = @y\nend\n"
-  x = ->(src) { Sigfactory::Assigned.variables({ "box.rb" => src }, []).find { _1.name == "@x" } }
-  ["peek", "self.peek", "instance_exec { peek }", "tap { break peek }", "send(:peek)", "method(:peek).call",
-   "instance_variable_get(:@x)", "Helper.new(self)", "instance_exec(&HOOK)"].each do |expr|
-    refute x.(format(box, expr)).settled?, expr
+  # A def that initialize runs before its write sees nil there, whatever
+  # way it is reached: directly, in a block, by a name, through super, or
+  # on self handed on. Only a reader of another variable leaves it settled.
+  def test_a_method_initialize_runs_before_the_write_can_read_nil
+    box = "class Box\n  def initialize\n    @y = %s\n    @x = 1\n  end\n  def peek = @x\n  def y = @y\nend\n"
+    x = ->(src) { Sigfactory::Assigned.variables({ "box.rb" => src }, []).find { _1.name == "@x" } }
+    ["peek", "self.peek", "instance_exec { peek }", "tap { break peek }", "send(:peek)", "method(:peek).call",
+     "instance_variable_get(:@x)", "Helper.new(self)", "instance_exec(&HOOK)",
+     "self.tap { $seen = _1.peek }", "then { _1.peek }", "self.itself.peek", "self.then(&:peek)", "dup.peek"].each do |expr|
+      refute x.(format(box, expr)).settled?, expr
+    end
+    # Kernel methods that neither yield self nor return it keep it settled.
+    ["2", "puts 1", "raise ArgumentError if $stop", "format(\"%d\", 1)"].each { assert x.(format(box, _1)).settled?, _1 }
+    assert x.(box.sub("@x\n", "@y\n").then { format(_1, "peek") }).settled?
+    sub = "class Base\n  def initialize\n    @y = peek\n  end\nend\nclass Box < Base\n  def initialize\n    super\n    @x = 1\n  end\n  def peek = @x\nend\n"
+    refute x.(sub).settled?
+    # A Kernel name that a text gives a method of its own is not Kernel's.
+    [["puts.peek", "alias puts tap"], ["srand { _1.peek }", "module Kernel\n  def srand(*) = yield(self)\nend"],
+     ["rand.peek", "class Object\n  def rand = self\nend"], ["raise.peek", "Object.send(:define_method, :raise) { |*| self }"]].each do |expr, extra|
+      refute x.(format(box, expr) + extra).settled?, extra
+    end
+    nested = "class Box\n  def initialize\n    prepare\n    @x = 1\n  end\n  def prepare = @y = peek\n  def peek = @x\nend\n"
+    refute x.(nested).settled?
+    # An override in a class derived from the owner runs in its objects.
+    child = "class Box\n  def initialize\n    @y = peek\n    @x = 1\n  end\n  def peek = 0\n  def x = @x\nend\nclass Lid < Box\n  def peek = @x\nend\n"
+    refute x.(child).settled?
   end
-  assert x.(format(box, "2")).settled?
-  assert x.(box.sub("@x\n", "@y\n").then { format(_1, "peek") }).settled?
-  sub = "class Base\n  def initialize\n    @y = peek\n  end\nend\nclass Box < Base\n  def initialize\n    super\n    @x = 1\n  end\n  def peek = @x\nend\n"
-  refute x.(sub).settled?
-  nested = "class Box\n  def initialize\n    prepare\n    @x = 1\n  end\n  def prepare = @y = peek\n  def peek = @x\nend\n"
-  refute x.(nested).settled?
-  # An override in a class derived from the owner runs in its objects.
-  child = "class Box\n  def initialize\n    @y = peek\n    @x = 1\n  end\n  def peek = 0\n  def x = @x\nend\nclass Lid < Box\n  def peek = @x\nend\n"
-  refute x.(child).settled?
-end
 
   def test_a_generated_reader_keeps_an_initialized_or_unrelated_field_settled
     ["class C; attr_reader :label; def initialize; @label = 1; end; end",

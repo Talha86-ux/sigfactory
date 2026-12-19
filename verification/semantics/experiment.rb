@@ -6,10 +6,9 @@
 #   --havoc-nodes    List all Prism::Node subclasses mapped conservatively to Havoc.
 #   --shop           Measure how many instance variables typed in test/fixture/shop
 #                    keep their type under the Core Ruby translator.
-#   --cases FILE...  Evaluate external counterexample case files (both tuple orders
-#                    [id, expr, extra] and [id, defs, expr], plus own-ivar-set files)
-#                    and grade against runtime truth without embedding unpublished
-#                    counterexample bodies in the repository.
+#   --cases FILE...  Evaluate external counterexample case files (ivar-set 2/3-tuples
+#                    and own-ivar-set 5-tuples) and grade against runtime truth
+#                    without embedding unpublished counterexample bodies in the repo.
 #
 # Boundary: --cases runs each case in an isolated child ruby process to observe
 # runtime truth; --shop and --havoc-nodes are read-only static analyses.
@@ -24,17 +23,6 @@ require_relative "../../lib/sigfactory/assigned"
 module Sigfactory
   module Semantics
     module Experiment
-      DEFAULT_BOX = <<~RUBY
-        class Box
-          def initialize
-            @x = 1
-          end
-          def x
-            @x
-          end
-        end
-      RUBY
-
       def self.run_havoc_nodes
         all = Translator.all_prism_node_classes
         unhandled = Translator.unhandled_node_classes
@@ -75,61 +63,75 @@ module Sigfactory
         end
       end
 
-      # Build the full Ruby source for one case entry, handling:
-      # - own-ivar-set files (entry defines its own Box class)
-      # - r_/n_/j_/o_ files with [id, defs, expr] order
-      # - standard ivar-set files with [id, expr, extra?] order
-      def self.build_case_source(path, entry)
+      # Build [id, source, runtime_probe] for one case entry, matching the
+      # harnesses in ivar-set/rt.rb, ivar-set/rt_all.rb, and own-ivar-set/rt.rb.
+      def self.build_case(path, entry)
         id = entry[0]
-        part1 = entry[1].to_s
-        part2 = entry[2].to_s
         base = File.basename(path)
 
-        if path.include?("own-ivar-set") || part1.include?("class Box") || part2.include?("class Box")
-          code = [part1, part2].reject(&:empty?).join("\n")
-          return [id, code, true]
+        if path.include?("own-ivar-set") || entry.size >= 4
+          src = entry[1].to_s
+          expr = entry[2].to_s
+          full = "#{src}\n#{expr}"
+          probe = <<~RUBY
+            #{src}
+            v = (#{expr})
+            puts v.is_a?(String) ? "STRING" : (v.is_a?(Integer) ? "INT" : "OTHER:\#{v.class}")
+          RUBY
+          return [id, full, probe]
         end
 
-        if base.start_with?("r_", "n_", "j_", "o_")
-          defs = part1
-          expr = part2
+        if base.start_with?("r_")
+          defs = entry[1].to_s
+          expr = entry[2].to_s
+          source = <<~RUBY
+            class Box
+              def initialize = @x = 1
+              def v = @x
+              def size = 1
+            end
+            #{defs}
+            class Other
+              def poke(box, which)
+                #{expr}
+              end
+            end
+          RUBY
         else
-          expr = part1
-          defs = part2
+          call = entry[1].to_s
+          extra = entry[2].to_s
+          bad_def = base == "cases.rb" ? '  def bad = eval("@x = \'s\'")' : ""
+          source = <<~RUBY
+            class Box
+              def initialize = @x = 1
+              def v = @x
+              def size = 1
+            #{bad_def}
+            end
+            #{extra}
+            class Other
+              def poke(box, which)
+                #{call}
+              end
+            end
+          RUBY
         end
 
-        source = <<~RUBY
-          #{DEFAULT_BOX}
-          #{defs}
+        probe = <<~RUBY
+          #{source}
           b = Box.new
-          #{expr}
+          Other.new.poke(b, :x)
+          v = (#{id.to_s == "H22" ? "Box.new.v" : "b.v"})
+          puts v.is_a?(String) ? "STRING" : (v.is_a?(Integer) ? "INT" : "OTHER:\#{v.class}")
         RUBY
-        [id, source, false]
+        [id, source, probe]
       end
 
-      # Observe runtime truth in an isolated child ruby process:
-      # returns :string if Box#x returns a String, :int if Integer, :error or :other otherwise.
-      def self.observe_runtime(source, own_box)
-        probe = if own_box
-                  <<~RUBY
-                    #{source}
-                    b = Box.new unless defined?(b) && b.is_a?(Box)
-                    v = b.x
-                    puts v.is_a?(String) ? "STRING" : (v.is_a?(Integer) ? "INT" : "OTHER:\#{v.class}")
-                  RUBY
-                else
-                  <<~RUBY
-                    #{source}
-                    v = b.x
-                    puts v.is_a?(String) ? "STRING" : (v.is_a?(Integer) ? "INT" : "OTHER:\#{v.class}")
-                  RUBY
-                end
-
+      def self.observe_runtime(probe)
         stdout, _stderr, status = Open3.capture3(RbConfig.ruby, "-e", probe)
         return :error unless status.success?
 
-        last = stdout.lines.last&.strip
-        case last
+        case stdout.lines.last&.strip
         when "STRING" then :string
         when "INT" then :int
         else :other
@@ -153,9 +155,9 @@ module Sigfactory
           cases = mod.const_get(:CASES)
           puts "=== #{path} (#{cases.size} cases) ==="
           cases.each do |entry|
-            id, source, own_box = build_case_source(path, entry)
+            id, source, probe = build_case(path, entry)
             total += 1
-            truth = observe_runtime(source, own_box)
+            truth = observe_runtime(probe)
 
             results = checker.check_source(source)
             res = results[["Box", "@x"]]

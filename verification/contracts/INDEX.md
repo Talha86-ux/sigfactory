@@ -772,7 +772,7 @@ The implicit integer id of a model takes a String where it takes an Integer: Act
 - Stands on activerecord: 20 lines of 9 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: A model with the implicit id column does not set another primary key or another type for id outside its class body
-- Lean model: none
+- Lean model: [IntegerKeys.lean](gems/activerecord/integer_keys/IntegerKeys.lean)
 
 ## After the stage `model_members`
 

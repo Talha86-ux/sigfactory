@@ -75,5 +75,14 @@ module Contracts
     def self.write(page)
       page.observed(**SEEN)
     end
+
+    # ColumnWrites.lean holds what the conformance saw after each write
+    # to the model: the written column and the belongs_to keyed by it
+    # changed, and the other readers did not.
+    def self.certify(lean, report, _signatures)
+      seen = report.fetch("observations")
+      lean.decide "agrees", lean.list(SEEN.keys.map { seen.fetch(_1) == true ? "true" : "false" }),
+        about: "A column write changed the column and the belongs_to keyed by it, and no other reader."
+    end
   end
 end

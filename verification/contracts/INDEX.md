@@ -1299,7 +1299,7 @@ A column writer of Active Record changes what the column's reader gives and what
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no file of the app defines the column writer, _write_attribute, or the belongs_to reader again, and no module the app or a gem puts in front of Active Record's does
 - Takes for true: the reader of a has_one, which can read through a belongs_to of the record, is taken as changed by every column writer
-- Lean model: none
+- Lean model: [ColumnWrites.lean](gems/activerecord/column_writes/ColumnWrites.lean)
 
 ### configure_block
 

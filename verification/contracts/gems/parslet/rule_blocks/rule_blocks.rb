@@ -47,6 +47,19 @@ module Contracts
     SAME = { "parser" => true, "another" => true, "subclass" => true }.freeze
     SEEN = { "self" => SAME, "argument" => SAME, "once" => SAME }.freeze
 
+    # The parsers as Lean names them.
+    LABELS = { "parser" => ".parser", "another" => ".another", "subclass" => ".subclass" }.freeze
+
+    # Lean decides what the conformance saw for each parser against the
+    # model of instance_eval and the kept entity.
+    def self.certify(lean, report, _signatures)
+      seen = report.fetch("observations")
+      rows = seen.fetch("self").keys.map do |label|
+        lean.tuple(LABELS.fetch(label, ".other"), *%w[self argument once].map { seen.fetch(_1).fetch(label, false).to_s })
+      end
+      lean.decide "agrees", lean.list(rows), about: "Each parser's block ran with self the parser, got it as its argument, and ran once over two parses."
+    end
+
     def self.write(page)
       page.observed(**SEEN)
       return unless page.text.match?(/^module ::Parslet::ClassMethods\b/)

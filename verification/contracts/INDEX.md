@@ -1424,7 +1424,7 @@ The block of a Parslet rule runs with self the parser whose method the rule defi
 - Stands on parslet: 4 lines of 2 files
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: no file of the application defines rule again on a parser class, or calls the block that rule keeps in another way
-- Lean model: none
+- Lean model: [RuleBlocks.lean](gems/parslet/rule_blocks/RuleBlocks.lean)
 
 ### saved_belongs_to_readers
 

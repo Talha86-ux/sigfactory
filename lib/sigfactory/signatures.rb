@@ -417,7 +417,7 @@ module Sigfactory
     def self.guards(facts, declared, outlines, contracts, written: {})
       return [] if contracts.all? { _1.guards.empty? }
 
-      Writer.new(facts, declared, outlines, contracts, written:).guards
+      Writer.new(facts, declared, outlines, contracts, written:, files: false).guards
     end
 
     # The interface a guard's reader is read through after the callback:
@@ -438,7 +438,7 @@ module Sigfactory
     def self.assumed(facts, declared, outlines, contracts, written: {})
       return [] if contracts.all? { _1.assumed.empty? }
 
-      Writer.new(facts, declared, outlines, contracts, written:).assumed
+      Writer.new(facts, declared, outlines, contracts, written:, files: false).assumed
     end
 
     # The standard libraries of RBS's that declare a class or module the
@@ -482,7 +482,7 @@ module Sigfactory
     # @rbs contracts: Array[Contracts::Contract]
     #: (Facts, Declarations, Array[Outline::Namespace], ?Array[Contracts::Contract]) -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
     def self.known(facts, declared, outlines, contracts = [])
-      writer = Writer.new(facts, declared, outlines, contracts)
+      writer = Writer.new(facts, declared, outlines, contracts, files: false)
       known = ->(name) { writer.known?(name) || (!facts.model(name).nil? && name.match?(CONSTANT_PATH)) } #: ^(String) -> bool
       self_of = lambda do |name|
         if (place = name.match(ANONYMOUS_CONCERN))
@@ -1007,7 +1007,13 @@ module Sigfactory
       # @rbs outlines: Array[Outline::Namespace]
       # @rbs contracts: Array[Contracts::Contract]
       # @rbs decisions: Results::Decisions
-      def initialize(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil) #: void
+      # With files false, the writer writes no file: files is empty and
+      # untyped holds only what the facts and the contracts leave untyped.
+      # The callers that ask what the signatures know, which guards they
+      # write, or what the contracts assume read none of the files, and
+      # writing them took most of the time such a writer took.
+      # @rbs files: bool
+      def initialize(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil, files: true) #: void
         @module_calls = calls
         # The modules of the test libraries matter only where a spec group
         # can include them.
@@ -1138,7 +1144,7 @@ module Sigfactory
           reason = variable.reason or next
           leave(variable.owner.delete_prefix("::"), "instance variable #{variable.name}", reason)
         end
-        @files = write
+        @files = files ? write : {}
       end
 
       # Whether the signatures the app reads, sigfactory's own among them,

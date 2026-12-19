@@ -2,9 +2,9 @@ name: Pages
 
 # Draws the KPIs of docs/metrics.md on the project's page, with the
 # README's badges: after each Targets run on main, once a day, and by
-# hand. The numbers live in kpi.jsonl on the targets branch, which
+# hand, under the roadmap in docs/roadmap.html. The numbers live in kpi.jsonl on the targets branch, which
 # keep_runs.rb writes; nothing is committed to main.
-# verification/metrics/dashboard.rb builds the page from that file alone.
+# verification/metrics/dashboard.rb builds the page from that file and the roadmap.
 on:
   workflow_run:
     workflows: [Targets]

@@ -775,6 +775,12 @@ module Sigfactory
     # : (Hash[String, untyped]?) -> Hash[Symbol, untyped]?
     def self.libraries: (Hash[String, untyped]?) -> Hash[Symbol, untyped]?
 
+    self.@resolved: Hash[String, String]?
+
+    # The real path of a file, nil where there is none. A path that
+    # resolves is kept for the rest of the process: the methods of every
+    # model and gem name the same few files, and asking the file system
+    # again for each took a tenth of a boot's reading.
     # @rbs path: String
     # : (String) -> String?
     def self.real: (String) -> String?

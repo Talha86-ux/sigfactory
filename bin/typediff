@@ -1,0 +1,184 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Says what a change of sigfactory does to the types it writes for one
+# project: which method results, instance variables, and parameters gained a
+# type, lost one, or changed, and why each one that is untyped is, as the
+# rounds record it in .sigfactory/results.json. It is a research tool for
+# this repository and ships in no gem. It never writes into the project it
+# reads: a run works in copies under its own temporary folder.
+#
+#   bin/typediff BEFORE AFTER                  two results.json files, or two
+#                                              project folders that hold one
+#   bin/typediff --base main --head BRANCH DIR run both refs on copies of DIR
+#   bin/typediff --reasons RESULTS             count the untyped by reason
+#
+# The two-ref form suits a plain project (a gem's folder), which sigfactory
+# reads without a boot. An app boots in its own bundle, with its database,
+# so run each side there as the app's own harness does, and hand the two
+# folders to the first form.
+
+require "optparse"
+require "open3"
+require "tmpdir"
+require "json"
+require "fileutils"
+
+module TypeDiff
+  ROOT = File.expand_path("..", __dir__)
+  Row = Struct.new(:kind, :key, :type, :reason, keyword_init: true)
+
+  module_function
+
+  def read(path)
+    path = File.join(path, ".sigfactory/results.json") if File.directory?(path)
+    results = JSON.parse(File.read(path))
+    rows = results.fetch("methods").map do
+      Row.new(kind: "method", key: "#{_1["owner"]}#{_1["singleton"] ? "." : "#"}#{_1["name"]}", type: _1["type"], reason: _1["reason"])
+    end
+    rows += results.fetch("variables").map { Row.new(kind: "variable", key: "#{_1["owner"]} #{_1["name"]}", type: _1["type"], reason: _1["reason"]) }
+    rows += results.fetch("parameters").map do
+      Row.new(kind: "parameter", key: "#{_1["owner"]}##{_1["method"]}(#{_1["parameter"]})", type: _1["type"], reason: _1["reason"])
+    end
+    rows.to_h { [[_1.kind, _1.key], _1] }
+  end
+
+  def typed?(row) = row && row.type && row.type != "untyped"
+
+  # A reason names places and values that differ from row to row; with them
+  # taken out, rows that stay untyped for the same rule count together.
+  def family(reason)
+    reason.to_s.gsub(/`[^`]*`/, "`…`").gsub(/@\w+/, "@x").gsub(/\(the [^)]*\)/, "(…)").gsub(/\S+\.rb:\d+/, "…:N").gsub(/::[A-Z][\w:]*/, "::X").gsub(/\d+/, "N")
+  end
+
+  def diff(before, after, out: $stdout, limit: 40)
+    kinds = %w[method variable parameter]
+    gained, lost, changed, moved = [], [], [], []
+    (before.keys | after.keys).sort.each do |id|
+      old, new = before[id], after[id]
+      if typed?(new) && !typed?(old) then gained << [old, new]
+      elsif typed?(old) && !typed?(new) then lost << [old, new]
+      elsif typed?(old) && old.type != new.type then changed << [old, new]
+      elsif old && new && family(old.reason) != family(new.reason) then moved << [old, new]
+      end
+    end
+    kinds.each do |kind|
+      count = ->(rows) { rows.values.count { _1.kind == kind && typed?(_1) } }
+      all = ->(rows) { rows.values.count { _1.kind == kind } }
+      out.puts format("%-10s typed %d/%d -> %d/%d (+%d -%d, %d changed)", "#{kind}s", count.(before), all.(before), count.(after), all.(after),
+                      *[gained, lost, changed].map { |rows| rows.count { |old, new| (old || new).kind == kind } })
+    end
+    section(out, "gained a type", gained, limit) { |old, new| "#{new.kind} #{new.key}: #{new.type}#{old ? "" : " (new row)"}" }
+    section(out, "lost its type", lost, limit) { |old, new| "#{old.kind} #{old.key}: was #{old.type}; #{new ? new.reason || "untyped" : "row gone"}" }
+    section(out, "changed type", changed, limit) { |old, new| "#{old.kind} #{old.key}: #{old.type} -> #{new.type}" }
+    section(out, "untyped for another reason", moved, limit) { |old, new| "#{old.kind} #{old.key}: #{old.reason || "untyped"} -> #{new.reason || "untyped"}" }
+    unless lost.empty?
+      out.puts "", "lost, by reason:"
+      lost.map { |_, new| family(new&.reason || "row gone") }.tally.sort_by { -_2 }.each { out.puts format("%5d  %s", _2, _1) }
+    end
+    # A side that typed no method at all is mostly one rule; naming it
+    # saves a second run with --reasons.
+    [["base", before], ["head", after]].each do |side, rows|
+      methods = rows.values.select { _1.kind == "method" }
+      next if methods.empty? || methods.any? { typed?(_1) }
+
+      top, count = methods.map { family(_1.reason || "no reason recorded") }.tally.max_by { _2 }
+      out.puts "", "#{side} typed no method; #{count} of #{methods.size} are untyped for: #{top}"
+      sites = methods.select { family(_1.reason || "no reason recorded") == top }.filter_map { _1.reason.to_s[/\S+\.rb:\d+/] }.tally.max_by(3) { _2 }
+      out.puts "  at #{sites.map { |site, n| "#{site} (#{n})" }.join(", ")}" unless sites.empty?
+    end
+    gained.size + lost.size + changed.size
+  end
+
+  def section(out, title, rows, limit)
+    return if rows.empty?
+
+    out.puts "", "#{title} (#{rows.size}):"
+    rows.first(limit).each { out.puts "  #{yield(*_1)}" }
+    out.puts "  … #{rows.size - limit} more (--all)" if rows.size > limit
+  end
+
+  def reasons(rows, out: $stdout)
+    untyped = rows.values.reject { typed?(_1) }
+    out.puts "#{untyped.size} untyped of #{rows.size}"
+    untyped.group_by(&:kind).sort.each do |kind, group|
+      out.puts "", "#{kind}s (#{group.size}):"
+      group.map { family(_1.reason || "no reason recorded") }.tally.sort_by { -_2 }.each { out.puts format("%5d  %s", _2, _1) }
+    end
+  end
+
+  # A ref is checked out once into a worktree under tmp and kept, so a
+  # second run on the same commit starts at once. It runs with this
+  # checkout's bundle: a research branch rarely changes the Gemfile.
+  def checkout(ref)
+    sha, status = Open3.capture2("git", "-C", ROOT, "rev-parse", "--verify", "#{ref}^{commit}")
+    abort "bin/typediff: no commit #{ref}" unless status.success?
+    dir = File.join(Dir.tmpdir, "sigfactory-probe-#{sha.strip[0, 12]}")
+    return dir if File.exist?(File.join(dir, "exe/sigfactory"))
+
+    _, status = Open3.capture2e("git", "-C", ROOT, "worktree", "add", "--detach", dir, sha.strip)
+    abort "bin/typediff: could not check out #{ref}" unless status.success?
+    dir
+  end
+
+  # One side: a copy of the project without what sigfactory wrote there
+  # before, the switch that turns types from bodies on, and `sigfactory rbs`
+  # from the given checkout. Returns the copy's results.json.
+  def run(project, sigfactory, into, config:, env:)
+    FileUtils.cp_r(project, into)
+    %w[.git .sigfactory sig/sigfactory].each { FileUtils.rm_rf(File.join(into, _1)) }
+    # A folder from `gem unpack` has no gemspec, and sigfactory reads a
+    # folder as a plain project only by its one gemspec.
+    if Dir[File.join(into, "*.gemspec")].empty?
+      File.write(File.join(into, "#{File.basename(project)}.gemspec"), %(Gem::Specification.new { |s| s.name = #{File.basename(project).sub(/-[\d.]+\z/, "").inspect} }\n))
+    end
+    command = [RbConfig.ruby, "-I", File.join(sigfactory, "lib"), File.join(sigfactory, "exe/sigfactory")]
+    unless File.exist?(File.join(into, "Steepfile"))
+      out, status = Open3.capture2e(env, *command, "init", chdir: into)
+      abort "bin/typediff: init failed in #{into}\n#{out}" unless status.success?
+    end
+    settings = File.join(into, "config/sigfactory.rb")
+    FileUtils.mkdir_p(File.dirname(settings))
+    File.write(settings, [File.exist?(settings) ? File.read(settings) : "", "Sigfactory.types_from_bodies = true", *config].join("\n") + "\n")
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    out, status = Open3.capture2e(env, *command, "rbs", chdir: into)
+    abort "bin/typediff: sigfactory rbs failed in #{into}\n#{out}" unless status.success?
+    warn format("%s: %.0f s, %s", into, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, out.lines.grep(/diagnostics|typed /).map(&:strip).join("; "))
+    File.join(into, ".sigfactory/results.json")
+  end
+end
+
+options = { config: [], env: {}, limit: 40 }
+parser = OptionParser.new do |o|
+  o.banner = "usage: bin/typediff BEFORE AFTER | --base REF --head REF DIR | --reasons RESULTS"
+  o.on("--base REF", "the ref to compare from") { options[:base] = _1 }
+  o.on("--head REF", "the ref to compare to") { options[:head] = _1 }
+  o.on("--checker NAME", "steep or scarp") { options[:env]["SIGFACTORY_CHECKER"] = _1 }
+  o.on("--config LINE", "a line for config/sigfactory.rb on both sides, repeatable") { options[:config] << _1 }
+  o.on("--env K=V", "an environment variable for both sides, repeatable") { k, v = _1.split("=", 2); options[:env][k] = v }
+  o.on("--keep DIR", "keep both copies under DIR") { options[:keep] = File.expand_path(_1) }
+  o.on("--reasons", "count the untyped rows of one results.json by reason") { options[:reasons] = true }
+  o.on("--all", "list every row, not the first 40 of each section") { options[:limit] = Float::INFINITY }
+end
+args = parser.parse(ARGV)
+
+if options[:reasons]
+  abort parser.banner unless args.size == 1
+  TypeDiff.reasons(TypeDiff.read(args.first))
+elsif options[:base] || options[:head]
+  abort parser.banner unless options[:base] && options[:head] && args.size == 1
+  work = options[:keep] || Dir.mktmpdir("typediff")
+  FileUtils.mkdir_p(work)
+  sides = { "base" => options[:base], "head" => options[:head] }.to_h do |side, ref|
+    checkout = TypeDiff.checkout(ref)
+    into = File.join(work, side)
+    FileUtils.rm_rf(into)
+    [side, Thread.new { TypeDiff.run(File.expand_path(args.first), checkout, into, config: options[:config], env: options[:env]) }]
+  end
+  before, after = sides.values.map { TypeDiff.read(_1.value) }
+  TypeDiff.diff(before, after, limit: options[:limit])
+  FileUtils.rm_rf(work) unless options[:keep]
+else
+  abort parser.banner unless args.size == 2
+  TypeDiff.diff(TypeDiff.read(args[0]), TypeDiff.read(args[1]), limit: options[:limit])
+end

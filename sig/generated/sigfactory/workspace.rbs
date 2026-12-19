@@ -467,6 +467,17 @@ module Sigfactory
     # : (Array[Results::Variable], [Hash[String, String], String?, Hash[[String, String], String]], ?Hash[String, Array[String]]) -> Array[Results::Variable]
     def self.set_writes: (Array[Results::Variable], [ Hash[String, String], String?, Hash[[ String, String ], String] ], ?Hash[String, Array[String]]) -> Array[Results::Variable]
 
+    # A module's def that a text mixes in where no static mixin says so
+    # (Outline.dynamic_mixins) writes its variables on an object of any
+    # class, so a variable such a module writes gets no type on any class.
+    # A mixin whose module the text does not give counts every module.
+    # @rbs variables: Array[Results::Variable]
+    # @rbs assignments: Array[Results::Assignment]
+    # @rbs mixins: Array[[String?, String]]
+    # @rbs modules: Array[String]
+    # : (Array[Results::Variable], Array[Results::Assignment], Array[[String?, String]], Array[String]) -> Array[Results::Variable]
+    def self.mixed_writes: (Array[Results::Variable], Array[Results::Assignment], Array[[ String?, String ]], Array[String]) -> Array[Results::Variable]
+
     # Each variable the texts write by instance_variable_set, with the first
     # place, and the first place of a call that may write any variable.
     # @rbs texts: Hash[String, String]

@@ -209,6 +209,13 @@ module Sigfactory
     # : (String) -> untyped
     def self.constant: (String) -> untyped
 
+    self.@resolved: Hash[String, String]?
+
+    self.@parsed: Hash[String, Prism::ParseResult]?
+
+    # The real path of a file, nil where there is none, kept for the rest
+    # of the process where it resolves: each answer asks it of the folder
+    # of every gem in the bundle.
     # @rbs path: String
     # : (String) -> String?
     def self.real: (String) -> String?

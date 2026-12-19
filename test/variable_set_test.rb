@@ -110,6 +110,8 @@ class VariableSetTest < Minitest::Test
   def test_a_write_on_self_in_a_class_the_text_may_not_name_counts_everywhere
     [
       "Box = Crate\nclass Box\n  def reset = instance_variable_set(:@x, \"s\")\nend\n",
+      "eval(\"Box = Crate\")\nclass Box\n  def reset = instance_variable_set(:@x, \"s\")\nend\n",
+      "Object.method(:const_set).call(:Box, Crate)\nclass Box\n  def reset = instance_variable_set(:@x, \"s\")\nend\n",
       "module Other\n  class Crate\n    def reset = instance_variable_set(:@x, \"s\")\n  end\nend\n",
       "class Box\n  def initialize(c) = @c = c\n  def instance_variable_set(*) = @c.instance_variable_set(*)\n  def reset = instance_variable_set(:@x, \"s\")\nend\n"
     ].each do |extra|

@@ -512,6 +512,15 @@ module Sigfactory
             elsif name.nil? || name == "const_set"
               found << nil
             end
+          elsif %i[eval class_eval module_eval instance_eval].include?(node.name) && node.arguments
+            # A string an eval runs may write any constant.
+            found << nil
+          elsif %i[method public_method instance_method public_instance_method singleton_method to_proc].include?(node.name)
+            # A Method or Proc of const_set, or of a name the text does not
+            # give, may write any constant.
+            first = node.name == :to_proc ? node.receiver : node.arguments&.arguments&.first
+            name = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
+            found << nil if (first || node.name == :to_proc) && (name.nil? || %w[const_set send public_send __send__ eval class_eval module_eval instance_eval].include?(name))
           end
         end
       end

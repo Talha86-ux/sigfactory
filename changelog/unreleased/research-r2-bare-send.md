@@ -1,0 +1,1 @@
+- In a plain project, a `send` that passes only a method name the text does not spell, with no other argument and no block, no longer keeps the results of the methods it might shadow untyped. Every method that defines, evaluates, mixes in, or hands out a method either refuses such a call or changes nothing.

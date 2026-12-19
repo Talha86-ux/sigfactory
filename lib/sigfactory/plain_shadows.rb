@@ -27,6 +27,13 @@ module Sigfactory
 
     REFLECTS = ClosedWorld::METHOD_OBJECTS #: Array[Symbol]
 
+    # The calls a send by a computed name may reach that change which body
+    # answers a name: the definers, the bodies and evals, the method
+    # objects, and the mixins. Called with no argument and no block, each
+    # raises or changes no method table (plain_shadow_test runs them), so
+    # a send that passes only the name defines nothing.
+    BARE_INERT = [*DEFINERS, *EVALS, *REFLECTS, :eval, :include, :prepend, :extend].freeze #: Array[Symbol]
+
     # A text that names none of these defines nothing PlainShadows reads.
     MENTIONS = Regexp.union(*(DEFINERS + EVALS + SENDS + REFLECTS + %i[eval new]).map(&:to_s)) #: Regexp
 
@@ -164,6 +171,10 @@ module Sigfactory
 
       first, *rest = args
       return [first.unescaped.to_sym, rest] if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+      # With no argument but the name and no block, the call passes the
+      # method it reaches nothing: every name PlainShadows reads (BARE_INERT)
+      # then raises or defines nothing, so the call reaches none of them.
+      return [node.name, args] if first && rest.empty? && node.block.nil?
 
       [:define_method, []]
     end

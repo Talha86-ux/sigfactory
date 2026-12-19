@@ -26,6 +26,13 @@ module Sigfactory
 
     REFLECTS: Array[Symbol]
 
+    # The calls a send by a computed name may reach that change which body
+    # answers a name: the definers, the bodies and evals, the method
+    # objects, and the mixins. Called with no argument and no block, each
+    # raises or changes no method table (plain_shadow_test runs them), so
+    # a send that passes only the name defines nothing.
+    BARE_INERT: Array[Symbol]
+
     # A text that names none of these defines nothing PlainShadows reads.
     MENTIONS: Regexp
 

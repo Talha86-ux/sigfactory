@@ -74,7 +74,10 @@ module Sigfactory
                   pending << child if receivers.add?(child)
                 end
               end
-              receivers.each do |host|
+              # The text does not settle whether self is a host's instance
+              # or the host itself (`class << self`, an extended module,
+              # `singleton_class`), so the method may land on either side.
+              receivers.flat_map { _1 == "*" ? [_1] : [_1, "singleton(::#{_1})"] }.each do |host|
                 label = "#{node.name} at #{path}:#{node.location.start_line}"
                 if pattern
                   (@patterns[host] ||= []) << [pattern[0], pattern[1], label]
@@ -112,6 +115,11 @@ module Sigfactory
     #: (Prism::Node?, String) -> String
     def target(receiver, outer)
       return outer.empty? ? "*" : outer if receiver.nil? || receiver.is_a?(Prism::SelfNode)
+      # Every host is kept on both sides, so the singleton class of a
+      # receiver names the same hosts as the receiver.
+      if receiver.is_a?(Prism::CallNode) && receiver.name == :singleton_class && !receiver.arguments && !receiver.block
+        return target(receiver.receiver, outer)
+      end
 
       name = Outline.written(receiver)
       return "*" unless name && (outer.empty? || name.start_with?("::"))
@@ -292,8 +300,10 @@ module Sigfactory
         by_file.fetch(row.path, []).each do |call|
           next unless call.line.between?(row.line, last) && call.kind == "typed"
 
+          # A class method's implicit receiver is the class itself, which
+          # `singleton_class.define_method` can change as well.
           targets = if call.receiver.nil? || call.receiver_type == "self"
-                      [row.owner.to_s].reject { row.singleton }
+                      [row.singleton ? "singleton(#{row.owner})" : row.owner.to_s]
                     else
                       Results.arms(call.receiver_type.to_s)
                     end

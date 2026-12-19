@@ -11,6 +11,11 @@
 #   bin/probe DIR                        every *cases*.rb under DIR
 #   bin/probe -e 'class Q; def get = 1; end' -x 'Q.new.get'
 #   bin/probe --ref origin/research/r2-x CASES.rb   the cases on a branch
+#   bin/probe --ref BRANCH --base main DIR   only the verdicts BRANCH changed
+#
+# Each row is kept in ~/.cache/sigfactory/probe ($SIGFACTORY_PROBE_CACHE), by
+# commit, case, checker, and switches, when the checkout has no uncommitted
+# change, so a base is run once for every gate that compares with it.
 #
 # A case is [name, source, expression], [name, source, expression, target],
 # or [name, source, expression, owner, method].
@@ -31,6 +36,8 @@ require "open3"
 require "tmpdir"
 require "json"
 require "etc"
+require "digest"
+require "fileutils"
 
 module ProbeTool
   ROOT = File.expand_path("..", __dir__)
@@ -73,7 +80,38 @@ def cases_from(files, source, expression, target, skipped: [])
   end
 end
 
-  def run(kase, checker, sigfactory:, config:, env:)
+CACHE = ENV["SIGFACTORY_PROBE_CACHE"] || File.join(Dir.home, ".cache/sigfactory/probe")
+
+# The commit a checkout runs, or nil where it holds changes no commit
+# names, since only a commit says what code gave a cached row.
+def commit_of(dir)
+  sha, status = Open3.capture2("git", "-C", dir, "rev-parse", "HEAD")
+  return nil unless status.success?
+
+  dirty, = Open3.capture2("git", "-C", dir, "status", "--porcelain", "--untracked-files=no")
+  dirty.empty? ? sha.strip : nil
+end
+
+# A row is kept by the commit, the case, the checker, and the switches,
+# so a base such as main is run once and every later gate reads it.
+def cached(kase, checker, sigfactory:, commit:, config:, env:)
+  return run(kase, checker, sigfactory: sigfactory, config: config, env: env) unless commit
+
+  key = Digest::SHA256.hexdigest(JSON.generate([commit, kase.source, kase.expression, kase.target, checker, config, env.sort]))
+  path = File.join(CACHE, "#{key}.json")
+  if File.exist?(path)
+    row = Row.new(**JSON.parse(File.read(path)).transform_keys(&:to_sym))
+    row.name = kase.name
+    return row
+  end
+  row = run(kase, checker, sigfactory: sigfactory, config: config, env: env)
+  FileUtils.mkdir_p(CACHE)
+  File.write("#{path}.#{Process.pid}", JSON.generate(row.to_h))
+  File.rename("#{path}.#{Process.pid}", path)
+  row
+end
+
+def run(kase, checker, sigfactory:, config:, env:)
     Dir.mktmpdir("probe") do |root|
       sources = kase.source.is_a?(Hash) ? kase.source : { "probe.rb" => kase.source }
       FileUtils.mkdir_p(File.join(root, "lib"))
@@ -191,7 +229,6 @@ if ARGV.first == "--check-value"
   exit
 end
 
-require "fileutils"
 options = { checkers: %w[steep scarp], jobs: Etc.nprocessors, target: "Q#get", config: [], env: {}, sigfactory: ProbeTool::ROOT, holes_only: false }
 parser = OptionParser.new do |o|
   o.banner = "usage: bin/probe [options] CASES.rb... | bin/probe -e SOURCE -x EXPRESSION"
@@ -204,7 +241,8 @@ parser = OptionParser.new do |o|
   o.on("--config LINE", "a line for config/sigfactory.rb, repeatable") { options[:config] << _1 }
   o.on("--env K=V", "an environment variable for sigfactory, repeatable") { k, v = _1.split("=", 2); options[:env][k] = v }
   o.on("-j N", Integer, "cases at once (default #{Etc.nprocessors})") { options[:jobs] = _1 }
-  o.on("--holes", "print only HOLE and error rows") { options[:holes_only] = true }
+o.on("--holes", "print only HOLE and error rows") { options[:holes_only] = true }
+o.on("--base REF", "run the cases on REF too and print only the verdicts that changed") { options[:base] = ProbeTool.checkout(_1) }
 end
 # A folder stands for every cases file under it, as the gate keeps them.
 files = parser.parse(ARGV).flat_map { File.directory?(_1) ? Dir[File.join(_1, "**/*cases*.rb")].sort : [_1] }
@@ -214,10 +252,13 @@ skipped = []
 cases = ProbeTool.cases_from(files, options[:source], options[:expression], options[:target], skipped: skipped)
 skipped.each { warn "bin/probe: skipped #{_1}" }
 abort "bin/probe: no cases" if cases.empty?
+sides = { head: options[:sigfactory] }
+sides[:base] = options[:base] if options[:base]
+commits = sides.transform_values { ProbeTool.commit_of(_1) }
 work = Queue.new
-cases.each { |kase| options[:checkers].each { work << [kase, _1] } }
+cases.each { |kase| options[:checkers].each { |checker| sides.each_key { work << [kase, checker, _1] } } }
 work.close
-rows = []
+rows = { head: [], base: [] }
 lock = Mutex.new
 show = lambda do |row|
   next if options[:holes_only] && !%w[HOLE error].include?(row.verdict)
@@ -228,28 +269,50 @@ show = lambda do |row|
   puts line
 end
 # Each row is printed as it ends, so a long gate shows its progress; a
-# run on a terminal prints them again in case order at the end.
+# run on a terminal prints them again in case order at the end. Against a
+# base only the changed verdicts are printed, once both sides are in.
 $stdout.sync = true
+total = work.size
+done = 0
 Array.new([options[:jobs], 1].max) do
   Thread.new do
     while (item = work.pop)
-      row = ProbeTool.run(*item, sigfactory: options[:sigfactory], config: options[:config], env: options[:env])
+      kase, checker, side = item
+      row = ProbeTool.cached(kase, checker, sigfactory: sides[side], commit: commits[side], config: options[:config], env: options[:env])
       lock.synchronize do
-        rows << row
-        show.call(row) unless $stdout.tty?
-        $stderr.print("\r#{rows.size}/#{cases.size * options[:checkers].size}") if $stderr.tty?
+        rows[side] << row
+        done += 1
+        show.call(row) unless $stdout.tty? || options[:base]
+        $stderr.print("\r#{done}/#{total}") if $stderr.tty?
       end
     end
   end
 end.each(&:join)
 $stderr.print("\r") if $stderr.tty?
 
-if $stdout.tty?
-  order = cases.map(&:name)
-  rows.sort_by! { [order.index(_1.name), options[:checkers].index(_1.checker)] }
-  rows.each(&show)
+order = cases.map(&:name)
+sorted = ->(list) { list.sort_by { [order.index(_1.name), options[:checkers].index(_1.checker)] } }
+if options[:base]
+  before = rows[:base].to_h { [[_1.name, _1.checker], _1] }
+  changed = sorted.(rows[:head]).filter_map do |row|
+    old = before[[row.name, row.checker]]
+    next if old.verdict == row.verdict && old.type == row.type
+
+    line = format("%-7s -> %-7s %-5s %s: %s -> %s", old.verdict, row.verdict, row.checker, row.name, old.type, row.type)
+    line += "  (run time: #{row.value})" if row.value
+    line += "  #{row.detail}" if row.detail
+    puts line
+    [old.verdict, row.verdict]
+  end
+  bad = %w[HOLE error]
+  added = changed.count { !bad.include?(_1) && bad.include?(_2) }
+  gone = changed.count { bad.include?(_1) && !bad.include?(_2) }
+  puts "#{rows[:head].size} rows, #{changed.size} changed: #{added} new HOLE or error, #{gone} gone; base has #{rows[:base].count { bad.include?(_1.verdict) }} HOLE or error"
+  puts "skipped #{skipped.size} file#{"s" unless skipped.size == 1} (above)" unless skipped.empty?
+  exit(added.zero? ? 0 : 1)
 end
-counts = rows.group_by(&:verdict).transform_values(&:size)
+sorted.(rows[:head]).each(&show) if $stdout.tty?
+counts = rows[:head].group_by(&:verdict).transform_values(&:size)
 puts counts.sort.map { "#{_1} #{_2}" }.join(", ")
 puts "skipped #{skipped.size} file#{"s" unless skipped.size == 1} (above)" unless skipped.empty?
 exit(counts.key?("HOLE") || counts.key?("error") ? 1 : 0)

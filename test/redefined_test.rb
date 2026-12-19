@@ -210,6 +210,25 @@ class RedefinedTest < Minitest::Test
     end
   end
 
+  # Where the caller decides self: a class method a subclass runs, an
+  # instance method `extend` lends a class, one of a subclass of Class.
+  CALLER_SELF = {
+    "class method on a subclass" => ["class Base\n  def self.mk = define_method(:x) { 2 }\nend\nclass Sub < Base\n  def x = 1\n  mk\nend\n", 5],
+    "self.class in a superclass" => ["class Base\n  def go = self.class.define_method(:x) { 2 }\nend\nclass Sub < Base\n  def x = 1\nend\n", 5],
+    "module method extended" => ["module Mk\n  def mk = define_method(:x) { 2 }\nend\nclass Box\n  extend Mk\n  def x = 1\n  mk\nend\n", 6],
+    "reopened Class" => ["class Class\n  def mk = class_eval(\"def x = 2\")\nend\nclass Box\n  def x = 1\n  mk\nend\n", 5],
+    "subclass of Module" => ["class Kind < Module\n  def mk = define_method(:x) { 2 }\nend\nclass Box\n  def x = 1\nend\n", 5],
+    "concern class_methods" => ["module C\n  extend ActiveSupport::Concern\n  class_methods do\n    def mk = define_method(:x) { 2 }\n  end\nend\nclass Box\n  include C\n  def x = 1\n  mk\nend\n", 9]
+  }.freeze
+
+  def test_a_definer_whose_self_the_caller_decides_reaches_the_callers
+    CALLER_SELF.each do |label, (text, line)|
+      assert_includes places(text).keys, [PATH, line], label
+    end
+    unrelated = "class Base\n  def self.mk = define_method(:x) { 2 }\nend\nclass Other\n  def x = 1\nend\n"
+    assert_empty places(unrelated)
+  end
+
   def test_another_name_or_owner_keeps_the_def
     KEPT.each do |label, text|
       assert_empty places(text), label

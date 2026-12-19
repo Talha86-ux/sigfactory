@@ -65,13 +65,21 @@ module Sigfactory
     # side, whether it runs as the text loads, and the strings a block
     # parameter can hold where a literal table settles them. instance says
     # that self is an instance there, as in the body of an instance method,
-    # where a definer called on self is the object's own method.
+    # where a definer called on self is the object's own method. own is
+    # what self may be where the caller decides it, as in a class method,
+    # which a subclass runs with itself as self, or in a module's instance
+    # method, which `extend` makes any class's: nil for the namespace
+    # around, else the owners, ANY alone for any. space says what the
+    # namespace around makes of an instance method's self: "object" in a
+    # class whose instances are no modules, "module" where they may be.
     # @rbs nesting: Array[String]
     # @rbs singleton: bool
     # @rbs settled: bool
     # @rbs bound: Hash[Symbol, Array[String]]
     # @rbs instance: bool
-    Scope = Data.define(:nesting, :singleton, :settled, :bound, :instance)
+    # @rbs own: Array[String]?
+    # @rbs space: String
+    Scope = Data.define(:nesting, :singleton, :settled, :bound, :instance, :own, :space)
 
     # The place of each def ("path", line) that another definition may
     # replace, with the reason.
@@ -85,7 +93,8 @@ module Sigfactory
       end
       tables = tables(trees.map(&:last))
       found = [] #: Array[Definition]
-      trees.each { |path, tree| Walk.new(path, tables, found).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false)) }
+      hierarchy = Hierarchy.new(trees.map(&:last))
+      trees.each { |path, tree| Walk.new(path, tables, found, hierarchy).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "object")) }
       reasons = {} #: Hash[[String, Integer], String]
       found.select(&:def).each do |mine|
         other = found.find { |each| !each.equal?(mine) && same?(mine, each) && !before?(each, mine) }
@@ -171,24 +180,97 @@ module Sigfactory
       last == NONE ? [] : last.split("|")
     end
 
+# The classes the texts define and what each inherits from, so a
+# definer whose self a subclass may be reaches the subclasses, and a
+# class whose instances may be modules is told apart.
+class Hierarchy
+  # @rbs @below: Hash[String, Array[String]]
+  # @rbs @modules: Set[String]
+
+  # @rbs trees: Array[Prism::Node]
+  #: (Array[Prism::Node]) -> void
+  def initialize(trees)
+    @below = {}
+    supers = {} #: Hash[String, Array[String]]
+    trees.each { read(_1, [], supers) }
+    supers.each { |name, above| above.each { (@below[_1] ||= []) << name } }
+    @modules = Set["Module", "Class"]
+    # A class that inherits from Module or Class, at any depth.
+    loop do
+      grown = supers.select { |name, above| !@modules.include?(name) && above.any? { @modules.include?(_1) } }.keys
+      break if grown.empty?
+
+      @modules.merge(grown)
+    end
+  end
+
+  # The owners and every class the texts derive from one of them.
+  # @rbs owners: Array[String]
+  #: (Array[String]) -> Array[String]
+  def descendants(owners)
+    found = owners.dup
+    found.each { |each| (@below[each] || []).each { found << _1 unless found.include?(_1) } }
+    found
+  end
+
+  # Whether an instance of one of the owners may be a module.
+  # @rbs owners: Array[String]?
+  #: (Array[String]?) -> bool
+  def modules?(owners)
+    owners.nil? || owners.any? { @modules.include?(_1) }
+  end
+
+  private
+
+  # @rbs node: Prism::Node
+  # @rbs nesting: Array[String]
+  # @rbs supers: Hash[String, Array[String]]
+  #: (Prism::Node, Array[String], Hash[String, Array[String]]) -> void
+  def read(node, nesting, supers)
+    case node
+    when Prism::ClassNode, Prism::ModuleNode
+      name = Outline.written(node.constant_path) or return
+      full = if name.start_with?("::") then name.delete_prefix("::")
+             else nesting.empty? ? name : "#{nesting.last}::#{name}"
+             end
+      if node.is_a?(Prism::ClassNode) && (above = node.superclass)
+        written = Outline.written(above)
+        # A superclass the text does not name may be any class, Module
+        # among them.
+        candidates = if written.nil? then ["Module"]
+                     elsif written.start_with?("::") then [written.delete_prefix("::")]
+                     else ([""] + nesting).map { _1.empty? ? written : "#{_1}::#{written}" }
+                     end
+        supers[full] = (supers[full] || []) | candidates
+      end
+      node.compact_child_nodes.each { read(_1, nesting + [full], supers) }
+      return
+    end
+    node.compact_child_nodes.each { read(_1, nesting, supers) }
+  end
+end
+
     # One walk of one text.
     class Walk
       # @rbs @path: String
       # @rbs @tables: Hash[Symbol, Prism::ArrayNode]
       # @rbs @found: Array[Definition]
       # @rbs @at: Prism::Node?
+      # @rbs @hierarchy: Hierarchy
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
       # @rbs path: String
       # @rbs tables: Hash[Symbol, Prism::ArrayNode]
       # @rbs found: Array[Definition]
+      # @rbs hierarchy: Hierarchy
       # @rbs at: Prism::Node?
-      #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], ?Prism::Node?) -> void
-      def initialize(path, tables, found, at = nil)
+      #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?) -> void
+      def initialize(path, tables, found, hierarchy, at = nil)
         @path = path
         @tables = tables
         @found = found
+        @hierarchy = hierarchy
         @at = at
       end
 
@@ -204,29 +286,30 @@ module Sigfactory
                   elsif name.start_with?("::") then [name.delete_prefix("::")]
                   else nesting + [nesting.empty? ? name : "#{nesting.last}::#{name}"]
                   end
-          node.compact_child_nodes.each { visit(_1, scope.with(nesting: inner, singleton: false, instance: false)) }
+          space = node.is_a?(Prism::ClassNode) && !@hierarchy.modules?(Redefined.here(inner)) ? "object" : "module"
+          node.compact_child_nodes.each { visit(_1, scope.with(nesting: inner, singleton: false, instance: false, own: nil, space:)) }
           return
         when Prism::SingletonClassNode
           body = node.body
-          owners = owners_of(node.expression, nesting)
+          owners = owners_of(node.expression, scope)
           if node.expression.is_a?(Prism::SelfNode)
             visit(body, scope.with(singleton: true, instance: false)) if body
           elsif body
             # `class << Box` opens Box's singleton class wherever it stands.
-            visit(body, scope.with(nesting: nesting + [entry(owners)], singleton: true, settled: false, instance: false))
+            visit(body, scope.with(nesting: nesting + [entry(owners)], singleton: true, settled: false, instance: false, own: nil, space: "module"))
           end
           return
         when Prism::DefNode
           receiver = node.receiver
           # `def Box.x` defines Box.x as `def self.x` in Box does. A def on
           # another object may be one on any class.
-          owners = receiver.nil? || receiver.is_a?(Prism::SelfNode) ? Redefined.here(nesting) : owners_of(receiver, nesting)
+          owners = receiver.nil? || receiver.is_a?(Prism::SelfNode) ? Redefined.here(nesting) : owners_of(receiver, scope)
           place = @at || node
           @found << Definition.new(path: @path, offset: place.location.start_offset, line: place.location.start_line,
                                    owners:, singleton: receiver.nil? ? scope.singleton : true,
                                    names: [node.name.to_s], label: @at ? "a def in a string" : "def", settled: scope.settled, def: @at.nil?)
           body = node.body
-          visit(body, scope.with(singleton: false, settled: false, bound: literal_locals(node), instance: receiver.nil? && !scope.singleton)) if body
+          visit(body, inside(node, scope, owners)) if body
           return
         when Prism::AliasMethodNode
           add(node, scope, Redefined.here(nesting), scope.singleton, names(node.new_name, scope), "alias")
@@ -238,19 +321,20 @@ module Sigfactory
           arguments = node.arguments
           block = node.block
           if Redefined::HOOKS.include?(node.name) && block && !receiver
-            visit(block, scope.with(nesting: nesting + [Redefined::ANY], singleton: false, settled: false, instance: false))
+            visit(block, scope.with(nesting: nesting + [Redefined::ANY], singleton: false, settled: false, instance: false, own: nil, space: "module"))
             return
           end
           # `send(:class_eval, ...)` runs as `class_eval(...)` does.
           called, given = sent(node)
           if Redefined::EVALS.include?(called) && (text = given.first)
             # A literal string is read as Ruby; any other may define any name.
-            owners = called == :eval ? Redefined.here(nesting) : owners_of(receiver, nesting)
+            owners = called == :eval ? Redefined.here(nesting) : owners_of(receiver, scope)
             # `eval` runs its text where it stands, the others on their receiver.
             inner = called == :eval ? nesting : nesting + [entry(owners)]
             parsed = Prism.parse(text.unescaped) if text.is_a?(Prism::StringNode)
             if parsed&.success?
-              Walk.new(@path, @tables, @found, @at || node).visit(parsed.value, scope.with(nesting: inner, singleton: called == :instance_eval, settled: false, instance: called == :eval && scope.instance))
+              evaluated = called == :eval ? scope.with(settled: false) : scope.with(nesting: inner, singleton: called == :instance_eval, settled: false, instance: false, own: nil, space: "module")
+              Walk.new(@path, @tables, @found, @hierarchy, @at || node).visit(parsed.value, evaluated)
             else
               add(node, scope, owners, nil, nil, "#{called} of a string")
             end
@@ -258,9 +342,9 @@ module Sigfactory
           if Redefined::BODIES.include?(called) && block
             visit(receiver, scope) if receiver
             visit(arguments, scope) if arguments
-            owners = owners_of(receiver, nesting)
+            owners = owners_of(receiver, scope)
             inner = nesting + [entry(owners)]
-            visit(block, scope.with(nesting: inner, singleton: false, settled: false, instance: false))
+            visit(block, scope.with(nesting: inner, singleton: false, settled: false, instance: false, own: nil, space: "module"))
             return
           end
           table = table_of(receiver) if Redefined::EACH.include?(node.name)
@@ -303,7 +387,7 @@ module Sigfactory
           literal = arguments.first.is_a?(Prism::SymbolNode) || arguments.first.is_a?(Prism::StringNode)
           if sent && !(literal && sent.all? { (Redefined::BODIES + Redefined::EVALS).map(&:to_s).include?(_1) }) &&
              sent.any? { |each| each.is_a?(Regexp) ? runners.any? { each.match?(_1) } : runners.include?(each) }
-            owners = on_self ? Redefined.here(scope.nesting) : owners_of(receiver, scope.nesting)
+            owners = owners_of(receiver, scope)
             add(node, scope, owners, nil, nil, "#{name} of an eval or a send")
             return
           end
@@ -317,7 +401,7 @@ module Sigfactory
             defined = node.block ? nil : passed_names(arguments.drop(1), scope)
             return if defined&.empty?
 
-            owners = on_self ? Redefined.here(scope.nesting) : owners_of(receiver, scope.nesting)
+            owners = owners_of(receiver, scope)
             add(node, scope, owners, nil, defined, "#{name} of a computed name")
             return
           end
@@ -328,7 +412,7 @@ module Sigfactory
           # `method(:define_method).call(...)` calls a definer by its object.
           held = names(receiver.arguments&.arguments&.first, scope)
           if held.nil? || held.any? { |each| each.is_a?(Regexp) || Redefined::DEFINERS.include?(each.to_sym) || each == "define_singleton_method" }
-            add(node, scope, owners_of(receiver.receiver, scope.nesting), nil, nil, "#{receiver.name} of a definer")
+            add(node, scope, owners_of(receiver.receiver, scope), nil, nil, "#{receiver.name} of a definer")
           end
           return
         end
@@ -339,10 +423,10 @@ module Sigfactory
           return
         end
         if receiver.is_a?(Prism::CallNode) && receiver.name == :singleton_class && !receiver.arguments
-          owners = owners_of(receiver.receiver, scope.nesting)
+          owners = owners_of(receiver.receiver, scope)
           side = true
         else
-          owners = owners_of(receiver, scope.nesting)
+          owners = owners_of(receiver, scope)
         end
         given = %i[alias_method define_method define_singleton_method].include?(name) ? arguments.first(1) : arguments
         given.each do |argument|
@@ -364,7 +448,7 @@ module Sigfactory
       # @rbs arguments: Array[Prism::Node]
       #: (Prism::CallNode, Scope, Symbol, Array[Prism::Node]) -> void
       def macro(node, scope, name, arguments)
-        owners = owners_of(node.receiver, scope.nesting)
+        owners = owners_of(node.receiver, scope)
         given = arguments.reject { _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::HashNode) }
         last = arguments.last
         # Keywords come last.
@@ -539,6 +623,27 @@ module Sigfactory
         end
       end
 
+      # The scope of a def's body. A class method's self is the class or a
+      # subclass that calls it, and `def Box.x` is Box's. An instance
+      # method's self is an object in a class whose instances are no
+      # modules, and any module where `extend` or a subclass of Module may
+      # make it one.
+      # @rbs node: Prism::DefNode
+      # @rbs scope: Scope
+      # @rbs owners: Array[String]?
+      #: (Prism::DefNode, Scope, Array[String]?) -> Scope
+      def inside(node, scope, owners)
+        body = scope.with(singleton: false, settled: false, bound: literal_locals(node))
+        if node.receiver || scope.singleton
+          classes = owners && @hierarchy.descendants(owners)
+          body.with(instance: false, own: classes || [Redefined::ANY])
+        elsif scope.space == "object"
+          body.with(instance: true, own: nil)
+        else
+          body.with(instance: false, own: [Redefined::ANY])
+        end
+      end
+
       # The literal table a receiver holds: a literal array, or a constant
       # written once to one.
       # @rbs receiver: Prism::Node?
@@ -597,13 +702,19 @@ module Sigfactory
       end
 
       # @rbs receiver: Prism::Node?
-      # @rbs nesting: Array[String]
-      #: (Prism::Node?, Array[String]) -> Array[String]?
-      def owners_of(receiver, nesting)
-        return Redefined.here(nesting) if receiver.nil? || receiver.is_a?(Prism::SelfNode)
-        # `self.class` in an instance method is the class or a subclass.
+      # @rbs scope: Scope
+      #: (Prism::Node?, Scope) -> Array[String]?
+      def owners_of(receiver, scope)
+        nesting = scope.nesting
+        if receiver.nil? || receiver.is_a?(Prism::SelfNode)
+          own = scope.own or return Redefined.here(nesting)
+          return own == [Redefined::ANY] ? nil : own
+        end
+        # `self.class` in an instance method of a class is the class or a
+        # subclass; anywhere else it is the class of what self may be.
         if receiver.is_a?(Prism::CallNode) && receiver.name == :class && !receiver.arguments && (receiver.receiver.nil? || receiver.receiver.is_a?(Prism::SelfNode))
-          return Redefined.here(nesting)
+          classes = Redefined.here(nesting)
+          return scope.instance && classes ? @hierarchy.descendants(classes) : nil
         end
 
         # A receiver the text does not name may hold any class: a hook's

@@ -86,12 +86,20 @@ module Sigfactory
     # side, whether it runs as the text loads, and the strings a block
     # parameter can hold where a literal table settles them. instance says
     # that self is an instance there, as in the body of an instance method,
-    # where a definer called on self is the object's own method.
+    # where a definer called on self is the object's own method. own is
+    # what self may be where the caller decides it, as in a class method,
+    # which a subclass runs with itself as self, or in a module's instance
+    # method, which `extend` makes any class's: nil for the namespace
+    # around, else the owners, ANY alone for any. space says what the
+    # namespace around makes of an instance method's self: "object" in a
+    # class whose instances are no modules, "module" where they may be.
     # @rbs nesting: Array[String]
     # @rbs singleton: bool
     # @rbs settled: bool
     # @rbs bound: Hash[Symbol, Array[String]]
     # @rbs instance: bool
+    # @rbs own: Array[String]?
+    # @rbs space: String
     class Scope < Data
       attr_reader nesting(): untyped
 
@@ -103,12 +111,16 @@ module Sigfactory
 
       attr_reader instance(): untyped
 
-      def self.new: (untyped nesting, untyped singleton, untyped settled, untyped bound, untyped instance) -> instance
-                  | (nesting: untyped, singleton: untyped, settled: untyped, bound: untyped, instance: untyped) -> instance
+      attr_reader own(): untyped
 
-      def self.members: () -> [ :nesting, :singleton, :settled, :bound, :instance ]
+      attr_reader space(): untyped
 
-      def members: () -> [ :nesting, :singleton, :settled, :bound, :instance ]
+      def self.new: (untyped nesting, untyped singleton, untyped settled, untyped bound, untyped instance, untyped own, untyped space) -> instance
+                  | (nesting: untyped, singleton: untyped, settled: untyped, bound: untyped, instance: untyped, own: untyped, space: untyped) -> instance
+
+      def self.members: () -> [ :nesting, :singleton, :settled, :bound, :instance, :own, :space ]
+
+      def members: () -> [ :nesting, :singleton, :settled, :bound, :instance, :own, :space ]
     end
 
     # The place of each def ("path", line) that another definition may
@@ -143,8 +155,41 @@ module Sigfactory
     # : (Array[String]) -> Array[String]?
     def self.here: (Array[String]) -> Array[String]?
 
+    # The classes the texts define and what each inherits from, so a
+    # definer whose self a subclass may be reaches the subclasses, and a
+    # class whose instances may be modules is told apart.
+    class Hierarchy
+      @below: Hash[String, Array[String]]
+
+      @modules: Set[String]
+
+      # @rbs trees: Array[Prism::Node]
+      # : (Array[Prism::Node]) -> void
+      def initialize: (Array[Prism::Node]) -> void
+
+      # The owners and every class the texts derive from one of them.
+      # @rbs owners: Array[String]
+      # : (Array[String]) -> Array[String]
+      def descendants: (Array[String]) -> Array[String]
+
+      # Whether an instance of one of the owners may be a module.
+      # @rbs owners: Array[String]?
+      # : (Array[String]?) -> bool
+      def modules?: (Array[String]?) -> bool
+
+      private
+
+      # @rbs node: Prism::Node
+      # @rbs nesting: Array[String]
+      # @rbs supers: Hash[String, Array[String]]
+      # : (Prism::Node, Array[String], Hash[String, Array[String]]) -> void
+      def read: (Prism::Node, Array[String], Hash[String, Array[String]]) -> void
+    end
+
     # One walk of one text.
     class Walk
+      @hierarchy: Hierarchy
+
       @at: Prism::Node?
 
       @found: Array[Definition]
@@ -158,9 +203,10 @@ module Sigfactory
       # @rbs path: String
       # @rbs tables: Hash[Symbol, Prism::ArrayNode]
       # @rbs found: Array[Definition]
+      # @rbs hierarchy: Hierarchy
       # @rbs at: Prism::Node?
-      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], ?Prism::Node?) -> void
-      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], ?Prism::Node?) -> void
+      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?) -> void
+      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?) -> void
 
       # @rbs node: Prism::Node
       # @rbs scope: Scope
@@ -229,6 +275,17 @@ module Sigfactory
       # : (Prism::Node?) -> Array[String]?
       def literal_values: (Prism::Node?) -> Array[String]?
 
+      # The scope of a def's body. A class method's self is the class or a
+      # subclass that calls it, and `def Box.x` is Box's. An instance
+      # method's self is an object in a class whose instances are no
+      # modules, and any module where `extend` or a subclass of Module may
+      # make it one.
+      # @rbs node: Prism::DefNode
+      # @rbs scope: Scope
+      # @rbs owners: Array[String]?
+      # : (Prism::DefNode, Scope, Array[String]?) -> Scope
+      def inside: (Prism::DefNode, Scope, Array[String]?) -> Scope
+
       # The literal table a receiver holds: a literal array, or a constant
       # written once to one.
       # @rbs receiver: Prism::Node?
@@ -244,9 +301,9 @@ module Sigfactory
       def bind: (Prism::BlockNode, Prism::ArrayNode) -> Hash[Symbol, Array[String]]
 
       # @rbs receiver: Prism::Node?
-      # @rbs nesting: Array[String]
-      # : (Prism::Node?, Array[String]) -> Array[String]?
-      def owners_of: (Prism::Node?, Array[String]) -> Array[String]?
+      # @rbs scope: Scope
+      # : (Prism::Node?, Scope) -> Array[String]?
+      def owners_of: (Prism::Node?, Scope) -> Array[String]?
 
       # The nesting entry for a block that runs on the owners: any, none,
       # or each that a constant may name.

@@ -244,6 +244,37 @@
     end
   end
 
+  def test_a_literal_of_only_untyped_calls_leaves_nothing_out
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "app/models"))
+      FileUtils.mkdir_p(File.join(dir, "sig"))
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  check %(app)\n  signature %(sig)\nend\n")
+      File.write(File.join(dir, "sig/probe_list.rbs"), "class ProbeList\n  def wrapped: (untyped) -> untyped\n  def mixed: (untyped) -> untyped\n  def refused: (::Integer) -> untyped\nend\n")
+      File.write(File.join(dir, PATH), <<~CODE)
+        class ProbeList
+          def wrapped(val)
+            result = [val[0], val.last]
+            result
+          end
+          def mixed(val)
+            [1, val[0]]
+          end
+          def refused(n)
+            [n.no_such_method]
+          end
+        end
+      CODE
+      checkers = [Sigfactory::Project]
+      checkers << Sigfactory::ScarpProject if Sigfactory::ScarpProject.results_supported?
+      checkers.each do |checker|
+        project = checker.new(dir)
+        project.reading([])
+        bodies = project.results([PATH]).to_h { [_1.name, _1.body] }
+        assert_equal({ "wrapped" => "::Array[untyped]", "mixed" => "untyped", "refused" => "::Array[untyped]" }, bodies.slice("wrapped", "mixed", "refused"), checker.name)
+      end
+    end
+  end
+
   PATH = "app/models/probe_result.rb"
 
   RBS = <<~RBS

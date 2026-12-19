@@ -934,8 +934,9 @@ module Sigfactory
     # @rbs body: untyped
     # @rbs check: ^(untyped, bool) -> bool
     # @rbs parents: Hash[untyped, untyped]
-    # : (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool) -> bool
-    def partial_result?: (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool) -> bool
+    # @rbs untyped: ^(untyped) -> bool -- whether the checker typed a call untyped
+    # : (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool, ?^(untyped) -> bool) -> bool
+    def partial_result?: (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool, ?^(untyped) -> bool) -> bool
 
     # Follow only values that can supply a write. A captured local may
     # refer to any of its writes, including ones in a sibling block.
@@ -955,8 +956,9 @@ module Sigfactory
     # @rbs node: untyped
     # @rbs check: ^(untyped) -> bool
     # @rbs member: bool
-    # : (untyped, ^(untyped) -> bool, ?bool) -> bool
-    def partial_exit?: (untyped, ^(untyped) -> bool, ?bool) -> bool
+    # @rbs untyped: ^(untyped) -> bool -- whether the checker typed a call untyped
+    # : (untyped, ^(untyped) -> bool, ?bool, ?^(untyped) -> bool) -> bool
+    def partial_exit?: (untyped, ^(untyped) -> bool, ?bool, ?^(untyped) -> bool) -> bool
 
     # @rbs node: untyped
     # @rbs typing: untyped

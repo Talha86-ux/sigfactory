@@ -567,6 +567,15 @@ module Sigfactory
       }
     end
 
+    # Whether scarp typed the call untyped, by every entry at its place.
+    # @rbs n: untyped
+    # @rbs calls: untyped
+    #: (untyped, untyped) -> bool
+    def untyped_send?(n, calls)
+      entries = calls[[range_of(n), n.children[1].to_s]] || []
+      !entries.empty? && entries.all? { _1["return_type"] == "untyped" }
+    end
+
     # Whether a call entry reached only Kernel#raise or fail (Project::RAISING).
     # @rbs entry: Hash[String, untyped]
     #: (Hash[String, untyped]) -> bool
@@ -648,7 +657,7 @@ module Sigfactory
             next partial_writes.include?([n.location.line, n.location.column, n.children.first.to_s])
           end
           partial_send?(n, calls, bottom)
-        })
+        }, ->(n) { untyped_send?(n, calls) })
         inputs[key] = unknown_input(body, ->(part) {
           call = %i[send csend].include?(part.type) ? part : part.children.first
           entry = entry_of(file, call)

@@ -1405,7 +1405,7 @@ module Sigfactory
           body_node = node.type == :def ? node.children[2] : node.children[3]
           body = body_node ? body_type(body_node, typing, parents) : "nil"
           body = "::String" if body == "untyped" && string_index_write?(body_node)
-          body = "untyped" if partial_result?(body_node, parents, ->(n, bottom) { bottom ? type_of(n, typing) == "bot" && !raising?(n, typing) : partial_call?(n, typing) })
+          body = "untyped" if partial_result?(body_node, parents, ->(n, bottom) { bottom ? type_of(n, typing) == "bot" && !raising?(n, typing) : partial_call?(n, typing) }, ->(n) { untyped_value?(n, typing) })
           input = if body == "untyped"
                     unknown_input(body_node, ->(part) {
                       call = %i[send csend].include?(part.type) ? part : part.children.first
@@ -2044,8 +2044,9 @@ module Sigfactory
     # @rbs body: untyped
     # @rbs check: ^(untyped, bool) -> bool
     # @rbs parents: Hash[untyped, untyped]
-    #: (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool) -> bool
-    def partial_result?(body, parents, check)
+    # @rbs untyped: ^(untyped) -> bool -- whether the checker typed a call untyped
+    #: (untyped, Hash[untyped, untyped], ^(untyped, bool) -> bool, ?^(untyped) -> bool) -> bool
+    def partial_result?(body, parents, check, untyped = ->(_) { false })
       return false unless body
 
       writes = {} #: Hash[Symbol, Array[untyped]]
@@ -2099,7 +2100,7 @@ module Sigfactory
         check.call(part, false)
       }
       until pending.empty?
-        return true if partial_exit?(pending.pop, follow)
+        return true if partial_exit?(pending.pop, follow, false, untyped)
       end
       false
     end
@@ -2182,8 +2183,9 @@ module Sigfactory
     # @rbs node: untyped
     # @rbs check: ^(untyped) -> bool
     # @rbs member: bool
-    #: (untyped, ^(untyped) -> bool, ?bool) -> bool
-    def partial_exit?(node, check, member = false)
+    # @rbs untyped: ^(untyped) -> bool -- whether the checker typed a call untyped
+    #: (untyped, ^(untyped) -> bool, ?bool, ?^(untyped) -> bool) -> bool
+    def partial_exit?(node, check, member = false, untyped = ->(_) { false })
       return false unless node.is_a?(::Parser::AST::Node)
 
       parts = node.children
@@ -2206,7 +2208,14 @@ module Sigfactory
         return true if check.call(node)
         parts = [parts[1]]
       when :ivasgn, :gvasgn then parts = [parts[1]]
-      when :array, :splat then member = true
+      when :array
+        # Every member a call the checker typed untyped joins to an untyped
+        # element, so nothing is left out of the literal's type, as in
+        # `[val[0]]`. One typed member beside them is what the join keeps.
+        return false if !parts.empty? && parts.all? { %i[send csend].include?(_1.type) && untyped.call(_1) }
+
+        member = true
+      when :splat then member = true
       when :or, :and, :rescue, :return then nil
       when :block, :numblock, :itblock
         return true if check.call(node)
@@ -2221,7 +2230,7 @@ module Sigfactory
       when :send, :csend then return check.call(node)
       else return member && node.type == :cvar && check.call(node)
       end
-      parts.any? { partial_exit?(_1, check, member) }
+      parts.any? { partial_exit?(_1, check, member, untyped) }
     end
 
     # @rbs node: untyped

@@ -37,7 +37,7 @@ module Sigfactory
 
     # @rbs () -> Array[String]
     def self.hypotheses
-      ENV.fetch("SIGFACTORY_CORE_HYPOTHESES", "")
+      (ENV["SIGFACTORY_CORE_HYPOTHESES"] || "")
          .split(",")
          .map(&:strip)
          .reject(&:empty?)

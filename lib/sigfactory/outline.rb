@@ -1352,7 +1352,7 @@ module Sigfactory
           # The memo a let reads, or the example itself handed to other
           # code (a partial double, a stub, a helper that changes it), may
           # answer the name with another value.
-          return "the file calls `#{name}` at line #{at}, which reaches the memoized values" if name.start_with?("__memoized") || name.start_with?("instance_variable")
+          return "the file calls `#{name}` at line #{at}, which reaches the memoized values" if Outline.reaches_memo?(part)
           if (part.arguments&.arguments || []).any? { Outline.holds_self?(_1) } || (part.receiver && name != "class" && Outline.holds_self?(part.receiver) && !part.receiver.is_a?(Prism::SelfNode))
             return "the file hands the example to `#{name}` at line #{at}, which may change what it answers"
           end
@@ -1519,6 +1519,23 @@ module Sigfactory
       !name.nil? && !OPENERS.include?(name)
     end
 
+    # Whether a call may reach the memo of an example: rspec-core's own
+    # readers of it, or an instance variable read or written by a name
+    # that is not a literal, on self, or starting with `@__`, where
+    # rspec-core keeps its own.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def self.reaches_memo?(call)
+      name = call.name.to_s
+      return true if name.start_with?("__memoized")
+      return false unless name.start_with?("instance_variable")
+
+      first = call.arguments&.arguments&.first
+      named = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
+      receiver = call.receiver
+      named.nil? || named.start_with?("@__") || receiver.nil? || holds_self?(receiver)
+    end
+
     # Whether an expression holds self, other than as the receiver of a
     # call written on it (`self.x`), which reads the example and hands it
     # nowhere.
@@ -1541,7 +1558,6 @@ module Sigfactory
     # @rbs path: String
     #: (String, path: String) -> String?
     def self.adds_lets(text, path:)
-      return nil unless Specs::LETS.any? { text.include?(_1) } || text.include?("send")
 
       result = Prism.parse(text)
       return nil unless result.success?
@@ -1562,6 +1578,20 @@ module Sigfactory
             sent = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
             return "#{path} sends a name that may be let at line #{part.location.start_line}" if sent.nil? || Specs::LETS.include?(sent)
           end
+          # A hook of the configuration runs in every example, so what
+          # reaches the memo or hands out the example there reaches every
+          # let.
+          if Outline.reaches_memo?(part)
+            return "#{path} calls #{name} at line #{part.location.start_line}, which reaches the memoized values"
+          end
+          if (part.arguments&.arguments || []).any? { Outline.holds_self?(_1) }
+            return "#{path} hands self to #{name} at line #{part.location.start_line}, which may change what an example answers"
+          end
+        end
+        if (part.is_a?(Prism::InstanceVariableReadNode) || part.is_a?(Prism::InstanceVariableWriteNode) ||
+            part.is_a?(Prism::InstanceVariableOperatorWriteNode) || part.is_a?(Prism::InstanceVariableOrWriteNode) ||
+            part.is_a?(Prism::InstanceVariableAndWriteNode) || part.is_a?(Prism::InstanceVariableTargetNode)) && part.name.start_with?("@__")
+          return "#{path} reads or writes #{part.name} at line #{part.location.start_line}, which may hold a memoized value"
         end
         parts.concat(part.compact_child_nodes)
       end

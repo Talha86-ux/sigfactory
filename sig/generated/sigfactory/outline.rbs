@@ -617,6 +617,14 @@ module Sigfactory
     # : (Prism::CallNode) -> bool
     def self.sent_plainly?: (Prism::CallNode) -> bool
 
+    # Whether a call may reach the memo of an example: rspec-core's own
+    # readers of it, or an instance variable read or written by a name
+    # that is not a literal, on self, or starting with `@__`, where
+    # rspec-core keeps its own.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.reaches_memo?: (Prism::CallNode) -> bool
+
     # Whether an expression holds self, other than as the receiver of a
     # call written on it (`self.x`), which reads the example and hands it
     # nowhere.

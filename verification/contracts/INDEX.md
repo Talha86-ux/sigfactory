@@ -466,7 +466,7 @@ A controller's flash and session inside a request: flash is the request's FlashH
 - Conformance: runs on the gems that the conformances share
 - Takes for true: standard Rails request dispatch: the controller runs inside a request
 - Takes for true: no middleware or application code replaces the session object with one of another class
-- Lean model: none
+- Lean model: [FlashAndSession.lean](gems/actionpack/flash_and_session/FlashAndSession.lean)
 
 ### delegations
 

@@ -172,7 +172,7 @@ module Numbers
       "own_results" => { "methods" => own.fetch("defs_in_checked_files"), "methods_typed" => own.fetch("methods_typed"),
                          "ivars" => own.fetch("ivars"), "ivars_typed" => own.fetch("ivars_typed"),
                          "untyped_calls" => own.fetch("untyped_calls").last, "check_lines" => own.fetch("check_lines").last } }
-      .merge(gamma(folder))
+      .merge(gamma(folder)).merge(slots(folder))
   end
 
   # gamma_split.rb's counts, which the job writes under own_results.rb's
@@ -186,6 +186,14 @@ module Numbers
     found = JSON.parse(File.read(split))
     { "gamma" => found.slice("measure", "hypotheses", "methods_typed", "unconditional", "conditional")
                       .merge("typed_only_withdrawn" => found.fetch("typed_only_withdrawn").size) }
+  end
+
+  # The count of the typed slots, which the job writes under own_results.rb's
+  # folder as slots/slots.json. Nothing when the step did not write it, so
+  # the KPI says why.
+  def self.slots(folder)
+    found = File.join(folder, "slots", "slots.json")
+    File.file?(found) ? { "slots" => JSON.parse(File.read(found)) } : {}
   end
 
   # folder: renamable.rb's output; status: its exit status. The seconds

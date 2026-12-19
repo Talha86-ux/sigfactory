@@ -83,6 +83,30 @@ class NumbersTest < Minitest::Test
     end
   end
 
+  # The count of the typed slots, under own_results.rb's folder, reaches the
+  # KPIs with only the keys the page reads; without it the KPI says why.
+  def test_the_typed_slots_by_kind_and_by_cause
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p("#{dir}/own/slots")
+      File.write("#{dir}/own/check-before.jsonl", "")
+      File.write("#{dir}/own/summary.json", JSON.generate("untyped_roots" => {}, "defs_in_checked_files" => 9, "methods_typed" => 4, "ivars" => 3, "ivars_typed" => 1,
+                                                          "untyped_calls" => [40, 31], "check_lines" => [2, 5]))
+      output = RunFolder.write("#{dir}/run", last: [FIRST], untyped: 12)
+      of = -> { Numbers.of(target: "parcels", output:, status: 0, sigfactory: "a" * 40, gem: { folder: "#{dir}/own", status: 0 }) }
+      assert_match(/typed slots/, of.call.dig("kpi", "slots", "reasons", "total"))
+
+      kinds = { "results" => { "total" => 9, "typed" => 4, "extra" => 1 }, "parameters" => { "total" => 6, "typed" => 2 },
+                "ivars" => { "total" => 3, "typed" => 1 } }
+      File.write("#{dir}/own/slots/slots.json", JSON.generate("total" => 18, "typed" => 7, "by_kind" => kinds,
+                                                              "gamma" => { "unconditional" => 5, "conditional" => 2 },
+                                                              "causes" => [{ "cause" => "Redefined", "untyped" => 6, "freed_alone" => 4, "slots" => ["A#a"] }]))
+      assert_equal({ "total" => 18, "typed" => 7,
+                     "by_kind" => { "results" => { "total" => 9, "typed" => 4 }, "parameters" => { "total" => 6, "typed" => 2 }, "ivars" => { "total" => 3, "typed" => 1 } },
+                     "gamma" => { "unconditional" => 5, "conditional" => 2 },
+                     "causes" => [{ "cause" => "Redefined", "untyped" => 6, "freed_alone" => 4 }] }, of.call.dig("kpi", "slots"))
+    end
+  end
+
   def test_a_failed_gem_run_has_no_numbers
     Dir.mktmpdir do |dir|
       File.write("#{dir}/own.log", "bundle failed\n")

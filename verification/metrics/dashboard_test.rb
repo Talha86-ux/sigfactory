@@ -44,7 +44,6 @@ class DashboardTest < Minitest::Test
     assert_includes found, %(<th class="num">count</th>)
     assert_includes found, %(parcels.json">50%</a></td><td class="num">50 of 100</td>)
     assert_includes found, "parcels: 50% (50 of 100)", "the hover says the counts too"
-    assert_includes page[0, page.index('id="types-methods"')], %(<span class="dim">50 of 100</span>), "and the tile at the top"
     refute_includes page[page.index(%(id="check-false"))..][0, 3000], %(<th class="num">count</th>), "a count has no column of counts"
   end
 
@@ -113,13 +112,43 @@ class DashboardTest < Minitest::Test
   def test_what_the_types_stand_on_comes_from_the_newest_run_that_split_them
     split = kpi(50).merge("gamma" => { "methods_typed" => 40, "unconditional" => 30, "conditional" => 10 })
     page = Dashboard.page(Dashboard.runs(history + line("2026-12-16T0100Z-ddddddd", "parcels" => { "status" => 0, "kpi" => split })))
-    found = page[page.index('id="types-methods"')...page.index('id="types-ivars"')]
+    found = page[page.index('id="types-methods"')...page.index('id="types-untyped-calls"')]
 
     assert_includes found, "What the gem's types stand on"
     assert_includes found, %(<span class="sure" style="width: 75.0%"></span><span class="assumed" style="width: 25.0%"></span>)
     assert_includes found, "30 + 10 = 40"
     refute_includes found, ">crates</th><td class=\"stack\"", "a target with no split has no row"
     refute_includes Dashboard.page(Dashboard.runs(history)), "What the gem", "no run split them yet"
+  end
+
+  def slots(typed, causes)
+    { "total" => 100, "typed" => typed,
+      "by_kind" => { "results" => { "total" => 50, "typed" => typed - 10 }, "parameters" => { "total" => 30, "typed" => 6 }, "ivars" => { "total" => 20, "typed" => 4 } },
+      "gamma" => { "unconditional" => typed - 15, "conditional" => 15 }, "causes" => causes }
+  end
+
+  def test_the_type_slots_lead_the_page_with_their_kinds_footing_and_causes
+    parcels = kpi(50).merge("slots" => slots(40, [{ "cause" => "Redefined", "untyped" => 30, "freed_alone" => 12 },
+                                                  { "cause" => "Dynamic finders", "untyped" => 5, "freed_alone" => 5 }]))
+    crates = kpi(50).merge("slots" => slots(60, [{ "cause" => "Redefined", "untyped" => 10, "freed_alone" => 2 }]))
+    page = Dashboard.page(Dashboard.runs(history + line("2026-12-16T0100Z-ddddddd", "parcels" => { "status" => 0, "kpi" => parcels },
+                                                                                  "crates" => { "status" => 0, "kpi" => crates })))
+    hero = page[page.index('class="heroes"')...page.index('<section><h2>')]
+    found = page[page.index('id="types-slots"')...page.index('id="types-methods"')]
+
+    assert_operator hero.index("Type slots with a type"), :<, hero.index("False findings"), "the slots lead"
+    assert_includes hero, "(phase 2 70%, phase 3 100%)"
+    assert_includes hero, "40 of 100"
+    assert_includes found, ">phase 2 70%</text>"
+    assert_includes found, ">phase 3 100%</text>"
+    assert_includes found, %(<td class="num" title="Parameters: 6 of 30, 12-16 01:00 UTC">6 of 30</td>)
+    assert_includes found, %(<span class="sure" style="width: 25.0%"></span><span class="assumed" style="width: 15.0%"></span>)
+    assert_includes found, "25 + 15 of 100"
+    causes = found[found.index("What would raise it")..]
+    assert_operator causes.index(">Redefined<"), :<, causes.index(">Dynamic finders<"), "the cause that frees the most comes first"
+    assert_includes causes, %(<th scope="row">Redefined</th><td class="num">+2</td><td class="num">+12</td><td class="num dim">40</td>)
+    assert_includes causes, %(<th scope="row">Dynamic finders</th><td class="num dim">–</td><td class="num">+5</td>)
+    refute_includes Dashboard.page(Dashboard.runs(history)), "What would raise it", "no run counted the slots yet"
   end
 
   def test_the_page_ends_with_the_related_projects

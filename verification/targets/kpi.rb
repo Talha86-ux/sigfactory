@@ -38,6 +38,7 @@ module Kpi
   NOT_TIMED = "the run does not time sigfactory's own commands yet"
   NO_CHECKOUT = "the kept document has no checkout of the target to read"
   NO_GAMMA = "the run did not split the typed methods by their hypotheses (gamma_split.rb)"
+  NO_SLOTS = "the run did not count the typed slots (method results, parameters, instance variables) by kind and by cause"
   NO_TRUST ="the kept document has no checkout of sigfactory to read"
 
   # Folders of a checkout that hold no code of the app.
@@ -77,6 +78,7 @@ module Kpi
       "hand_written" => hand_written(target_dir, own, gem_why || missing(own, %w[methods_typed])),
       "types" => types(own, gem_why || missing(own, %w[methods methods_typed ivars ivars_typed untyped_calls])),
       "gamma" => gamma(gem["gamma"], gem_why || (gem["gamma"] ? nil : NO_GAMMA)),
+      "slots" => slots(gem["slots"], gem_why || (gem["slots"] ? nil : NO_SLOTS)),
       "refusals" => refusals(names, sets, renamable_why || missing(names, %w[refused groups refused_by_reason])),
       "read" => read(target_dir, calls, renamable_why),
       "trust" => trust || { "reasons" => { "all" => NO_TRUST } },
@@ -194,6 +196,23 @@ module Kpi
     return nulls(keys, why) if why
 
     keys.to_h { [_1, found.fetch(_1)] }
+  end
+
+  # D3: the slots of the app's own code that can hold a type (each method's
+  # result, each parameter, each instance variable), how many have one, by
+  # kind, by what the typed ones stand on, and, for each cause that keeps a
+  # slot untyped, how many slots it keeps untyped and how many it alone
+  # keeps untyped: the slots that would get a type if that cause went away.
+  SLOT_KINDS = %w[results parameters ivars].freeze
+
+  def self.slots(found, why)
+    keys = %w[total typed by_kind gamma causes]
+    return nulls(keys, why) if why
+
+    { "total" => found.fetch("total"), "typed" => found.fetch("typed"),
+      "by_kind" => SLOT_KINDS.to_h { [_1, found.fetch("by_kind").fetch(_1).slice("total", "typed")] },
+      "gamma" => found.fetch("gamma").slice("unconditional", "conditional"),
+      "causes" => found.fetch("causes").map { _1.slice("cause", "untyped", "freed_alone") } }
   end
 
   # E: the refused methods by reason, and how many each kind of blocker

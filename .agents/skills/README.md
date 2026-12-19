@@ -9,6 +9,7 @@ Each folder here holds one skill: a procedure that an agent runs from start to e
 | [sigfactory-rails-contracts](sigfactory-rails-contracts/SKILL.md) | type a method of Rails or another gem with a contract, from its source to the slots it frees |
 | [sigfactory-allowlist-rule](sigfactory-allowlist-rule/SKILL.md) | type a shape of the app's own code with a rule that lists what it proves, behind a switch, and show the slots it frees |
 | [sigfactory-soundness-hunt](sigfactory-soundness-hunt/SKILL.md) | find run-time values that a type sigfactory writes does not hold, and keep each as a case in `test/probes/` |
+| [sigfactory-runtime-review](sigfactory-runtime-review/SKILL.md) | check with sigtap that the types a merged change writes for a Rails app hold while its suite runs |
 
 ## Why here, and in this form
 

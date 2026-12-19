@@ -48,6 +48,7 @@ A rule types a shape only where every way the code can run is one you listed and
   SIGFACTORY_<NAME>=1 bundle exec bin/probe /tmp/variants_cases.rb
   ~~~
 
+  Compare the HOLEs with the switch on against main on a seed where the rule does not apply (`bin/probe --env SIGFACTORY_<NAME>=1 CASES.rb`, then the same seed with the rule's shape removed on main): a way that replaces the method is a HOLE on main too wherever the method is typed (`test/probes/variants/`), so the gate fails only on a HOLE that is new. `bin/probe-variants` replaces the method and writes the variable; it writes no call that hands the method a value. For a rule that types parameters, add those ways yourself, in another class with the name computed: a send with one value, a splat, a keyword splat, and a method object called with a value.
   Keep each case that matters under `test/probes/` ([its README](../../../test/probes/README.md)), and run the known ones against main: `bundle exec bin/probe --ref BRANCH --base main test/probes`. [sigfactory-soundness-hunt](../sigfactory-soundness-hunt/SKILL.md) has the verdicts and the form.
 - Run the checks CI runs: `bundle exec steep check`, `bundle exec scarp check --severity-level=hint` (CI fails on a hint), `bundle exec rbs-inline --output=sig/generated lib` with no diff left, and `bundle exec bin/test`.
 

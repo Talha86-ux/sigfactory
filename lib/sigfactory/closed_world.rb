@@ -38,6 +38,19 @@ module Sigfactory
     #: (Hash[String, String]) -> Hash[[String, Integer], String]
     def self.replaceable_defs(texts) = Redefined.places(texts)
 
+    # Whether a definition of the texts, by a def or another way, on any
+    # owner and either side, may give the name a body of the texts own,
+    # as one of instance_variable_set may send a write elsewhere.
+    # @rbs texts: Hash[String, String]
+    # @rbs name: String
+    #: (Hash[String, String], String) -> bool
+    def self.may_define?(texts, name)
+      Redefined.definitions(texts).any? do |definition|
+        names = definition.names
+        names.nil? || names.any? { |each| each.is_a?(Regexp) ? each.match?(name) : each == name }
+      end
+    end
+
     # For a plain project, whose skeleton comes from the texts alone, the
     # calls whose method a dynamic definition between the receiver and the
     # ancestor the checker chose may answer instead (PlainShadows#affected).

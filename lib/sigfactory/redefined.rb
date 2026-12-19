@@ -138,11 +138,11 @@ module Sigfactory
     # @rbs loops: bool
     Guard = Data.define(:exposures, :statements, :loops)
 
-    # The place of each def ("path", line) that another definition may
-    # replace, with the reason.
+    # Every definition the texts make, by a def or another way, with the
+    # owners and names it may reach (nil for any).
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Hash[[String, Integer], String]
-    def self.places(texts)
+    #: (Hash[String, String]) -> Array[Definition]
+    def self.definitions(texts)
       trees = [] #: Array[[String, Prism::Node]]
       texts.each do |path, text|
         result = Prism.parse(text)
@@ -167,6 +167,15 @@ module Sigfactory
         # Aliases of aliases that four walks did not settle may be any.
         aliases = walks == 4 ? { WILD => WILD } : seen
       end
+      found
+    end
+
+    # The defs of the texts that another definition may replace, by path and
+    # line, each with the reason.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[[String, Integer], String]
+    def self.places(texts)
+      found = definitions(texts)
       reasons = {} #: Hash[[String, Integer], String]
       found.select(&:def).each do |mine|
         other = found.find { |each| !each.equal?(mine) && same?(mine, each) && !before?(each, mine) }

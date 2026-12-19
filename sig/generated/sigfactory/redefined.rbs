@@ -163,8 +163,14 @@ module Sigfactory
       def members: () -> [ :exposures, :statements, :loops ]
     end
 
-    # The place of each def ("path", line) that another definition may
-    # replace, with the reason.
+    # Every definition the texts make, by a def or another way, with the
+    # owners and names it may reach (nil for any).
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Array[Definition]
+    def self.definitions: (Hash[String, String]) -> Array[Definition]
+
+    # The defs of the texts that another definition may replace, by path and
+    # line, each with the reason.
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> Hash[[String, Integer], String]
     def self.places: (Hash[String, String]) -> Hash[[ String, Integer ], String]

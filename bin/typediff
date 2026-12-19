@@ -12,6 +12,7 @@
 #                                              project folders that hold one
 #   bin/typediff --base main --head BRANCH DIR run both refs on copies of DIR
 #   bin/typediff --reasons RESULTS             count the untyped by reason
+#   bin/typediff --names BEFORE AFTER          the changed methods, for sigtap --only
 #
 # The two-ref form suits a plain project (a gem's folder), which sigfactory
 # reads without a boot. An app boots in its own bundle, with its database,
@@ -90,6 +91,21 @@ module TypeDiff
     gained.size + lost.size + changed.size
   end
 
+  # The methods whose written types differ between the two, as sigtap names
+  # them (`Shop::Cart#add`, `Shop::Pricing.discount`), so a gate can watch
+  # only those with `sigtap run --only`. A parameter's change is its
+  # method's; a variable is left out, since its readers are Ruby's own and
+  # run in C, where sigtap does not watch.
+  def names(before, after)
+    (before.keys | after.keys).filter_map do |id|
+      old, new = before[id], after[id]
+      next if typed?(old) == typed?(new) && (!typed?(old) || old.type == new.type)
+      next if id.first == "variable"
+
+      id.last.sub(/\(.*\)\z/, "").delete_prefix("::")
+    end.uniq.sort
+  end
+
   def section(out, title, rows, limit)
     return if rows.empty?
 
@@ -159,6 +175,7 @@ parser = OptionParser.new do |o|
   o.on("--keep DIR", "keep both copies under DIR") { options[:keep] = File.expand_path(_1) }
   o.on("--reasons", "count the untyped rows of one results.json by reason") { options[:reasons] = true }
   o.on("--all", "list every row, not the first 40 of each section") { options[:limit] = Float::INFINITY }
+  o.on("--names", "print only the changed methods, comma-separated, for sigtap run --only") { options[:names] = true }
 end
 args = parser.parse(ARGV)
 
@@ -176,9 +193,10 @@ elsif options[:base] || options[:head]
     [side, Thread.new { TypeDiff.run(File.expand_path(args.first), checkout, into, config: options[:config], env: options[:env]) }]
   end
   before, after = sides.values.map { TypeDiff.read(_1.value) }
-  TypeDiff.diff(before, after, limit: options[:limit])
+  options[:names] ? puts(TypeDiff.names(before, after).join(",")) : TypeDiff.diff(before, after, limit: options[:limit])
   FileUtils.rm_rf(work) unless options[:keep]
 else
   abort parser.banner unless args.size == 2
-  TypeDiff.diff(TypeDiff.read(args[0]), TypeDiff.read(args[1]), limit: options[:limit])
+  before, after = args.map { TypeDiff.read(_1) }
+  options[:names] ? puts(TypeDiff.names(before, after).join(",")) : TypeDiff.diff(before, after, limit: options[:limit])
 end

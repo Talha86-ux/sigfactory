@@ -377,4 +377,39 @@ class SemanticsTranslatorTest < Minitest::Test
     assert_empty t.translate("[1].map(&:to_s); :w.to_proc").havocs
   end
 
+  def test_scoped_havoc_at
+    hyps = %w[H_lib_ivar_frame H_rails_generated H_lib_block_self]
+    t = Sigfactory::Semantics::Translator.new(hypotheses: hyps)
+    c = Sigfactory::Semantics::IvarChecker.new
+
+    src = <<~RUBY
+      class Comment
+        include FullTextSearch[:comment]
+        def initialize; @c = 1; end
+      end
+      class SubComment < Comment
+        def initialize; @s = 1; end
+      end
+      class UsersController
+        def initialize; @x = 1; end
+      end
+    RUBY
+    prog = t.translate(src)
+    lean = c.check_program_lean(prog, hypotheses: hyps)
+    ruby = c.check_program(prog)
+
+    assert_nil lean[["Comment", "@c"]].types
+    assert_nil lean[["SubComment", "@s"]].types
+    assert_equal [:int], lean[["UsersController", "@x"]].types
+
+    assert_nil ruby[["Comment", "@c"]].types
+    assert_nil ruby[["SubComment", "@s"]].types
+    assert_equal [:int], ruby[["UsersController", "@x"]].types
+
+    # Unknown receiver `obj.extend(...)` stays unscoped and refuses unrelated classes.
+    unscoped = t.translate("class A; def initialize; @x = 1; end; end\ndef f(o); o.extend(M[1]); end")
+    assert_nil c.check_program_lean(unscoped, hypotheses: hyps)[["A", "@x"]].types
+    assert_nil c.check_program(unscoped)[["A", "@x"]].types
+  end
+
 end

@@ -87,6 +87,7 @@ inductive Expr where
   | constAlias (name : ClassId) (target : ClassId)
   | aliasMethod (target : ClassId) (newName : MethodName) (oldName : MethodName)
   | ext (hyps : List String) (recv : Option Expr) (args : List Expr) (blk : Option Expr)
+  | havocAt (host : ClassId) (reason : String)
   | havoc (reason : String)
   deriving Repr
 
@@ -209,6 +210,7 @@ mutual
         Expr.optHasHavoc recv ||
         Expr.listHasHavoc args ||
         Expr.optHasHavoc blk
+    | .havocAt _ _ => false
     | .havoc _ => true
 
   def Expr.optHasHavoc : Option Expr → Bool
@@ -252,6 +254,7 @@ mutual
         Expr.optMixinsClosed reach sub c recv &&
         Expr.listMixinsClosed reach sub c args &&
         Expr.optMixinsClosed reach sub c blk
+    | .havocAt host _ => !reach c host
     | .havoc _ => true
 
   def Expr.optMixinsClosed (reach sub : Reach) (c : ClassId) : Option Expr → Bool
@@ -313,6 +316,7 @@ mutual
         Expr.optWritesTo x recv ++
         Expr.listWritesTo x args ++
         Expr.optWritesTo x blk
+    | .havocAt _ _ => []
     | .havoc _ => []
 
   def Expr.optWritesTo (x : IvarName) : Option Expr → List Expr
@@ -364,7 +368,7 @@ theorem mapOption_mem {α β : Type} {f : α → Option β} {xs : List α} {ys :
 mutual
   /-- Decidable check that every external call's hypotheses are contained in `Γ`. -/
   def Expr.hypsIn (Γ : List String) : Expr → Bool
-    | .lit _ | .ivarRead _ | .mixin _ _ | .constAlias _ _ | .aliasMethod _ _ _ | .havoc _ => true
+    | .lit _ | .ivarRead _ | .mixin _ _ | .constAlias _ _ | .aliasMethod _ _ _ | .havocAt _ _ | .havoc _ => true
     | .ivarWrite _ rhs => rhs.hypsIn Γ
     | .seq e1 e2 => e1.hypsIn Γ && e2.hypsIn Γ
     | .branch c t e => c.hypsIn Γ && t.hypsIn Γ && e.hypsIn Γ
@@ -394,7 +398,7 @@ def Program.hypsIn (Γ : List String) (p : Program) : Bool :=
 mutual
   /-- Collect all hypothesis names referenced by `.ext` nodes inside `e`. -/
   def Expr.usedHyps : Expr → List String
-    | .lit _ | .ivarRead _ | .mixin _ _ | .constAlias _ _ | .aliasMethod _ _ _ | .havoc _ => []
+    | .lit _ | .ivarRead _ | .mixin _ _ | .constAlias _ _ | .aliasMethod _ _ _ | .havocAt _ _ | .havoc _ => []
     | .ivarWrite _ rhs => rhs.usedHyps
     | .seq e1 e2 => e1.usedHyps ++ e2.usedHyps
     | .branch c t e => c.usedHyps ++ t.usedHyps ++ e.usedHyps
@@ -454,7 +458,36 @@ def IvarInv (Γ : List String) (p : Program) (reach sub : Reach) (c : ClassId) (
   s.ancestorsWithin reach c ∧
   s.subWithin sub c ∧
   s.singletonsClean Γ reach sub c ∧
-  (∀ k, sub c k = true → reach c k = true)
+  (∀ k, sub c k = true → reach c k = true) ∧
+  (∀ k, sub c k = true → ∃ cls ∈ p.classes, cls.name = k)
+
+/-- Analysis-independent operational step for a host-scoped havoc (`havocAt host`):
+may arbitrarily mutate instance variables of objects whose class has `host` as a
+transitive ancestor (`AncTrans s1.ancestors o.klass host`) and may add unknown
+(non-`p.classes`) modules to `host`'s direct ancestor list, leaving all other
+state unchanged.
+
+How writes from methods of the unknown dynamically-included module to *other*
+objects (whose class does not have `host` as an ancestor) are closed:
+1. If the module is defined in a gem or stdlib, writes to app objects are
+   governed by `H_lib_ivar_frame`.
+2. If the module is defined in the app, its method bodies are already
+   translated in `p.classes` (and any dynamic metaprogramming inside them emits
+   its own `havoc` / `havocAt`).
+3. A dynamically synthesized module that is neither in `p.classes` nor in a
+   gem/stdlib and that mutates ivars of an unrelated class's object is outside
+   `HavocAtStep`: this predicate closes that gap by restricting ivar mutation to
+   objects with `AncTrans s1.ancestors o.klass host` and ancestor mutation to
+   unknown modules on `host` itself. -/
+def HavocAtStep (p : Program) (host : ClassId) (s1 s2 : State) : Prop :=
+  s2.methods = s1.methods ∧
+  s2.singletonMethods = s1.singletonMethods ∧
+  s2.consts = s1.consts ∧
+  (∀ k, k ≠ host → s2.ancestors k = s1.ancestors k) ∧
+  (∀ m, m ∈ s2.ancestors host → m ∈ s1.ancestors host ∨ ¬ ∃ cls ∈ p.classes, cls.name = m) ∧
+  (∀ oid, (s1.heap oid).map Obj.klass = (s2.heap oid).map Obj.klass) ∧
+  (∀ oid o1 o2, s1.heap oid = some o1 → s2.heap oid = some o2 →
+    ¬ AncTrans s1.ancestors o1.klass host → o2.ivars = o1.ivars)
 
 /-- External library call semantics: `lib hyps s1 s2 v` holds when an external
 (gem / stdlib / Rails-generated) call guarded by hypothesis names `hyps` can
@@ -538,6 +571,9 @@ mutual
         EvalOpt lib p self blk s3 s4 vb →
         lib hyps s4 s5 v →
         Eval lib p self (.ext hyps recv args blk) s1 s5 (.val v)
+    | havocAt {self host reason s1 s2 v} :
+        HavocAtStep p host s1 s2 →
+        Eval lib p self (.havocAt host reason) s1 s2 (.val v)
     | havoc {self reason s} :
         Eval lib p self (.havoc reason) s s .exhausted
 
@@ -857,7 +893,7 @@ mutual
           rw [h4] at hrid
           simp only [Option.map_some, Option.some.injEq] at hrid
           have hsub_rk : sub c rklass = true := hrid ▸ hk4
-          have hreach_rk : reach c rklass = true := hinv4.2.2.2.2.2 rklass hsub_rk
+          have hreach_rk : reach c rklass = true := hinv4.2.2.2.2.2.1 rklass hsub_rk
           have hreach : reach c cls.name = true := by
             rw [hclsName]
             exact ancTrans_within hinv4.2.2.1 hanc hreach_rk
@@ -888,7 +924,7 @@ mutual
           intro o3 h3 hk3 r hr
           rw [hself] at h3
           cases h3
-          have hreach_ok : reach c o.klass = true := hinv3.2.2.2.2.2 o.klass hk3
+          have hreach_ok : reach c o.klass = true := hinv3.2.2.2.2.2.1 o.klass hk3
           have hreach : reach c cls.name = true := by
             rw [hclsName]
             exact ancTrans_within hinv3.2.2.1 hanc hreach_ok
@@ -994,6 +1030,54 @@ mutual
         have hdom123 : ∀ oid, s4.heap oid = none ↔ s1.heap oid = none := fun oid => (hdom3 oid).trans (hdom12 oid)
         obtain ⟨hinv5, hstab4, hdom4⟩ := hlib hyps s4 _ _ hhyps.1.1.1 hinv4 hstep
         exact ⟨hinv5, heapClassStable_trans hstab123 hstab4, fun oid => (hdom4 oid).trans (hdom123 oid), by simp⟩
+      | .havocAt (host := host) (s2 := s2') hstep =>
+        simp only [Expr.mixinsClosed, Bool.not_eq_true'] at hmc
+        obtain ⟨hmeth, hsing, hconst, hancOther, hancHost, hheapKlass, hivars⟩ := hstep
+        have hstab : HeapClassStable s1 s2' := by
+          intro oid o1 h1
+          have hk := hheapKlass oid
+          rw [h1] at hk
+          cases h2 : s2'.heap oid with
+          | none => simp [h2] at hk
+          | some o2 =>
+            simp [h2] at hk
+            exact ⟨o2, rfl, hk.symm⟩
+        have hdom : ∀ oid, s2'.heap oid = none ↔ s1.heap oid = none := by
+          intro oid
+          have hk := hheapKlass oid
+          cases h1 : s1.heap oid <;> cases h2 : s2'.heap oid <;> simp [h1, h2] at hk ⊢
+        refine ⟨⟨?_, ?_, ?_, ?_, ?_, hinv.2.2.2.2.2.1, hinv.2.2.2.2.2.2⟩, hstab, hdom, by simp⟩
+        · intro oid o2 h2 hsub
+          obtain ⟨o1, h1, hk⟩ := self_class_unchanged hstab hdom o2 h2
+          have hnoAnc : ¬ AncTrans s1.ancestors o1.klass host := by
+            intro hanc
+            have hreach1 : reach c o1.klass = true := hinv.2.2.2.2.2.1 o1.klass (hk ▸ hsub)
+            have hreachHost := ancTrans_within hinv.2.2.1 hanc hreach1
+            rw [hmc] at hreachHost
+            exact Bool.false_ne_true hreachHost
+          have heq := hivars oid o1 o2 h1 h2 hnoAnc
+          rw [heq]
+          exact hinv.1 oid o1 h1 (hk ▸ hsub)
+        · intro owner m body hmb
+          rw [hmeth] at hmb
+          exact hinv.2.1 owner m body hmb
+        · intro a m hra hm
+          have hne : a ≠ host := by
+            intro heq; subst heq; rw [hmc] at hra; exact Bool.false_ne_true hra
+          rw [hancOther a hne] at hm
+          exact hinv.2.2.1 a m hra hm
+        · intro a m hsubm hm
+          by_cases heq : a = host
+          · subst heq
+            rcases hancHost m hm with hm1 | hnotInP
+            · exact hinv.2.2.2.1 _ m hsubm hm1
+            · exfalso
+              exact hnotInP (hinv.2.2.2.2.2.2 m hsubm)
+          · rw [hancOther a heq] at hm
+            exact hinv.2.2.2.1 a m hsubm hm
+        · intro k m body hsb
+          rw [hsing] at hsb
+          exact hinv.2.2.2.2.1 k m body hsb
       | .havoc =>
         simp [Expr.hasHavoc] at hnoHavoc
 

@@ -122,6 +122,12 @@ partial def parseExpr (j : Json) : Except String Expr := do
       | .ok bj => some <$> parseExpr bj
       | .error _ => pure none
     pure (.ext hyps recv args blk)
+  | "havoc_at" =>
+    let host ← getStr j "host"
+    let reason := match j.getObjVal? "reason" with
+      | .ok (.str s) => s
+      | _ => "havoc_at"
+    pure (.havocAt host reason)
   | "havoc" =>
     let reason := match j.getObjVal? "reason" with
       | .ok (.str s) => s

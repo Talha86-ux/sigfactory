@@ -22,8 +22,9 @@ module Sigfactory
     Branch = Data.define(:cond, :then_branch, :else_branch)
     Loop = Data.define(:cond, :body)
     Call = Data.define(:recv, :name, :args, :blk)
-    Ext = Data.define(:hyps, :recv, :args, :blk)
-    Havoc = Data.define(:reason, :node_class, :line)
+      Ext = Data.define(:hyps, :recv, :args, :blk)
+      HavocAt = Data.define(:host, :reason, :node_class, :line)
+      Havoc = Data.define(:reason, :node_class, :line)
     MethodDef = Data.define(:name, :body)
     Mixin = Data.define(:host, :kind, :target)
     ConstAlias = Data.define(:name, :target)
@@ -599,6 +600,16 @@ module Sigfactory
           if host && !targets.empty? && targets.all?
             targets.each { |t| @mixins << Mixin.new(host: host, kind: node.name, target: t) }
             return Lit.new(ty: :nil)
+          end
+          if host
+            arg_exprs = args.map { |a| translate_node(a, nesting) }
+            ha = HavocAt.new(
+              host: host,
+              reason: "dynamic_call:#{node.name}",
+              node_class: node.class.name,
+              line: node.location.start_line
+            )
+            return Seq.new(exprs: arg_exprs + [ha])
           end
           return record_havoc("dynamic_call:#{node.name}", node)
         end

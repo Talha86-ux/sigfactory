@@ -165,9 +165,9 @@ module Sigfactory
 
         lean_classes = []
         program.classes.each do |cls|
-          methods = cls.methods.map { |m| { "name" => m.name.to_s, "body" => expr_to_json(m.body) } }
+          methods = cls.methods.map { |m| { "name" => m.name.to_s, "body" => expr_to_json(m.body, find) } }
           unless cls.body_exprs.empty?
-            methods << { "name" => "__body__", "body" => expr_to_json(Seq.new(exprs: cls.body_exprs)) }
+            methods << { "name" => "__body__", "body" => expr_to_json(Seq.new(exprs: cls.body_exprs), find) }
           end
           lean_classes << {
             "name" => find.call(cls.name),
@@ -176,9 +176,9 @@ module Sigfactory
           }
         end
         program.modules.each do |mod|
-          methods = mod.methods.map { |m| { "name" => m.name.to_s, "body" => expr_to_json(m.body) } }
+          methods = mod.methods.map { |m| { "name" => m.name.to_s, "body" => expr_to_json(m.body, find) } }
           unless mod.body_exprs.empty?
-            methods << { "name" => "__body__", "body" => expr_to_json(Seq.new(exprs: mod.body_exprs)) }
+            methods << { "name" => "__body__", "body" => expr_to_json(Seq.new(exprs: mod.body_exprs), find) }
           end
           lean_classes << {
             "name" => find.call(mod.name),
@@ -187,7 +187,7 @@ module Sigfactory
           }
         end
 
-        top_level = program.top_level.map { |e| expr_to_json(e) }
+        top_level = program.top_level.map { |e| expr_to_json(e, find) }
         program.mixins.each do |m|
           next if m.kind == :extend
 
@@ -264,41 +264,44 @@ module Sigfactory
         end
       end
 
-      def expr_to_json(expr)
+      def expr_to_json(expr, canon = nil)
         case expr
         when Lit
           { "tag" => "lit", "ty" => expr.ty.to_s }
         when IvarRead
           { "tag" => "ivar_read", "name" => expr.name }
         when IvarWrite
-          { "tag" => "ivar_write", "name" => expr.name, "rhs" => expr_to_json(expr.rhs) }
+          { "tag" => "ivar_write", "name" => expr.name, "rhs" => expr_to_json(expr.rhs, canon) }
         when Seq
-          { "tag" => "seq", "exprs" => expr.exprs.map { |e| expr_to_json(e) } }
+          { "tag" => "seq", "exprs" => expr.exprs.map { |e| expr_to_json(e, canon) } }
         when Branch
           {
             "tag" => "branch",
-            "cond" => expr_to_json(expr.cond),
-            "then" => expr_to_json(expr.then_branch),
-            "else" => expr_to_json(expr.else_branch)
+            "cond" => expr_to_json(expr.cond, canon),
+            "then" => expr_to_json(expr.then_branch, canon),
+            "else" => expr_to_json(expr.else_branch, canon)
           }
         when Loop
-          { "tag" => "loop", "cond" => expr_to_json(expr.cond), "body" => expr_to_json(expr.body) }
+          { "tag" => "loop", "cond" => expr_to_json(expr.cond, canon), "body" => expr_to_json(expr.body, canon) }
         when Call
           {
             "tag" => "call",
-            "recv" => expr.recv ? expr_to_json(expr.recv) : nil,
+            "recv" => expr.recv ? expr_to_json(expr.recv, canon) : nil,
             "name" => expr.name.to_s,
-            "args" => expr.args.map { |a| expr_to_json(a) },
-            "blk" => expr.blk ? expr_to_json(expr.blk) : nil
+            "args" => expr.args.map { |a| expr_to_json(a, canon) },
+            "blk" => expr.blk ? expr_to_json(expr.blk, canon) : nil
           }
         when Ext
           {
             "tag" => "ext",
             "hyps" => expr.hyps.map(&:to_s),
-            "recv" => expr.recv ? expr_to_json(expr.recv) : nil,
-            "args" => expr.args.map { |a| expr_to_json(a) },
-            "blk" => expr.blk ? expr_to_json(expr.blk) : nil
+            "recv" => expr.recv ? expr_to_json(expr.recv, canon) : nil,
+            "args" => expr.args.map { |a| expr_to_json(a, canon) },
+            "blk" => expr.blk ? expr_to_json(expr.blk, canon) : nil
           }
+        when HavocAt
+          host = canon ? canon.call(expr.host.to_s) : expr.host.to_s
+          { "tag" => "havoc_at", "host" => host, "reason" => expr.reason.to_s }
         when Havoc
           { "tag" => "havoc", "reason" => expr.reason.to_s }
         else
@@ -394,17 +397,35 @@ module Sigfactory
         top_writes = Hash.new { |h, k| h[k] = [] }
         program.top_level.each { |e| collect_writes(e, top_writes) }
 
+        havoc_ats = []
+        program.classes.each do |cls|
+          cls.methods.each { |m| collect_havoc_ats(m.body, havoc_ats) }
+          cls.body_exprs.each { |e| collect_havoc_ats(e, havoc_ats) }
+        end
+        program.modules.each do |mod|
+          mod.methods.each { |m| collect_havoc_ats(m.body, havoc_ats) }
+          mod.body_exprs.each { |e| collect_havoc_ats(e, havoc_ats) }
+        end
+        program.top_level.each { |e| collect_havoc_ats(e, havoc_ats) }
+
+        candidates = (parents.keys + modules.to_a).uniq
         results = {}
         program.classes.each do |cls|
           canon = find.call(cls.name)
+          desc = descendants_of(parents, mixins, canon, candidates)
+          scoped_havocs = havoc_ats.select do |ha|
+            host_canon = find.call(ha.host)
+            desc.any? { |d| reaches?(hierarchy, d, host_canon) }
+          end
+          class_havocs = all_havocs + scoped_havocs
           own_names = writes_by_owner[canon].keys
           own_names.each do |ivar_name|
-            if !all_havocs.empty?
+            if !class_havocs.empty?
               results[[cls.name, ivar_name]] = IvarResult.new(
                 klass: cls.name,
                 name: ivar_name,
                 types: nil,
-                havocs: all_havocs
+                havocs: class_havocs
               )
               next
             end
@@ -493,6 +514,28 @@ module Sigfactory
           collect_writes(expr.recv, out) if expr.recv
           expr.args.each { |a| collect_writes(a, out) }
           collect_writes(expr.blk, out) if expr.blk
+        end
+      end
+
+      def collect_havoc_ats(expr, out)
+        case expr
+        when HavocAt
+          out << expr
+        when IvarWrite
+          collect_havoc_ats(expr.rhs, out)
+        when Seq
+          expr.exprs.each { |e| collect_havoc_ats(e, out) }
+        when Branch
+          collect_havoc_ats(expr.cond, out)
+          collect_havoc_ats(expr.then_branch, out)
+          collect_havoc_ats(expr.else_branch, out)
+        when Loop
+          collect_havoc_ats(expr.cond, out)
+          collect_havoc_ats(expr.body, out)
+        when Call, Ext
+          collect_havoc_ats(expr.recv, out) if expr.recv
+          expr.args.each { |a| collect_havoc_ats(a, out) }
+          collect_havoc_ats(expr.blk, out) if expr.blk
         end
       end
 

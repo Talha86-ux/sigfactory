@@ -66,6 +66,28 @@ module Sigfactory
       ].to_set.freeze
       SEND_CALLS = %i[send public_send __send__].to_set.freeze
 
+      # Ruby core methods that write instance variables, define, alias, or
+      # remove methods, change ancestors or constants, run code for another
+      # self, or hand out a callable for any method name. The named
+      # hypotheses speak of library code that leaves an app object alone;
+      # these methods are how the app itself does the opposite, so a call of
+      # one stays havoc under every hypothesis (each was a counterexample
+      # under the first cut, which read them as library calls).
+      CORE_META_CALLS = %i[
+        define_method define_singleton_method singleton_class remove_method undef_method
+        attr attr_writer attr_accessor instance_method public_instance_method
+        method public_method singleton_method bind bind_call to_proc
+        class_exec module_exec const_set remove_const class_variable_set remove_class_variable
+        refine using import_methods append_features prepend_features extend_object
+        binding instance_variable_get
+        each_object _id2ref
+      ].to_set.freeze
+      # Deserializers allocate objects of any class and write their instance
+      # variables from data, so no hypothesis makes a load leave app objects
+      # alone.
+      DESERIALIZERS = %w[Marshal YAML Psych JSON Oj].to_set.freeze
+      DESERIALIZE_CALLS = %i[load restore unsafe_load safe_load load_file unsafe_load_file safe_load_file load_stream unsafe_load_stream].to_set.freeze
+
       def initialize(hypotheses: [], rails_generated: [])
         @hypotheses = hypotheses.map(&:to_s).to_set
         @rails_generated = rails_generated.map(&:to_s).to_set
@@ -625,6 +647,9 @@ module Sigfactory
           if @hypotheses.empty?
             return record_havoc("unlisted_call:#{node.name}", node)
           end
+          if (reason = core_meta_reason(node))
+            return record_havoc(reason, node)
+          end
 
           recv = node.receiver ? translate_node(node.receiver, nesting) : nil
           args = node.arguments ? node.arguments.arguments.map { |a| translate_node(a, nesting) } : []
@@ -638,6 +663,34 @@ module Sigfactory
         args = node.arguments ? node.arguments.arguments.map { |a| translate_node(a, nesting) } : []
         blk = node.block ? translate_node(node.block, nesting) : nil
         Call.new(recv: recv, name: node.name.to_s, args: args, blk: blk)
+      end
+
+      # Why a call outside the program is the app's own metaprogramming
+      # rather than a library call a hypothesis covers, or nil.
+      def core_meta_reason(node)
+        name = node.name
+        recv_const = node.receiver ? constant_name(node.receiver) : nil
+        if DESERIALIZE_CALLS.include?(name) && DESERIALIZERS.include?(recv_const.to_s.split("::").first)
+          return "deserialize:#{recv_const}.#{name}"
+        end
+        return nil unless CORE_META_CALLS.include?(name)
+
+        # A callable made from one literal name that is neither
+        # metaprogramming nor a send calls that method, which the program or
+        # a hypothesis already accounts for.
+        if %i[method public_method singleton_method instance_method public_instance_method].include?(name)
+          args = node.arguments ? node.arguments.arguments : []
+          lit = args.size == 1 ? literal_sym_or_str(args.first) : nil
+          return nil if lit && !meta_name?(lit.to_sym)
+        end
+        if name == :to_proc && node.receiver.is_a?(Prism::SymbolNode)
+          return nil unless meta_name?(node.receiver.unescaped.to_sym)
+        end
+        "core_meta:#{name}"
+      end
+
+      def meta_name?(name)
+        CORE_META_CALLS.include?(name) || REFLECTION_CALLS.include?(name) || SEND_CALLS.include?(name)
       end
 
       def contains_ivar_write?(expr)

@@ -21,12 +21,17 @@ module Sigfactory
     # @rbs () -> Array[String]
     def self.hypotheses: () -> Array[String]
 
-    # Collect Rails-generated method names from booted model facts so the
-    # translator can classify them under `H_rails_generated`.
+    # The names of the methods Rails generates from the schema, which the
+    # translator classifies under `H_rails_generated`: each attribute's
+    # reader, writer, and predicate, each association's reader and writer,
+    # each scope, each enum value's predicate, bang, and scope, and the
+    # generated methods the facts list. A name missed here is read as a
+    # library call under `H_lib_ivar_frame`, so the split only names which
+    # hypothesis a type stands on; it never decides whether one is typed.
     #
-    # @rbs facts: untyped
-    # : (untyped) -> Array[String]
-    def self.rails_generated: (untyped) -> Array[String]
+    # @rbs facts: Facts
+    # : (Facts) -> Array[String]
+    def self.rails_generated: (Facts) -> Array[String]
 
     # @rbs variables: Array[Results::Variable]
     # @rbs texts: Hash[String, String]

@@ -353,4 +353,28 @@ class SemanticsTranslatorTest < Minitest::Test
     prog_send1 = t_on.translate(send1_src)
     assert_nil checker.check_program_lean(prog_send1, hypotheses: hyps)[["Box", "@x"]].types
   end
+  # The hypotheses cover library code that leaves app objects alone; the
+  # core methods an app uses to do the opposite, and deserializers, stay
+  # havoc with them on, while a callable made from a plain literal name does not.
+  def test_core_metaprogramming_stays_havoc_under_hypotheses
+    t = Sigfactory::Semantics::Translator.new(hypotheses: %w[H_lib_ivar_frame H_rails_generated H_lib_block_self])
+    meta = {
+      "Box.define_method(:w) { @x = 's' }" => "core_meta:define_method",
+      "M.instance_method(:w).bind_call(box)" => "core_meta:bind_call",
+      "box.method(:instance_variable_set).call(:@x, 1)" => "core_meta:method",
+      "box.method(:send).call(:w)" => "core_meta:method",
+      ":send.to_proc.call(box, :w)" => "core_meta:to_proc",
+      "YAML.unsafe_load(text)" => "deserialize:YAML.unsafe_load",
+      "Marshal.load(bytes)" => "deserialize:Marshal.load",
+      "Object.const_set(:Crate, Box)" => "core_meta:const_set",
+      "module R; refine(Box) { }; end" => "core_meta:refine"
+    }
+    meta.each do |src, reason|
+      reasons = t.translate(src).havocs.map { _1.reason.to_s }
+      assert_includes reasons, reason, src
+    end
+    assert_empty t.translate("box.method(:w).call").havocs.map { _1.reason.to_s }.grep(/core_meta/)
+    assert_empty t.translate("[1].map(&:to_s); :w.to_proc").havocs
+  end
+
 end

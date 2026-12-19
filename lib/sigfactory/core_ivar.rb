@@ -44,36 +44,30 @@ module Sigfactory
          .uniq
     end
 
-    # Collect Rails-generated method names from booted model facts so the
-    # translator can classify them under `H_rails_generated`.
+    # The names of the methods Rails generates from the schema, which the
+    # translator classifies under `H_rails_generated`: each attribute's
+    # reader, writer, and predicate, each association's reader and writer,
+    # each scope, each enum value's predicate, bang, and scope, and the
+    # generated methods the facts list. A name missed here is read as a
+    # library call under `H_lib_ivar_frame`, so the split only names which
+    # hypothesis a type stands on; it never decides whether one is typed.
     #
-    # @rbs facts: untyped
-    #: (untyped) -> Array[String]
+    # @rbs facts: Facts
+    #: (Facts) -> Array[String]
     def self.rails_generated(facts)
-      return [] unless facts && facts.respond_to?(:models)
-
       names = [] #: Array[String]
       facts.models.each do |model|
-        if model.respond_to?(:columns) && model.columns
-          model.columns.each do |col|
-            n = col.respond_to?(:name) ? col.name.to_s : col.to_s
-            names << n << "#{n}=" << "#{n}?"
+        (model.attributes + model.virtual_attributes).each { |a| names << a.name << "#{a.name}=" << "#{a.name}?" }
+        model.aliases.each_key { |n| names << n << "#{n}=" << "#{n}?" }
+        model.associations.each { |a| names << a.name << "#{a.name}=" }
+        names.concat(model.scopes)
+        model.enums.each do |enum|
+          enum.values.each do |value|
+            base = [enum.prefix, value, enum.suffix].compact.join("_")
+            names << base << "#{base}?" << "#{base}!"
           end
         end
-        if model.respond_to?(:associations) && model.associations
-          model.associations.each do |assoc|
-            n = assoc.respond_to?(:name) ? assoc.name.to_s : assoc.to_s
-            names << n << "#{n}="
-          end
-        end
-        %i[scopes enums generated_methods].each do |attr|
-          next unless model.respond_to?(attr)
-
-          vals = model.public_send(attr)
-          next unless vals
-
-          vals.each { |v| names << (v.respond_to?(:name) ? v.name.to_s : v.to_s) }
-        end
+        model.generated_methods.each { |m| names << m.name }
       end
       names.uniq.sort
     end

@@ -53,10 +53,19 @@ module Contracts
     # mail gives message on each of its two ends, after it fills it.
     gives "ActionMailer::Base#mail", MAIL_TYPE, by: ["ActionMailer::Base#mail", "Mail.new"], through: MESSAGE
 
+    # headers with a hash hands it to the message's headers, which walks it
+    # with each_pair and gives what each_pair gives: the hash itself. With
+    # no argument, or a false one, it gives the message.
+    stands_on "actionmailer", "lib/action_mailer/base.rb" => ["ActionMailer::Base#headers: @_message.headers(args)"]
+    stands_on "mail", "lib/mail/message.rb" => ["Mail::Message#headers: hash.each_pair do |k,v|"]
+    HEADERS_TYPE = "[T < ::Hash[untyped, untyped]] (T) -> T | () -> ::Mail::Message"
+    gives "ActionMailer::Base#headers", HEADERS_TYPE, by: ["ActionMailer::Base#headers", "Mail::Message#headers", "Mail.new"], through: MESSAGE
+
     # What the conformance must see: the class of what each typed method
     # and each method under them gave.
     CLASSES = {
-      "ActionMailer::Base#mail" => "Mail::Message", "ActionMailer::Base#message" => "Mail::Message", "Mail.new" => "Mail::Message"
+      "ActionMailer::Base#mail" => "Mail::Message", "ActionMailer::Base#message" => "Mail::Message", "Mail.new" => "Mail::Message",
+      "ActionMailer::Base#headers" => "Hash", "ActionMailer::Base#headers()" => "Mail::Message"
     }.freeze
     SEEN = { "classes" => CLASSES }.freeze
 
@@ -64,7 +73,7 @@ module Contracts
       page.observed(**SEEN)
       return unless page.text.match?(/^class ::ActionMailer::Base\b/)
 
-      page.add("class ::ActionMailer::Base\n  def message: #{MESSAGE_TYPE}\n  def mail: #{MAIL_TYPE}\nend\n")
+      page.add("class ::ActionMailer::Base\n  def message: #{MESSAGE_TYPE}\n  def mail: #{MAIL_TYPE}\n  def headers: #{HEADERS_TYPE}\nend\n")
     end
   end
 end

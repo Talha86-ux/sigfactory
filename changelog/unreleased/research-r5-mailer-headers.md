@@ -1,0 +1,1 @@
+- The shipped contracts type a mailer's `headers`: with a hash it gives that hash, and with no argument the mailer's `Mail::Message`.

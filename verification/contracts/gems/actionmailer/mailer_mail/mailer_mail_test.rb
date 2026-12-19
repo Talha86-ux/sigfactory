@@ -21,7 +21,8 @@ class MailerMailTest < Minitest::Test
     text, report = written("mailer_mail", text: MAILER, sources: SOURCES, seen: SEEN)
     assert report[:written]
     assert_includes text, "class ::ActionMailer::Base\n  def message: () -> ::Mail::Message\n" \
-                          "  def mail: (?untyped headers) ?{ (untyped) -> untyped } -> ::Mail::Message\nend\n"
+                          "  def mail: (?untyped headers) ?{ (untyped) -> untyped } -> ::Mail::Message\n" \
+                          "  def headers: [T < ::Hash[untyped, untyped]] (T) -> T | () -> ::Mail::Message\nend\n"
     assert_equal Contracts::MailerMail.assumptions, report[:assumptions]
   end
 

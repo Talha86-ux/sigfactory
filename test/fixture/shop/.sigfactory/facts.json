@@ -4,7 +4,7 @@
   "ruby": "4.0",
   "rails": "8.1.4.1",
   "inputs": {
-    "digest": "a68d88aea3d6690d0354f6b667d48411a8d20e1d4c39ee4ae0d22b47a2765b55",
+    "digest": "b4469ec1ca671d7e297cdab5f66d70272605bdddeca7e2fd52c2e98041d39f26",
     "patterns": [
       "Gemfile.lock",
       "db/schema.rb",
@@ -86,7 +86,7 @@
       "config/routes.rb": "e683c705530196e7522de90c1e9a04ec8802be050562172a9e14a41aa2887d1e",
       "config/sigfactory.rb": "f134a0ac28244c46678bc142d992d5c0ca2da796c7c11185e318c84ca87d22c7",
       "db/schema.rb": "a9cc99870e59c22e6a6ede8477c27b4d14c33a2c67d4eef1b40b6ec3b1136c8c",
-      "sig/checkout.rbs": "ca8526cff14916e4bd4ab214ec982d99c09cb8cb5506701b9484b108db25afa0",
+      "sig/checkout.rbs": "ab1474df6d135244601b287c4766295ec84f6949d00ecc224db8723b8cab22b3",
       "sig/order.rbs": "440f5648405e9cea4db8fc6758de75065c77161bea6970925ec9079d7b7f2648",
       "sig/shipping_quote.rbs": "10f524e677c9fd62a7172873867722e3f60822736947db4b32caf164990b036c",
       "sig/values.rbs": "ab59a2e85cf5ab7c97514c4347ea46aa5b712b418bf7907c5f79071f4033eece"
@@ -39277,6 +39277,229 @@
               [
                 "req",
                 "converter"
+              ]
+            ]
+          }
+        ],
+        "record": null,
+        "url_helpers": null,
+        "generated_methods": [],
+        "mailer_actions": [],
+        "mailer_prefixes": [],
+        "prepends": [],
+        "gem_methods": []
+      },
+      "app_methods": []
+    },
+    {
+      "library": "activerecord",
+      "namespace": {
+        "name": "ActiveRecord::AssociationRelation",
+        "kind": "class",
+        "superclass": "ActiveRecord::Relation",
+        "includes": [],
+        "extends": [],
+        "self_type": null,
+        "constants": [],
+        "defined_methods": [
+          {
+            "name": "==",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "req",
+                "other"
+              ]
+            ]
+          },
+          {
+            "name": "_create",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "attributes"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "_create!",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "attributes"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "_new",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "attributes"
+              ],
+              [
+                "block",
+                "block"
+              ]
+            ]
+          },
+          {
+            "name": "exec_queries",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": []
+          },
+          {
+            "name": "initialize",
+            "singleton": false,
+            "visibility": "private",
+            "parameters": [
+              [
+                "req",
+                "klass"
+              ],
+              [
+                "req",
+                "association"
+              ],
+              [
+                "keyrest",
+                "**"
+              ]
+            ]
+          },
+          {
+            "name": "insert",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "insert!",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "insert_all",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "insert_all!",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "proxy_association",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": []
+          },
+          {
+            "name": "upsert",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
+              ]
+            ]
+          },
+          {
+            "name": "upsert_all",
+            "singleton": false,
+            "visibility": "public",
+            "parameters": [
+              [
+                "rest",
+                "*"
+              ],
+              [
+                "keyrest",
+                "**"
+              ],
+              [
+                "block",
+                "&"
               ]
             ]
           }
@@ -85278,6 +85501,10 @@
       "nesting": [
         "TypedId"
       ]
+    },
+    {
+      "path": "ActiveRecord::AssociationRelation",
+      "nesting": []
     },
     {
       "path": "ActiveRecord::Associations::CollectionProxy",

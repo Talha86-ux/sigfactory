@@ -59,7 +59,7 @@ class SignaturesTest < Minitest::Test
   # The facts of such an app hold no class outside it.
   def test_a_collection_that_is_named_and_not_there_is_written_for
     order = Sigfactory::Signatures.of(Shop.facts.with(outside: nil), bare, Shop.outlines).fetch("order.rbs")
-    assert_includes order, "  extend ::ActiveRecord::Base::ClassMethods[::Order, ::Order::ActiveRecord_Relation, ::Order::Id]\n"
+    assert_includes order, "  extend ::ActiveRecord::Base::ClassMethods[::Order, (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation), ::Order::Id]\n"
     assert_includes order, "  def self.statuses: () -> ::ActiveSupport::HashWithIndifferentAccess[::String, untyped]\n"
     assert_includes order, "  include ::ActiveRecord::Relation::Methods[::Order, ::Order::Id]\n"
     assert_includes order, "| ::String | ::Arel::Nodes::t column) -> untyped\n"
@@ -162,7 +162,7 @@ class SignaturesTest < Minitest::Test
         def id_will_change!: () -> void
         def order_ids: () -> ::Array[::Order::Id]
         def order_ids=: (::Array[(::Order::Id | ::Integer | ::String)]) -> ::Array[::Order]?
-        def orders=: (::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Array[::Order]) -> (::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Array[::Order])?
+        def orders=: (::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation | ::Array[::Order]) -> (::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation | ::Array[::Order])?
         def restore_id!: () -> void
       end
     RBS
@@ -247,8 +247,9 @@ class SignaturesTest < Minitest::Test
   # A braced Hash literal is one positional argument to the checker, and the
   # same call as keywords to these methods: a record names the same keys.
   def test_a_braced_hash_meets_a_record_of_the_keyword_arm
-    keywords = order[/^  def self\.where: .*\n +\| \((\?id: .*)\) -> ::Order::ActiveRecord_Relation$/, 1]
-    assert_includes order, "\n                | ({ #{keywords} } conditions) -> ::Order::ActiveRecord_Relation\n"
+    either = "(::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)"
+    keywords = order[/^  def self\.where: .*\n +\| \((\?id: .*)\) -> #{Regexp.escape(either)}$/, 1]
+    assert_includes order, "\n                | ({ #{keywords} } conditions) -> #{either}\n"
   end
 
   def test_a_scoped_association_runs_its_lambda_on_the_target_relation
@@ -278,7 +279,7 @@ class SignaturesTest < Minitest::Test
   def test_a_class_of_single_table_inheritance_stands_on_its_parent
     assert_includes written.fetch("gift_coupon.rbs"), "class ::GiftCoupon < ::Coupon\n  def class: () -> singleton(::GiftCoupon)\n"
     assert_includes collected.fetch("gift_coupon.rbs"), "class ::GiftCoupon < ::Coupon\n" \
-                                                        "  extend ::ActiveRecord::Base::ClassMethods[::GiftCoupon, ::GiftCoupon::ActiveRecord_Relation, ::Integer]\n"
+                                                        "  extend ::ActiveRecord::Base::ClassMethods[::GiftCoupon, (::GiftCoupon::ActiveRecord_Relation | ::GiftCoupon::ActiveRecord_AssociationRelation), ::Integer]\n"
   end
 
   # The shop's test folder is checked, and the autoloaders never load it,

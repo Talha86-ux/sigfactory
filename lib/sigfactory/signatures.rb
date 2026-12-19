@@ -103,7 +103,7 @@ module Sigfactory
     # transaction, which gives nil when a callback rolls it back.
     COLLECTION_METHODS = [
       ["%s", "() -> %{reader}"],
-      ["%s=", "(%{proxy} | %{target}::ActiveRecord_Relation | ::Array[%{target}]) -> (%{proxy} | %{target}::ActiveRecord_Relation | ::Array[%{target}])?"]
+      ["%s=", "(%{proxy} | %{target}::ActiveRecord_Relation | %{target}::ActiveRecord_AssociationRelation | ::Array[%{target}]) -> (%{proxy} | %{target}::ActiveRecord_Relation | %{target}::ActiveRecord_AssociationRelation | ::Array[%{target}])?"]
     ].freeze #: Array[[String, String]]
 
     DIRECTION = ":asc | :desc | :ASC | :DESC | \"asc\" | \"desc\" | \"ASC\" | \"DESC\"" #: String
@@ -185,6 +185,11 @@ module Sigfactory
     # The class every model descends from.
     RECORD = "ActiveRecord::Base" #: String
     PROXY = "ActiveRecord::Associations::CollectionProxy" #: String
+    # The class of what a query method gives on an association's proxy,
+    # and on a model's class inside an association's scoping: Active
+    # Record makes `Model::ActiveRecord_AssociationRelation` from it, a
+    # sibling of the model's relation class, not a subclass of it.
+    ASSOCIATION_RELATION = "ActiveRecord::AssociationRelation" #: String
     # The parameters of a request.
     PARAMETERS = "ActionController::Parameters" #: String
     # What an enum's mapping is.
@@ -195,7 +200,7 @@ module Sigfactory
     # Where they declare none, as in an app with no RBS collection, the
     # booted app is asked for each as for any class outside the app, so
     # no signature names a class that nothing declares.
-    LIBRARY_CLASSES = [RELATION, PROXY, MAPPING, *ARELS].freeze #: Array[String]
+    LIBRARY_CLASSES = [RELATION, PROXY, ASSOCIATION_RELATION, MAPPING, *ARELS].freeze #: Array[String]
 
     # The classes of Rails a controller descends from.
     CONTROLLERS = %w[ActionController::Base ActionController::API].freeze #: Array[String]
@@ -1609,7 +1614,8 @@ module Sigfactory
             forwarders = @facts.models.flat_map do |model|
               next [] unless model.class_method_owners[name] == Facts::MethodOwner.new(owner: owner, singleton: true)
 
-              copies = { "ActiveRecord_Relation" => model.relation_methods, "ActiveRecord_Associations_CollectionProxy" => model.proxy_methods }
+              copies = { "ActiveRecord_Relation" => model.relation_methods, "ActiveRecord_AssociationRelation" => model.relation_methods,
+                         "ActiveRecord_Associations_CollectionProxy" => model.proxy_methods }
               copies.filter_map { |copy, methods| "::#{model.name}::#{copy}##{name}" if methods.any? { _1.name == name } }
             end
             # The types a send of a name that is no literal may be made on,
@@ -3309,6 +3315,14 @@ module Sigfactory
       #: (String, String, ?String?) -> nil
       def leave(subject, reason, fix = nil) = @writer.leave(@name, subject, reason, fix)
 
+      # The same for a class a library made for the model, as its
+      # association relation.
+      # @rbs owner: String
+      # @rbs subject: String
+      # @rbs reason: String
+      #: (String, String, String) -> nil
+      def leave_on(owner, subject, reason) = @writer.leave(owner, subject, reason)
+
       # Whether the app's own files define the method, so that no other
       # writer may declare it.
       # @rbs singleton: bool
@@ -3997,7 +4011,7 @@ module Sigfactory
         # associated table, as under any other association's.
         keywords[association.name] = if association.macro == "belongs_to" && association.model
           target = "::#{association.model}"
-          "#{target}? | ::Array[#{target}] | #{target}::ActiveRecord_Relation | #{target}::ActiveRecord_Associations_CollectionProxy | ::Hash[::Symbol | ::String, untyped]"
+          "#{target}? | ::Array[#{target}] | #{target}::ActiveRecord_Relation | #{target}::ActiveRecord_AssociationRelation | #{target}::ActiveRecord_Associations_CollectionProxy | ::Hash[::Symbol | ::String, untyped]"
         else
           "untyped"
         end
@@ -4167,7 +4181,7 @@ module Sigfactory
         keywords[association.name] ||= if target.nil?
           "untyped"
         elsif association.collection
-          "#{target}::ActiveRecord_Associations_CollectionProxy | #{target}::ActiveRecord_Relation | ::Array[#{target}]"
+          "#{target}::ActiveRecord_Associations_CollectionProxy | #{target}::ActiveRecord_Relation | #{target}::ActiveRecord_AssociationRelation | ::Array[#{target}]"
         else
           "#{target}?"
         end
@@ -4187,6 +4201,8 @@ module Sigfactory
       # @rbs @name: String
       # @rbs @relation: String
       # @rbs @proxy: String
+      # @rbs @associated: String
+      # @rbs @either: String
       # @rbs @key_reads: String
       # @rbs @string_id: bool
       # @rbs @scanned: bool
@@ -4194,7 +4210,7 @@ module Sigfactory
       # @rbs @written: Set[[String, bool, String]]
       # @rbs @unsaved: Hash[String, String]
       # @rbs @scope_interfaces: Hash[String, String]
-      # @rbs @overloads: Hash[Registry::Entry, Array[String]]
+      # @rbs @overloads: Hash[String, Hash[Registry::Entry, Array[String]]]
       # @rbs @parts: [Array[String], Array[String], Array[String], Array[String]]?
 
 
@@ -4208,6 +4224,12 @@ module Sigfactory
         @name = "::#{model.name}"
         @relation = "#{@name}::ActiveRecord_Relation"
         @proxy = "#{@name}::ActiveRecord_Associations_CollectionProxy"
+        @associated = "#{@name}::ActiveRecord_AssociationRelation"
+        # The model's class answers a query method with the scope it is
+        # in: the plain relation, or inside `scoping` of an association's
+        # relation, as a proxy runs the model's class methods and scopes,
+        # the association relation.
+        @either = "(#{@relation} | #{@associated})"
         key = model.key_attribute
         # The database casts an id used in a lookup. An assignment and
         # a custom attribute still take only what their own type says.
@@ -4224,8 +4246,8 @@ module Sigfactory
         @unsaved = {} #: Hash[String, String]
         @scope_interfaces = scope_interfaces
         # Each receiver answers most entries, with the same overloads.
-        @overloads = {} #: Hash[Registry::Entry, Array[String]]
-        @overloads.compare_by_identity
+        # Keyed by the relation class the receiver's queries give.
+        @overloads = {} #: Hash[String, Hash[Registry::Entry, Array[String]]]
       end
 
       # The methods of the model's record interface.
@@ -4238,7 +4260,7 @@ module Sigfactory
       # rest is what the booted app's own classes answer, untyped.
       #: () -> Array[String]
       def class_methods
-        @skeleton.rails?(CLASS_METHODS) ? ["extend ::#{CLASS_METHODS}[#{@name}, #{@relation}, #{@key_reads}]"] : []
+        @skeleton.rails?(CLASS_METHODS) ? ["extend ::#{CLASS_METHODS}[#{@name}, #{@either}, #{@key_reads}]"] : []
       end
 
       #: () -> Array[String]
@@ -4301,6 +4323,12 @@ module Sigfactory
           #{indent(relation_mixins)}
 
           #{indent(query(:relation).compact)}
+          end
+
+          class #{@associated} < ::#{ASSOCIATION_RELATION}
+          #{indent(relation_mixins)}
+
+          #{indent(query(:associated).compact)}
           end
 
           class #{@proxy} < ::#{PROXY}
@@ -4700,6 +4728,20 @@ module Sigfactory
         ]
       end
 
+      # The relation class a receiver's query methods give: its own on a
+      # relation, the association relation on a proxy and on an association
+      # relation, either on the model's class, which answers with the scope
+      # it runs in, and on a where chain, which any of them makes.
+      # @rbs receiver: Symbol
+      #: (Symbol) -> String
+      def relation_of(receiver)
+        case receiver
+        when :relation then @relation
+        when :proxy, :associated then @associated
+        else @either
+        end
+      end
+
       # The class a receiver's methods are written in.
       # @rbs receiver: Symbol
       #: (Symbol) -> String
@@ -4707,6 +4749,7 @@ module Sigfactory
         case receiver
         when :relation then @relation.delete_prefix("::")
         when :proxy then @proxy.delete_prefix("::")
+        when :associated then @associated.delete_prefix("::")
         when :where_chain then "#{@model.name}::_WhereChain"
         else @model.name
         end
@@ -4725,7 +4768,8 @@ module Sigfactory
             # Rails returns what the body gives, which is the relation only
             # where Reflect saw the body give a relation, nil, or false.
             interface = @scope_interfaces.fetch(scope, nil)
-            result = interface ? "(#{@relation} & #{interface})" : @relation
+            relation = relation_of(receiver)
+            result = interface ? "(#{relation} & #{interface})" : relation
             result = "untyped" if unshown.include?(scope)
             define(scope, ["(*untyped, **untyped) -> #{result}"], singleton: singleton, owner: owner)
           end
@@ -4738,8 +4782,23 @@ module Sigfactory
         answered = @skeleton.answered(key)
         methods += answered.map { |name, type| define(name, registered(key, name, receiver, type) || [type], singleton: singleton, owner: owner) }
         withheld = @skeleton.unanswered(key)
+        # No contract types the association relation's own answers yet: the
+        # facts ask which def answers each name on the relation class, not
+        # on this one. So what a contract types on the relation stays
+        # untyped here, and the registry does not write it either.
+        if receiver == :associated
+          related = owner_of(:relation)
+          withheld = (@skeleton.answered(related).map(&:first) + @skeleton.unanswered(related)).uniq.sort
+          unless withheld.empty?
+            @skeleton.leave_on(owner, "methods #{withheld.join(", ")}",
+                               "a shipped contract types them on #{related}, and no contract has read the association relation's answers, " \
+                               "which load its records with a def of its own (exec_queries), so they stay untyped")
+          end
+        end
         methods += withheld.map { define(_1, ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"], singleton: singleton, owner: owner) }
-        entries = Registry::METHODS.select { _1.receivers.include?(receiver) }
+        # An association relation answers what a relation answers.
+        listed = receiver == :associated ? :relation : receiver
+        entries = Registry::METHODS.select { _1.receivers.include?(listed) }
         grouped = grouped?(receiver)
         methods += entries.map do |entry|
           # A grouped relation answers these with a Hash by the group's
@@ -4759,9 +4818,10 @@ module Sigfactory
       #: (Symbol) -> bool
       def grouped?(receiver)
         subjects = @model.untyped.map(&:subject)
-        return true if subjects.include?("grouped relation") && %i[class relation proxy].include?(receiver)
+        return true if subjects.include?("grouped relation") && %i[class relation proxy associated].include?(receiver)
 
-        subjects.include?("grouped proxy") && receiver == :proxy
+        # An association relation is made from the proxy, with its scope.
+        subjects.include?("grouped proxy") && %i[proxy associated].include?(receiver)
       end
 
       # The overloads of the registry entry a contract's member names for
@@ -4780,7 +4840,7 @@ module Sigfactory
 
         result = RBS::Parser.parse_method_type(type)&.type&.return_type&.to_s
         entry = Registry::METHODS.find { _1.name == registry && _1.receivers.include?(receiver) }
-        given = entry && returns(entry.returns)
+        given = entry && returns(entry.returns, relation_of(receiver))
         return overloads(entry, receiver) if entry && given == result
 
         reason = entry ? "the registry's #{registry} gives #{given}, and the bodies the contract read give #{result}" : "the registry has no #{registry} for this receiver"
@@ -4795,7 +4855,7 @@ module Sigfactory
       # @rbs receiver: Symbol
       #: (Symbol) -> Array[String?]
       def before_enumerable(receiver)
-        base = { relation: RELATION, proxy: PROXY }.fetch(receiver, nil) or return []
+        base = { relation: RELATION, proxy: PROXY, associated: ASSOCIATION_RELATION }.fetch(receiver, nil) or return []
 
         @skeleton.before_enumerable(base).map do |name, parameters|
           define(name, ["#{parameters} #{LIBRARY_BLOCK} -> untyped"], owner: owner_of(receiver)) unless name.include?("`")
@@ -4805,16 +4865,17 @@ module Sigfactory
       # The model's own class methods, which a relation or a proxy answers
       # by calling them. Active Record answers the name with
       # `scoping { model.name(...) }`, which gives what the model's method
-      # gives, with the model as self: only the scope its queries start
-      # from differs, which moves the values, not their type. So a copy
-      # takes the result type the checker's answers give the method that
-      # the model's class answers the name with, and is untyped where that
-      # method is.
+      # gives, with the model as self. Inside a proxy's scoping the
+      # model's queries give the association relation, which the model's
+      # class already answers with beside its relation (relation_of), so a
+      # copy takes the result type the checker's answers give the method
+      # that the model's class answers the name with, and is untyped where
+      # that method is.
       # @rbs receiver: Symbol
       # @rbs written: Array[String]
       #: (Symbol, Array[String]) -> Array[String?]
       def delegated(receiver, written)
-        methods = { relation: @model.relation_methods, proxy: @model.proxy_methods }.fetch(receiver, [])
+        methods = { relation: @model.relation_methods, associated: @model.relation_methods, proxy: @model.proxy_methods }.fetch(receiver, [])
         # A name RBS cannot spell is left out of the skeleton, which says so.
         methods.reject { written.include?(_1.name) || _1.name.include?("`") }.map do |method|
           owner = @model.class_method_owners[method.name]
@@ -4844,9 +4905,12 @@ module Sigfactory
       #: (Registry::Entry, Symbol) -> Array[String]
       def overloads(entry, receiver)
         scans = @scanned && receiver == :proxy && entry.kind == :key
-        return overloads_of(entry, false, scans: scans) if (@string_id && receiver == :proxy && %i[key conditions].include?(entry.kind)) || scans
+        relation = relation_of(receiver)
+        return overloads_of(entry, false, relation, scans: scans) if (@string_id && receiver == :proxy && %i[key conditions].include?(entry.kind)) || scans
 
-        @overloads[entry] ||= overloads_of(entry, @string_id)
+        fresh = {} #: Hash[Registry::Entry, Array[String]]
+        cache = @overloads[relation] ||= fresh.compare_by_identity
+        cache[entry] ||= overloads_of(entry, @string_id, relation)
       end
 
       # A loaded collection whose association names inverse_of finds by a
@@ -4855,10 +4919,11 @@ module Sigfactory
       # the count it checks is the Array's.
       # @rbs entry: Registry::Entry
       # @rbs string_id: bool
+      # @rbs relation: String
       # @rbs scans: bool
-      #: (Registry::Entry, bool, ?scans: bool) -> Array[String]
-      def overloads_of(entry, string_id, scans: false)
-        returns = returns(entry.returns)
+      #: (Registry::Entry, bool, String, ?scans: bool) -> Array[String]
+      def overloads_of(entry, string_id, relation, scans: false)
+        returns = returns(entry.returns, relation)
         written = case entry.kind
         when :conditions
           conditions = Signatures.conditions(@model, @facts)
@@ -4884,7 +4949,8 @@ module Sigfactory
         when :no_arguments then ["() -> #{returns}"]
         when :signed_id then ["(untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> #{returns}"]
         when :required_finder then ["() -> #{returns}"]
-        when :relation then ["(#{@relation}) -> #{returns}"]
+        # A relation of the model merges in whichever class it is.
+        when :relation then ["(#{@either}) -> #{returns}"]
         when :key
           key = Signatures.group(@key_writes)
           single = string_id ? "(::Integer | ::String)" : key
@@ -4893,7 +4959,7 @@ module Sigfactory
         end
         names = Signatures.names(@model, entry.kind).map { Signatures.symbol(_1) }.join(" | ")
         fill = lambda do |template|
-          format(template, model: @name, relation: @relation, key: Signatures.group(@key_writes), returns: returns, names: names.empty? ? "bot" : names,
+          format(template, model: @name, relation: relation, key: Signatures.group(@key_writes), returns: returns, names: names.empty? ? "bot" : names,
                  column_touch: Signatures.column_touch?(@facts) ? ", ?touch: untyped" : "")
         end
         entry.lead.map(&fill) + written + entry.also.map(&fill)
@@ -4914,10 +4980,11 @@ module Sigfactory
       end
 
       # @rbs returns: Symbol
-      #: (Symbol) -> String
-      def returns(returns)
+      # @rbs relation: String
+      #: (Symbol, String) -> String
+      def returns(returns, relation)
         case returns
-        when :relation then @relation
+        when :relation then relation
         when :record then @name
         when :unsaved then "(#{unsaved})"
         when :record_or_nil then "#{@name}?"

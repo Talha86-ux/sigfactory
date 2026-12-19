@@ -612,6 +612,8 @@ module Sigfactory
 
       @parameters: Hash[[ String, String ], Hash[String, String]]
 
+      @writer_chains: Array[[ Array[String], Array[String] ]]?
+
       @record_hosts: Set[String]?
 
       @column_tags: Hash[bool, Hash[String, Integer]]
@@ -1035,6 +1037,13 @@ module Sigfactory
       # @rbs seen: Set[String]
       # : (Array[String], ?Set[String]) -> Array[String]
       def lineage: (Array[String], ?Set[String]) -> Array[String]
+
+      # A writer's answer describes the body Ruby installed, never another
+      # implementation that a call on the same nominal type can reach.
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String) -> bool
+      def sole_writer?: (String, String) -> bool
 
       # Whether the class or module itself gives its instances the method:
       # the booted app reports it there, or a signature declares it.

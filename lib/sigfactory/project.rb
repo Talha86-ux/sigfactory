@@ -3,6 +3,7 @@
 
 require "set"
 require "steep"
+require_relative "asserted"
 require_relative "implements"
 require_relative "parameters"
 require_relative "diagnosis"
@@ -63,6 +64,7 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
+    # @rbs @plain_inference: bool
     # @rbs @steepfile: String
     # @rbs @libraries: Array[String]
     # @rbs @tests: bool
@@ -151,6 +153,7 @@ module Sigfactory
 
     # @rbs root: String
     def initialize(root) #: void
+      @plain_inference = false
       @root = File.expand_path(root)
       raise NoSteepfile, "there is no Steepfile in #{@root}" unless File.file?(File.join(@root, "Steepfile"))
 
@@ -401,6 +404,8 @@ module Sigfactory
       return RakeFiles.wrap(text).first || text if @raking && RakeFiles.file?(path)
       return text unless path.end_with?(".rb")
 
+      # sigfactory's own notes go in after, so they stay.
+      text = Asserted.blank(text) if @plain_inference
       notes = @unsaved_at[path]
       text = Implements.noted(text, notes) if notes
       guarded = @guarded_at[path]
@@ -789,6 +794,19 @@ module Sigfactory
     # The Steepfile as the checker reads it, including the switches.
     #: () -> String
     def steepfile_text = @steepfile
+
+    # Body inference in a plain project reads the text without the author's
+    # type comments (Asserted): the checker takes each as given, and no run
+    # has shown it. A check still reads them, and so does every answer
+    # outside the rounds.
+    #: (bool) -> void
+    def plain_inference(on)
+      return if @plain_inference == on
+
+      @plain_inference = on
+      @service = nil
+      reread
+    end
 
     protected
 

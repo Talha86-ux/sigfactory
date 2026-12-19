@@ -1,0 +1,28 @@
+# Generated from lib/sigfactory/asserted.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the same text with every type comment the
+  # checker takes as given blanked out. A `#:` assertion, a `# @type` or
+  # `# @implements` annotation, and an rbs-inline `# @rbs` comment are
+  # premises to the checker: it narrows a value or a variable to what the
+  # comment says, and checks only that the two types are related. In a
+  # plain project those comments are the author's claims, which no one
+  # ran, so body inference reads the text without them and the checker
+  # infers from the code alone. It knows Prism and nothing of Steep,
+  # files, or Rails.
+  #
+  # Withholding each def that holds such a comment was refused: it costs
+  # every def whose code types without the comment, and a comment in a
+  # class body (`# @implements`) reaches defs that hold none.
+  module Asserted
+    # The comments the checker reads as premises.
+    PREMISE: ::Regexp
+
+    # Each such comment becomes `#` and spaces of the same byte length, so
+    # every line and column stays where it was. A string that holds `#:`
+    # is no comment and stays.
+    # @rbs text: String
+    # : (String) -> String
+    def self.blank: (String) -> String
+  end
+end

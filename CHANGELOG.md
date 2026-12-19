@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- In a plain project, body inference reads each file with its `#:` assertions and `# @type`, `# @implements`, and `# @rbs` comments blanked, so the checker infers from the code alone. The checker takes such a comment as given, and it is the author's claim, not something a run has shown.
 - A controller method that hands the controller to other code no longer reads a guarded reader without nil. Passing `self` as a value, `tap`, `itself`, `instance_exec` and the like, or calling a method that signs out on any receiver, can sign the user out before a later read, as Devise's `sign_out` does from a service object.
 - A record's `destroy!` returns the model, or `true` where the record's own destroy callbacks call it again; it raises where a callback halts or raises `ActiveRecord::Rollback`. It was untyped.
 - In a plain project, a class method that calls another one on itself stays untyped where `singleton_class.define_method` with a name the text does not spell may replace the callee, as an extended module's method can for each class that extends it. Such a definition no longer makes every call in the project untyped: it reaches only the hosts of its module and their subclasses.

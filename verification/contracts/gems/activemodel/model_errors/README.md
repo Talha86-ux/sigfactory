@@ -26,4 +26,12 @@ Both writers put nil there, so the next read of `errors` builds a new `ActiveMod
 
 - Only the library writes a record's `@errors`.
 
-The contract has no Lean model: the type it writes is one class name, which the conformance sees on each kind of object.
+## What Lean proves
+
+`ModelErrors.lean` models the bodies the type stands on: `errors` gives what `@errors` holds and builds an `ActiveModel::Errors` there when it holds nil, and `initialize_dup` and `init_internals` put nil there.
+
+- `library_keeps_it_errors`: for every app, while only the library writes `@errors`, it holds nil or an Errors, over any sequence of reads and resets.
+- `read_gives_errors`: then every read gives an Errors, never nil.
+- `a_reset_builds_a_new_one`: after a reset, as on a dup, the next read builds a new Errors.
+- `an_outside_write_breaks_it`: another value written to `@errors` from outside is what `errors` gives, which is why the contract assumes no gem writes it.
+- `agrees_sound`: the checker that `certify` asks about one run holds the class of each read the conformance saw to `ActiveModel::Errors` and to the class the written signature returns.

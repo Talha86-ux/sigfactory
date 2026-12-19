@@ -24,4 +24,14 @@ Elsewhere the names are not declared, the blocks stay untyped, and `sigfactory u
 - No code of the app defines `method_missing`, `create_table`, or `change_table` on a migration ahead of Active Record's, or replaces the adapter's `create_table_definition` or `update_table_definition`.
 - A migration's connection is the connection of the database being migrated, or a `CommandRecorder` over it while a change is reverted.
 
-The contract has no Lean model: every type it writes is a class the booted app names or untyped, which the conformance sees.
+## What Lean proves
+
+`Migrations.lean` models the bodies the types stand on: `method_missing` sends a name the strategy responds to on to the connection, `create_table` yields `compatible_table_definition` of the adapter's TableDefinition, which prepends modules to its singleton class and keeps its class, `change_table` yields the adapter's Table from the connection or the recorder's delegate, and `define` runs its block on an instance of `Schema[version]`.
+
+- `a_statement_goes_to_the_connection`: for every app, a statement a migration does not define is answered by the connection's method.
+- `create_table_yields_the_definition`: the block of `create_table` gets an object of the adapter's TableDefinition, whatever modules the version prepends.
+- `change_table_yields_the_table`: the block of `change_table` gets the adapter's Table, reverted or not.
+- `define_runs_on_a_current`: the self of `define` is a `Migration::Current`, where every Compatibility class is one.
+- `agrees_sound`: the checker that `certify` asks about one run holds what the conformance saw in the shop to the model.
+
+The adapter, its classes, and its public methods are read from the booted app, and the model takes them as given.

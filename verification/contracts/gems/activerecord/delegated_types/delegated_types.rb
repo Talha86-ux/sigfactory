@@ -101,6 +101,19 @@ module Contracts
       page.add(rbs) unless rbs.empty?
     end
 
+    # DelegatedTypes.lean holds each stored delegate the conformance read
+    # to the model: a reader gave the role's record when its predicate
+    # held, nil when it did not, and the record is of the listed class.
+    def self.certify(lean, report, _signatures)
+      answers = report.fetch("observations").fetch("answers")
+      flag = ->(value) { value == true ? "true" : "false" }
+      rows = SEEN.fetch("answers").keys.map do |name|
+        first, first_class, second, second_class, role = answers.fetch(name)
+        lean.tuple(flag.(first), lean.string(first_class.to_s), flag.(second), lean.string(second_class.to_s), lean.string(role.to_s))
+      end
+      lean.decide "agrees", lean.list(rows), about: "Each delegated reader gave the role's record of the listed class when its predicate held, and nil else."
+    end
+
     def self.examples(probe, _report)
       probe.with(ruby: "class DelegatedBox\nend\nclass DelegatedHolder\nend\n",
         rbs: "class DelegatedBox\nend\nclass DelegatedHolder\n  def box?: #{PREDICATE}\n  def box: () -> ::DelegatedBox?\nend\n")

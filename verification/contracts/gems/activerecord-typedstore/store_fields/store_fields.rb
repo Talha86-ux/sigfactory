@@ -40,5 +40,20 @@ module Contracts
     def self.write(page)
       page.observed(model_self: true, builder: true, fields: %w[string boolean integer])
     end
+
+    # StoreFields.lean holds what the conformance saw to the model, and
+    # the types the gem ships to what the model gives: the block gets the
+    # builder, and each declaration returns its Field. The contract
+    # writes no signature of its own, so the types are read from `gives`.
+    def self.certify(lean, report, _signatures)
+      seen = report.fetch("observations")
+      flag = ->(value) { value == true ? "true" : "false" }
+      shipped = gives.to_h { [_1.fetch(:method), _1.fetch(:type)] }
+      argument = shipped.fetch(STORE)[/\{ \(::(\S+)\) ->/, 1].to_s
+      returns = %w[string boolean integer].map { shipped.fetch("#{BUILDER}##{_1}")[/-> ::(\S+)\z/, 1].to_s }
+      lean.decide "agrees", flag.(seen.fetch("model_self")), flag.(seen.fetch("builder")), lean.list(seen.fetch("fields").map { lean.string(_1) }),
+        lean.string(argument), lean.list(returns.map { lean.string(_1) }),
+        about: "The store block got its builder, and each declaration gave its Field, as the shipped types say."
+    end
   end
 end

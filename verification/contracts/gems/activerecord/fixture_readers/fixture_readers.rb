@@ -82,6 +82,15 @@ module Contracts
       page.note(sets: sets.map { _1.fetch("accessor") }.sort)
     end
 
+    # FixtureReaders.lean holds what each call of the conformance's reader
+    # gave to the model of access_fixture: one name gives the record, and
+    # no name, :reload alone, or two names give an Array.
+    def self.certify(lean, report, _signatures)
+      answers = report.fetch("observations").fetch("answers")
+      lean.decide "agrees", lean.list(SEEN.fetch("answers").keys.map { lean.string(answers.fetch(_1).to_s) }),
+        about: "Each call of a fixture set's reader gave one record or an Array, as access_fixture does."
+    end
+
     def self.examples(probe, _report)
       probe.with(ruby: "class FixtureCrate\nend\nclass FixtureTest\nend\n",
         rbs: "class FixtureCrate\nend\nclass FixtureTest\n  def crates: #{format(TYPE, model: "FixtureCrate", names: ':big | "big" | :small | "small"')}\nend\n")

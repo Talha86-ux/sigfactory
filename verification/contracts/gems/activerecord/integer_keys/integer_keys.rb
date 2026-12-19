@@ -95,6 +95,15 @@ module Contracts
       page.note(models: rows)
     end
 
+    # IntegerKeys.lean holds what the conformance saw to the model of the
+    # key's serialize: a numeric String found what its Integer finds, on
+    # every way to the query, and other Strings found no row.
+    def self.certify(lean, report, _signatures)
+      seen = report.fetch("observations")
+      lean.decide "agrees", lean.list(SEEN.keys.map { seen.fetch(_1.to_s) == true ? "true" : "false" }),
+        about: "A numeric String found the record its Integer finds on every way to the query, and other Strings found none."
+    end
+
     class << self
       # Whether the model's primary key is the implicit integer id: its
       # table has the id column create_table adds, its class body does not

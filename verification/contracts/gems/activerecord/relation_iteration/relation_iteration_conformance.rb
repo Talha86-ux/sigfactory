@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 # Runs each on the bundle's own Active Record, on tables of its own in
-# memory: a relation, an empty relation, and a has_many collection each
+# memory: a relation, an empty relation, a has_many collection, and a
+# query through it (an association relation) each
 # yield their records to a block and return the same records, give an
 # enumerator of them without a block, and refuse an argument. It runs in
 # the bundle that the conformances share, whose application gives Active
@@ -50,6 +51,10 @@ Contracts::Conformance.run("relation_iteration", database: :memory, plan: :requi
     relation = record.where(shelf_id: stocked.id)
     check.holds("a relation yields its records and returns them") { relation.records.any? && iterates.(relation) }
     check.holds("a collection yields its records and returns them") { stocked.records.records.any? && iterates.(stocked.records) }
+    associated = stocked.records.where.not(label: nil)
+    check.holds("an association relation yields its records and returns them") do
+      associated.is_a?(ActiveRecord::AssociationRelation) && associated.records.any? && iterates.(associated)
+    end
     empty = relation.where(label: "missing")
     check.holds("an empty relation yields nothing and returns its empty records") { empty.records.empty? && iterates.(empty) }
     check.holds("each refuses an argument") do

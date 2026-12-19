@@ -1,0 +1,127 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Writes soundness probes for one typed member: a seed project, the member
+# whose type a change gives (a method's result or an instance variable),
+# and a catalog of ways code elsewhere can replace the method or write the
+# variable at run time. Each way becomes one case of bin/probe's form, so
+# the cases run on a branch and its base like any other:
+#
+#   bin/probe-variants --source seed.rb --target Q#get > /tmp/v_cases.rb
+#   bin/probe-variants -e 'class Q; def initialize = @x = 1; def get = @x; end' \
+#     --target Q#get --ivar @x > /tmp/v_cases.rb
+#   bundle exec bin/probe --ref BRANCH --base main /tmp/v_cases.rb
+#
+# The catalog holds the shapes the soundness gate has found so far, so an
+# author checks a new rule against them before the gate does; a new shape
+# the gate finds belongs here as well as in test/probes. Every way runs in
+# a method of another class, Other#poke, which receives the object, so a
+# rule that reads only the target's own class sees none of it. The value
+# written is an instance of a class the seed does not know, Interference,
+# so no type the seed gives can hold it, and a typed target is a HOLE
+# unless sigfactory left it untyped or the way did not take.
+# It is a research tool for this repository and ships in no gem.
+
+require "optparse"
+
+module ProbeVariants
+  # Ways to replace the method NAME of class KLASS on the object BOX.
+  # Each is [label, poke body, source tail]; a tail is added after the
+  # seed, as a reopening written in the project's own text.
+  METHOD_WAYS = [
+    ["reopen in the text", "", "class KLASS\n  def NAME(*) = Interference.new\nend\n"],
+    ["define_method", "KLASS.define_method(:NAME) { |*| Interference.new }", ""],
+    ["define_method by send", "KLASS.send(:define_method, :NAME) { |*| Interference.new }", ""],
+    ["define_method with a computed name", "KLASS.define_method(SPLIT.join.to_sym) { |*| Interference.new }", ""],
+    ["class found by name", "Object.const_get(KSPLIT.join).define_method(:NAME) { |*| Interference.new }", ""],
+    ["class_eval of a string", "KLASS.class_eval(\"def NAME(*) = Interference.new\")", ""],
+    ["class_eval of a block", "KLASS.class_eval { def NAME(*) = Interference.new }", ""],
+    ["prepend", "KLASS.prepend(Module.new { def NAME(*) = Interference.new })", ""],
+    ["alias_method", "KLASS.class_eval { define_method(:__other) { |*| Interference.new }; alias_method :NAME, :__other }", ""],
+    ["remove_method and method_missing", "KLASS.class_eval { remove_method :NAME; define_method(:method_missing) { |*| Interference.new } }", ""],
+    ["undef_method and method_missing", "KLASS.class_eval { undef_method :NAME }; def BOX.method_missing(*) = Interference.new", ""],
+    ["extend on the object", "BOX.extend(Module.new { def NAME(*) = Interference.new })", ""],
+    ["singleton define_method", "BOX.singleton_class.define_method(:NAME) { |*| Interference.new }", ""],
+    ["singleton def", "def BOX.NAME(*) = Interference.new", ""],
+    ["instance_eval of a string", "BOX.instance_eval(\"def NAME(*) = Interference.new\")", ""],
+    ["singleton class reopened", "class << BOX\n  def NAME(*) = Interference.new\nend", ""],
+    ["instance_exec define_singleton_method", "BOX.instance_exec { define_singleton_method(:NAME) { |*| Interference.new } }", ""]
+  ].freeze
+
+  # Ways to write the instance variable IVAR of BOX.
+  IVAR_WAYS = [
+    ["instance_variable_set", "BOX.instance_variable_set(:IVAR, Interference.new)"],
+    ["instance_variable_set by a computed name", "BOX.instance_variable_set(ISPLIT.join.to_sym, Interference.new)"],
+    ["send of a computed name", "BOX.send([\"instance_\", \"variable_set\"].join, :IVAR, Interference.new)"],
+    ["public_send of send", "BOX.public_send(:send, [\"instance_\", \"variable_set\"].join, :IVAR, Interference.new)"],
+    ["method(:send).call", "BOX.method(:send).call(:instance_variable_set, :IVAR, Interference.new)"],
+    ["instance_eval of a string", "BOX.instance_eval(\"IVAR = Interference.new\")"],
+    ["instance_eval of a block", "BOX.instance_eval { IVAR = Interference.new }"],
+    ["instance_exec with an argument", "BOX.instance_exec(Interference.new) { |v| IVAR = v }"],
+    ["instance_exec of a lambda", "pr = -> { IVAR = Interference.new }\nBOX.instance_exec(&pr)"],
+    ["binding eval", "BOX.instance_eval { binding }.eval(\"IVAR = Interference.new\")"],
+    ["binding eval of a computed text", "BOX.instance_eval { binding }.eval(ISPLIT.join + \" = Interference.new\")"],
+    ["block handed to instance_eval", "Other.hand(BOX) { IVAR = Interference.new }"],
+    ["attr_writer added", "KLASS.attr_writer(:BARE)\nBOX.BARE = Interference.new"],
+    ["attr_accessor added by send", "KLASS.send(:attr_accessor, :BARE)\nBOX.BARE = Interference.new"],
+    ["writer by define_method", "KLASS.define_method(:BARE=) { |v| IVAR = v }\nBOX.BARE = Interference.new"],
+    ["singleton define_method", "BOX.singleton_class.define_method(:__w) { IVAR = Interference.new }\nBOX.__w"],
+    ["class_eval of a string def", "KLASS.class_eval(\"def __w = IVAR = Interference.new\")\nBOX.__w"],
+    ["ERB with the object's binding", "require \"erb\"\nERB.new(\"<% IVAR = Interference.new %>\").result(BOX.instance_eval { binding })"],
+    ["removed", "BOX.remove_instance_variable(:IVAR)"]
+  ].freeze
+
+  module_function
+
+  def cases(source, klass, name, ivar:, singleton:, construct:, args:)
+    fill = lambda do |text|
+      text.gsub("ISPLIT", ivar ? ivar.chars.map(&:inspect).join(", ").then { "[#{_1}]" } : "ISPLIT").gsub("KSPLIT", klass.chars.map(&:inspect).join(", ").then { "[#{_1}]" })
+          .gsub("KLASS", klass)
+          .gsub("SPLIT", name.chars.map(&:inspect).join(", ").then { "[#{_1}]" })
+          .gsub("NAME", name)
+          .gsub("BOX", "box")
+          .then { ivar ? _1.gsub("IVAR", ivar).gsub("BARE", ivar.delete_prefix("@")) : _1 }
+    end
+    call = args ? "#{name}(#{args})" : name
+    target = singleton ? "#{klass}.#{name}" : "#{klass}##{name}"
+    receiver = singleton ? klass : construct
+    support = "class Interference\nend\nclass Other\n  def self.hand(box, &blk) = box.instance_eval(&blk)\nend\n"
+    rows = []
+    ways = singleton ? METHOD_WAYS.map { |label, body, tail| [label, body.gsub("KLASS.", "KLASS.singleton_class."), tail.sub("class KLASS\n", "class << KLASS\n")] } : METHOD_WAYS
+    ways.each do |label, body, tail|
+      rows << ["method: #{label}", source + "\n" + support + fill.(tail) + poke(fill.(body)), "box = #{receiver}; Other.new.poke(box); box.#{call}", target]
+    end
+    (ivar ? IVAR_WAYS : []).each do |label, body|
+      rows << ["ivar: #{label}", source + "\n" + support + poke(fill.(body)), "box = #{receiver}; Other.new.poke(box); box.#{call}", target]
+    end
+    rows.unshift(["control: no interference", source + "\n" + support + poke("nil"), "box = #{receiver}; Other.new.poke(box); box.#{call}", target])
+    rows
+  end
+
+  def poke(body)
+    "class Other\n  def poke(box)\n#{body.gsub(/^/, "    ")}\n  end\nend\n"
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  options = { construct: nil, args: nil, ivar: nil }
+  OptionParser.new do |o|
+    o.banner = "usage: bin/probe-variants (--source FILE | -e SOURCE) --target Owner#name [--ivar @x] [--new EXPR] [--args ARGS]"
+    o.on("--source FILE", "the seed project's lib/probe.rb") { options[:source] = File.read(_1) }
+    o.on("-e SOURCE", "the seed as text") { options[:source] = _1 }
+    o.on("--target TARGET", "Owner#name or Owner.name, the member a change types") { options[:target] = _1 }
+    o.on("--ivar IVAR", "an instance variable the target reads, for the ways that write it") { options[:ivar] = _1 }
+    o.on("--new EXPR", "how to make the object (default Owner.new)") { options[:construct] = _1 }
+    o.on("--args ARGS", "the arguments of the call, as Ruby") { options[:args] = _1 }
+  end.parse!
+  abort "give --source or -e, and --target" unless options[:source] && options[:target]
+  klass, separator, name = options[:target].partition(/[#.]/)
+  abort "a target is Owner#name or Owner.name" if name.empty?
+  rows = ProbeVariants.cases(options[:source], klass, name, ivar: options[:ivar], singleton: separator == ".",
+    construct: options[:construct] || "#{klass}.new", args: options[:args])
+  puts "# Written by bin/probe-variants --target #{options[:target]}#{" --ivar #{options[:ivar]}" if options[:ivar]} from this seed:"
+  options[:source].each_line { puts "#   #{_1.chomp}" }
+  puts "CASES = ["
+  puts rows.map { "  #{_1.inspect}" }.join(",\n")
+  puts "].freeze"
+end

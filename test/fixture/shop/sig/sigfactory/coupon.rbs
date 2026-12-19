@@ -395,16 +395,16 @@ class ::Coupon::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationRe
   include ::Enumerable[::Coupon]
 
   def newest_first: (*untyped, **untyped) -> ::Coupon::ActiveRecord_AssociationRelation
-  def each: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
+  def each: () { (::Coupon) -> void } -> ::Array[::Coupon] | () -> ::Enumerator[::Coupon, ::Array[::Coupon]]
+  def first: () -> ::Coupon? | (::Integer) -> ::Array[::Coupon]
+  def first!: () -> ::Coupon
+  def last: () -> ::Coupon? | (::Integer) -> ::Array[::Coupon]
+  def last!: () -> ::Coupon
+  def take: () -> ::Coupon? | (::Integer) -> ::Array[::Coupon]
+  def take!: () -> ::Coupon
   def find_each: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def first: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def first!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def last: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def last!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def take: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def take!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Coupon?
   def or: ((::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)) -> ::Coupon::ActiveRecord_AssociationRelation
   def none: () -> ::Coupon::ActiveRecord_AssociationRelation

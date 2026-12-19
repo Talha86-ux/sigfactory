@@ -5,7 +5,6 @@ require "prism"
 require "set"
 require_relative "facts"
 require_relative "receivers"
-require_relative "outline"
 
 module Sigfactory
   # Decides, for each instance variable that a class of the app writes in
@@ -162,6 +161,9 @@ module Sigfactory
       # @rbs @fetched: Set[Symbol]
       # @rbs @fetches_any: bool
       # @rbs @loud: bool
+      # @rbs @opened: Set[String]
+      # @rbs @hooked: Set[String]
+      # @rbs @mixes: Hash[String, Array[Prism::Node]]
 
       # @rbs files: Hash[String, String]
       #: (Hash[String, String]) -> void
@@ -174,14 +176,23 @@ module Sigfactory
         @fetched = Set.new
         @fetches_any = false
         @loud = false
+        @opened = Set.new
+        @hooked = Set.new
+        @mixes = {}
+        trees = [] #: Array[Prism::Node]
         files.sort.each do |path, text|
           result = Prism.parse(text)
           tree = result.value
-          @loud ||= !result.success? || Code.loud?(tree) || !Outline.dynamic_mixins(text).empty?
+          trees << tree
+          @loud ||= !result.success?
           visit(tree, [], path, nil)
           fetches(tree)
           allocations(tree, nil)
         end
+        # The modules whose own body defines a hook that runs when they are
+        # mixed in, read before any mixin of them is judged.
+        trees.each { |tree| modules_of(tree, nil) }
+        trees.each { |tree| opens(tree, nil, nil) }
         @written = {} #: Hash[String, Set[Symbol]]
         @defined = files.values.flat_map { Code.defined_names(Prism.parse(_1).value) }.to_set
       end
@@ -314,30 +325,36 @@ module Sigfactory
         @written[owner] = names
       end
 
-      # Whether initialize can be the one way an instance of a class of the
-      # texts comes to be. That is shown only for a program that names none
-      # of the ways Ruby builds or fills an object behind initialize: a
+      # Whether initialize can be the one way an instance of the class
+      # comes to be, so a write in it holds for every reader. That is shown
+      # only where the texts name none of the ways Ruby builds or fills an
+      # object behind initialize, listed here, and every other program
+      # settles nothing through initialize. Some ways reach any class: a
       # loader that allocates (Psych, YAML, Marshal, Oj, Ox, and the hooks
-      # they call), a write of an instance variable by reflection, an eval,
-      # a definition or a mixin whose body or module the text does not give,
-      # and a call by a name the text does not spell, which may be any of
-      # those. Blocking the bad ways one at a time did not converge, so this
-      # lists the quiet programs, and every other program settles nothing
-      # through initialize. Callers outside the texts are taken to build the
-      # classes with new: the same closed world the other verdicts take.
-      #: () -> bool
-      def quiet? = !@loud
+      # they call), a string eval, and a call by a name the text does not
+      # spell. Others reach the classes they are on: a mixin of a module the
+      # texts do not give whole, a prepend, a block eval or a definition by
+      # call, and a loader hook the class defines. Blocking the bad ways one
+      # at a time did not converge, so this lists the quiet shapes. Callers
+      # outside the texts are taken to build the classes with new: the same
+      # closed world the other verdicts take.
+      #: (String) -> bool
+      def built_by_new?(owner)
+        return false if @loud
 
-      # The names a quiet program never spells, as a call, a symbol, a
-      # string, or a def.
+        chain(owner).none? { @opened.include?(_1) } && family(owner).none? { @opened.include?(_1) }
+      end
+
+      # The names that mark a program loud wherever the text spells them,
+      # as a call, a symbol, or a string.
       LOUD = %i[
         unsafe_load unsafe_load_file safe_load safe_load_file load_file load_stream parse_stream to_ruby
         init_with encode_with marshal_load marshal_dump _load _dump yaml_tag revive
-        instance_variable_set remove_instance_variable
-        eval instance_eval instance_exec class_eval class_exec module_eval module_exec binding
-        define_method define_singleton_method prepend extend_object prepend_features append_features
-        bind bind_call const_get
+        remove_instance_variable eval binding bind bind_call
       ].to_set.freeze #: Set[Symbol]
+
+      # A def of one of these says that a loader builds the class.
+      HOOKS = %i[init_with encode_with marshal_load marshal_dump _load _dump].to_set.freeze #: Set[Symbol]
 
       # The libraries that build objects from data without initialize.
       LOADERS = %w[Marshal YAML Psych Oj Ox].to_set.freeze #: Set[String]
@@ -345,23 +362,164 @@ module Sigfactory
       # The calls that reach a method by a name given as an argument.
       BY_NAME = %i[send __send__ public_send method public_method instance_method public_instance_method singleton_method].to_set.freeze #: Set[Symbol]
 
-      #: (Prism::Node) -> bool
-      def self.loud?(node)
+      # The calls that run a block or a string with a class as self, or
+      # define, remove, or rename a method of it.
+      REOPENS = %i[
+        instance_eval instance_exec class_eval class_exec module_eval module_exec
+        define_method define_singleton_method remove_method undef_method alias_method
+      ].to_set.freeze #: Set[Symbol]
+
+      # The calls that mix a module into their receiver.
+      MIXERS = %i[include extend prepend].to_set.freeze #: Set[Symbol]
+
+      # Modules of Ruby's own that define no initialize and no hook.
+      PLAIN_MIXINS = %w[Comparable Enumerable].to_set.freeze #: Set[String]
+
+      # A class body gives its class as host; a module body gives the
+      # module's last name as mod, since its own mixins and definitions by
+      # call decide whether it is plain; anything else, a def, a block, or
+      # the top of a text, gives neither, and a reopening there may be on
+      # any class.
+      # inst says that self is an instance of a class of the texts, as in
+      # the body of its instance method, where a send by a name the text
+      # does not spell reaches no class method such as allocate.
+      #: (Prism::Node, String?, String?, ?bool) -> void
+      def opens(node, host, mod, inst = false)
         case node
-        when Prism::SymbolNode, Prism::StringNode
-          return true if LOUD.include?(node.unescaped.to_sym)
+        when Prism::ClassNode
+          host = absolute(node.constant_path.slice, host ? [host] : [])
+          mod = nil
+          inst = false
+        when Prism::ModuleNode
+          host = nil
+          inst = false
+          mod = node.constant_path.slice.split("::").last
+        when Prism::BlockNode, Prism::SingletonClassNode, Prism::LambdaNode
+          host = mod = nil
+          inst = false
         when Prism::DefNode
-          return true if LOUD.include?(node.name)
+          @opened << host if host && HOOKS.include?(node.name)
+          inst = !host.nil? && node.receiver.nil?
+          host = mod = nil
+        when Prism::SymbolNode, Prism::StringNode
+          @loud = true if LOUD.include?(node.unescaped.to_sym)
         when Prism::ConstantReadNode, Prism::ConstantPathNode
-          return true if LOADERS.include?(node.name.to_s)
+          @loud = true if LOADERS.include?(node.name.to_s)
         when Prism::CallNode
-          return true if LOUD.include?(node.name)
+          @loud = true if LOUD.include?(node.name)
+          args = node.arguments&.arguments || []
           if BY_NAME.include?(node.name)
-            first = node.arguments&.arguments&.first
-            return true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+            first = args.first
+            on_self = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+            @loud = true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) || (inst && on_self)
+          elsif REOPENS.include?(node.name)
+            # A literal string is read as the code it is, run where the text
+            # gives no host; any other string is code the text does not give.
+            # A block is given, but the defs in it are not the ones the
+            # verdict reads, so the receiver is opened, except for an object
+            # that instance_eval or instance_exec runs on, which is built
+            # already.
+            args.each do |arg|
+              if arg.is_a?(Prism::StringNode)
+                code = Prism.parse(arg.unescaped)
+                code.success? && !Code.allocates?(code.value) ? opens(code.value, nil, nil) : @loud = true
+              elsif %i[instance_eval class_eval module_eval].include?(node.name) && arg.equal?(args.first)
+                @loud = true
+              end
+            end
+            @loud = true if node.block.nil? && args.empty? && %i[instance_eval class_eval module_eval].include?(node.name)
+            touch(node.receiver, host, mod) unless %i[instance_eval instance_exec].include?(node.name)
+          elsif MIXERS.include?(node.name)
+            on_self = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+            # A module's own mixins are read when the module is mixed in,
+            # and extend changes no instance.
+            unless mod && on_self
+              known = node.name == :extend ? on_self && host : node.name == :include && args.all? { plain_mixin?(_1) }
+              touch(node.receiver, host, mod) unless known
+            end
           end
         end
-        node.compact_child_nodes.any? { loud?(_1) }
+        node.compact_child_nodes.each { opens(_1, host, mod, inst) }
+      end
+
+      # The receiver of a reopening call names the classes it opens: self
+      # in a class body is that class, in a module body it makes the
+      # module not plain, a constant names the classes of the texts it may
+      # be, `X.singleton_class` is X's, and anything else may be any class.
+      #: (Prism::Node?, String?, String?) -> void
+      def touch(receiver, host, mod)
+        receiver = receiver.receiver if receiver.is_a?(Prism::CallNode) && receiver.name == :singleton_class && receiver.receiver
+        case receiver
+        when nil, Prism::SelfNode
+          if host then @opened << host
+          elsif mod then @hooked << mod
+          else @loud = true
+          end
+        when Prism::ConstantReadNode, Prism::ConstantPathNode
+          written = receiver.slice.delete_prefix("::")
+          @classes.each_key { @opened << _1 if _1 == "::#{written}" || _1.end_with?("::#{written}") }
+          @hooked << written.split("::").last
+        else
+          @loud = true
+        end
+      end
+
+      # Whether a tree names allocate, which the allocations of the texts
+      # read only outside strings.
+      #: (Prism::Node) -> bool
+      def self.allocates?(node)
+        case node
+        when Prism::CallNode then return true if node.name == :allocate
+        when Prism::SymbolNode, Prism::StringNode then return true if node.unescaped == "allocate"
+        end
+        node.compact_child_nodes.any? { allocates?(_1) }
+      end
+
+      # The hooks Ruby runs when a module is mixed in, and Active Support's
+      # blocks that run on the class that includes a concern.
+      MIX_HOOKS = %i[included extended prepended append_features prepend_features extend_object].to_set.freeze #: Set[Symbol]
+
+      # Reads each module body of the texts: whether it defines initialize
+      # or a hook, and the modules its own body mixes in.
+      #: (Prism::Node, String?) -> void
+      def modules_of(node, mod)
+        case node
+        when Prism::ModuleNode
+          mod = node.constant_path.slice.split("::").last
+          @mixes[mod] ||= []
+        when Prism::ClassNode
+          mod = nil
+        when Prism::DefNode
+          @hooked << mod if mod && (node.name == :initialize && node.receiver.nil? || MIX_HOOKS.include?(node.name))
+          mod = nil unless node.receiver.nil? && MIX_HOOKS.include?(node.name)
+        when Prism::BlockNode, Prism::LambdaNode
+          mod = nil
+        when Prism::CallNode
+          if mod
+            @hooked << mod if node.receiver.nil? && node.block && MIX_HOOKS.include?(node.name)
+            on_self = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+            (@mixes[mod] ||= []).concat(node.arguments&.arguments || []) if on_self && %i[include prepend].include?(node.name)
+          end
+        end
+        node.compact_child_nodes.each { modules_of(_1, mod) }
+      end
+
+      # A module the texts give whole, with no initialize and no hook that
+      # runs when it is mixed in, whose own mixins are plain too, or one of
+      # Ruby's own listed above.
+      #: (Prism::Node, ?Set[String]) -> bool
+      def plain_mixin?(node, seen = Set.new)
+        return false unless node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+
+        written = node.slice.delete_prefix("::")
+        return true if PLAIN_MIXINS.include?(written)
+
+        short = written.split("::").last.to_s
+        return true if seen.include?(short)
+
+        seen << short
+        mixes = @mixes[short] or return false
+        !@hooked.include?(short) && mixes.all? { plain_mixin?(_1, seen) }
       end
 
       # A call to allocate can hand an instance to a reader without ever
@@ -674,7 +832,7 @@ module Sigfactory
         constructor = @code.find(@owner, :initialize)&.last unless @code.record?(@owner, models)
         if constructor && Code.writes(constructor.node).include?(@name)
           return verdict(nil, nil, "allocate can bypass initialize") if @code.bypass?(@owner)
-          return verdict(nil, nil, "a loader or reflection in the program can build or fill the object without initialize") unless @code.quiet?
+          return verdict(nil, nil, "a loader or reflection in the program can build or fill the object without initialize") unless @code.built_by_new?(@owner)
 
           flow = Flow.new(self, @owner, @name, halts: false)
           if reader?

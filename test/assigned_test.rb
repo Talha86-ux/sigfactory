@@ -411,19 +411,30 @@ end
     assert Sigfactory::Assigned.variables({ "box.rb" => src }, [], plain: true).fetch(0).settled?
     ['Psych.safe_load("--- !ruby/object:Box {}", permitted_classes: [Box])',
      'YAML.unsafe_load(text)', "Marshal.load(bytes)", "::Psych.load(text)", "Oj.load(text)",
-     "box.instance_variable_set(:@x, nil)", "box.remove_instance_variable(:@x)",
-     "eval(code)", "Box.class_eval(code)", "box.instance_exec { @x = nil }",
+     "box.remove_instance_variable(:@x)",
+     "eval(code)", "Box.class_eval(code)", "Other.class_eval('def self.make = Box.allocate')",
      "Box.define_method(:reset) { @x = nil }", "Box.prepend(mod)", "Box.include(mod)",
-     "Box.send(name)", "Box.public_send(name, :x)", "Box.method(name).call",
-     "Object.const_get(name)", "class Box; def init_with(coder) = nil; end",
-     "class Box; def marshal_load(data) = nil; end", "box.send(:instance_variable_set, :@x, nil)",
+     "Box.send(name)", "Box.public_send(name, :x)", "Box.method(name).call", "class Other; def self.go(name) = send(name); end", "class Other; def go(name) = [1].each { send(name) }; end",
+     "class Box; def init_with(coder) = nil; end", "class Box; def marshal_load(data) = nil; end",
+     "Box.class_eval { def initialize = nil }", "Box.singleton_class.prepend(Mod)",
+     "module M; def self.included(base) = nil; end; class Box; include M; end",
+     "module M; included { attr_reader :y }; end; class Box; include M; end",
+     "module M; def initialize = nil; end; class Box; include M; end",
+     "class Box; include Rails.application.routes.url_helpers; end",
+     "class Box; prepend Comparable; end", "klass.class_eval { }",
      "class Box; def"].each do |line|
       [true, false].each do |plain|
         found = Sigfactory::Assigned.variables({ "box.rb" => src, "use.rb" => line }, [], plain:)
         refute found.find { _1.owner == "::Box" }.settled?, line
       end
     end
-    ["Box.new.v", "Box.send(:new).v", "JSON.parse(text)"].each do |line|
+    # A write by reflection is for the variable-set analysis to type. A
+    # library class reopened, a module of the texts with no initialize or
+    # hook, and Comparable reach no Box built without initialize.
+    ["Box.new.v", "Box.send(:new).v", "JSON.parse(text)", "Object.const_get(:Box)", "box.instance_exec { @y = 2 }", "box.instance_eval('@y = 2')", "class Other; def go(name) = send(name); end",
+     "Other.class_eval { def initialize = nil }", "Other.singleton_class.prepend(Mod)",
+     "module M; def helper = 1; end; class Box; include M; end", "class Box; include Comparable; end",
+     "class Other; def marshal_load(data) = nil; end"].each do |line|
       assert Sigfactory::Assigned.variables({ "box.rb" => src, "use.rb" => line }, [], plain: true).find { _1.owner == "::Box" }.settled?, line
     end
   end

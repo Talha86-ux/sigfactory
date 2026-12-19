@@ -276,6 +276,8 @@ module Sigfactory
     class Walk
       @call: Prism::CallNode?
 
+      @module_function: bool
+
       @guards: Hash[Symbol, Guard]
 
       @guard: Guard
@@ -304,10 +306,19 @@ module Sigfactory
       # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?) -> void
       def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?) -> void
 
+      # The bodies that `module_function` with no arguments changes the
+      # defs of, from the call to the body's end.
+      BODIES_OF_SCOPES: Array[singleton(Prism::Node)]
+
       # @rbs node: Prism::Node
       # @rbs scope: Scope
       # : (Prism::Node, Scope) -> void
       def visit: (Prism::Node, Scope) -> void
+
+      # @rbs node: Prism::Node
+      # @rbs scope: Scope
+      # : (Prism::Node, Scope) -> void
+      def visit_node: (Prism::Node, Scope) -> void
 
       private
 

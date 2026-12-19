@@ -28,10 +28,12 @@ class CallShapesTest < Minitest::Test
           params.require(:order).permit(:note)
         end
         def safe = params&.require(:order)&.permit(:note)
+        def merged = params.require(:order).permit(:note).merge(by: 1).reverse_merge(at: 2)
+        def merged_only = params.merge(by: 1)
       end
     RUBY
     found = Sigfactory::CallShapes.scan(text).to_h { [_1.line, _1.name] }
-    assert_equal({ 2 => "require", 3 => "require", 4 => "expect", 17 => "require" }, found)
+    assert_equal({ 2 => "require", 3 => "require", 4 => "expect", 17 => "require", 22 => "require" }, found)
   end
 
   def test_a_controller_def_ending_in_a_shape_returns_parameters_with_the_switch
@@ -62,6 +64,10 @@ class CallShapesTest < Minitest::Test
             params.expect(order: [:note], item: [:sku])
           end
 
+          def merged_params
+            params.require(:order).permit(:note).merge(count: 1)
+          end
+
           def listed_params
             params.require([:order, :item])
           end
@@ -74,7 +80,7 @@ class CallShapesTest < Minitest::Test
         File.read(File.join(dir, "sig/sigfactory/orders_controller.rbs"))
       end
       %w[order_params item_params both_params listed_params].each { assert_match(/def #{_1}: .* -> untyped$/, arms.first) }
-      %w[order_params item_params].each { assert_match(/def #{_1}: .* -> ::ActionController::Parameters$/, arms.last) }
+      %w[order_params item_params merged_params].each { assert_match(/def #{_1}: .* -> ::ActionController::Parameters$/, arms.last) }
       %w[both_params listed_params].each { assert_match(/def #{_1}: .* -> untyped$/, arms.last) }
     end
   ensure

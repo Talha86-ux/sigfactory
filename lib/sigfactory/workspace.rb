@@ -1064,6 +1064,40 @@ module Sigfactory
       end
     end
 
+    # The checker reads no write of instance_variable_set, and the call may
+    # be on any object, so a variable such a call names gets no type on any
+    # class, and a call whose name the text does not give leaves every
+    # variable untyped (Outline.variable_sets).
+    # @rbs variables: Array[Results::Variable]
+    # @rbs sets: [Hash[String, String], String?]
+    #: (Array[Results::Variable], [Hash[String, String], String?]) -> Array[Results::Variable]
+    def self.set_writes(variables, sets)
+      names, all = sets
+      variables.map do |variable|
+        place = all || names[variable.name]
+        next variable unless place && variable.type
+
+        what = all ? "a call at #{place} may write any instance variable by a name the text does not give" : "instance_variable_set at #{place} writes #{variable.name}"
+        variable.with(type: nil, reason: "#{what} on an object the checker does not follow, so sigfactory leaves it untyped")
+      end
+    end
+
+    # Each variable the texts write by instance_variable_set, with the first
+    # place, and the first place of a call that may write any variable.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> [Hash[String, String], String?]
+    def self.variable_sets(texts)
+      names = {} #: Hash[String, String]
+      all = nil #: String?
+      texts.sort.each do |path, text|
+        Outline.variable_sets(text).each do |name, line|
+          place = "#{path}:#{line}"
+          name ? names[name] ||= place : all ||= place
+        end
+      end
+      [names, all]
+    end
+
     # Research, for the closed-world rule: each word of the app's files
     # whose calls the rounds do not weigh (templates, and code files the
     # check does not read), with the first path that holds it.
@@ -1196,6 +1230,7 @@ module Sigfactory
       # A def whose name the texts define again on its owner is not
       # evidence of what a call returns: Ruby keeps the last definition.
       redefined = Redefined.places(texts)
+      sets = Workspace.variable_sets(texts)
       code = Assigned::Code.new(texts)
       collections = CollectionFlow.new(code)
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
@@ -1259,6 +1294,7 @@ module Sigfactory
         variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known, attributes:, unchecked:, ancestors:, reads:, before: decisions.variables)
         variables += view_variables(texts, facts, variables, assignments)
         variables = foreign_writes(variables)
+        variables = Workspace.set_writes(variables, sets)
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, in_blocks: in_blocks, unfollowed: unfollowed, readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,

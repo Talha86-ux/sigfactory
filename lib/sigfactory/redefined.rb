@@ -241,6 +241,92 @@ module Sigfactory
     #: (Definition) -> bool
     def self.open?(definition) = !definition.def && (definition.names.nil? || definition.owners.nil?)
 
+    # The visibility calls a new module's block may make beside its defs:
+    # they change no name the module answers.
+    VISIBILITY = %i[private public protected].freeze #: Array[Symbol]
+
+    # The locals of a text that hold a module `Module.new` made from a
+    # block of plain defs, each with the names of those defs. A prepend of
+    # one puts only those names ahead, wherever it runs. A local counts
+    # only where the text writes it once and reads it only as the argument
+    # of a mixin, so nothing else can reach the module to add a method,
+    # and not where the text may set a local by name (binding, eval).
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Hash[Symbol, Array[String]]
+    def self.new_modules(tree)
+      writes = Hash.new(0) #: Hash[Symbol, Integer]
+      made = {} #: Hash[Symbol, Array[String]?]
+      bad = Set.new #: Set[Symbol]
+      open = false
+      stack = [[tree, nil, nil]] #: Array[[Prism::Node, Prism::Node?, Prism::Node?]]
+      while (entry = stack.pop)
+        node, parent, above = entry
+        case node
+        when Prism::LocalVariableWriteNode
+          writes[node.name] += 1
+          made[node.name] = new_module_names(node.value)
+        when Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode,
+             Prism::LocalVariableTargetNode, Prism::RequiredParameterNode, Prism::OptionalParameterNode,
+             Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode, Prism::RestParameterNode,
+             Prism::KeywordRestParameterNode, Prism::BlockParameterNode, Prism::BlockLocalVariableNode
+          name = node.name
+          writes[name] += 2 if name
+        when Prism::LocalVariableReadNode
+          # Only right under the arguments of include, prepend, or extend.
+          mixed = parent.is_a?(Prism::ArgumentsNode) && above.is_a?(Prism::CallNode) && %i[include prepend extend].include?(above.name)
+          bad << node.name unless mixed
+        when Prism::CallNode
+          open = true if %i[binding local_variable_set eval].include?(node.name)
+        end
+        node.compact_child_nodes.each { stack << [_1, node, parent] }
+      end
+      return {} if open
+
+      made.filter_map { |name, names| [name, names] if names && writes[name] == 1 && !bad.include?(name) }.to_h
+    end
+
+    # The names of the defs of a `Module.new` block that holds only plain
+    # defs and visibility calls, or nil for any other value.
+    # @rbs value: Prism::Node
+    #: (Prism::Node) -> Array[String]?
+    def self.new_module_names(value)
+      return unless value.is_a?(Prism::CallNode) && value.name == :new && value.arguments.nil?
+      return unless (receiver = value.receiver) && %w[Module ::Module].include?(Outline.written(receiver))
+
+      block = value.block
+      return [] if block.nil?
+      return unless block.is_a?(Prism::BlockNode) && block.parameters.nil?
+
+      body = block.body
+      none = [] #: Array[Prism::Node]
+      statements = body.nil? ? none : (body.is_a?(Prism::StatementsNode) ? body.body : nil)
+      return if statements.nil?
+
+      names = [] #: Array[String]
+      statements.each do |statement|
+        if statement.is_a?(Prism::DefNode) && statement.receiver.nil? && !nests_def?(statement.body)
+          names << statement.name.to_s
+        elsif statement.is_a?(Prism::CallNode) && statement.receiver.nil? && VISIBILITY.include?(statement.name) && statement.block.nil? &&
+              (statement.arguments.nil? || statement.arguments&.arguments&.all? { _1.is_a?(Prism::SymbolNode) })
+          next
+        else
+          return
+        end
+      end
+      names
+    end
+
+    # Whether a def's body holds a def or a class body, which define on
+    # whatever self is when the method runs.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.nests_def?(node)
+      return false if node.nil?
+      return true if node.is_a?(Prism::DefNode) || node.is_a?(Prism::SingletonClassNode)
+
+      node.compact_child_nodes.any? { nests_def?(_1) }
+    end
+
     # The methods that define, run code, or hand on a name to one that
     # does, by name: an alias of one of them is one too.
     RUNNERS = [*DEFINERS, :define_singleton_method, :module_function, *SENDS, *BODIES, *EVALS,
@@ -840,6 +926,7 @@ end
       # @rbs @body: bool
       # @rbs @keys: Set[Integer]
       # @rbs @assigned: Set[Symbol]
+      # @rbs @new_modules: Hash[Symbol, Array[String]]
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
@@ -874,6 +961,7 @@ end
         @guards = {}
         @module_function = false
         @call = nil
+        @new_modules = {}
       end
 
       # The bodies that `module_function` with no arguments changes the
@@ -899,6 +987,8 @@ end
       # @rbs scope: Scope
       #: (Prism::Node, Scope) -> void
       def visit_node(node, scope)
+        # A string a call evaluates may read a local the text writes elsewhere.
+        @new_modules = Redefined.new_modules(node) if node.is_a?(Prism::ProgramNode) && @at.nil?
         # The call the walk is at, which a read of a local is checked in.
         @call = node.is_a?(Prism::CallNode) ? node : nil
         # The name of a prepend as a value (a send, an alias, a method
@@ -1343,9 +1433,13 @@ end
         # path through Object names the constant under another name, and a
         # header written as a path hides the lexical scopes.
         named = [receiver && Outline.written(receiver), *given.map { Outline.written(_1) }, *nesting].compact
-        if @pathed.positive? || named.any? { |each| each.match?(/\A(::)?Object::/) || @hierarchy.assigned?(each.split("::").last.to_s) }
+        if named.any? { |each| each.match?(/\A(::)?Object::/) || @hierarchy.assigned?(each.split("::").last.to_s) }
           on_self = on_constant = false
         end
+        # Under a header written as a path, self is still the class the
+        # header opens, as for its defs, but a constant is not looked up
+        # through the scopes the path names.
+        on_constant = false if @pathed.positive?
         owners = nil unless on_self || on_constant || singleton_class
         # A receiver the text does not settle may be a singleton class, so
         # the prepend may reach either side.
@@ -1360,6 +1454,14 @@ end
         given = given.reject { |argument| LITERALS.any? { argument.is_a?(_1) } }
         return if passed && given.empty?
         given.each do |argument|
+          # A module made in this text from plain defs puts only their names
+          # ahead, whatever it is prepended to.
+          made = argument.is_a?(Prism::LocalVariableReadNode) ? @new_modules[argument.name] : Redefined.new_module_names(argument)
+          if made
+            @found << Definition.new(path: @path, offset: place.location.start_offset, line: place.location.start_line, owners:,
+                                     singleton:, names: made, label: "prepend of a new module", settled: false, def: false)
+            next
+          end
           written = Outline.written(argument)
           modules = if listed && written
                       written.start_with?("::") ? [written.delete_prefix("::")] : ([""] + nesting.reject { [Redefined::ANY, Redefined::NONE].include?(_1) || _1.include?("|") }).map { _1.empty? ? written : "#{_1}::#{written}" }

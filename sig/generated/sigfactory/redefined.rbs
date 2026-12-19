@@ -216,6 +216,32 @@ module Sigfactory
     # : (Definition) -> bool
     def self.open?: (Definition) -> bool
 
+    # The visibility calls a new module's block may make beside its defs:
+    # they change no name the module answers.
+    VISIBILITY: Array[Symbol]
+
+    # The locals of a text that hold a module `Module.new` made from a
+    # block of plain defs, each with the names of those defs. A prepend of
+    # one puts only those names ahead, wherever it runs. A local counts
+    # only where the text writes it once and reads it only as the argument
+    # of a mixin, so nothing else can reach the module to add a method,
+    # and not where the text may set a local by name (binding, eval).
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Hash[Symbol, Array[String]]
+    def self.new_modules: (Prism::Node) -> Hash[Symbol, Array[String]]
+
+    # The names of the defs of a `Module.new` block that holds only plain
+    # defs and visibility calls, or nil for any other value.
+    # @rbs value: Prism::Node
+    # : (Prism::Node) -> Array[String]?
+    def self.new_module_names: (Prism::Node) -> Array[String]?
+
+    # Whether a def's body holds a def or a class body, which define on
+    # whatever self is when the method runs.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.nests_def?: (Prism::Node?) -> bool
+
     # The methods that define, run code, or hand on a name to one that
     # does, by name: an alias of one of them is one too.
     RUNNERS: Array[Symbol]
@@ -454,6 +480,8 @@ module Sigfactory
       @keys: Set[Integer]
 
       @assigned: Set[Symbol]
+
+      @new_modules: Hash[Symbol, Array[String]]
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.

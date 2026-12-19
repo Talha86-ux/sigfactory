@@ -1081,6 +1081,37 @@ module Sigfactory
       end
     end
 
+    # A module's def that a text mixes in where no static mixin says so
+    # (Outline.dynamic_mixins) writes its variables on an object of any
+    # class, so a variable such a module writes gets no type on any class.
+    # A mixin whose module the text does not give counts every module.
+    # @rbs variables: Array[Results::Variable]
+    # @rbs assignments: Array[Results::Assignment]
+    # @rbs mixins: Array[[String?, String]]
+    # @rbs modules: Array[String]
+    #: (Array[Results::Variable], Array[Results::Assignment], Array[[String?, String]], Array[String]) -> Array[Results::Variable]
+    def self.mixed_writes(variables, assignments, mixins, modules)
+      return variables if mixins.empty?
+
+      within = modules.to_set
+      reached = {} #: Hash[String, String]
+      assignments.each do |write|
+        owner = write.owner.to_s
+        next if owner.empty?
+
+        place = mixins.find do |name, _|
+          name ? "::#{owner.delete_prefix("::")}".end_with?("::#{name.delete_prefix("::")}") : within.include?(owner)
+        end&.last
+        reached[write.name] ||= "#{owner} at #{place}" if place
+      end
+      variables.map do |variable|
+        found = reached[variable.name]
+        next variable unless found && variable.type
+
+        variable.with(type: nil, reason: "#{found.sub(" at ", ", mixed in at ")}, writes #{variable.name} on an object no static mixin names, so sigfactory leaves it untyped")
+      end
+    end
+
     # Each variable the texts write by instance_variable_set, with the first
     # place, and the first place of a call that may write any variable.
     # @rbs texts: Hash[String, String]
@@ -1230,6 +1261,7 @@ module Sigfactory
       # evidence of what a call returns: Ruby keeps the last definition.
       redefined = Redefined.places(texts)
       sets = Workspace.variable_sets(texts)
+      mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
       code = Assigned::Code.new(texts)
       collections = CollectionFlow.new(code)
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
@@ -1292,6 +1324,7 @@ module Sigfactory
         variables += view_variables(texts, facts, variables, assignments)
         variables = foreign_writes(variables)
         variables = Workspace.set_writes(variables, sets)
+        variables = Workspace.mixed_writes(variables, assignments, mixins, modules)
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, in_blocks: in_blocks, unfollowed: unfollowed, readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,

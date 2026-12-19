@@ -65,4 +65,49 @@ class VariableSetTest < Minitest::Test
       end
     end
   end
+  # A module's def writes on an object of a class no static mixin names
+  # when a text mixes the module in by a call, or takes its method out.
+  def test_a_module_mixed_in_by_a_call_leaves_its_variables_untyped
+    [
+      ["Box.include(M)", nil],
+      ["box.extend(M)", nil],
+      ["Box.class_eval(\"include M\")", nil],
+      ["Box.send(:include, M)", nil],
+      ["Box.define_method(:w, M.instance_method(:w))", nil],
+      ["M.instance_method(:w).bind_call(box)", nil],
+      ["box.singleton_class.include(M)", nil],
+      ["M.instance_method(:w).bind(box).call", nil],
+      ["box.size", "::Integer"]
+    ].each do |call, expected|
+      Dir.mktmpdir do |root|
+        FileUtils.mkdir_p(File.join(root, "lib"))
+        File.write(File.join(root, "probe.gemspec"), "Gem::Specification.new { |s| s.name = 'probe' }")
+        File.write(File.join(root, "lib/probe.rb"), <<~APP)
+          module M
+            def w = @x = "s"
+          end
+
+          class Box
+            def initialize = @x = 1
+            def v = @x
+            def size = 1
+          end
+
+          class Other
+            def poke(box)
+              #{call}
+            end
+          end
+        APP
+        status, _, err = Shop.sigfactory(root, "init")
+        assert_equal 0, status, err
+        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+        status, _, err = Shop.sigfactory(root, "rbs")
+        assert_equal 0, status, err
+        decisions = JSON.parse(File.read(File.join(root, ".sigfactory/results.json")))
+        v = decisions.fetch("methods").find { _1["owner"] == "::Box" && _1["name"] == "v" }
+        expected ? assert_equal(expected, v["type"], [call, v].inspect) : assert_nil(v["type"], [call, v].inspect)
+      end
+    end
+  end
 end

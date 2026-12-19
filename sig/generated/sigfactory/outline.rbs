@@ -263,6 +263,26 @@ module Sigfactory
     # : (Array[Prism::Node], Integer) -> Array[[String?, Integer]]
     def self.attribute_names: (Array[Prism::Node], Integer) -> Array[[ String?, Integer ]]
 
+    MIXERS: Array[Symbol]
+
+    TRANSPLANTS: Array[Symbol]
+
+    # The modules whose methods may run on an object of a class no static
+    # mixin names, each as written, or nil when the text does not give the
+    # module, with its line: an include, extend, or prepend on another
+    # receiver, in a def or a block, by send, or in a string an eval runs
+    # (a statement of a class or module body is the static one Outline
+    # reads), and a method taken out of a module (instance_method, then
+    # bind, bind_call, or define_method with it; unbind of any method).
+    # @rbs text: String
+    # : (String) -> Array[[String?, Integer]]
+    def self.dynamic_mixins: (String) -> Array[[ String?, Integer ]]
+
+    # @rbs tree: Prism::Node
+    # @rbs nested: bool
+    # : (Prism::Node, bool) -> Array[[String?, Integer]]
+    def self.dynamic_mixins_in: (Prism::Node, bool) -> Array[[ String?, Integer ]]
+
     # The lines where the text writes an instance variable with a value
     # that reads the same variable, such as `@rows = @rows.where(...)` or
     # `@count += 1`, each with the variable's name. The checker types

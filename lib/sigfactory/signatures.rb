@@ -64,7 +64,8 @@ module Sigfactory
       ["%s", "() -> %{reads}"],
       ["%s=", "(%{target}?) -> %{target}?"],
       ["build_%s", "(?untyped attributes) ?{ (%{target}) -> void } -> %{target}"],
-      ["create_%s", "(?untyped attributes) ?{ (%{target}) -> void } -> %{target}"],
+      # create_ gives the record whether its save wrote the row or not.
+      ["create_%s", "(?untyped attributes) ?{ (%{target}) -> void } -> %{unsaved}"],
       ["create_%s!", "(?untyped attributes) ?{ (%{target}) -> void } -> %{target}"],
       ["reload_%s", "() -> %{target}?"],
       ["reset_%s", "() -> void"]
@@ -2518,6 +2519,10 @@ module Sigfactory
       #: (Contracts::Standing) -> [String, String]?
       def broken_premise(stood)
         broken = stood.broken.first or return nil
+        if broken.state == "withdrawn"
+          return ["sigfactory types it only on assumptions, and #{broken.here}, so it stays untyped", "take the sentence out of config/sigfactory.rb where it holds"]
+        end
+
         gem = broken.premise.gem
         ["sigfactory types it only while #{broken.method_name} of #{gem} is the method it checked, and here #{broken.here}, so it stays untyped",
          "update sigfactory; until it has checked this #{gem}, the method stays untyped"]
@@ -4219,6 +4224,7 @@ module Sigfactory
       # @rbs @proxy: String
       # @rbs @associated: String
       # @rbs @either: String
+      # @rbs @joinless: bool
       # @rbs @key_reads: String
       # @rbs @string_id: bool
       # @rbs @scanned: bool
@@ -4245,7 +4251,13 @@ module Sigfactory
         # in: the plain relation, or inside `scoping` of an association's
         # relation, as a proxy runs the model's class methods and scopes,
         # the association relation.
-        @either = "(#{@relation} | #{@associated})"
+        # A collection with disable_joins answers its queries with a
+        # relation of the model's own class for it, whose limit gives an
+        # array (DisableJoinsAssociationRelation), and the model's class
+        # does the same inside that collection's scoping. Neither is a
+        # class the signatures name, so those results stay untyped.
+        @joinless = facts.models.any? { |each| each.associations.any? { _1.collection && _1.disable_joins && _1.model == model.name } } #: bool
+        @either = @joinless ? "untyped" : "(#{@relation} | #{@associated})"
         key = model.key_attribute
         # The database casts an id used in a lookup. An assignment and
         # a custom attribute still take only what their own type says.
@@ -4623,7 +4635,8 @@ module Sigfactory
         # which is the state the unsaved interface speaks of.
         reads = association.held ? target : "#{target}?"
         methods.map do |pattern, type|
-          written = define(format(pattern, association.name), [format(type, reads: reads, target: target)])
+          unsaved = "(#{target} & #{Signatures.unsaved_interface(target.delete_prefix("::"))})"
+          written = define(format(pattern, association.name), [format(type, reads: reads, target: target, unsaved: unsaved)])
           next written unless written && pattern == SINGULAR_METHODS.first.first
 
           @unsaved[association.name] = "#{target}?" if association.held
@@ -4753,7 +4766,8 @@ module Sigfactory
       def relation_of(receiver)
         case receiver
         when :relation then @relation
-        when :proxy, :associated then @associated
+        when :proxy then @joinless ? "untyped" : @associated
+        when :associated then @associated
         else @either
         end
       end
@@ -4785,7 +4799,7 @@ module Sigfactory
             # where Reflect saw the body give a relation, nil, or false.
             interface = @scope_interfaces.fetch(scope, nil)
             relation = relation_of(receiver)
-            result = interface ? "(#{relation} & #{interface})" : relation
+            result = interface && relation != "untyped" ? "(#{relation} & #{interface})" : relation
             result = "untyped" if unshown.include?(scope)
             define(scope, ["(*untyped, **untyped) -> #{result}"], singleton: singleton, owner: owner)
           end
@@ -4796,7 +4810,18 @@ module Sigfactory
         # type stands on the same bodies.
         key = singleton ? "#{owner}#{SINGLETON}" : owner
         answered = @skeleton.answered(key)
-        methods += answered.map { |name, type| define(name, registered(key, name, receiver, type) || [type], singleton: singleton, owner: owner) }
+        # A contract's type that names one of the model's relation classes
+        # is what the class or the proxy gives with the association
+        # relation in scope, which a collection with disable_joins never
+        # makes.
+        joinless = @joinless && %i[class proxy].include?(receiver) ? answered.select { _2.include?("#{@name}::ActiveRecord_") }.map(&:first) : [] #: Array[String]
+        unless joinless.empty?
+          @skeleton.leave_on(owner, "methods #{joinless.join(", ")}", "a collection with disable_joins holds #{@model.name}, and its relation is not one the type names")
+        end
+        methods += answered.map do |name, type|
+          types = joinless.include?(name) ? ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"] : registered(key, name, receiver, type) || [type]
+          define(name, types, singleton: singleton, owner: owner)
+        end
         withheld = @skeleton.unanswered(key)
         # No contract types the association relation's own answers yet: the
         # facts ask which def answers each name on the relation class, not
@@ -4966,7 +4991,7 @@ module Sigfactory
         when :signed_id then ["(untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> #{returns}"]
         when :required_finder then ["() -> #{returns}"]
         # A relation of the model merges in whichever class it is.
-        when :relation then ["(#{@either}) -> #{returns}"]
+        when :relation then ["((#{@relation} | #{@associated})) -> #{returns}"]
         when :key
           key = Signatures.group(@key_writes)
           single = string_id ? "(::Integer | ::String)" : key

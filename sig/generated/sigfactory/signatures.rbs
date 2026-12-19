@@ -2182,6 +2182,8 @@ module Sigfactory
 
       @either: String
 
+      @joinless: bool
+
       @key_reads: String
 
       @string_id: bool

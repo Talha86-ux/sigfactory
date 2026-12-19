@@ -1,0 +1,21 @@
+# [name, source, run-time expression, target]: the type written for the target must hold the value.
+CASES = [
+  ["E1 extend in body", "module Mk\n  def mk = define_method(:x) { \"s\" }\nend\nclass C\n  extend Mk\n  def x = 1\n  mk\nend\n", "C.new.x", "C#x"],
+  ["E2 C.extend top", "module Mk\n  def mk = define_method(:x) { \"s\" }\nend\nclass C\n  def x = 1\nend\nC.extend(Mk)\nC.mk\n", "C.new.x", "C#x"],
+  ["E3 extend in block", "module Mk\n  def mk = define_method(:x) { \"s\" }\nend\nclass C\n  def x = 1\nend\n[C].each { _1.extend(Mk) }\nC.mk\n", "C.new.x", "C#x"],
+  ["E6 include chain", "module Mk\n  def mk = define_method(:x) { \"s\" }\nend\nmodule Mk2\n  include Mk\nend\nmodule Mk3\n  include Mk2\nend\nclass C\n  extend Mk3\n  def x = 1\n  mk\nend\n", "C.new.x", "C#x"],
+  ["E7 class << self include", "module Mk\n  def mk = define_method(:x) { \"s\" }\nend\nclass C\n  class << self\n    include Mk\n  end\n  def x = 1\n  mk\nend\n", "C.new.x", "C#x"],
+  ["E8 singleton_class.include", "module Mk\n  def mk = define_method(:x) { \"s\" }\nend\nclass C\n  def x = 1\nend\nC.singleton_class.include(Mk)\nC.mk\n", "C.new.x", "C#x"],
+  ["E9 singleton_class.prepend", "module Mk\n  def mk = define_method(:x) { \"s\" }\nend\nclass C\n  def x = 1\nend\nC.singleton_class.prepend(Mk)\nC.mk\n", "C.new.x", "C#x"],
+  ["E11 extend in a def", "module Mk\n  def mk = define_method(:x) { \"s\" }\nend\nclass C\n  def self.setup = extend(Mk)\n  def x = 1\nend\nC.setup\nC.mk\n", "C.new.x", "C#x"],
+  ["E12 Class.new block", "module Mk\n  def mk = define_method(:x) { \"s\" }\nend\nclass C\n  def x = 1\nend\nClass.new(C) { extend Mk; mk }\nC.define_method(:noop) {}\n", "C.new.x", "C#x"],
+  ["E13 subclass of extender", "module Mk\n  def mk = define_method(:x) { \"s\" }\nend\nclass B\n  extend Mk\nend\nclass C < B\n  def x = 1\n  mk\nend\n", "C.new.x", "C#x"],
+  ["E14 Mk2.include(Mk) call form", "module Mk\n  def mk = define_method(:x) { \"s\" }\nend\nmodule Mk2\nend\nMk2.include(Mk)\nclass C\n  extend Mk2\n  def x = 1\n  mk\nend\n", "C.new.x", "C#x"],
+  ["E14b Mk2.send(:include, Mk)", "module Mk\n  def mk = define_method(:x) { \"s\" }\nend\nmodule Mk2\nend\nMk2.send(:include, Mk)\nclass C\n  extend Mk2\n  def x = 1\n  mk\nend\n", "C.new.x", "C#x"],
+  ["E15 namespaced", "module Ns\n  module Mk\n    def mk = define_method(:x) { \"s\" }\n  end\nend\nclass C\n  extend Ns::Mk\n  def x = 1\n  mk\nend\n", "C.new.x", "C#x"],
+  ["E16 constant alias", "module Mk\n  def mk = define_method(:x) { \"s\" }\nend\nAl = Mk\nclass C\n  extend Al\n  def x = 1\n  mk\nend\n", "C.new.x", "C#x"],
+  ["E17 extend via send", "module Mk\n  def mk = define_method(:x) { \"s\" }\nend\nclass C\n  def x = 1\nend\nC.send(:extend, Mk)\nC.mk\n", "C.new.x", "C#x"],
+  ["E18 extend in included hook", "module Mk\n  def mk = define_method(:x) { \"s\" }\nend\nmodule Hook\n  def self.included(base) = base.extend(Mk)\nend\nclass C\n  include Hook\n  def x = 1\n  mk\nend\n", "C.new.x", "C#x"],
+  ["E19 nested lookup Mk inside C", "class C\n  module Mk\n    def mk = define_method(:x) { \"s\" }\n  end\n  extend Mk\n  def x = 1\n  mk\nend\n", "C.new.x", "C#x"],
+  ["E20 module extended into Module subclass", "module Mk\n  def mk = define_method(:x) { \"s\" }\nend\nclass Meta < Module\n  include Mk\nend\nclass C\n  def x = 1\nend\nm = Meta.new\nm.mk\nC.include(m)\n", "C.new.x", "C#x"],
+]

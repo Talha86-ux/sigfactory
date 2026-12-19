@@ -343,12 +343,14 @@ module Sigfactory
 
       attr_reader routed_tests(): Array[String]
 
-      def self.new: (String name, Array[Premise] premises, Array[Member] typed, Array[Guard] guards, Array[String] assumed, bool string_ids, Array[String] forwards, Array[String] spec_shared, Hash[String, String] spec_groups, Hash[String, String] spec_folders, Array[String] renders, Array[String] writes, Array[Answered] answered, Array[String] helper_tests, Array[String] routed_tests) -> instance
-                  | (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], string_ids: bool, forwards: Array[String], spec_shared: Array[String], spec_groups: Hash[String, String], spec_folders: Hash[String, String], renders: Array[String], writes: Array[String], answered: Array[Answered], helper_tests: Array[String], routed_tests: Array[String]) -> instance
+      attr_reader withdrawn(): String?
 
-      def self.members: () -> [ :name, :premises, :typed, :guards, :assumed, :string_ids, :forwards, :spec_shared, :spec_groups, :spec_folders, :renders, :writes, :answered, :helper_tests, :routed_tests ]
+      def self.new: (String name, Array[Premise] premises, Array[Member] typed, Array[Guard] guards, Array[String] assumed, bool string_ids, Array[String] forwards, Array[String] spec_shared, Hash[String, String] spec_groups, Hash[String, String] spec_folders, Array[String] renders, Array[String] writes, Array[Answered] answered, Array[String] helper_tests, Array[String] routed_tests, String? withdrawn) -> instance
+                  | (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], string_ids: bool, forwards: Array[String], spec_shared: Array[String], spec_groups: Hash[String, String], spec_folders: Hash[String, String], renders: Array[String], writes: Array[String], answered: Array[Answered], helper_tests: Array[String], routed_tests: Array[String], withdrawn: String?) -> instance
 
-      def members: () -> [ :name, :premises, :typed, :guards, :assumed, :string_ids, :forwards, :spec_shared, :spec_groups, :spec_folders, :renders, :writes, :answered, :helper_tests, :routed_tests ]
+      def self.members: () -> [ :name, :premises, :typed, :guards, :assumed, :string_ids, :forwards, :spec_shared, :spec_groups, :spec_folders, :renders, :writes, :answered, :helper_tests, :routed_tests, :withdrawn ]
+
+      def members: () -> [ :name, :premises, :typed, :guards, :assumed, :string_ids, :forwards, :spec_shared, :spec_groups, :spec_folders, :renders, :writes, :answered, :helper_tests, :routed_tests, :withdrawn ]
     end
 
     class Contract
@@ -367,8 +369,9 @@ module Sigfactory
       # @rbs answered: Array[Answered]
       # @rbs helper_tests: Array[String]
       # @rbs routed_tests: Array[String]
-      # : (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String]) -> void
-      def initialize: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String]) -> void
+      # @rbs withdrawn: String?
+      # : (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?withdrawn: String?) -> void
+      def initialize: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?withdrawn: String?) -> void
     end
 
     # The methods of one file of a gem that the booted app is asked about.
@@ -519,10 +522,13 @@ module Sigfactory
     # : (Array[Contract], Array[Facts::Body]?, Array[Facts::TypedMethod]?, ?Hash[String, Array[Hash[String, String]]]?) -> bool
     def self.unanswered?: (Array[Contract], Array[Facts::Body]?, Array[Facts::TypedMethod]?, ?Hash[String, Array[Hash[String, String]]]?) -> bool
 
-    # The contracts left once the app says that premises do not hold: a
-    # contract that assumes one of those sentences is left out, so each
-    # type it gives stays untyped, and the sentences no contract assumes,
-    # which may be a typo or a sentence of another version of sigfactory.
+    # The contracts once the app says that premises do not hold: a
+    # contract that assumes one of those sentences is kept, marked with
+    # the sentence, and never stands, so each type it gives stays untyped,
+    # as where a premise breaks; left out, the methods it governs would
+    # take the registry's type, which stands on the same bodies. And the
+    # sentences no contract assumes, which may be a typo or a sentence of
+    # another version of sigfactory.
     # @rbs contracts: Array[Contract]
     # @rbs sentences: Array[String]
     # : (Array[Contract], Array[String]) -> [Array[Contract], Array[String]]

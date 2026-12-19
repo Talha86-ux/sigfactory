@@ -227,6 +227,17 @@ class SignaturesTest < Minitest::Test
     assert_match(/^  def build: .* -> \(::Order & ::Order::_Unsaved\)$/, order)
   end
 
+# first_or_initialize gives new's record when the query finds none, and
+# first_or_create gives create's, which save may not have written, so
+# both may be unsaved. first_or_create! raises unless create! saved.
+def test_first_or_initialize_and_first_or_create_may_give_an_unsaved_record
+  unsaved = ->(name) { /^  def #{Regexp.escape(name)}: .*\n(?:\s+\|.*\n)*?\s+\|.* -> \(::Order & ::Order::_Unsaved\)\n/ }
+  %w[self.first_or_initialize self.first_or_create first_or_initialize first_or_create].each do |name|
+    assert_match unsaved.(name), order
+  end
+  assert_match(/^  def self\.first_or_create!: .*\n(?:\s+\|.*\n)*?\s+\|.* -> ::Order\n/, order)
+end
+
   # The database refuses a line item whose order_id is NULL or names no
   # order, so a saved line item reads an order, and the record that may
   # not be saved reads one or nil. Assigning still takes nil. The orders
@@ -250,6 +261,50 @@ class SignaturesTest < Minitest::Test
     either = "(::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)"
     keywords = order[/^  def self\.where: .*\n +\| \((\?id: .*)\) -> #{Regexp.escape(either)}$/, 1]
     assert_includes order, "\n                | ({ #{keywords} } conditions) -> #{either}\n"
+  end
+
+  # A collection with disable_joins reads through a relation of the
+  # target's own class for it, never the association relation, so its
+  # queries and the target's class queries are untyped; the plain relation
+  # keeps its type.
+  def test_a_collection_with_disable_joins_leaves_the_target_queries_untyped
+    facts = Shop.facts.then do |shop|
+      shop.with(models: shop.models.map { |model| model.with(associations: model.associations.map { _1.name == "line_items" ? _1.with(disable_joins: true) : _1 }) })
+    end
+    line_item = Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines).fetch("line_item.rbs")
+    proxy = line_item[/^class ::LineItem::ActiveRecord_Associations_CollectionProxy .*?^end$/m]
+    relation = line_item[/^class ::LineItem::ActiveRecord_Relation .*?^end$/m]
+    assert_includes proxy, "  def none: () -> untyped\n"
+    assert_includes proxy, "| (::String sql, *untyped binds) -> untyped\n"
+    assert_includes line_item, "  def self.where: () -> (::Object & ::LineItem::_WhereChain)\n"
+    assert_match(/^ +\| \(::String sql, \*untyped binds\) -> untyped$/, line_item[/^  def self\.where: .*?^  def /m])
+    assert_includes relation, "| (::String sql, *untyped binds) -> ::LineItem::ActiveRecord_Relation\n"
+    assert_includes written.fetch("line_item.rbs")[/^class ::LineItem::ActiveRecord_Associations_CollectionProxy .*?^end$/m], "| (::String sql, *untyped binds) -> ::LineItem::ActiveRecord_AssociationRelation\n"
+    # The class's in_batches yields the relation in scope, which a shipped
+    # contract names; with disable_joins it is another class.
+    shipped = Sigfactory::Contracts.shipped
+    assert_match(/^  def self\.in_batches: .*ActiveRecord_AssociationRelation/, Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, shipped).fetch("line_item.rbs"))
+    assert_includes Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines, shipped).fetch("line_item.rbs"),
+                    "  def self.in_batches: (*untyped, **untyped) #{Sigfactory::Signatures::LIBRARY_BLOCK} -> untyped\n"
+  end
+
+  # A sentence the app withdraws takes its contract's types away, and the
+  # registry's types of the same methods with them: they stand on the
+  # same bodies, so the methods stay untyped, with the sentence.
+  def test_a_withdrawn_contract_leaves_its_methods_untyped
+    shipped = Sigfactory::Contracts.shipped
+    sentence = shipped.find { _1.name.start_with?("activerecord/record_finders") }.assumed.first
+    withdrawn, unknown = Sigfactory::Contracts.withdraw(shipped, [sentence])
+    assert_empty unknown
+    relation = ->(files) { files.fetch("order.rbs")[/^class ::Order::ActiveRecord_Relation .*?^end$/m] }
+    assert_includes relation.(Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, shipped)), "  def first: () -> ::Order? | (::Integer) -> ::Array[::Order]\n"
+    files = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, withdrawn)
+    assert_includes relation.(files), "  def first: (*untyped, **untyped) #{Sigfactory::Signatures::LIBRARY_BLOCK} -> untyped\n"
+    assert_match(/^  def self\.first: \(\*untyped, \*\*untyped\) .* -> untyped$/, files.fetch("order.rbs"))
+    refute_match(/^  def (self\.)?first: \(\) -> ::Order\?/, files.fetch("order.rbs"))
+    left = Sigfactory::Signatures.untyped(Shop.facts, Shop.declarations, Shop.outlines, withdrawn)
+    reason = left.find { _1 == "Order::ActiveRecord_Relation" && _2.subject == "method first" }&.last&.reason
+    assert_equal "sigfactory types it only on assumptions, and config/sigfactory.rb says that #{sentence.inspect} does not hold, so it stays untyped", reason
   end
 
   def test_a_scoped_association_runs_its_lambda_on_the_target_relation

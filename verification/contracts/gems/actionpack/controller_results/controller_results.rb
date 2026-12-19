@@ -74,6 +74,27 @@ module Contracts
       page.observed(**SEEN.transform_keys(&:to_sym))
     end
 
+    # Lean holds what the conformance saw to the model: each redirect gave
+    # the Integer status it set, each head gave true, and the redirect
+    # with no status gave the model's default. The rows are the keys of
+    # SEEN, so a row the conformance did not hand over stops here. A
+    # value that is neither an Integer nor true is written as another
+    # value, so Lean refuses it rather than Ruby.
+    def self.certify(lean, report, _signatures)
+      seen = report.fetch("observations")
+      value = lambda do |given|
+        case given
+        when true then ".true_"
+        when Integer then "(.integer (#{given}))"
+        else "(.other 0)"
+        end
+      end
+      heads, redirects = SEEN.keys.partition { _1.start_with?("head") }
+      rows = redirects.map { |name| seen.fetch(name).then { |given, status| lean.tuple(value.(given), "(#{Integer(status)})") } }
+      lean.decide "agrees", lean.list(rows), lean.list(heads.map { value.(seen.fetch(_1).first) }), value.(seen.fetch("redirect").first),
+        about: "Each redirect gave the Integer status it set, each head gave true, and a redirect with no status gave 302."
+    end
+
     def self.examples(probe, _report)
       rbs = "class Desk\n  include ActionController::Instrumentation\n  include ActionController::Head\nend\n" \
             "module ActionController\n  module Instrumentation\n    def redirect_to: (*untyped) -> ::Integer\n  end\n" \

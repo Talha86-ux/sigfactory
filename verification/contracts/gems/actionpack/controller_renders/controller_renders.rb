@@ -69,6 +69,22 @@ module Contracts
       page.observed(**SEEN.transform_keys(&:to_sym))
     end
 
+    # Lean holds what the conformance saw to the model: each render gave
+    # a String that is the response's body. The rows are the keys of
+    # SEEN, so a row the conformance did not hand over stops here. A
+    # class other than String and SafeBuffer is written as another
+    # class, so Lean refuses it rather than Ruby.
+    CLASSES = { "String" => "string", "ActiveSupport::SafeBuffer" => "safe_buffer" }.freeze
+
+    def self.certify(lean, report, _signatures)
+      seen = report.fetch("observations")
+      rows = SEEN.keys.map do |name|
+        given, body = seen.fetch(name)
+        lean.tuple(lean.tag(CLASSES.fetch(given, "other")), body == true ? "true" : "false")
+      end
+      lean.decide "agrees", lean.list(rows), about: "Each render gave a String that is the response's body."
+    end
+
     def self.examples(probe, _report)
       rbs = "class Desk\n  include ActionController::Instrumentation\nend\n" \
             "module ActionController\n  module Instrumentation\n    def render: (*untyped) -> ::String\n  end\nend\n"

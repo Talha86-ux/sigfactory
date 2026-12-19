@@ -29,4 +29,12 @@ The two types are the ones the gem ships (`gives`), for `ActionController::Base#
 - No middleware and no code of the application replaces the session object with an object of another class.
 - A test that includes `ActionDispatch::TestProcess` holds the request it drives in `@request`, and a view or a helper that reads `flash` or `session` renders for an Action Controller controller.
 
-The contract has no Lean model: every type it writes is a class name, a union of the two session classes, whose methods the conformance calls, or `untyped`.
+## What Lean proves
+
+`FlashAndSession.lean` models the hash that both session classes and the flash keep, and the bodies that put keys into it and read them back: a write, `delete`, `update`, and the store's load, each converting its key with `to_s` or `stringify_keys`.
+
+- `keys_are_strings`: whatever the code does with those methods, every key of the hash is a String, which is why `keys` gives `Array[String]`. `a_write_as_given_breaks_it` shows that a body that put its key in as given would break it.
+- `either_spelling`: a read by a Symbol and by the String of the same name agree, which is why a key is `String | Symbol`.
+- `agrees_sound`: the checker that `certify` asks about one run replays the conformance's calls in the model and holds each session class and the flash to what the model gives. The writer stops where the written `keys` is not `Array[String]`.
+
+The classes of `flash` and `session` and the untyped values read back are not in the model: the conformance sees the classes, and a value read back is whatever the code stored.

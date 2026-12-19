@@ -1,0 +1,1 @@
+- A parameter of a private method stays untyped where `singleton_method` with a name the text does not give may reach it, as `method` and `public_method` already did.

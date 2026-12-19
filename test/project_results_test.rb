@@ -1099,6 +1099,41 @@ end
     end
   end
 
+  # A block given to a call with no receiver ends with a value each
+  # checker types, as Steep does; one with a receiver, or another name,
+  # is not asked about. A scarp that lists no blocks gives none.
+  def test_the_value_of_a_named_call_s_block
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "app/models"))
+      FileUtils.mkdir_p(File.join(dir, "sig"))
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  check %(app)\n  signature %(sig)\nend\n")
+      File.write(File.join(dir, "sig/probe_list.rbs"), "class ProbeList\n  def self.let: (untyped) ?{ () [self: instance] -> untyped } -> untyped\n  def self.other: () ?{ () -> untyped } -> untyped\n  def size: () -> ::Integer\nend\n")
+      File.write(File.join(dir, PATH), <<~CODE)
+        class ProbeList
+          let(:count) { 1 }
+          let(:pair) do
+            [size, "x"]
+          end
+          let(:unknown) { no_such_method }
+          other { 2 }
+          [1].each { 3 }
+        end
+      CODE
+      checkers = [Sigfactory::Project]
+      checkers << Sigfactory::ScarpProject if Sigfactory::ScarpProject.results_supported?
+      checkers.each do |checker|
+        project = checker.new(dir)
+        project.reading([])
+        project.results([PATH])
+        rows = project.block_results([PATH], %w[let])
+        next if rows.empty? && checker == Sigfactory::ScarpProject
+
+        assert_equal [[2, "let", "::Integer"], [3, "let", "::Array[(::Integer | ::String)]"], [6, "let", "untyped"]], rows.map { [_1.line, _1.name, _1.body] }, checker.name
+        assert_equal [nil], rows.map(&:owner).uniq
+      end
+    end
+  end
+
   private
 
   def with_probe_shop

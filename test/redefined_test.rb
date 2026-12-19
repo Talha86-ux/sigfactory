@@ -124,6 +124,8 @@ class RedefinedTest < Minitest::Test
   end
   # Each case leaves the def at line 2 to a later definition Ruby keeps.
   REPLACED = {
+    "define_method on a constant a text assigns" => "class Box\n  def x = 1\nend\nTarget = flag ? Box : Crate\nTarget.define_method(:x) { 2 }\n",
+    "class_eval block on a constant a text assigns" => "class Box\n  def x = 1\nend\nTarget = pick\nTarget.class_eval { define_method(:x) { 2 } }\n",
     "singleton_class.define_method" => "class Box\n  def self.x = 1\nend\nBox.singleton_class.define_method(:x) { 2 }\n",
     "singleton_class.send" => "class Box\n  def self.x = 1\nend\nBox.singleton_class.send(:define_method, :x) { 2 }\n",
     "def on the constant" => "class Box\n  def self.x = 1\nend\ndef Box.x = 2\n",
@@ -133,6 +135,13 @@ class RedefinedTest < Minitest::Test
     "public_send of a module_eval string" => "class Box\n  def x = 1\nend\nBox.public_send(:module_eval, \"def x = 2\")\n",
     "__send__ of instance_eval" => "class Box\n  def x = 1\nend\nBox.__send__(\"instance_eval\") { define_method(:x) { 2 } }\n",
     "class_eval computed string" => "class Box\n  def x = 1\n  class_eval(code)\nend\n",
+    "class_eval computed string on another class" => "class Box\n  def x = 1\nend\nclass Crate\nend\nCrate.class_eval(code)\n",
+    "eval computed string in another class" => "class Box\n  def x = 1\nend\nclass Crate\n  eval(code)\nend\n",
+    "instance_eval computed string at the top" => "class Box\n  def x = 1\nend\nobj.instance_eval(code)\n",
+    "send of a literal eval with a computed string" => "class Box\n  def x = 1\nend\nCrate.send(:class_eval, code)\n",
+    "computed send with a computed string" => "class Box\n  def x = 1\nend\nCrate.send(name, code)\n",
+    "method object of an eval" => "class Box\n  def x = 1\nend\nCrate.method(:class_eval).call(code)\n",
+    "alias of an eval" => "class Box\n  def x = 1\nend\nclass Crate\n  class << self\n    alias_method :ce, :class_eval\n  end\nend\nCrate.ce(code)\n",
     "eval in the body" => "class Box\n  def x = 1\n  eval(\"def x = 2\")\nend\n",
     "method object" => "class Box\n  def x = 1\n  method(:define_method).call(:x) { 2 }\nend\n",
     "concern included" => "module Part\n  def x = 1\nend\nmodule Hook\n  included do\n    define_method(:x) { 2 }\n  end\nend\n",
@@ -150,6 +159,9 @@ class RedefinedTest < Minitest::Test
     "computed send before a def" => "module Box\n  def self.x = 1\n  send(name)\n  def x = 2\nend\n",
     "method object of module_function" => "module Box\n  def self.x = 1\n  method(:module_function).call(:x)\nend\n",
     "alias of module_function" => "module Box\n  def self.x = 1\n  def x = 2\n  alias mf module_function\n  mf :x\nend\n",
+    "public_instance_method of define_method" => "class Box\n  def x = 1\nend\nModule.public_instance_method(:define_method).bind_call(Box, :x) { 2 }\n",
+    "send of instance_method" => "class Box\n  def x = 1\nend\nModule.send(:instance_method, :define_method).bind_call(Box, :x) { 2 }\n",
+    "send of public_instance_method" => "class Box\n  def x = 1\nend\nModule.send(:public_instance_method, :define_method).bind_call(Box, :x) { 2 }\n",
     "bind_call of module_function" => "module Box\n  def self.x = 1\n  Module.instance_method(:module_function).bind_call(self)\nend\n",
     "define_method of a method object of module_function" => "module Box\n  def self.x = 1\n  Module.define_method(:mf, Module.instance_method(:module_function))\n  mf :x\nend\n",
     "module_function of a name" => "module Box\n  def self.x = 1\n  def x = 2\n  module_function :x\nend\n",

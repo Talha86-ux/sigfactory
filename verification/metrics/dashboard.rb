@@ -30,15 +30,26 @@ module Dashboard
 
   # One chart: where its number is in a target's KPIs, and how to say it.
   # `parts` splits the latest value into a count for each part, drawn as a
-  # list of bars under the chart.
-  Chart = Data.define(:id, :title, :note, :value, :format, :goal, :shared, :parts)
+  # list of bars under the chart. `stands_on` adds, under the chart, what
+  # the gem's types stand on in each target (the `gamma` group).
+  Chart = Data.define(:id, :title, :note, :value, :format, :goal, :shared, :parts, :stands_on, :slots)
 
-  def self.chart(id, title, note, value:, format: :count, goal: nil, shared: false, parts: nil) =
-    Chart.new(id:, title:, note:, value:, format:, goal:, shared:, parts:)
+  def self.chart(id, title, note, value:, format: :count, goal: nil, shared: false, parts: nil, stands_on: false, slots: false) =
+    Chart.new(id:, title:, note:, value:, format:, goal:, shared:, parts:, stands_on:, slots:)
 
   # Where the counts of the parts are in the KPIs, the heading of the list,
-  # and how to name a part.
-  Parts = Data.define(:group, :key, :heading, :name)
+  # how to name a part, and the kind of each part, so a list that mixes gems
+  # and rules shows each kind under its own heading.
+  Parts = Data.define(:group, :key, :heading, :name, :kind, :about) do
+    def initialize(group:, key:, heading:, name:, kind: nil, about: nil) = super
+  end
+
+  # The kinds of the parts of verification/, in the order the list shows them.
+  KINDS = ["Gems", "Rules"].freeze
+
+  # A gem's contracts sit under contracts/gems/; the rest are rules that hold
+  # for every app, whatever gems it uses.
+  def self.part_kind(part) = part.start_with?("contracts/gems/") ? "Gems" : "Rules"
 
   # A part of verification/ as a reader knows it: a gem by its name.
   def self.part_name(part)
@@ -48,6 +59,57 @@ module Dashboard
     when "contracts/shared" then "Definitions the contracts share"
     else part.delete_prefix("contracts/gems/")
     end
+  end
+
+  # What each rule of verification/ is, for a reader who meets its name in
+  # the list: a sentence, a few examples, and the folder it lives in.
+  About = Data.define(:summary, :examples, :folder)
+
+  RULES = {
+    "lean" => About.new(
+      summary: "Theorems about how sigfactory itself reasons. They hold for every app and every gem, and Lean checks each proof.",
+      examples: [
+        "A derived type is a conditional theorem: it records the hypotheses it stands on. Withdrawing a refuted hypothesis withdraws exactly the types that stand on it.",
+        "An untyped skeleton of a method accepts exactly the positional calls that Ruby accepts.",
+        "What a method gives back through a branch, a local variable, an indexed write, or `self`.",
+        "A query keeps the model's relation, and reads and writes stay compatible across a schema migration."
+      ],
+      folder: "verification/lean"
+    ),
+    "contracts/shapes" => About.new(
+      summary: "Rules that type a common shape of the app's own code, whatever gems the app uses. Each has a Lean model and a run on the app that checks it.",
+      examples: [
+        "A constant bound once to a literal, or to a frozen array or hash of one kind of literal, gets that type.",
+        "A `Data` class written as a literal gets its readers.",
+        "A method whose exits are `false` and a final `true`, or a Turbo broadcast, returns `bool`.",
+        "A private parser that turns each String into a Float or nil, readers set by parallel assignment, and predicates on an association."
+      ],
+      folder: "verification/contracts/shapes"
+    ),
+    "contracts/shared" => About.new(
+      summary: "Lean definitions that several contracts build on, with the theorems about them.",
+      examples: [
+        "A datetime column decodes to a Time, or nil when nothing is stored, and keeps the stored instant.",
+        "A name as a number, so a certificate's checker compares two names at once instead of byte by byte.",
+        "How a check over a list of rows gives back the evidence for each row."
+      ],
+      folder: "verification/contracts/shared"
+    )
+  }.freeze
+
+  # A part's name, and where the part has an explanation, a button that opens
+  # it as a popover. The popover needs no script; a browser without popovers
+  # shows the explanation under the name.
+  def self.named(name, about, part)
+    return h(name) unless about
+
+    id = "about-#{part.tr('^a-z0-9', '-')}"
+    examples = about.examples.map { "<li>#{code(_1)}</li>" }.join
+    "<button type=\"button\" class=\"about-open\" popovertarget=\"#{id}\">#{h(name)}<span class=\"info\" aria-hidden=\"true\">i</span></button>" \
+      "<div id=\"#{id}\" class=\"about\" popover><div class=\"about-head\"><strong>#{h(name)}</strong>" \
+      "<button type=\"button\" class=\"about-close\" popovertarget=\"#{id}\" popovertargetaction=\"hide\" aria-label=\"Close\">×</button></div>" \
+      "<p>#{h(about.summary)}</p><ul>#{examples}</ul>" \
+      "<p class=\"dim\"><a href=\"#{REPOSITORY}/tree/main/#{about.folder}\">#{h(about.folder)}</a></p></div>"
   end
 
   # The value of a group's key, or nil with the reason the KPIs give.
@@ -84,15 +146,31 @@ module Dashboard
     end
   end
 
+  # A chart's goals as [value, label] pairs: one number is the goal, and a
+  # chart with stages names each.
+  def self.goals(chart)
+    case chart.goal
+    when nil then []
+    when Array then chart.goal
+    else [[chart.goal, "goal"]]
+    end
+  end
+
+  # The charts whose numbers lead the page, a tile per target.
+  HERO = %w[types-slots check-false].freeze
+
   # The charts that say what sigfactory gives an app, a section for each
   # kind of work. Each number is one docs/metrics.md defines; the page adds
   # none of its own.
   SECTIONS = [
+    ["Type slots", "Every place in the app's own code that can hold a type: each method's result, each parameter, and each instance variable. " \
+                   "The roadmap's gate is 70% in every app for phase 2 and 100% for phase 3, counting the types that stand on a library hypothesis.", [
+      chart("types-slots", "Type slots with a type", "Method results, parameters, and instance variables whose type sigfactory writes, as a share of all of them.",
+            format: :share, goal: [[0.7, "phase 2"], [1.0, "phase 3"]], value: ratio("slots", "typed", "total"), slots: true)
+    ]],
     ["Types", "What sigfactory types in the app's own code, with types from bodies on.", [
       chart("types-methods", "Methods with a type", "The app's own methods whose type sigfactory writes, as a share of all of them.",
-            format: :share, value: ratio("types", "methods_typed", "methods")),
-      chart("types-ivars", "Instance variables with a type", "The app's instance variables whose type sigfactory writes, as a share of all of them.",
-            format: :share, value: ratio("types", "ivars_typed", "ivars")),
+            format: :share, value: ratio("types", "methods_typed", "methods"), stands_on: true),
       chart("types-untyped-calls", "Calls on an untyped receiver", "Calls in the checked code that the checker cannot check, because the receiver has no type. Lower is better.",
             value: at("types", "untyped_calls"))
     ]],
@@ -112,7 +190,8 @@ module Dashboard
             parts: Parts.new(group: "trust", key: "shipped_contracts_by_gem", heading: "By gem", name: :itself.to_proc)),
       chart("trust-theorems", "Lean theorems", "Theorems that prove the rules the contracts stand on. The count of sorry and axioms stays at 0.",
             shared: true, value: at("trust", "lean_theorems"),
-            parts: Parts.new(group: "trust", key: "lean_theorems_by_part", heading: "By gem or rule", name: method(:part_name)))
+            parts: Parts.new(group: "trust", key: "lean_theorems_by_part", heading: "By gem and by rule", name: method(:part_name),
+                         kind: method(:part_kind), about: RULES))
     ]]
   ].freeze
 
@@ -221,10 +300,46 @@ module Dashboard
       <h2 id="kpis">KPIs</h2>
       <p class="note">sigfactory writes RBS for a Rails app from the booted app. These charts show how much of each target app it types, whether its check tells the truth, and what the types stand on. The numbers come from the scheduled runs of the Targets workflow on main, as <a href="#{REPOSITORY}/blob/main/docs/metrics.md">docs/metrics.md</a> defines them. A missing number shows its reason. It is never shown as 0.</p>
       #{body}
+      #{related}
+      #{FOOTER}
       </main>
       </body>
       </html>
     HTML
+  end
+
+  # The end of the page: a rule that fades at both ends around a small
+  # ornament, then the author. Its parts sit in one flex row, so they share
+  # one center line, and they take the text color, so they follow light and
+  # dark mode.
+  FOOTER = <<~HTML.chomp
+    <footer class="foot"><div class="rule" role="separator"><span class="line"></span><span class="dot"></span><span class="gem"></span><span class="dot"></span><span class="line"></span></div>
+    <p><a href="https://github.com/meganemura">meganemura</a></p></footer>
+  HTML
+
+  # The projects that work with sigfactory, each with what it does and how
+  # it meets sigfactory. Only public repositories go here, since the page is
+  # public.
+  RELATED = [
+    ["tydy", "https://github.com/meganemura/tydy",
+     "Refactors Ruby code and RBS signatures together, where the types prove that the change is safe. The rename goal measures what it can rename with sigfactory's signatures."],
+    ["scarp", "https://github.com/meganemura/scarp",
+     "A Ruby type checker in Rust that reports what Steep 2.1.0 reports. sigfactory uses it in place of Steep where it is installed."],
+    ["sigtap", "https://github.com/meganemura/sigtap",
+     "Checks real calls against a project's RBS signatures while the code runs. It runs the target apps' tests against the types sigfactory derives."],
+    ["typegap", "https://github.com/meganemura/typegap",
+     "Finds where a Ruby project's RBS types and its code disagree, with the type-aware rules of typescript-eslint on the types Steep infers."],
+    ["sigmold", "https://github.com/meganemura/sigmold",
+     "Shapes a Ruby class first in RBS signatures and tests, then checks the code poured into it."],
+    ["rbs-lean", "https://github.com/meganemura/rbs-lean",
+     "A Lean 4 checker for RBS types. It proves when one record type can replace another, and gives a counterexample when it cannot."],
+    ["hegel-ruby", "https://github.com/meganemura/hegel-ruby",
+     "Property-based testing for Ruby (the hegeltest gem). sigfactory's property tests use it."]
+  ].freeze
+
+  def self.related
+    items = RELATED.map { |name, url, what| "<li><a href=\"#{h(url)}\">#{h(name)}</a>: #{h(what)}</li>" }
+    "<section id=\"related\"><h2>Related projects</h2><ul class=\"related\">#{items.join}</ul></section>"
   end
 
   def self.summary(run, targets)
@@ -242,7 +357,7 @@ module Dashboard
   # The first chart of the first two sections as big numbers, a tile per
   # target.
   def self.hero(runs, targets)
-    tiles = SECTIONS.first(2).map { _1.last.first }.map do |chart|
+    tiles = HERO.map { |id| SECTIONS.flat_map(&:last).find { _1.id == id } }.map do |chart|
       rows = targets.map do |target|
         point = current(series(runs, chart, target))
         number = if point.nil? then "<span class=\"dim\">–</span>"
@@ -253,7 +368,7 @@ module Dashboard
                  end
         "<div class=\"tile\"><span class=\"name\">#{swatch(targets, target)}#{h(NAMES.fetch(target, target))}</span>#{number}</div>"
       end
-      goal = chart.goal.nil? ? "" : " <span class=\"dim\">(goal #{h(say(chart.goal, chart.format))})</span>"
+      goal = goals(chart).empty? ? "" : " <span class=\"dim\">(#{h(goals(chart).map { "#{_2} #{say(_1, chart.format)}" }.join(', '))})</span>"
       "<div class=\"hero\"><a class=\"plain\" href=\"##{chart.id}\"><strong>#{h(chart.title)}</strong></a>#{goal}#{rows.join}</div>"
     end
     "<div class=\"heroes\">#{tiles.join}</div>"
@@ -283,7 +398,7 @@ module Dashboard
     lines = lines(runs, targets, chart)
     "<figure id=\"#{chart.id}\"><figcaption><strong>#{h(chart.title)}</strong>" \
       "<span class=\"what\">#{h(chart.note)}</span></figcaption>" \
-      "#{svg(runs, targets, chart, lines)}#{latest(targets, chart, lines)}#{parts(runs, targets, chart)}</figure>"
+      "#{svg(runs, targets, chart, lines)}#{latest(targets, chart, lines)}#{parts(runs, targets, chart)}#{stands_on(runs, targets, chart)}#{slot_split(runs, targets, chart)}</figure>"
   end
 
   WIDTH = 480
@@ -297,7 +412,7 @@ module Dashboard
     values = lines.values.flatten.filter_map(&:value)
     return "<p class=\"empty\">#{h(reason_of(lines) || 'No value yet.')}</p>" if values.empty?
 
-    top = chart.format == :share ? 1.0 : nice([values.max, chart.goal || 0].max)
+    top = chart.format == :share ? 1.0 : nice([values.max, *goals(chart).map(&:first)].max)
     drawn = lines.values.flatten.reject(&:failed).map(&:run).uniq.sort_by(&:at)
     first = drawn.first.at
     span = [drawn.last.at - first, 1].max
@@ -312,10 +427,10 @@ module Dashboard
       parts << "<text class=\"axis\" x=\"#{LEFT - 6}\" y=\"#{(y.(tick) + 4).round(1)}\" text-anchor=\"end\">#{h(say(tick, chart.format))}</text>"
     end
     parts.concat(days(first, drawn.last.at, x))
-    if chart.goal
-      gy = y.(chart.goal).round(1)
+    goals(chart).each do |goal, label|
+      gy = y.(goal).round(1)
       parts << "<line class=\"goal\" x1=\"#{LEFT}\" x2=\"#{WIDTH - RIGHT}\" y1=\"#{gy}\" y2=\"#{gy}\"/>"
-      parts << "<text class=\"axis\" x=\"#{WIDTH - RIGHT}\" y=\"#{(gy + (gy < TOP + 14 ? 14 : -5)).round(1)}\" text-anchor=\"end\">goal #{h(say(chart.goal, chart.format))}</text>"
+      parts << "<text class=\"axis\" x=\"#{WIDTH - RIGHT}\" y=\"#{(gy + (gy < TOP + 14 ? 14 : -5)).round(1)}\" text-anchor=\"end\">#{h(label)} #{h(say(goal, chart.format))}</text>"
     end
     parts.concat(hover(drawn, lines, chart, x))
     lines.each do |target, points|
@@ -412,13 +527,143 @@ module Dashboard
     return "" unless found
 
     top = found.values.max.to_f
-    rows = found.sort_by { |part, count| [-count, part] }.map do |part, count|
-      name = chart.parts.name.call(part)
-      "<tr title=\"#{h("#{name}: #{count}")}\"><th scope=\"row\">#{h(name)}</th>" \
-        "<td class=\"bar\"><span style=\"width: #{(count / top * 100).round(1)}%\"></span></td><td class=\"num\">#{count}</td></tr>"
+    kinds = found.group_by { |part, _| chart.parts.kind&.call(part) }
+    bodies = kinds.sort_by { |kind, _| KINDS.index(kind) || KINDS.size }.map do |kind, members|
+      rows = members.sort_by { |part, count| [-count, part] }.map do |part, count|
+        name = chart.parts.name.call(part)
+        "<tr title=\"#{h("#{name}: #{count}")}\"><th scope=\"row\">#{named(name, chart.parts.about&.[](part), part)}</th>" \
+          "<td class=\"bar\"><span style=\"width: #{(count / top * 100).round(1)}%\"></span></td><td class=\"num\">#{count}</td></tr>"
+      end
+      head = kind ? "<tr class=\"kind\"><th scope=\"rowgroup\" colspan=\"2\">#{h(kind)} <span class=\"dim\">(#{members.size})</span></th>" \
+                    "<td class=\"num\">#{members.sum { _2 }}</td></tr>" : ""
+      "<tbody>#{head}#{rows.join}</tbody>"
     end
     "<details class=\"parts\" open><summary>#{h(chart.parts.heading)} <span class=\"dim\">(#{h(day(run.at))})</span></summary>" \
+      "<table>#{bodies.join}</table></details>"
+  end
+
+  # For each target, the methods the gem types split by what their types
+  # stand on, as one bar in two parts, from the newest run that did not
+  # fail and has the split. It counts the gem's own rounds, which type
+  # fewer methods than the chart above, so it says its own total.
+  def self.stands_on(runs, targets, chart)
+    return "" unless chart.stands_on
+
+    rows = targets.filter_map do |target|
+      run = runs.reverse.find { (row = _1.targets[target]) && row["status"].to_i.zero? && row.dig("kpi", "gamma", "methods_typed") }
+      next unless run
+
+      split = run.targets[target].dig("kpi", "gamma")
+      sure, assumed, typed = split.values_at("unconditional", "conditional", "methods_typed")
+      width = ->(n) { typed.positive? ? (n * 100.0 / typed).round(1) : 0 }
+      bar = "<span class=\"sure\" style=\"width: #{width.(sure)}%\"></span><span class=\"assumed\" style=\"width: #{width.(assumed)}%\"></span>"
+      "<tr title=\"#{h("#{NAMES.fetch(target, target)}: #{sure} on facts and core signatures, #{assumed} also on a library hypothesis, #{day(run.at)}")}\">" \
+        "<th scope=\"row\">#{swatch(targets, target)}#{h(NAMES.fetch(target, target))}</th><td class=\"stack\"><div>#{bar}</div></td>" \
+        "<td class=\"num\">#{sure} + #{assumed} = #{typed}</td></tr>"
+    end
+    return "" if rows.empty?
+
+    "<details class=\"parts\" open><summary>What the gem's types stand on</summary>" \
+      "<p class=\"what\"><span class=\"key sure\"></span>the booted app's facts and the core and standard library signatures alone (a theorem) " \
+      "<span class=\"key assumed\"></span>also a hypothesis about a library that a shipped contract assumes (a conditional theorem). " \
+      "It counts what the gem's own rounds type, so its total can differ from the chart above.</p>" \
       "<table><tbody>#{rows.join}</tbody></table></details>"
+  end
+
+  # The newest run of each target that did not fail and wrote the slots.
+  def self.slot_runs(runs, targets)
+    targets.filter_map do |target|
+      run = runs.reverse.find { (row = _1.targets[target]) && row["status"].to_i.zero? && row.dig("kpi", "slots", "total") }
+      [target, run, run.targets[target].dig("kpi", "slots")] if run
+    end
+  end
+
+  SLOT_NAMES = { "results" => "Method results", "parameters" => "Parameters", "ivars" => "Instance variables" }.freeze
+
+  # Under the slots chart: each kind's count, and a bar per target of what
+  # the typed slots stand on, with the untyped rest after it.
+  def self.slot_split(runs, targets, chart)
+    return "" unless chart.slots
+
+    found = slot_runs(runs, targets)
+    return "" if found.empty?
+
+    head = SLOT_NAMES.values.map { "<th class=\"num\">#{h(_1)}</th>" }.join
+    kinds = found.map do |target, run, slots|
+      cells = SLOT_NAMES.keys.map do |kind|
+        typed, total = slots.dig("by_kind", kind).values_at("typed", "total")
+        "<td class=\"num\" title=\"#{h("#{SLOT_NAMES[kind]}: #{typed} of #{total}, #{day(run.at)}")}\">#{typed} of #{total}</td>"
+      end
+      "<tr><th scope=\"row\">#{swatch(targets, target)}#{h(NAMES.fetch(target, target))}</th>#{cells.join}</tr>"
+    end
+    bars = found.map do |target, run, slots|
+      unless slots["gamma"]
+        next "<tr><th scope=\"row\">#{swatch(targets, target)}#{h(NAMES.fetch(target, target))}</th>" \
+             "<td colspan=\"2\" class=\"why\">not measured: #{h(slots.dig('reasons', 'gamma') || 'the run wrote no slots.gamma')}</td></tr>"
+      end
+
+      sure, assumed = slots["gamma"].values_at("unconditional", "conditional")
+      total = slots["total"]
+      width = ->(n) { total.positive? ? (n * 100.0 / total).round(1) : 0 }
+      bar = "<span class=\"sure\" style=\"width: #{width.(sure)}%\"></span><span class=\"assumed\" style=\"width: #{width.(assumed)}%\"></span>"
+      "<tr title=\"#{h("#{NAMES.fetch(target, target)}: #{sure} on facts and core signatures, #{assumed} also on a library hypothesis, " \
+                      "#{total - sure - assumed} untyped, #{day(run.at)}")}\">" \
+        "<th scope=\"row\">#{swatch(targets, target)}#{h(NAMES.fetch(target, target))}</th><td class=\"stack whole\"><div>#{bar}</div></td>" \
+        "<td class=\"num\">#{sure} + #{assumed} of #{total}</td></tr>"
+    end
+    # One reason in place of a row per target when no target has the split.
+    reasons = found.map { |_, _, slots| slots["gamma"] ? nil : slots.dig("reasons", "gamma") }
+    footing = if reasons.none?(&:nil?) && reasons.uniq.size == 1
+                "<p class=\"why\">not measured: #{h(reasons.first || 'the run wrote no slots.gamma')}</p>"
+              else
+                "<table><tbody>#{bars.join}</tbody></table>"
+              end
+    "<details class=\"parts\" open><summary>By kind</summary>" \
+      "<table><thead><tr><th></th>#{head}</tr></thead><tbody>#{kinds.join}</tbody></table></details>" \
+      "<details class=\"parts\" open><summary>What the typed slots stand on</summary>" \
+      "<p class=\"what\"><span class=\"key sure\"></span>the booted app's facts and the core and standard library signatures alone (a theorem) " \
+      "<span class=\"key assumed\"></span>also a hypothesis about a library that a shipped contract assumes (a conditional theorem). " \
+      "The bar's full width is every slot, so the space after it is what stays untyped.</p>" \
+      "#{footing}</details>#{causes(found, targets)}"
+  end
+
+  # What would raise the share: each cause that keeps slots untyped, with
+  # the slots it alone keeps untyped in each target, which get a type once
+  # it goes away. A slot that two causes hold is in neither's count.
+  def self.causes(found, targets)
+    alone = Hash.new { |all, cause| all[cause] = {} }
+    held = Hash.new(0)
+    found.each do |target, _, slots|
+      slots["causes"].each do |row|
+        alone[row["cause"]][target] = row["freed_alone"]
+        held[row["cause"]] += row["untyped"]
+      end
+    end
+    return "" if alone.empty?
+
+    shown = found.map(&:first)
+    head = shown.map { "<th class=\"num\">#{swatch(targets, _1)}#{h(NAMES.fetch(_1, _1))}</th>" }.join
+    rows = alone.sort_by { |cause, by| [-by.values.sum, -held[cause], cause] }.map do |cause, by|
+      cells = shown.map { |target| by[target] ? "<td class=\"num\">+#{by[target]}</td>" : "<td class=\"num dim\">–</td>" }
+      "<tr><th scope=\"row\" class=\"cause\">#{h(cause)}</th>#{cells.join}<td class=\"num dim\">#{held[cause]}</td></tr>"
+    end
+    "<details class=\"parts\" open><summary>What would raise it</summary>" \
+      "<p class=\"what\">Each cause that keeps slots untyped. A number is the slots that cause alone keeps untyped in that app, " \
+      "which get a type once it goes away. A slot that two causes hold counts for neither, so the numbers do not add up to the untyped slots. " \
+      "The last column is every slot the cause holds, in all the apps.</p>" \
+      "<div class=\"wide\"><table><thead><tr><th>Cause</th>#{head}<th class=\"num\">holds</th></tr></thead>" \
+      "<tbody>#{rows.first(CAUSES_SHOWN).join}</tbody></table></div>#{more_causes(rows, head)}</details>"
+  end
+
+  # An app has a hundred causes or more, most of them holding a few slots,
+  # so the table shows those that free the most and folds the rest.
+  CAUSES_SHOWN = 15
+
+  def self.more_causes(rows, head)
+    return "" if rows.size <= CAUSES_SHOWN
+
+    "<details><summary class=\"dim\">#{rows.size - CAUSES_SHOWN} more causes</summary>" \
+      "<div class=\"wide\"><table><thead><tr><th>Cause</th>#{head}<th class=\"num\">holds</th></tr></thead><tbody>#{rows.drop(CAUSES_SHOWN).join}</tbody></table></div></details>"
   end
 
   def self.link(point, target, text)
@@ -572,9 +817,45 @@ module Dashboard
     .tile .why { text-align: right; }
     .big { font-size: 1.8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
     .big a { text-decoration: none; }
+    .related { padding-left: 20px; margin: 8px 0 0; }
+    .related li { margin: 4px 0; }
+    td.stack { width: 50%; vertical-align: middle; }
+    td.stack div { display: flex; } td.stack span { flex: none; height: 10px; }
+    .sure { background: var(--text-secondary); border-radius: 0; }
+    .assumed { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-secondary); border-radius: 0 4px 4px 0; }
+    td.stack .sure + .assumed { border-left: 2px solid var(--surface-1); }
+    td.stack.whole div { background: var(--grid); border-radius: 0 4px 4px 0; }
+    .key { display: inline-block; width: 12px; height: 10px; margin: 0 4px 0 8px; vertical-align: -1px; }
+    .key.sure { margin-left: 0; }
     .parts { margin-top: 8px; }
     .parts summary { font-size: 0.9rem; }
     .parts th[scope=row] { width: 40%; }
+    th.cause { white-space: normal; min-width: 14em; }
+    .foot { margin: 56px auto 8px; text-align: center; }
+    .foot .rule { display: flex; align-items: center; gap: 10px; width: 80%; margin: 0 auto 18px; color: var(--text-secondary); }
+    .foot .line { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, currentColor 75%); }
+    .foot .gem ~ .line { background: linear-gradient(90deg, currentColor 25%, transparent); }
+    .foot .dot { flex: none; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+    .foot .gem { flex: none; width: 9px; height: 9px; margin: 0 4px; border: 1px solid currentColor; transform: rotate(45deg); }
+    .foot p { margin: 0; font-size: 0.85rem; letter-spacing: 0.08em; }
+    .foot a { color: var(--text-secondary); text-decoration: none; }
+    .foot a:hover, .foot a:focus-visible { color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
+    .about-open { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left;
+      text-decoration: underline dotted var(--text-secondary); text-underline-offset: 3px; }
+    .about-open .info { display: inline-grid; place-items: center; width: 1.1em; height: 1.1em; margin-left: 6px; border-radius: 50%;
+      font-size: 0.75em; font-style: italic; font-weight: 600; color: var(--surface-1); background: var(--text-secondary); vertical-align: 1px; }
+    .about-open:hover .info, .about-open:focus-visible .info { background: var(--text-primary); }
+    .about { width: min(92vw, 440px); margin: auto; padding: 16px 20px; border: 1px solid var(--grid); border-radius: 12px;
+      background: var(--surface-1); color: var(--text-primary); box-shadow: 0 12px 40px rgb(0 0 0 / 0.22); font-size: 0.9rem; line-height: 1.5;
+      white-space: normal; font-weight: normal; }
+    .about::backdrop { background: rgb(0 0 0 / 0.25); backdrop-filter: blur(2px); }
+    .about:popover-open { animation: about-in 140ms ease-out; }
+    @keyframes about-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
+    .about-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 1rem; }
+    .about-close { font: inherit; font-size: 1.3rem; line-height: 1; color: var(--text-secondary); background: none; border: 0; cursor: pointer; padding: 0 2px; }
+    .about ul { padding-left: 18px; margin: 8px 0; } .about li { margin: 4px 0; } .about p { margin: 8px 0 0; }
+    .about:not(:popover-open) { display: none; }
+    .parts tr.kind > * { padding-top: 12px; font-weight: 600; border-bottom: 1px solid var(--grid); }
     td.bar { width: 50%; vertical-align: middle; }
     td.bar span { display: block; height: 10px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--text-secondary); }
   CSS

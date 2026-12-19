@@ -184,6 +184,39 @@ module Contracts
       [true, false], ["flash", "Saved", "flash"]].freeze
     SEEN = { "sessions" => SESSIONS, "flash" => FLASHES }.freeze
 
+    # Lean holds what the conformance saw to the model, which replays the
+    # same calls: each session class and the flash answered as the model
+    # does. keys gives Array[String] because the model proves every key a
+    # String, so the writer stops where the written keys say otherwise.
+    # The conformance writes the flash itself as "flash" where delete and
+    # discard give it.
+    KEYED = ["ActionDispatch::Request::Session", "Rack::Session::Abstract::SessionHash", "ActionDispatch::Flash::FlashHash"].freeze
+
+    def self.certify(lean, report, signatures)
+      KEYED.each { raise "Changed keys of #{_1}" unless signatures.overloads(_1, :keys).include?("() -> ::Array[::String]") }
+      seen = report.fetch("observations")
+      value = lambda do |given, self_mark: false|
+        case given
+        when Integer then "(.int (#{given}))"
+        when "flash" then self_mark ? ".self" : ".text #{lean.word(given)}"
+        when String then ".text #{lean.string(given)}"
+        when nil then ".nil_"
+        else ".other"
+        end
+      end
+      pair = ->(two) { lean.tuple(*two.map { value.(_1) }) }
+      bools = ->(two) { lean.tuple(*two.map { _1 == true ? "true" : "false" }) }
+      sessions = seen.fetch("sessions").map do |_, reads, keys, held, deleted, fetched, to_h|
+        lean.record(reads: pair.(reads), keys: lean.list(keys.map { lean.string(_1) }), held: bools.(held),
+          deleted: value.(deleted), fetched: pair.(fetched), toH: to_h == true ? "true" : "false")
+      end
+      _, _, reads, keys, held, results = seen.fetch("flash")
+      flash = lean.record(reads: pair.(reads), keys: lean.list(keys.map { lean.string(_1) }), held: bools.(held),
+        results: lean.list(results.map { value.(_1, self_mark: true) }))
+      lean.decide "agrees", "(#{lean.list(sessions)} : List SessionSeen)", "(#{flash} : FlashSeen)",
+        about: "Each session class and the flash answered the conformance's calls as the model does."
+    end
+
     def self.examples(probe, _report)
       probe.inherits "::ActionController::Base"
       probe.accepts 'flash[:notice] = "Saved"', as: "untyped"

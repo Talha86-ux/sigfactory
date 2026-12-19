@@ -83,6 +83,17 @@ Do not reference private tools, private repositories, or internal working docume
 - Comments say why: the constraint, or the alternative that was refused. Each file starts with its responsibility and its boundary.
 - A release or a change of the repository's visibility is the owner's to run. A commit that changes `lib/sigfactory/version.rb` and lands on `main` starts `.github/workflows/release.yml`; `docs/releasing.md` has the steps. Every change that a gem user can notice adds its entry as a file of its own under `changelog/unreleased/`, named after the branch, never a line in `CHANGELOG.md`; `changelog/README.md` has the form, and the release commit gathers the files.
 
+## Research tools
+
+`bin/` holds tools for the research loop; none ships in the gem. Reach for them before doing the step by hand:
+
+- A change to how a type is inferred: CI's probes job runs the known counterexamples of `test/probes/` against the base and fails on a new HOLE or error; run `bundle exec bin/probe --ref BRANCH --base main test/probes` before handing it on, and `bin/typediff --base main --head BRANCH DIR` on a plain project to see which types it gained or lost, with `--reasons` for why the rest stay untyped.
+- A plain project made of a gem's source: `bin/gem-src` fills a cache from a lock once.
+- A change to Reflect or Signatures: `bin/regen-fixture` writes the fixture again; `bin/accept` rewrites the expected literals of the tests it moved, and every rewritten literal is read in the diff.
+- A second checkout of a branch: `bin/worktree`, which carries the shop's bundle settings and the installed collection.
+- A Lean file of `verification/lean/`: `bin/lean-run` compiles what it imports into a cache and runs it.
+- A measurement that runs longer than a session may live: `bin/stages`, which resumes at the first stage with no mark.
+
 ## Commands
 
 - `bundle exec bin/test` runs every test, dealt out to one process a processor (`SIGFACTORY_TEST_PROCESSES` sets how many). It keeps each test's time in `tmp/test-times.json` and deals the next run by it. A test runs the command through `Shop.sigfactory`, in a fork of the test process; `Shop.exe` runs `exe/sigfactory` itself. `bundle exec bin/test test/check_test.rb` runs one file.
@@ -92,7 +103,9 @@ Do not reference private tools, private repositories, or internal working docume
 - `bundle exec bin/accept test/x_test.rb` runs the tests and rewrites the expected literal (a plain string, a squiggly heredoc, or an integer) of each `assert_equal` that failed to the value the code gave, running the rewritten files again until nothing changes, and lists what it left. Read the diff: each new literal is a claim.
 - `bundle exec bin/regen-fixture` writes the shop fixture's committed facts and `sig/sigfactory/` again from a copy with its database, and the collection's facts where the collection is installed, as the rule on Reflect and Signatures asks, both copies at once. It refuses a Ruby other than the one the committed facts name unless given `--any-ruby`.
 - `bin/worktree REF [DIR]` makes a worktree of a ref with the shop's bundle settings and the installed collection copied from this checkout, so the whole suite runs there at once.
-- `bundle exec bin/probe CASES.rb` runs soundness probes, each a small plain project with a run-time expression, through `sigfactory rbs` with Steep and scarp, and says ok or HOLE by whether the type written holds the value. `--ref BRANCH` runs a branch from a worktree, a folder runs every `*cases*.rb` under it, and `-e SOURCE -x EXPRESSION` runs one. The head of `bin/probe` has the case form.
+- `bundle exec bin/probe CASES.rb` runs soundness probes, each a small plain project with a run-time expression, through `sigfactory rbs` with Steep and scarp, and says ok or HOLE by whether the type written holds the value. `--ref BRANCH` runs a branch from a worktree, `--base REF` runs the cases on REF too and prints only the verdicts that changed, a folder runs every `*cases*.rb` under it, and `-e SOURCE -x EXPRESSION` runs one. Rows are cached by the code that writes the types, so a base is run once. `--all` runs the folder `SIGFACTORY_PROBE_GATE` names against `origin/main`, after that folder's `.probe-prepare.rb` when it has one. `--shard I/N` runs every Nth case from the Ith, as CI's four probes machines do. A new counterexample is a case file under `test/probes/`; a file that sets `SHOP` runs its cases in one booted copy of the fixture shop (`test/probes/README.md`). The head of `bin/probe` has the case form.
+- `bin/gem-src Gemfile.lock --into DIR` unpacks the source of every gem a lock pins (or of each `NAME-VERSION` given) into DIR, one folder with a gemspec per gem, so `bin/typediff` and `sigfactory rbs` read each as a plain project; a gem already there is not fetched again.
+- `bin/lean-run verification/lean/FILE.lean ARGS` compiles the files of `verification/lean/` that FILE imports, in order, into a cache keyed by their texts and the Lean version, and runs FILE with ARGS; `--check` only elaborates it.
 - `bundle exec rbs-inline --output=sig/generated lib` writes `sig/generated/` from the comments in `lib/`.
 - `bundle exec steep check` checks `lib/` against `sig/` and `sig-deps/`.
 - `bundle exec ruby -I<checkout>/lib <checkout>/exe/sigfactory <command>`, from an app's root and in its bundle, runs the command from the checkout.

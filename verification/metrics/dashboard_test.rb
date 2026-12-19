@@ -105,6 +105,15 @@ class DashboardTest < Minitest::Test
     refute_includes Dashboard.page(Dashboard.runs(history)), "By gem", "a run that wrote only the total shows no list"
   end
 
+  def test_the_page_ends_with_the_related_projects
+    [Dashboard.page([]), Dashboard.page(Dashboard.runs(history))].each do |page|
+      related = page[page.index('id="related"')..]
+
+      assert_includes related, %(<a href="https://github.com/meganemura/tydy">tydy</a>: )
+      refute_includes related, "<section", "nothing comes after it"
+    end
+  end
+
   def test_no_run_yet_is_a_page_that_says_so
     assert_includes Dashboard.page([]), "No run has written KPIs yet."
   end

@@ -221,10 +221,36 @@ module Dashboard
       <h2 id="kpis">KPIs</h2>
       <p class="note">sigfactory writes RBS for a Rails app from the booted app. These charts show how much of each target app it types, whether its check tells the truth, and what the types stand on. The numbers come from the scheduled runs of the Targets workflow on main, as <a href="#{REPOSITORY}/blob/main/docs/metrics.md">docs/metrics.md</a> defines them. A missing number shows its reason. It is never shown as 0.</p>
       #{body}
+      #{related}
       </main>
       </body>
       </html>
     HTML
+  end
+
+  # The projects that work with sigfactory, each with what it does and how
+  # it meets sigfactory. Only public repositories go here, since the page is
+  # public.
+  RELATED = [
+    ["tydy", "https://github.com/meganemura/tydy",
+     "Refactors Ruby code and RBS signatures together, where the types prove that the change is safe. The rename goal measures what it can rename with sigfactory's signatures."],
+    ["scarp", "https://github.com/meganemura/scarp",
+     "A Ruby type checker in Rust that reports what Steep 2.1.0 reports. sigfactory uses it in place of Steep where it is installed."],
+    ["sigtap", "https://github.com/meganemura/sigtap",
+     "Checks real calls against a project's RBS signatures while the code runs. It runs the target apps' tests against the types sigfactory derives."],
+    ["typegap", "https://github.com/meganemura/typegap",
+     "Finds where a Ruby project's RBS types and its code disagree, with the type-aware rules of typescript-eslint on the types Steep infers."],
+    ["sigmold", "https://github.com/meganemura/sigmold",
+     "Shapes a Ruby class first in RBS signatures and tests, then checks the code poured into it."],
+    ["rbs-lean", "https://github.com/meganemura/rbs-lean",
+     "A Lean 4 checker for RBS types. It proves when one record type can replace another, and gives a counterexample when it cannot."],
+    ["hegel-ruby", "https://github.com/meganemura/hegel-ruby",
+     "Property-based testing for Ruby (the hegeltest gem). sigfactory's property tests use it."]
+  ].freeze
+
+  def self.related
+    items = RELATED.map { |name, url, what| "<li><a href=\"#{h(url)}\">#{h(name)}</a>: #{h(what)}</li>" }
+    "<section id=\"related\"><h2>Related projects</h2><ul class=\"related\">#{items.join}</ul></section>"
   end
 
   def self.summary(run, targets)
@@ -572,6 +598,8 @@ module Dashboard
     .tile .why { text-align: right; }
     .big { font-size: 1.8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
     .big a { text-decoration: none; }
+    .related { padding-left: 20px; margin: 8px 0 0; }
+    .related li { margin: 4px 0; }
     .parts { margin-top: 8px; }
     .parts summary { font-size: 0.9rem; }
     .parts th[scope=row] { width: 40%; }

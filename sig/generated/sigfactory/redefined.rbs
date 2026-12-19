@@ -169,11 +169,24 @@ module Sigfactory
     # : (Hash[String, String]) -> Array[Definition]
     def self.definitions: (Hash[String, String]) -> Array[Definition]
 
-    # The defs of the texts that another definition may replace, by path and
-    # line, each with the reason.
+    # The place of each def ("path", line) that another definition may
+    # replace, with the reason. With static, only the definitions the text
+    # settles count: one whose names or owners it leaves open (a computed
+    # name, a string of code, a send, method object, or alias that may be
+    # any runner, a receiver it does not name) is taken to define nothing.
+    # That is the static hypothesis: the defs a static reading of the
+    # source finds are the ones that answer at run time. The caller records
+    # it beside every type it gives under it.
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Hash[[String, Integer], String]
-    def self.places: (Hash[String, String]) -> Hash[[ String, Integer ], String]
+    # @rbs static: bool
+    # : (Hash[String, String], ?static: bool) -> Hash[[String, Integer], String]
+    def self.places: (Hash[String, String], ?static: bool) -> Hash[[ String, Integer ], String]
+
+    # Whether a definition leaves its names or its owners open, so only
+    # what runs can say what it defines.
+    # @rbs definition: Definition
+    # : (Definition) -> bool
+    def self.open?: (Definition) -> bool
 
     # The methods that define, run code, or hand on a name to one that
     # does, by name: an alias of one of them is one too.

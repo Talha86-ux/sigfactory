@@ -331,8 +331,9 @@ module Sigfactory
     # @rbs decisions: Results::Decisions
     # @rbs written: Hash[String, String]
     # @rbs calls: Hash[String, Array[String]?]?
-    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Hash[String, String]
-    def self.of: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Hash[String, String]
+    # @rbs hypotheses: Array[String]
+    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?hypotheses: Array[String]) -> Hash[String, String]
+    def self.of: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?hypotheses: Array[String]) -> Hash[String, String]
 
     # What the signatures leave untyped that the facts cannot know, because
     # it depends on the declarations: each entry with the class or module it
@@ -608,6 +609,8 @@ module Sigfactory
 
       @module_calls: Hash[String, Array[String]?]?
 
+      @hypotheses: Array[String]
+
       @results: Hash[[ String, bool, String ], Results::Decision]
 
       @variables: Hash[String, Array[Results::Variable]]
@@ -677,7 +680,8 @@ module Sigfactory
       # write, or what the contracts assume read none of the files, and
       # writing them took most of the time such a writer took.
       # @rbs files: bool
-      def initialize: (Facts facts, Declarations declared, ?Array[Outline::Namespace] outlines, ?Array[Contracts::Contract] contracts, ?Results::Decisions decisions, ?written: untyped, ?calls: untyped, ?files: bool) -> void
+      # @rbs hypotheses: Array[String]
+      def initialize: (Facts facts, Declarations declared, ?Array[Outline::Namespace] outlines, ?Array[Contracts::Contract] contracts, ?Results::Decisions decisions, ?written: untyped, ?calls: untyped, ?files: bool, ?hypotheses: Array[String]) -> void
 
       # Whether the signatures the app reads, sigfactory's own among them,
       # know the class or module.
@@ -878,6 +882,14 @@ module Sigfactory
       # @rbs method: Facts::Method
       # : (String, Facts::Method) -> String?
       def result_type: (String, Facts::Method) -> String?
+
+      # The hypotheses a method's result type stands on, as an annotation:
+      # every type of a run that took one stands on it, since a body's
+      # type reads what the methods it calls return.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String
+      def hypotheses_of: (String, Facts::Method) -> String
 
       # Record only the first hop. A proxy may have a separate proof
       # that its method forwards to a class method.
@@ -2373,6 +2385,20 @@ module Sigfactory
       # @rbs receiver: Symbol
       # : (Symbol) -> bool
       def grouped?: (Symbol) -> bool
+
+      # Whether an association that holds the model may extend the
+      # association relation it makes with one of the names: a scope of the
+      # association or the model's default scope that is not shown to give a
+      # plain relation, which may call extending (the reasons Reflect gives
+      # for a grouped proxy), or an extension module that is not the app's
+      # own plain module defining none of them. Only such a module is read:
+      # Rails names a block's module and a gem may ship one, and neither is
+      # among the facts' namespaces; a module with no name Reflect leaves out
+      # of the facts and says why on the owner; a mixin or a method_missing
+      # may answer any name.
+      # @rbs names: Array[String]
+      # : (Array[String]) -> bool
+      def extended_relation?: (Array[String]) -> bool
 
       # The overloads of the registry entry a contract's member names for
       # the method (Contracts::Member#registry), which the gem builds from

@@ -527,7 +527,7 @@ The request and the response of a controller inside a request: env is the Rack e
 - Conformance: runs on the gems that the conformances share
 - Takes for true: standard Rails request dispatch: the controller runs inside a request
 - Takes for true: the response's headers are Rack's Headers, as on Rack 3
-- Lean model: none
+- Lean model: [RequestAndResponse.lean](gems/actionpack/request_and_response/RequestAndResponse.lean)
 
 ### current_attributes
 
@@ -875,11 +875,11 @@ A model's public class methods called on its relation, run scoped to that relati
 
 ### relation_iteration
 
-each on a model's relation and collection: with a block it yields the model's records and returns them as an array, and without one it gives an enumerator of them.
+each on a model's relation, association relation, and collection: with a block it yields the model's records and returns them as an array, and without one it gives an enumerator of them.
 
 - Folder: [gems/activerecord/relation_iteration](gems/activerecord/relation_iteration/)
 - Reads the signatures after: `model_members`
-- Stands on activerecord: 10 lines of 4 files
+- Stands on activerecord: 11 lines of 5 files
 - Stands on activesupport: 2 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: Ordinary Active Record relation delegation and record loading
@@ -982,11 +982,11 @@ A record's [] reads each known column, enum, or alias with its attribute type (a
 
 ### record_finders
 
-first, last, and take on a model, its relation, and its collection: one record of the model or nil, and with a count an Array of the model's records. Their forms ending in ! return one record or raise.
+first, last, and take on a model, its relation, its association relation, and its collection: one record of the model or nil, and with a count an Array of the model's records. Their forms ending in ! return one record or raise.
 
 - Folder: [gems/activerecord/record_finders](gems/activerecord/record_finders/)
 - Reads the signatures after: `relation_batches`
-- Stands on activerecord: 25 lines of 5 files
+- Stands on activerecord: 26 lines of 6 files
 - Stands on activesupport: 2 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: a model's relation class, its collection class, and its own object answer first, last, take and their forms ending in ! with Active Record's own defs; the gem withholds the type where the app holds another

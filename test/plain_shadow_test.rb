@@ -191,4 +191,126 @@ class PlainShadowTest < Minitest::Test
       end
     end
   end
+
+  # A send that passes only a name the text does not spell reaches no
+  # definer: each of them, called so, raises or changes nothing.
+  def test_a_send_of_a_bare_computed_name_defines_nothing
+    receivers = [Module.new, Class.new, Object.new]
+    snapshot = lambda do |object|
+      holder = object.singleton_class
+      tables = [holder.instance_methods(false), holder.private_instance_methods(false), holder.ancestors]
+      tables += [object.instance_methods(false), object.private_instance_methods(false), object.ancestors] if object.is_a?(Module)
+      tables
+    end
+    (Sigfactory::PlainShadows::BARE_INERT | Sigfactory::Redefined::DEFINERS).each do |name|
+      receivers.each do |object|
+        next unless object.respond_to?(name, true)
+
+        before = snapshot.(object)
+        begin
+          object.__send__(name)
+        rescue ArgumentError, LocalJumpError
+          next
+        end
+        assert_equal before, snapshot.(object), "#{name} on #{object.class}"
+      end
+    end
+  end
+
+  def test_a_send_of_a_bare_computed_name_keeps_the_ancestor_result
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      File.write(File.join(root, "probe.gemspec"), "Gem::Specification.new { |s| s.name = 'probe' }")
+      File.write(File.join(root, "lib/probe.rb"), <<~APP)
+        class A
+          def title = "t"
+          def label = title
+        end
+        class B < A
+        end
+        class Setup
+          def run(which)
+            B.send(which)
+            B.new.public_send(which)
+          end
+        end
+      APP
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
+      types = methods.to_h { [[_1["owner"], _1["name"]], _1["type"]] }
+      assert_equal "::String", types.fetch(["::A", "label"])
+    end
+  end
+
+  # A computed name with a literal affix no runner has reaches none of
+  # them; one whose affix a runner has may still be that runner.
+  def test_a_send_of_a_name_with_a_foreign_affix_keeps_the_ancestor_result
+    { %q(B.new.send("#{which}=", 1)) => "::String", %q(B.send("define_#{which}", :title) { 42 }) => nil, %q(B.send(:"#{which}_eval", "def title = 42")) => nil }.each do |form, expected|
+      Dir.mktmpdir do |root|
+        FileUtils.mkdir_p(File.join(root, "lib"))
+        File.write(File.join(root, "probe.gemspec"), "Gem::Specification.new { |s| s.name = 'probe' }")
+        File.write(File.join(root, "lib/probe.rb"), <<~APP)
+          class A
+            def title = "t"
+            def label = title
+          end
+          class B < A
+          end
+          class Setup
+            def run(which)
+              #{form}
+            end
+          end
+        APP
+        status, _, err = Shop.sigfactory(root, "init")
+        assert_equal 0, status, err
+        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+        status, _, err = Shop.sigfactory(root, "rbs")
+        assert_equal 0, status, err
+        methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
+        types = methods.to_h { [[_1["owner"], _1["name"]], _1["type"]] }
+        expected ? assert_equal(expected, types.fetch(["::A", "label"]), form) : assert_nil(types.fetch(["::A", "label"]), form)
+      end
+    end
+  end
+
+  # A method_missing that passes the missed call on as it came runs a call
+  # the texts write, which counts where it is written.
+  def test_a_method_missing_that_passes_the_call_on_keeps_the_ancestor_result
+    { "" => "::String", "Wrap.new(B).define_method(:title) { 42 }" => nil }.each do |call, expected|
+      Dir.mktmpdir do |root|
+        FileUtils.mkdir_p(File.join(root, "lib"))
+        File.write(File.join(root, "probe.gemspec"), "Gem::Specification.new { |s| s.name = 'probe' }")
+        File.write(File.join(root, "lib/probe.rb"), <<~APP)
+          class A
+            def title = "t"
+            def label = title
+          end
+          class B < A
+          end
+          class Wrap < BasicObject
+            def initialize(target)
+              @target = target
+            end
+            def method_missing(name, *args, **kwargs, &block)
+              @target.send(name, *args, **kwargs, &block)
+            end
+          end
+          #{call}
+        APP
+        status, _, err = Shop.sigfactory(root, "init")
+        assert_equal 0, status, err
+        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+        status, _, err = Shop.sigfactory(root, "rbs")
+        assert_equal 0, status, err
+        methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
+        types = methods.to_h { [[_1["owner"], _1["name"]], _1["type"]] }
+        expected ? assert_equal(expected, types.fetch(["::A", "label"]), call) : assert_nil(types.fetch(["::A", "label"]), call)
+      end
+    end
+  end
 end

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "literal"
 require "prism"
 require_relative "closed_world"
 require "set"
@@ -14,6 +15,7 @@ module Sigfactory
     # @rbs @names: Hash[[String, String?], String]
     # @rbs @patterns: Hash[String, Array[[String, String, String]]]
     # @rbs @ends: Hash[[String, Integer], Integer]
+    # @rbs @passed: Set[Integer]
 
     # The calls that change which body answers a name of their receiver,
     # under the name of their first argument.
@@ -26,6 +28,18 @@ module Sigfactory
     SENDS = ClosedWorld::SENDS #: Array[Symbol]
 
     REFLECTS = ClosedWorld::METHOD_OBJECTS #: Array[Symbol]
+
+    # The calls a send by a computed name may reach that change which body
+    # answers a name: the definers, the bodies and evals, the method
+    # objects, and the mixins. Called with no argument and no block, each
+    # raises or changes no method table (plain_shadow_test runs them), so
+    # a send that passes only the name defines nothing.
+    BARE_INERT = [*DEFINERS, *EVALS, *REFLECTS, :eval, :include, :prepend, :extend].freeze #: Array[Symbol]
+
+    # Every name a send by a computed name may reach that can change which
+    # body answers, directly or by passing the call on: a name the text
+    # builds with a literal affix none of these has is none of them.
+    RUNNERS = [*BARE_INERT, *SENDS, *Redefined::DEFINERS, :module_function, :binding].uniq.map(&:to_s).freeze #: Array[String]
 
     # A text that names none of these defines nothing PlainShadows reads.
     MENTIONS = Regexp.union(*(DEFINERS + EVALS + SENDS + REFLECTS + %i[eval new]).map(&:to_s)) #: Regexp
@@ -55,6 +69,7 @@ module Sigfactory
       @names = {} #: Hash[[String, String?], String]
       @patterns = {} #: Hash[String, Array[[String, String, String]]]
       @ends = {} #: Hash[[String, Integer], Integer]
+      @passed = Set.new #: Set[Integer]
       texts.each do |path, text|
         next unless text.match?(MENTIONS)
 
@@ -65,6 +80,8 @@ module Sigfactory
           case node
           when Prism::StatementsNode
             node.body.each_cons(2) { |pair| table(pair.fetch(0), pair.fetch(1), bounded) }
+          when Prism::DefNode
+            passed_on(node)
           when Prism::ClassNode, Prism::ModuleNode
             name = Outline.written(node.constant_path)
             owner = name && !name.start_with?("::") && !outer.empty? ? "#{outer}::#{name}" : name.to_s.delete_prefix("::")
@@ -81,7 +98,7 @@ module Sigfactory
             # any receiver, with any name.
             if REFLECTS.include?(called)
               name = args.first
-              literal = name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? name.unescaped.to_sym : nil
+              literal = name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? Literal.symbol(name.unescaped) : nil
               if literal.nil? || (DEFINERS + EVALS + SENDS + %i[eval]).include?(literal)
                 wildcard = ["*", nil] #: [String, String?]
                 @names[wildcard] = [@names.fetch(wildcard, nil), "#{called} at #{path}:#{node.location.start_line}"].compact.join(", ")
@@ -162,10 +179,41 @@ module Sigfactory
       args = node.arguments&.arguments || []
       return [node.name, args] unless SENDS.include?(node.name)
 
+      # method_missing passing the missed call on as it came: the call is
+      # in the texts, where it counts on any owner, as Redefined reads it.
+      return [node.name, args] if @passed.include?(node.location.start_offset)
+
       first, *rest = args
-      return [first.unescaped.to_sym, rest] if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+      return [Literal.symbol(first.unescaped), rest] if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+      # With no argument but the name and no block, the call passes the
+      # method it reaches nothing: every name PlainShadows reads (BARE_INERT)
+      # then raises or defines nothing, so the call reaches none of them.
+      return [node.name, args] if first && rest.empty? && node.block.nil?
+      # A name built with a literal start or end that no runner has, as
+      # `"#{name}="`, reaches a method the texts define or a library's,
+      # never one that defines, evaluates, mixes in, or sends on.
+      pattern = affixes(first)
+      return [node.name, args] if pattern && RUNNERS.none? { |each| each.length >= pattern.sum(&:length) && each.start_with?(pattern[0]) && each.end_with?(pattern[1]) }
 
       [:define_method, []]
+    end
+
+    # The sends of a method_missing that pass the missed call on as it
+    # came (Redefined.passed_on?), by offset. A def inside it has locals of
+    # its own, so its sends are not looked at.
+    # @rbs node: Prism::DefNode
+    #: (Prism::DefNode) -> void
+    def passed_on(node)
+      forwarding = Redefined.forwarded(node) or return
+      nodes = [node.body].compact #: Array[Prism::Node]
+      nodes.each do |each|
+        next if each.is_a?(Prism::DefNode)
+
+        nodes.concat(each.compact_child_nodes)
+        next unless each.is_a?(Prism::CallNode) && SENDS.include?(each.name)
+
+        @passed << each.location.start_offset if Redefined.passed_on?(forwarding, each.arguments&.arguments || [])
+      end
     end
 
     # A relative constant in a nested scope may resolve outside that

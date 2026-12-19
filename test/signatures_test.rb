@@ -227,6 +227,17 @@ class SignaturesTest < Minitest::Test
     assert_match(/^  def build: .* -> \(::Order & ::Order::_Unsaved\)$/, order)
   end
 
+# first_or_initialize gives new's record when the query finds none, and
+# first_or_create gives create's, which save may not have written, so
+# both may be unsaved. first_or_create! raises unless create! saved.
+def test_first_or_initialize_and_first_or_create_may_give_an_unsaved_record
+  unsaved = ->(name) { /^  def #{Regexp.escape(name)}: .*\n(?:\s+\|.*\n)*?\s+\|.* -> \(::Order & ::Order::_Unsaved\)\n/ }
+  %w[self.first_or_initialize self.first_or_create first_or_initialize first_or_create].each do |name|
+    assert_match unsaved.(name), order
+  end
+  assert_match(/^  def self\.first_or_create!: .*\n(?:\s+\|.*\n)*?\s+\|.* -> ::Order\n/, order)
+end
+
   # The database refuses a line item whose order_id is NULL or names no
   # order, so a saved line item reads an order, and the record that may
   # not be saved reads one or nil. Assigning still takes nil. The orders

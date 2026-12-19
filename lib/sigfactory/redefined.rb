@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "literal"
 require "prism"
 require_relative "closed_world"
 require_relative "outline"
@@ -138,11 +139,11 @@ module Sigfactory
     # @rbs loops: bool
     Guard = Data.define(:exposures, :statements, :loops)
 
-    # The place of each def ("path", line) that another definition may
-    # replace, with the reason.
+    # Every definition the texts make, by a def or another way, with the
+    # owners and names it may reach (nil for any).
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Hash[[String, Integer], String]
-    def self.places(texts)
+    #: (Hash[String, String]) -> Array[Definition]
+    def self.definitions(texts)
       trees = [] #: Array[[String, Prism::Node]]
       texts.each do |path, text|
         result = Prism.parse(text)
@@ -168,9 +169,25 @@ module Sigfactory
         # Aliases of aliases that four walks did not settle may be any.
         aliases = walks == 4 ? { WILD => WILD } : seen
       end
+      found
+    end
+
+    # The place of each def ("path", line) that another definition may
+    # replace, with the reason. With static, only the definitions the text
+    # settles count: one whose names or owners it leaves open (a computed
+    # name, a string of code, a send, method object, or alias that may be
+    # any runner, a receiver it does not name) is taken to define nothing.
+    # That is the static hypothesis: the defs a static reading of the
+    # source finds are the ones that answer at run time. The caller records
+    # it beside every type it gives under it.
+    # @rbs texts: Hash[String, String]
+    # @rbs static: bool
+    #: (Hash[String, String], ?static: bool) -> Hash[[String, Integer], String]
+    def self.places(texts, static: false)
+      found = definitions(texts)
       reasons = {} #: Hash[[String, Integer], String]
       found.select(&:def).each do |mine|
-        other = found.find { |each| !each.equal?(mine) && same?(mine, each) && !before?(each, mine) }
+        other = found.find { |each| !each.equal?(mine) && !(static && open?(each)) && same?(mine, each) && !before?(each, mine) }
         next unless other
 
         why = other.def ? "a def at #{other.path}:#{other.line} defines it again" : "#{other.label} at #{other.path}:#{other.line} may replace it"
@@ -178,6 +195,12 @@ module Sigfactory
       end
       reasons
     end
+
+    # Whether a definition leaves its names or its owners open, so only
+    # what runs can say what it defines.
+    # @rbs definition: Definition
+    #: (Definition) -> bool
+    def self.open?(definition) = !definition.def && (definition.names.nil? || definition.owners.nil?)
 
     # The methods that define, run code, or hand on a name to one that
     # does, by name: an alias of one of them is one too.
@@ -211,7 +234,7 @@ module Sigfactory
                        if old.is_a?(Regexp)
                          runners.any? { old.match?(_1) } || found.keys.any? { !_1.is_a?(Regexp) && old.match?(_1.to_s) } ? [WILD] : none
                        else
-                         runners.include?(old) ? [old.to_sym] : [lookup(found, old.to_sym)].compact
+                         runners.include?(old) ? [Literal.symbol(old)] : [lookup(found, Literal.symbol(old))].compact
                        end
                      end.uniq
                    elsif old_names.nil? || procs
@@ -222,7 +245,7 @@ module Sigfactory
           next if stands.empty?
 
           runner = stands.one? ? stands.first : WILD
-          keys = new_names.nil? ? [WILD] : new_names.map { _1.is_a?(Regexp) ? _1 : _1.to_s.to_sym }
+          keys = new_names.nil? ? [WILD] : new_names.map { _1.is_a?(Regexp) ? _1 : Literal.symbol(_1.to_s) }
           keys.each { |key| found[key] = found.key?(key) && found[key] != runner ? WILD : runner }
         end
         break if found.size == size
@@ -247,7 +270,7 @@ module Sigfactory
     # @rbs trees: Array[Prism::Node]
     #: (Array[Prism::Node]) -> bool
     def self.runner_objects?(trees)
-      literal = ->(node) { node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped.to_sym : nil } #: ^(Prism::Node?) -> Symbol?
+      literal = ->(node) { node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? Literal.symbol(node.unescaped) : nil } #: ^(Prism::Node?) -> Symbol?
       runs = ->(node) { (held = literal.(node)).nil? || RUNNERS.include?(held) } #: ^(Prism::Node?) -> bool
       nodes = trees.dup
       nodes.any? do |node|
@@ -359,6 +382,61 @@ end
       return nil if last == ANY
 
       last == NONE ? [] : last.split("|")
+    end
+
+    # The parameters of a method_missing that may pass the missed call on
+    # as it came: the name, the rest, and the keyword rest, none of them
+    # written again in the body.
+    # @rbs node: Prism::DefNode
+    #: (Prism::DefNode) -> [Symbol, Symbol?, Symbol?]?
+    def self.forwarded(node)
+      return nil unless node.name == :method_missing
+
+      parameters = node.parameters or return nil
+      first = parameters.requireds.first
+      return nil unless first.is_a?(Prism::RequiredParameterNode) && parameters.requireds.one? && parameters.optionals.empty? && parameters.posts.empty?
+
+      rest = parameters.rest
+      rest_name = rest.is_a?(Prism::RestParameterNode) ? rest.name : nil
+      keywords = parameters.keyword_rest
+      keywords_name = keywords.is_a?(Prism::KeywordRestParameterNode) ? keywords.name : nil
+      held = [first.name, rest_name, keywords_name].compact
+      nodes = [node.body].compact #: Array[Prism::Node]
+      nodes.each do |each|
+        nodes.concat(each.compact_child_nodes)
+        case each
+        when Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode, Prism::LocalVariableOperatorWriteNode,
+             Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::RequiredParameterNode,
+             Prism::OptionalParameterNode, Prism::BlockLocalVariableNode
+          return nil if held.include?(each.name)
+        end
+      end
+      [first.name, rest_name, keywords_name]
+    end
+
+    # Whether a send passes on the missed call of the method_missing it is
+    # in: its name, then its rest and keyword rest, spread.
+    # @rbs forwarding: [Symbol, Symbol?, Symbol?]?
+    # @rbs arguments: Array[Prism::Node]
+    #: ([Symbol, Symbol?, Symbol?]?, Array[Prism::Node]) -> bool
+    def self.passed_on?(forwarding, arguments)
+      name, rest, keywords = forwarding || (return false)
+      first = arguments.first
+      return false unless first.is_a?(Prism::LocalVariableReadNode) && first.name == name
+
+      arguments.drop(1).all? do |argument|
+        case argument
+        when Prism::SplatNode
+          expression = argument.expression
+          expression.is_a?(Prism::LocalVariableReadNode) && expression.name == rest
+        when Prism::KeywordHashNode
+          argument.elements.all? do |element|
+            value = element.is_a?(Prism::AssocSplatNode) ? element.value : nil
+            value.is_a?(Prism::LocalVariableReadNode) && value.name == keywords
+          end
+        else false
+        end
+      end
     end
 
     # The classes the texts define and what each inherits from, so a
@@ -482,7 +560,7 @@ end
         arguments = node.arguments&.arguments || []
         if Redefined::SENDS.include?(name) || Redefined::METHOD_OBJECTS.include?(name)
           first = arguments.first
-          literal = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped.to_sym : nil
+          literal = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? Literal.symbol(first.unescaped) : nil
           if literal
             @lent = true if MIXERS.include?(literal)
           elsif !arguments.drop(1).all? { |each| Walk::LITERALS.any? { each.is_a?(_1) } }
@@ -865,7 +943,7 @@ end
             add(node, scope, owners, nil, defined, "#{name} of a computed name")
             return
           end
-          name = method.to_sym
+          name = Literal.symbol(method)
           arguments = arguments.drop(1)
         end
         if Redefined::METHOD_OBJECTS.include?(name)
@@ -966,7 +1044,7 @@ end
             written = written&.map do |each|
               if lead.nil? then /\A.*_#{inner(each)}\z/
               elsif each.is_a?(String) then "#{lead}#{each}"
-              else /\A#{Regexp.escape(lead)}#{inner(each)}\z/
+              else /\A#{Literal.pattern(lead)}#{inner(each)}\z/
               end
             end
             add(node, scope, owners, scope.singleton, written, "delegate")
@@ -985,7 +1063,7 @@ end
             written = written&.flat_map do |each|
               forms.map do |form|
                 pieces = form.split("%s", -1)
-                each.is_a?(String) ? pieces.join(each) : /\A#{pieces.map { Regexp.escape(_1) }.join(inner(each))}\z/
+                each.is_a?(String) ? pieces.join(each) : /\A#{pieces.map { Literal.pattern(_1) }.join(inner(each))}\z/
               end
             end
             add(node, scope, owners, side, written, name.to_s)
@@ -997,7 +1075,7 @@ end
       # @rbs each: String | Regexp
       #: (String | Regexp) -> String
       def inner(each)
-        each.is_a?(String) ? Regexp.escape(each) : each.source.delete_prefix("\\A").delete_suffix("\\z")
+        each.is_a?(String) ? Literal.pattern(each) : each.source.delete_prefix("\\A").delete_suffix("\\z")
       end
 
       # The names a node can give as a method name: the strings of a
@@ -1016,11 +1094,11 @@ end
         when Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode
           pieces = node.parts.map do |part|
             case part
-            when Prism::StringNode then Regexp.escape(part.unescaped)
+            when Prism::StringNode then Literal.pattern(part.unescaped)
             when Prism::EmbeddedStatementsNode
               inner = part.statements&.body || []
               strings = inner.one? ? names(inner.first, scope) : nil
-              strings&.all?(String) ? "(?:#{strings.map { Regexp.escape(_1.to_s) }.join("|")})" : ".*"
+              strings&.all?(String) ? "(?:#{strings.map { Literal.pattern(_1.to_s) }.join("|")})" : ".*"
             else ".*"
             end
           end
@@ -1039,7 +1117,7 @@ end
         return [node.name, given] unless Redefined::SENDS.include?(node.name)
         return [node.name, given] unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
 
-        [first.unescaped.to_sym, given.drop(1)]
+        [Literal.symbol(first.unescaped), given.drop(1)]
       end
 
       # The names a definer may define from the arguments a call passes it:
@@ -1144,60 +1222,15 @@ end
         end
       end
 
-      # The parameters of a method_missing that may pass the missed call on
-      # as it came: the name, the rest, and the keyword rest, none of them
-      # written again in the body.
+      # Through Redefined.forwarded, which PlainShadows reads too.
       # @rbs node: Prism::DefNode
       #: (Prism::DefNode) -> [Symbol, Symbol?, Symbol?]?
-      def forwarded(node)
-        return nil unless node.name == :method_missing
-
-        parameters = node.parameters or return nil
-        first = parameters.requireds.first
-        return nil unless first.is_a?(Prism::RequiredParameterNode) && parameters.requireds.one? && parameters.optionals.empty? && parameters.posts.empty?
-
-        rest = parameters.rest
-        rest_name = rest.is_a?(Prism::RestParameterNode) ? rest.name : nil
-        keywords = parameters.keyword_rest
-        keywords_name = keywords.is_a?(Prism::KeywordRestParameterNode) ? keywords.name : nil
-        held = [first.name, rest_name, keywords_name].compact
-        nodes = [node.body].compact #: Array[Prism::Node]
-        nodes.each do |each|
-          nodes.concat(each.compact_child_nodes)
-          case each
-          when Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode, Prism::LocalVariableOperatorWriteNode,
-               Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::RequiredParameterNode,
-               Prism::OptionalParameterNode, Prism::BlockLocalVariableNode
-            return nil if held.include?(each.name)
-          end
-        end
-        [first.name, rest_name, keywords_name]
-      end
-
-      # Whether a send passes on the missed call of the method_missing it is
-      # in: its name, then its rest and keyword rest, spread.
+      def forwarded(node) = Redefined.forwarded(node)
+      
       # @rbs arguments: Array[Prism::Node]
       #: (Array[Prism::Node]) -> bool
-      def passed_on?(arguments)
-        name, rest, keywords = @forwarding || (return false)
-        first = arguments.first
-        return false unless first.is_a?(Prism::LocalVariableReadNode) && first.name == name
-
-        arguments.drop(1).all? do |argument|
-          case argument
-          when Prism::SplatNode
-            expression = argument.expression
-            expression.is_a?(Prism::LocalVariableReadNode) && expression.name == rest
-          when Prism::KeywordHashNode
-            argument.elements.all? do |element|
-              value = element.is_a?(Prism::AssocSplatNode) ? element.value : nil
-              value.is_a?(Prism::LocalVariableReadNode) && value.name == keywords
-            end
-          else false
-          end
-        end
-      end
-
+      def passed_on?(arguments) = Redefined.passed_on?(@forwarding, arguments)
+      
       # The literals that are never a module: a definer called on one is
       # the object's own method, which it does not have.
       LITERALS = [

@@ -34,11 +34,37 @@ module Sigfactory
     # The defs of the texts that another definition may replace, by path and
     # line, each with the reason. A def not listed is closed under
     # METHOD_PREMISE.
+    # With static, under the static hypothesis (Redefined.places).
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Hash[[String, Integer], String]
-    def self.replaceable_defs(texts) = Redefined.places(texts)
+    # @rbs static: bool
+    #: (Hash[String, String], ?static: bool) -> Hash[[String, Integer], String]
+    def self.replaceable_defs(texts, static: false) = Redefined.places(texts, static:)
+
+    # Whether a definition of the texts, by a def or another way, on any
+    # owner and either side, may give the name a body of the texts own,
+    # as one of instance_variable_set may send a write elsewhere.
+    # A caller that asks about many names hands the definitions it read once.
+    # @rbs texts: Hash[String, String]
+    # @rbs name: String
+    # @rbs definitions: Array[Redefined::Definition]
+    #: (Hash[String, String], String, ?definitions: Array[Redefined::Definition]) -> bool
+    def self.may_define?(texts, name, definitions: Redefined.definitions(texts))
+      definitions.any? do |definition|
+        names = definition.names
+        names.nil? || names.any? { |each| each.is_a?(Regexp) ? each.match?(name) : each == name }
+      end
+    end
+
+    # For a plain project, whose skeleton comes from the texts alone, the
+    # calls whose method a dynamic definition between the receiver and the
+    # ancestor the checker chose may answer instead (PlainShadows#affected).
+    # @rbs texts: Hash[String, String]
+    # @rbs hierarchy: Receivers::Hierarchy
+    #: (Hash[String, String], Receivers::Hierarchy) -> PlainShadows
+    def self.shadowed_calls(texts, hierarchy) = PlainShadows.new(texts, hierarchy)
   end
 end
 
-# Redefined reads these lists at load, so it comes after them.
+# Redefined and PlainShadows read these lists at load, so they come after them.
 require_relative "redefined"
+require_relative "plain_shadows"

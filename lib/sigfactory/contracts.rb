@@ -493,8 +493,10 @@ end
     end
 
     # The member once for each value of its expansion, filled with that
-    # value; a member that is no template, as it is. A value that lacks a
-    # key the template names fills nothing: no name can be made of it.
+    # value; a member that names no expansion, as it is. A member that is
+    # no template and names one is a gate: once where the app holds a
+    # value, and not at all where it holds none. A value that lacks a key
+    # the template names fills nothing: no name can be made of it.
     # @rbs member: Member
     # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
     #: (Member, Hash[String, Array[Hash[String, String]]]?) -> Array[Member]
@@ -753,10 +755,11 @@ end
                                by: list(member["by"], "#{typed_at}.by").map { string(_1, "#{typed_at}.by") },
                                registry: optional(member, "registry", typed_at), partial: member.key?("partial") ? boolean(member["partial"], "#{typed_at}.partial") : false,
                                calls: member.key?("calls") ? list(member["calls"], "#{typed_at}.calls").map { string(_1, "#{typed_at}.calls") } : [])
-            # A template is filled by the app's values, and its values fill
-            # only a template.
-            unless entry.expands.nil? == [entry.owner, entry.name, entry.type, entry.reaches.to_s].none? { _1.include?("%{") }
-              raise Invalid, "#{typed_at}: a member names the values it is filled with (expands) exactly when its owner, name, type, or reaches holds %{...}"
+            # A template is filled by the app's values. A member that is no
+            # template and names an expansion is gated by it: it stands once
+            # where the app holds a value and not where it holds none.
+            if entry.expands.nil? && [entry.owner, entry.name, entry.type, entry.reaches.to_s].any? { _1.include?("%{") }
+              raise Invalid, "#{typed_at}: a member whose owner, name, type, or reaches holds %{...} names the values it is filled with (expands)"
             end
             # A generator makes a method for each value, so its owner or name
             # holds one; a plain def keeps both, and only its type is filled.

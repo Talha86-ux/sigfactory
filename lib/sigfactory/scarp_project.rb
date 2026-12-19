@@ -379,6 +379,51 @@ module Sigfactory
       end
     end
 
+    # The value of the block of each call with no receiver whose name is
+    # among names, as Project#block_results gives it, from the blocks
+    # scarp's results list (`blocks`, the type of the value each block
+    # ends with, at the place its call starts). A scarp that lists none
+    # gives none, and the caller leaves those methods untyped.
+    # @rbs paths: Array[String]
+    # @rbs names: Array[String]
+    #: (Array[String], Array[String]) -> Array[Results::Result]
+    def block_results(paths, names)
+      files = files_with_results
+      files.keys.sort.flat_map do |path|
+        file = files.fetch(path)
+        next [] unless file["kind"] == "ruby" && file["status"] == "typed" && paths.include?(path) && file["blocks"]
+        next [] if @templates.key?(path)
+
+        root, parents = tree(path)
+        next [] unless root
+
+        types = file.fetch("blocks").group_by { [_1.dig("start", "line"), _1.dig("start", "column"), _1["call_name"]] }
+        ends = body_ends(file, parents)
+        none = [] #: Array[Hash[String, untyped]]
+        found = [] #: Array[Results::Result]
+        [root, *parents.keys].each do |node|
+          next unless node.type == :block
+
+          call = node.children[0]
+          next unless call.type == :send && call.children[0].nil? && names.include?(name = call.children[1].to_s)
+
+          entries = types.fetch([call.location.line, call.location.column, name], none)
+          next unless entries.one?
+
+          entry = entries.fetch(0)
+          body = node.children[2]
+          partial, input = ends.call(body)
+          type = partial ? "untyped" : self.class.exact(entry, entry.fetch("body_type"))
+          found << Results::Result.new(
+            path: path, line: call.location.line, owner: nil, name: name, singleton: false,
+            body: type, body_text: body_text_of(body), input: type == "untyped" ? input : nil,
+            returns: [], built: ends_built?(body)
+          )
+        end
+        found.sort_by(&:line)
+      end
+    end
+
     # An independent terminal literal survives an earlier overload choice.
     # @rbs file: Hash[String, untyped]
     # @rbs rows: Array[Results::Result]
@@ -632,6 +677,30 @@ module Sigfactory
       unknown = Set.new #: Set[[Integer, String, bool]]
       return [texts, inputs, unknown] unless root
 
+      ends = body_ends(file, parents)
+      [root, *parents.keys].each do |node|
+        next unless %i[def defs].include?(node.type)
+
+        name = (node.type == :def ? node.children[0] : node.children[1]).to_s
+        body = node.type == :def ? node.children[2] : node.children[3]
+        singleton = node.type == :defs || in_sclass?(node, parents)
+        key = [node.location.line, name, singleton] #: [Integer, String, bool]
+        # Two classes on one line can share a key. Neither body is evidence for the other.
+        texts[key] = texts.key?(key) ? nil : body_text_of(body)
+        partial, input = ends.call(body)
+        unknown << key if partial
+        inputs[key] = input
+      end
+      [texts, inputs, unknown]
+    end
+
+    # What a body's end says beyond scarp's type: whether part of the value
+    # it ends with is unknown, and the input that made it so, as
+    # body_ends_in reads it for a def and block_results for a block.
+    # @rbs file: Hash[String, untyped]
+    # @rbs parents: Hash[untyped, untyped]
+    #: (Hash[String, untyped], Hash[untyped, untyped]) -> ^(untyped) -> [bool, String?]
+    def body_ends(file, parents)
       partial_writes = Set.new #: Set[[Integer, Integer, String]]
       (file["locals"] || []).each do |entry|
         next unless entry["untyped_branch"] || entry["chosen_by_untyped"]
@@ -645,32 +714,23 @@ module Sigfactory
 
         writes << [entry.dig("start", "line"), entry.dig("start", "column"), entry.fetch("name")]
       end
-      [root, *parents.keys].each do |node|
-        next unless %i[def defs].include?(node.type)
-
-        name = (node.type == :def ? node.children[0] : node.children[1]).to_s
-        body = node.type == :def ? node.children[2] : node.children[3]
-        singleton = node.type == :defs || in_sclass?(node, parents)
-        key = [node.location.line, name, singleton] #: [Integer, String, bool]
-        # Two classes on one line can share a key. Neither body is evidence for the other.
-        texts[key] = texts.key?(key) ? nil : body_text_of(body)
-        unknown << key if partial_result?(body, parents, ->(n, bottom) {
+      lambda do |body|
+        partial = partial_result?(body, parents, ->(n, bottom) {
           if n.type == :lvasgn
             next partial_writes.include?([n.location.line, n.location.column, n.children.first.to_s])
           end
           partial_send?(n, calls, bottom)
         }, ->(n) { untyped_send?(n, calls) })
-        inputs[key] = unknown_input(body, ->(part) {
+        input = unknown_input(body, ->(part) {
           call = %i[send csend].include?(part.type) ? part : part.children.first
           entry = entry_of(file, call)
           [entry&.fetch("return_type", nil) == "untyped", entry&.fetch("receiver_type", nil) == "untyped"]
         })
-        body = body.children.last while body && %i[begin kwbegin].include?(body.type)
-        next unless body && body.type == :ivasgn
-
-        unknown << key if writes.include?([body.location.line, body.location.column, body.children[0].to_s])
+        last = body
+        last = last.children.last while last && %i[begin kwbegin].include?(last.type)
+        partial ||= !!last && last.type == :ivasgn && writes.include?([last.location.line, last.location.column, last.children[0].to_s])
+        [partial, input]
       end
-      [texts, inputs, unknown]
     end
 
     # The defs in the parsed tree whose body ends with, or returns, a hash

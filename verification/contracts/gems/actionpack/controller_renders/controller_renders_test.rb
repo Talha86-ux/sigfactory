@@ -10,6 +10,8 @@ require_relative "../../../contract_case"
 require_relative "controller_renders"
 # The probe measures the uses with the checker of the pipeline.
 require_relative "../../../../pipeline/chain"
+# The gate the booted app answers lists the keys of the first overload.
+require_relative "../../../../../lib/sigfactory/reflect"
 
 class ControllerRendersTest < Minitest::Test
   include Contracts::ContractCase
@@ -26,7 +28,14 @@ class ControllerRendersTest < Minitest::Test
 
   def test_the_checker_holds_the_uses_of_the_examples
     text, report = written("controller_renders", text: BEFORE, sources: SOURCES, seen: SEEN)
-    assert_equal 1, Contracts::ControllerRenders.probe(text, report.merge(written: true))
+    assert_equal 2, Contracts::ControllerRenders.probe(text, report.merge(written: true))
+  end
+
+  # Reflect's gate asks whether a renderer holds a key of the first
+  # overload, so it must name exactly those keys.
+  def test_the_gate_names_the_keys_of_the_first_overload
+    keys = Contracts::ControllerRenders::OPTIONS.scan(/\?(\w+):/).flatten
+    assert_equal keys.sort, Sigfactory::Reflect::RENDER_KEYS.sort
   end
 
   def test_no_conformance_leaves_the_signatures_as_they_are

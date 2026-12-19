@@ -116,6 +116,29 @@ module Contracts
       "headers" => ["stamped", "stamped", ["x-parcel"]]
     }.freeze
 
+    # Lean holds what the conformance saw to the model, which replays its
+    # requests, and the class of each reader it saw to the class the
+    # written signature names. READERS follow the order of SEEN["classes"].
+    READERS = [%w[ActionController::Base request], %w[ActionController::Base response], %w[ActionDispatch::Request env],
+      %w[ActionDispatch::Request headers], %w[ActionDispatch::Response headers]].freeze
+
+    def self.certify(lean, report, signatures)
+      seen = report.fetch("observations")
+      written = READERS.map do |owner, name|
+        result = signatures.overloads(owner, name).first.to_s[/-> (.+)\z/, 1].to_s
+        result.delete_prefix("::").sub(/\[.*\z/, "")
+      end
+      classes = seen.fetch("classes").zip(written).map { |pair| lean.tuple(*pair.map { lean.string(_1.to_s) }) }
+      text = ->(value) { value.nil? ? "none" : "(some #{lean.string(value)})" }
+      bools = ->(two) { lean.tuple(*two.map { _1 == true ? "true" : "false" }) }
+      request_header, env_header, response_keys = seen.fetch("headers")
+      record = lean.record(xhr: bools.(seen.fetch("xhr")), paths: lean.tuple(*seen.fetch("paths").map { lean.string(_1) }),
+        agent: lean.tuple(*seen.fetch("agent").map(&text)),
+        headers: lean.tuple(text.(request_header), text.(env_header), lean.list(response_keys.map { lean.string(_1) })))
+      lean.decide "agrees", "(#{lean.list(classes)} : List (String × String))", "(#{record} : Seen)",
+        about: "The conformance saw the classes the signatures name, and the values the model gives for its requests."
+    end
+
     def self.examples(probe, _report)
       probe.inherits "::ActionController::Base"
       probe.accepts 'request.env["HTTP_HOST"]', as: "untyped"

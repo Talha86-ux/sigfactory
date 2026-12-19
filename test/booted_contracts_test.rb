@@ -216,6 +216,29 @@ class BootedContractsTest < Minitest::Test
     end
   end
 
+  # A renderer that an initializer adds under a key the first overload of
+  # render takes makes that render reach the renderer, so the booted app
+  # holds no value of the gate and render keeps the skeleton's type.
+  def test_a_renderer_under_a_key_of_render_keeps_render_untyped
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "config/initializers/renderer.rb", <<~INIT)
+        ActiveSupport.on_load(:action_controller) do
+          ActionController.add_renderer(:html) { |value, _options| [value] }
+        end
+      INIT
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
+      assert_equal [], facts.expansions.fetch("plain_renderers")
+      render = File.read(File.join(dir, "sig/sigfactory/action_controller/instrumentation.rbs")).lines.grep(/def render:/).join
+      refute_includes render, "::String"
+      _, out, = Shop.sigfactory(dir, "untyped")
+      assert_includes out, "ActionController::Instrumentation method render: sigfactory types a render that passes only template options and Strings, and here a renderer was added under one of those keys"
+    end
+  end
+
   # The first contract the gem ships: a controller's params. The shop has
   # no controller, so each test writes one into its copy.
   CONTROLLER = <<~RUBY
@@ -759,7 +782,7 @@ end
     assert_equal({ "configured_application" => [], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
                    "factory_unsaved" => [], "factory_unsaved_traited" => [], "fixture_sets" => [], "models" => models, "sqlite_models" => models,
                    "migration_tables" => [{ "definition" => "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition", "table" => "ActiveRecord::ConnectionAdapters::Table" }],
-                   "rails_application" => [{ "application" => "Shop::Application" }], "unsettled_fixture_sets" => [] }, expansions.except("migration_statements"))
+                   "plain_renderers" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "unsettled_fixture_sets" => [] }, expansions.except("migration_statements"))
     assert_equal C.typed(C.expand(C.shipped, Shop.facts.expansions)).map { _1.take(2) }, Shop.facts.typed_methods.map { [_1.owner, _1.name] }.sort
     assert_equal Sigfactory::Facts::FORMAT, JSON.parse(File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS))).fetch("sigfactory")
   end

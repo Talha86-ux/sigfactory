@@ -207,8 +207,13 @@ class ContractsTest < Minitest::Test
   def test_a_template_reads_back_and_names_its_values
     assert_equal [DESKS], C.read(C.dump([DESKS]))
     refusal = ->(member) { assert_raises(C::Invalid) { C.read(C.dump([DESKS.with(typed: [member])])) }.message }
-    assert_match(/exactly when its owner, name, type, or reaches holds %\{\.\.\.\}/, refusal.(CURRENT.with(expands: nil)))
-    assert_match(/exactly when/, refusal.(FOLDS.typed.first.with(expands: "desk_seats")))
+    assert_match(/owner, name, type, or reaches holds %\{\.\.\.\} names the values it is filled with/, refusal.(CURRENT.with(expands: nil)))
+    # A member that is no template and names an expansion is a gate: it
+    # stands once where the app holds a value, and not where it holds none.
+    gated = FOLDS.typed.first.with(expands: "desk_seats")
+    assert_equal [DESKS.with(typed: [gated])], C.read(C.dump([DESKS.with(typed: [gated])]))
+    assert_equal [gated.with(expands: nil)], C.filled(gated, { "desk_seats" => [{}] })
+    assert_empty C.filled(gated, { "desk_seats" => [] })
     assert_match(/owner, name, or reaches holds %\{\.\.\.\} exactly when a generator makes the method/, refusal.(CURRENT.with(generator: nil)))
     # A plain def keeps its name, and only its type is filled.
     plain = FOLDS.typed.first.with(type: "() -> ::%{model}", expands: "desk_seats")

@@ -18,4 +18,7 @@ bundle exec bin/probe --base main test/probes/KIND/cases.rb
 Some counterexamples need a booted Rails app, such as an association that extends its relation or an RSpec `let` that a nested group replaces.
 Their file sets `SHOP` as well: the files to write into a copy of the fixture shop, the text to insert before an anchor in a file, and lines for `config/sigfactory.rb`.
 Each case of such a file reads one row of the types the copy's rounds decided (`Owner#name`, where a `*` in the owner matches a class sigfactory names itself, as `Sigfactory::Specs::Group*L8` for the RSpec group opened on line 8), and its expression is the value the real library gives at run time, written as a literal of Ruby's own classes.
+A value of the app's own classes is written as `Instance[%w[...]]`, the names of its class's ancestors as a run showed them, class first, and a member of the type holds it when it names one of them.
 One copy serves every case of a file.
+
+`variants/` is written by `bin/probe-variants` from three seeds (a method, an instance variable reader, a singleton method); write it again from the seed at the head of each file when the catalog grows.

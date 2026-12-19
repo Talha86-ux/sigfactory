@@ -1,0 +1,103 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Lists the merged pull requests that still wait for a review after merge:
+# those that carry `review: soundness` or `review: runtime`. A change that
+# gives types merges on green CI, and its soundness and run-time reviews
+# come after; the label stays until they are done, and no release may ship
+# a change whose review is still open.
+#
+#   bin/review-pending                 merged since the latest release, with age
+#   bin/review-pending --check         the same, and exit 1 when any remain
+#   bin/review-pending --json --all    every merged one as JSON, for a page
+#                                      that marks a commit preliminary when a
+#                                      pending merge is at or before it
+#
+# It asks GitHub through the gh command (GH_TOKEN in a workflow), for the
+# repository GITHUB_REPOSITORY names or meganemura/sigfactory. It is a tool
+# of this repository and ships in no gem.
+
+require "json"
+require "open3"
+require "optparse"
+require "time"
+
+module ReviewPending
+  LABELS = ["review: soundness", "review: runtime"].freeze
+
+  module_function
+
+  def gh(*args)
+    out, err, status = Open3.capture3("gh", "api", *args)
+    raise "gh api #{args.first}: #{err.strip}" unless status.success?
+
+    JSON.parse(out)
+  end
+
+  # The latest release's tag and the time of its commit; nil before the
+  # first release. A request that fails raises, so a broken token stops a
+  # release rather than reading as "nothing pending".
+  def last_release(repo)
+    release = gh("repos/#{repo}/releases?per_page=1").first or return nil
+    commit = gh("repos/#{repo}/commits/#{release.fetch("tag_name")}")
+    [release.fetch("tag_name"), Time.parse(commit.dig("commit", "committer", "date"))]
+  end
+
+  # Search finds merged pull requests by label; one query per label, since
+  # labels in one query must all match.
+  def pending(repo, since)
+    found = {}
+    LABELS.each do |label|
+      query = %(repo:#{repo} is:pr is:merged label:"#{label}")
+      query += " merged:>#{since.utc.iso8601}" if since
+      page = 1
+      loop do
+        result = gh("-X", "GET", "search/issues", "-f", "q=#{query}", "-f", "per_page=100", "-f", "page=#{page}")
+        result.fetch("items").each { |item| found[item.fetch("number")] ||= item }
+        break if result.fetch("items").size < 100
+
+        page += 1
+      end
+    end
+    found.values.map do |item|
+      pull = gh("repos/#{repo}/pulls/#{item.fetch("number")}")
+      {
+        "number" => item.fetch("number"),
+        "title" => item.fetch("title"),
+        "labels" => item.fetch("labels").map { _1.fetch("name") } & LABELS,
+        "merged_at" => pull.fetch("merged_at"),
+        "merge_commit_sha" => pull.fetch("merge_commit_sha"),
+        "url" => item.fetch("html_url")
+      }
+    end.sort_by { _1.fetch("merged_at") }
+  end
+
+  def age(merged_at, now)
+    minutes = ((now - Time.parse(merged_at)) / 60).floor
+    minutes < 120 ? "#{minutes}m" : "#{minutes / 60}h#{format("%02d", minutes % 60)}m"
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  options = { check: false, json: false, all: false }
+  OptionParser.new do |o|
+    o.banner = "usage: bin/review-pending [--check] [--json] [--all]"
+    o.on("--check", "exit 1 when any remain") { options[:check] = true }
+    o.on("--json", "print JSON") { options[:json] = true }
+    o.on("--all", "every merged pull request, not only those since the latest release") { options[:all] = true }
+  end.parse!
+  repo = ENV.fetch("GITHUB_REPOSITORY", "meganemura/sigfactory")
+  release = options[:all] ? nil : ReviewPending.last_release(repo)
+  rows = ReviewPending.pending(repo, release&.last)
+  now = Time.now
+  if options[:json]
+    puts JSON.pretty_generate("repository" => repo, "since_release" => release&.first, "checked_at" => now.utc.iso8601, "pending" => rows)
+  else
+    scope = release ? "since #{release.first}" : "ever"
+    puts "#{rows.size} merged pull request#{"s" unless rows.size == 1} #{scope} still wait for review"
+    rows.each do |row|
+      puts "  ##{row["number"]} #{row["title"]} [#{row["labels"].join(", ")}] merged #{ReviewPending.age(row["merged_at"], now)} ago"
+    end
+  end
+  exit 1 if options[:check] && rows.any?
+end

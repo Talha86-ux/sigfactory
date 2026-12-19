@@ -163,11 +163,30 @@ module Sigfactory
       def members: () -> [ :exposures, :statements, :loops ]
     end
 
-    # The place of each def ("path", line) that another definition may
-    # replace, with the reason.
+    # Every definition the texts make, by a def or another way, with the
+    # owners and names it may reach (nil for any).
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Hash[[String, Integer], String]
-    def self.places: (Hash[String, String]) -> Hash[[ String, Integer ], String]
+    # : (Hash[String, String]) -> Array[Definition]
+    def self.definitions: (Hash[String, String]) -> Array[Definition]
+
+    # The place of each def ("path", line) that another definition may
+    # replace, with the reason. With static, only the definitions the text
+    # settles count: one whose names or owners it leaves open (a computed
+    # name, a string of code, a send, method object, or alias that may be
+    # any runner, a receiver it does not name) is taken to define nothing.
+    # That is the static hypothesis: the defs a static reading of the
+    # source finds are the ones that answer at run time. The caller records
+    # it beside every type it gives under it.
+    # @rbs texts: Hash[String, String]
+    # @rbs static: bool
+    # : (Hash[String, String], ?static: bool) -> Hash[[String, Integer], String]
+    def self.places: (Hash[String, String], ?static: bool) -> Hash[[ String, Integer ], String]
+
+    # Whether a definition leaves its names or its owners open, so only
+    # what runs can say what it defines.
+    # @rbs definition: Definition
+    # : (Definition) -> bool
+    def self.open?: (Definition) -> bool
 
     # The methods that define, run code, or hand on a name to one that
     # does, by name: an alias of one of them is one too.
@@ -238,6 +257,20 @@ module Sigfactory
     # @rbs nesting: Array[String]
     # : (Array[String]) -> Array[String]?
     def self.here: (Array[String]) -> Array[String]?
+
+    # The parameters of a method_missing that may pass the missed call on
+    # as it came: the name, the rest, and the keyword rest, none of them
+    # written again in the body.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> [Symbol, Symbol?, Symbol?]?
+    def self.forwarded: (Prism::DefNode) -> [ Symbol, Symbol?, Symbol? ]?
+
+    # Whether a send passes on the missed call of the method_missing it is
+    # in: its name, then its rest and keyword rest, spread.
+    # @rbs forwarding: [Symbol, Symbol?, Symbol?]?
+    # @rbs arguments: Array[Prism::Node]
+    # : ([Symbol, Symbol?, Symbol?]?, Array[Prism::Node]) -> bool
+    def self.passed_on?: ([ Symbol, Symbol?, Symbol? ]?, Array[Prism::Node]) -> bool
 
     # The classes the texts define and what each inherits from, so a
     # definer whose self a subclass may be reaches the subclasses, and a
@@ -456,15 +489,11 @@ module Sigfactory
       # : (Prism::DefNode, Scope, Array[String]?) -> Scope
       def inside: (Prism::DefNode, Scope, Array[String]?) -> Scope
 
-      # The parameters of a method_missing that may pass the missed call on
-      # as it came: the name, the rest, and the keyword rest, none of them
-      # written again in the body.
+      # Through Redefined.forwarded, which PlainShadows reads too.
       # @rbs node: Prism::DefNode
       # : (Prism::DefNode) -> [Symbol, Symbol?, Symbol?]?
       def forwarded: (Prism::DefNode) -> [ Symbol, Symbol?, Symbol? ]?
 
-      # Whether a send passes on the missed call of the method_missing it is
-      # in: its name, then its rest and keyword rest, spread.
       # @rbs arguments: Array[Prism::Node]
       # : (Array[Prism::Node]) -> bool
       def passed_on?: (Array[Prism::Node]) -> bool

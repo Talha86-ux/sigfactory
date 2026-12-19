@@ -368,6 +368,11 @@ module Sigfactory
     # may name.
     EXPANSION_FILLS: Hash[String, Array[String]]
 
+    # The keys the first overload of a controller's render takes, as the
+    # controller renders contract writes them, and the template it names
+    # first.
+    RENDER_KEYS: Array[String]
+
     # The values a template of a shipped contract is filled with, by the
     # name the template gives (its `expands`), each read from the booted
     # app as the scope and the model it fills. A library that defines

@@ -98,8 +98,13 @@ class DashboardTest < Minitest::Test
     theorems = page[page.index('id="trust-theorems"')..]
     contracts = page[page.index('id="trust-shipped"')...page.index('id="trust-theorems"')]
 
-    assert_includes theorems, "By gem or rule <span class=\"dim\">(12-16 01:00 UTC)</span>"
-    assert_operator theorems.index(">activerecord<"), :<, theorems.index(">Rules of the pipeline<"), "the largest part comes first"
+    assert_includes theorems, "By gem and by rule <span class=\"dim\">(12-16 01:00 UTC)</span>"
+    assert_includes theorems, %(<th scope="rowgroup" colspan="2">Gems <span class="dim">(1)</span></th><td class="num">9</td>)
+    assert_includes theorems, %(<th scope="rowgroup" colspan="2">Rules <span class="dim">(1)</span></th><td class="num">3</td>)
+    assert_operator theorems.index(">Gems <"), :<, theorems.index(">activerecord<"), "a gem sits under the heading of the gems"
+    assert_operator theorems.index(">activerecord<"), :<, theorems.index(">Rules <"), "the rules follow the gems"
+    assert_operator theorems.index(">Rules <"), :<, theorems.index(">Rules of the pipeline<"), "a rule sits under the heading of the rules"
+    refute_includes contracts, "rowgroup", "a list of gems alone has no headings"
     assert_includes theorems, %(<span style="width: 33.3%"></span></td><td class="num">3</td>)
     assert_includes contracts, %(title="devise: 1")
     refute_includes Dashboard.page(Dashboard.runs(history)), "By gem", "a run that wrote only the total shows no list"

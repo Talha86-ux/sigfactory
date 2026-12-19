@@ -177,7 +177,9 @@ module Sigfactory
     # The definitions with the names of each prepend: the instance methods
     # the texts define on the module it names, or any name where it names
     # a module the texts do not define, one that mixes in another, or one
-    # that a definition of any name may reach.
+    # that a definition of any name may reach. With static, the mixins and
+    # definitions the texts leave open count for nothing, as the static
+    # hypothesis takes them.
     # @rbs found: Array[Definition]
     # @rbs prepends: Array[[Definition, Array[String]?]]
     # @rbs hierarchy: Hierarchy

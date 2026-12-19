@@ -311,11 +311,13 @@ module Sigfactory
       #: (String, String) -> bool
       def descends?(name, owner) = chain(name).include?(owner)
 
-      # Whether the class is a model the facts name, or the texts write
-      # it under ActiveRecord::Base, as a plain project's text gives it.
+      # Whether a record can be made of the class or a subclass: it is a
+      # model the facts name, the texts write it under ActiveRecord::Base,
+      # or a model descends from it, as one under a gem's abstract class.
       #: (String, Set[String]) -> bool
       def record?(owner, models)
-        chain(owner).any? { |name| models.include?(name.delete_prefix("::")) || name == "::ActiveRecord::Base" }
+        chain(owner).any? { |name| models.include?(name.delete_prefix("::")) || name == "::ActiveRecord::Base" } ||
+          family(owner).any? { models.include?(_1.delete_prefix("::")) }
       end
 
       # The class and the classes above it that the texts define, nearest

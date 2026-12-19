@@ -266,6 +266,11 @@ class AssignedTest < Minitest::Test
     end
     found = Sigfactory::Assigned.variables({ "app/models/user.rb" => text.sub(" < ApplicationRecord", "") }, [], models: ["User"])
     refute found.find { _1.owner == "::User" }.settled?
+    # A gem's abstract class the texts do not define, and a class of the
+    # app between it and the model.
+    layered = "class Layer < Gem::Record\n  def initialize(*)\n    super\n    @cache = {}\n  end\n  def cache = @cache\nend\nclass User < Layer\nend\n"
+    found = Sigfactory::Assigned.variables({ "app/models/user.rb" => layered }, [], models: ["User"])
+    refute found.find { _1.owner == "::Layer" }.settled?
   end
 
   # `@stops ||= []` reads an unset @stops only to write over it.

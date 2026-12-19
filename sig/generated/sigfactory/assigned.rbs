@@ -218,8 +218,9 @@ module Sigfactory
       # : (String, String) -> bool
       def descends?: (String, String) -> bool
 
-      # Whether the class is a model the facts name, or the texts write
-      # it under ActiveRecord::Base, as a plain project's text gives it.
+      # Whether a record can be made of the class or a subclass: it is a
+      # model the facts name, the texts write it under ActiveRecord::Base,
+      # or a model descends from it, as one under a gem's abstract class.
       # : (String, Set[String]) -> bool
       def record?: (String, Set[String]) -> bool
 

@@ -209,10 +209,14 @@ module Kpi
     keys = %w[total typed by_kind gamma causes]
     return nulls(keys, why) if why
 
+    # The split by hypotheses can be missing while the counts stand; the
+    # tool then says why in its reasons.
+    gamma = found["gamma"]&.slice("unconditional", "conditional")
     { "total" => found.fetch("total"), "typed" => found.fetch("typed"),
       "by_kind" => SLOT_KINDS.to_h { [_1, found.fetch("by_kind").fetch(_1).slice("total", "typed")] },
-      "gamma" => found.fetch("gamma").slice("unconditional", "conditional"),
+      "gamma" => gamma,
       "causes" => found.fetch("causes").map { _1.slice("cause", "untyped", "freed_alone") } }
+      .then { |kept| gamma ? kept : kept.merge("reasons" => { "gamma" => found.dig("reasons", "gamma") || "the run did not split the typed slots by their hypotheses" }) }
   end
 
   # E: the refused methods by reason, and how many each kind of blocker

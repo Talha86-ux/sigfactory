@@ -104,6 +104,12 @@ class NumbersTest < Minitest::Test
                      "by_kind" => { "results" => { "total" => 9, "typed" => 4 }, "parameters" => { "total" => 6, "typed" => 2 }, "ivars" => { "total" => 3, "typed" => 1 } },
                      "gamma" => { "unconditional" => 5, "conditional" => 2 },
                      "causes" => [{ "cause" => "Redefined", "untyped" => 6, "freed_alone" => 4 }] }, of.call.dig("kpi", "slots"))
+
+      File.write("#{dir}/own/slots/slots.json", JSON.generate("total" => 18, "typed" => 7, "by_kind" => kinds, "gamma" => nil,
+                                                              "reasons" => { "gamma" => "no split yet" }, "causes" => []))
+      assert_nil of.call.dig("kpi", "slots", "gamma")
+      assert_equal "no split yet", of.call.dig("kpi", "slots", "reasons", "gamma"), "the counts stand without the split"
+      assert_equal 7, of.call.dig("kpi", "slots", "typed")
     end
   end
 

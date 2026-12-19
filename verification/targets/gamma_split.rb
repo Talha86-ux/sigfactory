@@ -105,7 +105,11 @@ module GammaSplit
   # The hypotheses the app lists in `sigfactory assumed`: the ones its
   # types can stand on.
   def self.listed(app, all)
-    out = sh(app, "bundle", "exec", "sigfactory", "assumed", "--json")
+    # Standard output alone: the command ends with a count on standard
+    # error, which a merged capture can splice into a JSON line.
+    out, status = Open3.capture2({ "BUNDLE_GEMFILE" => nil }, "bundle", "exec", "sigfactory", "assumed", "--json", chdir: app)
+    raise "sigfactory assumed failed in #{app}" unless status.success?
+
     listed = out.lines.filter_map { JSON.parse(_1)["assumed"] if _1.start_with?("{") }.to_set
     all.select { listed.include?(_1) }
   end

@@ -14,6 +14,7 @@
 # non-literal RHS expressions are treated as unknown unless an external
 # type oracle (representing Steep's hypothesis Γ) is supplied.
 
+require "digest"
 require "json"
 require "open3"
 require "tempfile"
@@ -37,7 +38,12 @@ module Sigfactory
       end
 
       LEAN_RUN = File.expand_path("../../bin/lean-run", __dir__)
+      LEAN_CORE = File.expand_path("../lean/CoreRuby.lean", __dir__)
       LEAN_CHECKER = File.expand_path("../lean/CoreRubyCheck.lean", __dir__)
+
+      def self.lean_digest
+        Digest::SHA256.file(LEAN_CORE).hexdigest
+      end
 
       def check_source(source)
         program = Translator.new.translate(source)
@@ -132,10 +138,12 @@ module Sigfactory
           [obj_c, basic_c, kernel_c]
         ).uniq
         reach = {}
+        sub = {}
         queries = []
         program.classes.each do |cls|
           canon = find.call(cls.name)
           reach[canon] ||= all_owners.select { |w| reaches?(hierarchy, canon, w) }
+          sub[canon] ||= descendants_of(parents, mixins, canon, all_owners)
           writes_by_owner[canon].each_key do |ivar_name|
             queries << { "klass" => cls.name, "canon" => canon, "ivar" => ivar_name }
           end
@@ -181,8 +189,10 @@ module Sigfactory
         end
 
         {
+          "rule" => "ivar",
           "program" => { "classes" => lean_classes, "top_level" => top_level },
           "reach" => reach,
+          "sub" => sub,
           "queries" => queries
         }
       end
@@ -212,7 +222,19 @@ module Sigfactory
           stdout, stderr, status = Open3.capture3("ruby", LEAN_RUN, LEAN_CHECKER, f.path)
           raise "CoreRubyCheck failed: #{stderr}" unless status.success?
 
-          JSON.parse(stdout.lines.last.to_s)
+          parsed = JSON.parse(stdout.lines.last.to_s)
+          digest = lean_digest
+          attach = lambda do |rows|
+            rows.each do |r|
+              r["provenance"] = (r["provenance"] || {}).merge("lean_digest" => digest)
+            end
+          end
+          if parsed["results"].is_a?(Array)
+            attach.call(parsed["results"])
+          elsif parsed["plans"].is_a?(Array)
+            parsed["plans"].each { |p| attach.call(p["results"]) if p["results"].is_a?(Array) }
+          end
+          parsed
         end
       end
 
@@ -396,6 +418,25 @@ module Sigfactory
       end
 
       private
+
+      def descendants_of(parents, mixins, target, candidates)
+        result = Set[target]
+        loop do
+          added = false
+          candidates.each do |k|
+            next if result.include?(k)
+
+            sup = parents[k]
+            mods = mixins[k] || []
+            if (sup && result.include?(sup)) || mods.any? { |m| result.include?(m) }
+              result << k
+              added = true
+            end
+          end
+          break unless added
+        end
+        result.to_a
+      end
 
       def reaches?(hierarchy, reader, writer, seen = Set.new)
         return true if writer == reader

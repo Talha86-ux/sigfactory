@@ -244,5 +244,22 @@ class SemanticsTranslatorTest < Minitest::Test
     bad_plan["reach"]["Box"] = %w[Box Object Kernel BasicObject]
     out = Sigfactory::Semantics::IvarChecker.run_lean_json(bad_plan)
     assert_nil out["results"].first["types"], "Lean inferIvarType must refuse unclosed reach"
+
+    # Stage 0: Verify Lean's downward reachClosed check refuses a plan where Ruby
+    # omits a subclass (Sub < Box) from reach["Box"] or sub["Box"].
+    sub_prog = translator.translate("class Box; def initialize; @x = 1; end; end\nclass Sub < Box; def bad; @x = 's'; end; end")
+    bad_sub_plan = checker.build_plan(sub_prog)
+    bad_sub_plan["reach"]["Box"] = %w[Box Object Kernel BasicObject]
+    bad_sub_plan["sub"]["Box"] = %w[Box]
+    out_sub = Sigfactory::Semantics::IvarChecker.run_lean_json(bad_sub_plan)
+    box_res = out_sub["results"].find { |r| r["klass"] == "Box" && r["ivar"] == "@x" }
+    assert_nil box_res["types"], "Lean inferIvarType must refuse plan omitting subclass Sub < Box"
+
+    # Stage 1: Verify rule dispatch and provenance (theorem, axioms, lean_digest).
+    prov = box_res["provenance"]
+    assert_equal "ivar", prov["rule"]
+    assert_equal "Sigfactory.CoreRuby.inferIvarType_sound", prov["theorem"]
+    assert_equal %w[propext Classical.choice Quot.sound], prov["axioms"]
+    assert_equal Sigfactory::Semantics::IvarChecker.lean_digest, prov["lean_digest"]
   end
 end

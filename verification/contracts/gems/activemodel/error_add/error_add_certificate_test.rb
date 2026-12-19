@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Lean holds the class of what each call of ActiveModel::Errors#add gave
-# to the class Error.new makes, and to the class the written signature
+# to the class Error.new makes, and to the class the type the gem ships
 # returns. Each change below takes one answer away, and Lean refuses it.
 
 require "minitest/autorun"
@@ -12,14 +12,12 @@ class ErrorAddCertificateTest < Minitest::Test
   include Contracts::ContractCase
 
   CONTRACT = Contracts::ErrorAdd
-  SIGNATURES = "module ActiveModel\n  class Error\n  end\n  class Errors\n    " \
-    "def add: (untyped attribute, ?untyped type, **untyped options) -> ::ActiveModel::Error\n  end\nend\n"
 
   def report(**changed)
     { "observations" => CONTRACT::SEEN.merge(changed.transform_keys(&:to_s)) }
   end
 
-  def certify(signatures = SIGNATURES, **changed) = certified("error_add", report: report(**changed), signatures:)
+  def certify(**changed) = certified("error_add", report: report(**changed), signatures: "")
 
   def test_lean_holds_the_results_to_the_model_and_each_change_is_refused
     assert_certificate(
@@ -29,8 +27,15 @@ class ErrorAddCertificateTest < Minitest::Test
     ) { |**changed| certify(**changed) }
   end
 
-  def test_a_written_signature_of_another_class_is_refused
-    taken, printed = certify(SIGNATURES.sub("-> ::ActiveModel::Error", "-> ::ActiveModel::Errors"))
+  def test_a_shipped_type_of_another_class_is_refused
+    shipped = CONTRACT.gives.map { _1.merge(type: _1.fetch(:type).sub("-> ::ActiveModel::Error", "-> ::ActiveModel::Errors")) }
+    original = CONTRACT.method(:gives)
+    CONTRACT.define_singleton_method(:gives) { |*args, **options| args.empty? && options.empty? ? shipped : original.(*args, **options) }
+    taken, printed = begin
+      certify
+    ensure
+      CONTRACT.singleton_class.send(:remove_method, :gives)
+    end
     refute taken
     assert_match Contracts::ContractCase::REFUSED, printed
   end

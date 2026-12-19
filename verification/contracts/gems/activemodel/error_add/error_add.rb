@@ -38,17 +38,18 @@ module Contracts
     end
 
     # ErrorAdd.lean holds the class of each result the conformance saw to
-    # the class Error.new makes, and to the class the written signature
-    # returns.
-    def self.certify(lean, report, signatures)
+    # the class Error.new makes, and to the class the type the gem ships
+    # returns. The contract writes no signature of its own, so the type
+    # is read from `gives`.
+    def self.certify(lean, report, _signatures)
       seen = report.fetch("observations")
-      written = signatures.overloads("ActiveModel::Errors", "add").first.to_s[/-> (.+)\z/, 1].to_s.delete_prefix("::")
+      written = gives.first.fetch(:type)[/-> (.+)\z/, 1].to_s.delete_prefix("::")
       rows = SEEN.keys.reject { _1 == "strict" }.map do |name|
         given, last = seen.fetch(name)
         lean.tuple(lean.string(given.to_s), last == true ? "true" : "false")
       end
       lean.decide "agrees", lean.list(rows), lean.string(seen.fetch("strict").to_s), lean.string(written),
-        about: "Each add that returned gave the ActiveModel::Error it appended, the type the signature names, and strict: raised."
+        about: "Each add that returned gave the ActiveModel::Error it appended, the type the gem ships, and strict: raised."
     end
 
     def self.examples(probe, _report)

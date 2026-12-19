@@ -21,4 +21,4 @@
 
 - `gives_what_it_appended`: for every app, a call that returns gives the very error `Error.new` made, which is now the last error held, so it gives an `ActiveModel::Error` whatever its arguments.
 - `strict_raises` and `plain_returns`: a call with `strict:` raises, and one without returns.
-- `agrees_sound`: the checker that `certify` asks about one run holds the class of each result the conformance saw to the class `Error.new` makes and to the class the written signature returns.
+- `agrees_sound`: the checker that `certify` asks about one run holds the class of each result the conformance saw to the class `Error.new` makes and to the class the type the gem ships returns.

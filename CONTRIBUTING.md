@@ -45,8 +45,10 @@ Each kind of work below is a skill in [`.agents/skills/`](.agents/skills/README.
 Each prompt is complete on its own: paste it into a coding agent (Claude Code, Codex, Grok Build, or another), in an empty folder, and it clones the repository (or a fork, when you cannot push to it), installs what it needs, checks your GitHub access, and then takes an item, does the work with the skill, adds it to one open pull request, and takes the next one, until the list is empty or it gets stuck.
 You need the GitHub CLI signed in (`gh auth login`) and Ruby 4.0 (3.4 at least). The agent stops and tells you when one of them is missing.
 
-The agent leaves a comment on each item before it starts, through `bin/queue`, so nobody does the same work: it says who took the item and until when, and the earlier comment wins when two take one at once. You need no approval to start. If `bin/queue` exits 4, your token may not write that comment: the agent stops and tells you, and never starts on an item without a claim that succeeded.
+The agent leaves a comment on each item before it starts, through `bin/queue`, so nobody does the same work: it says who took the item and until when, and the earlier comment wins when two take one at once. You need no approval to start.
 Without write access, that comment is all a claim needs, and the pull request closes the issue when it merges.
+If `bin/queue` exits 4, the token may not write that comment: the agent stops and says so, and does not start without a claim that succeeded.
+Each prompt names you with `--as`. Use your GitHub login, or your login and the agent's name, such as `octocat-codex`.
 
 ### Type a library method with a contract
 

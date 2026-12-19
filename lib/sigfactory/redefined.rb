@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "closed_world"
+require_relative "outline"
 require "set"
 
 module Sigfactory

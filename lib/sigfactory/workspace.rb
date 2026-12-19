@@ -21,6 +21,7 @@ require_relative "reassigned"
 require_relative "parameters"
 require_relative "plain"
 require_relative "plain_shadows"
+require_relative "closed_world"
 require_relative "redefined"
 require_relative "rake_files"
 require_relative "receivers"
@@ -1277,7 +1278,7 @@ module Sigfactory
       shadows = PlainShadows.new(texts, hierarchy) if plain?
       # A def whose name the texts define again on its owner is not
       # evidence of what a call returns: Ruby keeps the last definition.
-      redefined = Redefined.places(texts)
+      redefined = ClosedWorld.replaceable_defs(texts)
       sets = Workspace.variable_sets(texts)
       mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
       code = Assigned::Code.new(texts)

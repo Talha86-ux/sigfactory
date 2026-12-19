@@ -20,6 +20,7 @@ require_relative "reassigned"
 require_relative "parameters"
 require_relative "plain"
 require_relative "plain_shadows"
+require_relative "redefined"
 require_relative "rake_files"
 require_relative "receivers"
 require_relative "replaced"
@@ -1191,6 +1192,9 @@ module Sigfactory
       texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
       hierarchy = receivers(texts.values, facts)
       shadows = PlainShadows.new(texts, hierarchy) if plain?
+      # A def whose name the texts define again on its owner is not
+      # evidence of what a call returns: Ruby keeps the last definition.
+      redefined = Redefined.places(texts)
       code = Assigned::Code.new(texts)
       collections = CollectionFlow.new(code)
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
@@ -1223,9 +1227,11 @@ module Sigfactory
         unfollowed, unfollowed_lines = unfollowed_locals(project, reassigned, typed, literal_exits)
         unfollowed_lines.merge(collections.lines)
         observed = project.calls(typed)
-        reasons = {} #: Hash[[String, Integer], String]
+        reasons = redefined.dup
+        results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 } unless reasons.empty?
         if shadows
-          reasons, affected = shadows.affected(results, observed)
+          shadowed, affected = shadows.affected(results, observed)
+          reasons = shadowed.merge(reasons)
           unfollowed_lines.merge(affected)
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
         end

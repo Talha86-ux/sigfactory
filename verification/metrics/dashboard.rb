@@ -37,8 +37,18 @@ module Dashboard
     Chart.new(id:, title:, note:, value:, format:, goal:, shared:, parts:)
 
   # Where the counts of the parts are in the KPIs, the heading of the list,
-  # and how to name a part.
-  Parts = Data.define(:group, :key, :heading, :name)
+  # how to name a part, and the kind of each part, so a list that mixes gems
+  # and rules shows each kind under its own heading.
+  Parts = Data.define(:group, :key, :heading, :name, :kind) do
+    def initialize(group:, key:, heading:, name:, kind: nil) = super
+  end
+
+  # The kinds of the parts of verification/, in the order the list shows them.
+  KINDS = ["Gems", "Rules"].freeze
+
+  # A gem's contracts sit under contracts/gems/; the rest are rules that hold
+  # for every app, whatever gems it uses.
+  def self.part_kind(part) = part.start_with?("contracts/gems/") ? "Gems" : "Rules"
 
   # A part of verification/ as a reader knows it: a gem by its name.
   def self.part_name(part)
@@ -112,7 +122,8 @@ module Dashboard
             parts: Parts.new(group: "trust", key: "shipped_contracts_by_gem", heading: "By gem", name: :itself.to_proc)),
       chart("trust-theorems", "Lean theorems", "Theorems that prove the rules the contracts stand on. The count of sorry and axioms stays at 0.",
             shared: true, value: at("trust", "lean_theorems"),
-            parts: Parts.new(group: "trust", key: "lean_theorems_by_part", heading: "By gem or rule", name: method(:part_name)))
+            parts: Parts.new(group: "trust", key: "lean_theorems_by_part", heading: "By gem and by rule", name: method(:part_name),
+                         kind: method(:part_kind)))
     ]]
   ].freeze
 
@@ -438,13 +449,19 @@ module Dashboard
     return "" unless found
 
     top = found.values.max.to_f
-    rows = found.sort_by { |part, count| [-count, part] }.map do |part, count|
-      name = chart.parts.name.call(part)
-      "<tr title=\"#{h("#{name}: #{count}")}\"><th scope=\"row\">#{h(name)}</th>" \
-        "<td class=\"bar\"><span style=\"width: #{(count / top * 100).round(1)}%\"></span></td><td class=\"num\">#{count}</td></tr>"
+    kinds = found.group_by { |part, _| chart.parts.kind&.call(part) }
+    bodies = kinds.sort_by { |kind, _| KINDS.index(kind) || KINDS.size }.map do |kind, members|
+      rows = members.sort_by { |part, count| [-count, part] }.map do |part, count|
+        name = chart.parts.name.call(part)
+        "<tr title=\"#{h("#{name}: #{count}")}\"><th scope=\"row\">#{h(name)}</th>" \
+          "<td class=\"bar\"><span style=\"width: #{(count / top * 100).round(1)}%\"></span></td><td class=\"num\">#{count}</td></tr>"
+      end
+      head = kind ? "<tr class=\"kind\"><th scope=\"rowgroup\" colspan=\"2\">#{h(kind)} <span class=\"dim\">(#{members.size})</span></th>" \
+                    "<td class=\"num\">#{members.sum { _2 }}</td></tr>" : ""
+      "<tbody>#{head}#{rows.join}</tbody>"
     end
     "<details class=\"parts\" open><summary>#{h(chart.parts.heading)} <span class=\"dim\">(#{h(day(run.at))})</span></summary>" \
-      "<table><tbody>#{rows.join}</tbody></table></details>"
+      "<table>#{bodies.join}</table></details>"
   end
 
   def self.link(point, target, text)
@@ -603,6 +620,7 @@ module Dashboard
     .parts { margin-top: 8px; }
     .parts summary { font-size: 0.9rem; }
     .parts th[scope=row] { width: 40%; }
+    .parts tr.kind > * { padding-top: 12px; font-weight: 600; border-bottom: 1px solid var(--grid); }
     td.bar { width: 50%; vertical-align: middle; }
     td.bar span { display: block; height: 10px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--text-secondary); }
   CSS

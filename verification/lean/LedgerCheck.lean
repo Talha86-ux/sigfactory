@@ -1,10 +1,9 @@
 import Hypotheses
-import Std.Data.HashMap
 
 /-!
 A checked withdrawal of a layered ledger.
 
-A script (or this file's `main`) proposes which rows a list of refuted
+A script (or `main` in LedgerMain.lean) proposes which rows a list of refuted
 hypotheses withdraws. Lean does not trust the proposal: `certified` proves
 that when every row passes the local check `rowOk`, the proposal is exactly
 the set `withdrawExact` describes, the rows whose context holds a refuted
@@ -130,29 +129,3 @@ def propose (rows : Array Row) (refuted : List String) : Array Bool := Id.run do
 
 end LedgerCheck
 
-open LedgerCheck in
-def main (args : List String) : IO UInt32 := do
-  let path :: refuted := args | IO.eprintln "usage: LedgerCheck LEDGER.tsv [REFUTED_ID ...]"; return 2
-  let lines := (← IO.FS.readFile path).splitOn "\n" |>.filter (· ≠ "")
-  let head := (lines.headD "").splitOn "\t"
-  let col := fun (name : String) => head.idxOf name
-  let body := lines.drop 1 |>.map (·.splitOn "\t")
-  let split := fun (s : String) => (s.splitOn ",").filter (· ≠ "")
-  let ids : Std.HashMap String Nat := body.foldl (init := {}) fun m f => m.insert (f.getD (col "row_id") "") m.size
-  let mut missing := 0
-  let mut rows : Array Row := #[]
-  for f in body do
-    let deps := (split (f.getD (col "deps") "")).filterMap fun d => ids.get? d
-    missing := missing + (split (f.getD (col "deps") "")).length - deps.length
-    rows := rows.push ⟨(f.getD (col "layer") "0").toNat!, split (f.getD (col "assumes") ""), deps⟩
-  if missing > 0 then
-    IO.println s!"missing_dep\t{missing}"; return 1
-  if ok : allLower rows = true then
-    let g := graphOf rows ok
-    let w := propose rows refuted
-    let inW := fun i => w.getD i false
-    let checked := (List.range rows.size).all fun i => rowOk g refuted inW i
-    IO.println s!"rows\t{rows.size}\nwithdrawn\t{(w.toList.filter id).length}\ncertified\t{checked}"
-    return if checked then 0 else 1
-  else
-    IO.println "not_lower\ttrue"; return 1

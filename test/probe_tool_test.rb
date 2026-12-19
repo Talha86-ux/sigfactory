@@ -17,7 +17,9 @@ class ProbeToolTest < Minitest::Test
   end
 
   def test_a_type_that_misses_the_value_is_a_hole
-    out, status = probe(%(class Q\n  def initialize = @h = { "a" => 1 }\n  def table = @h\n  def get = @h["b"]\nend\n), %(q = Q.new; q.table["b"] = "s"; q.get))
+    # The write comes from outside the text, which body inference takes as
+    # a closed world, so the type stays a hole a probe must report.
+    out, status = probe(%(class Q\n  def initialize = @h = { "a" => 1 }\n  def get = @h["b"]\nend\n), %(q = Q.new; q.instance_variable_get(:@h)["b"] = "s"; q.get))
     refute status.success?, out
     assert_match(/^HOLE    steep inline: ::Integer \| nil  \(run time: "s"\)$/, out)
   end
@@ -87,4 +89,43 @@ class ProbeToolTest < Minitest::Test
       refute_match(/ x: /, out)
     end
   end
+
+  # --all reads the folder the environment names, runs its prepare script
+  # first, and compares with a base.
+  def test_all_reads_the_gate_folder
+    Dir.mktmpdir do |dir|
+      Dir.mktmpdir do |cache|
+        File.write(File.join(dir, "source.txt"), %(CASES = [["p", "class Q\\n  def get = 1\\nend\\n", "Q.new.get"]]\n))
+        File.write(File.join(dir, ".probe-prepare.rb"), %(File.write(File.join(__dir__, "made_cases.rb"), File.read(File.join(__dir__, "source.txt")))\n))
+        env = { "SIGFACTORY_PROBE_GATE" => dir, "SIGFACTORY_PROBE_CACHE" => cache }
+        out, status = Open3.capture2e(env, RbConfig.ruby, PROBE, "--checker", "steep", "--all", "--base", "HEAD")
+        assert status.success?, out
+        assert File.exist?(File.join(dir, "made_cases.rb")), out
+        assert_match(/^1 rows, 0 changed/, out)
+      end
+    end
+  end
+
+  # Shards deal the cases round robin, so N machines run every case once.
+  def test_shards_deal_the_cases_round_robin
+    Dir.mktmpdir do |dir|
+      rows = (0..2).map { %([#{"c#{it}".inspect}, "class Q\n  def get = #{it}\nend\n", "Q.new.get"]) }
+      File.write(File.join(dir, "cases.rb"), "CASES = [#{rows.join(", ")}]\n")
+      outs = %w[0/2 1/2].map { Open3.capture2e(RbConfig.ruby, PROBE, "--checker", "steep", "--shard", it, dir).first }
+      assert_equal [%w[c0 c2], %w[c1]], outs.map { it.scan(/^ok +steep (c\d):/).flatten.sort }, outs.join
+    end
+  end
+# A case of the shop reads the type the rounds decided in a booted copy,
+# and checks the value the case recorded against it.
+def test_a_shop_case_reads_the_rounds_of_a_copy
+  Shop.require!(self)
+  Dir.mktmpdir do |dir|
+    shop = %(SHOP = { "write" => { "app/models/probe_box.rb" => "class ProbeBox\n  def get = 1\nend\n" } }.freeze\n)
+    File.write(File.join(dir, "shop_cases.rb"), shop + %(CASES = [["held", nil, "1", "ProbeBox#get"], ["missed", nil, "'s'", "ProbeBox#get"], ["none", nil, "1", "ProbeBox#nothing"]].freeze\n))
+    out, = Open3.capture2e(RbConfig.ruby, PROBE, "--checker", "steep", dir)
+    assert_match(/^ok      steep held: ::Integer/, out)
+    assert_match(/^HOLE    steep missed: ::Integer  \(run time: "s"\)/, out)
+    assert_match(/^error   steep none: .*no row ProbeBox#nothing/, out)
+  end
+end
 end

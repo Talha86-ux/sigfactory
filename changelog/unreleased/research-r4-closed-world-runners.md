@@ -1,0 +1,1 @@
+- Body inference also leaves a def's result untyped where `Module.public_instance_method` of a definer, or a send of `instance_method` or `public_instance_method`, hands out a definer that may be bound to any class.

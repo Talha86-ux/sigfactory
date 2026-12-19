@@ -2,6 +2,8 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "closed_world"
+require_relative "outline"
 require "set"
 
 module Sigfactory
@@ -15,13 +17,9 @@ module Sigfactory
   module Redefined
     # Calls that define the names their arguments give.
     DEFINERS = %i[define_method attr_reader attr_writer attr_accessor attr alias_method remove_method undef_method].freeze #: Array[Symbol]
-    # Calls that run their first argument as a method name on the receiver.
-    SENDS = %i[send public_send __send__].freeze #: Array[Symbol]
-    # Calls whose block runs with the receiver as self, as a class body.
-    BODIES = %i[class_eval module_eval class_exec module_exec instance_eval instance_exec].freeze #: Array[Symbol]
-    # Calls that run a string as Ruby, with the receiver as self where
-    # there is one.
-    EVALS = %i[class_eval module_eval instance_eval eval].freeze #: Array[Symbol]
+    SENDS = ClosedWorld::SENDS #: Array[Symbol]
+    BODIES = ClosedWorld::BODIES #: Array[Symbol]
+    EVALS = ClosedWorld::STRING_EVALS #: Array[Symbol]
     # Calls whose block runs later on a class the text does not name, as a
     # concern's included block runs on each class that includes it.
     HOOKS = %i[included prepended extended inherited class_methods].freeze #: Array[Symbol]
@@ -39,8 +37,7 @@ module Sigfactory
     }.freeze #: Hash[Symbol, Array[String]]
     # The macros that define on the class and on its instances.
     BOTH_SIDES = MACROS.keys.grep(/\A(?:class_attribute|(?:thread_)?[cm]attr_)/).freeze #: Array[Symbol]
-    # Calls that return a callable of the method they name.
-    METHOD_OBJECTS = %i[method public_method instance_method singleton_method].freeze #: Array[Symbol]
+    METHOD_OBJECTS = ClosedWorld::METHOD_OBJECTS #: Array[Symbol]
 
     # Whether a name may be one that defines, runs code, or hands on a
     # name: a definer, an eval, a send, or a method object.
@@ -184,7 +181,7 @@ module Sigfactory
     # The methods that define, run code, or hand on a name to one that
     # does, by name: an alias of one of them is one too.
     RUNNERS = [*DEFINERS, :define_singleton_method, :module_function, *SENDS, *BODIES, *EVALS,
-               :method, :public_method, :instance_method, :singleton_method].uniq.freeze #: Array[Symbol]
+               *METHOD_OBJECTS].uniq.freeze #: Array[Symbol]
     # The aliases' mark for a method that may be any of the runners, or
     # for every name where the alias's own name is not written.
     WILD = :* #: Symbol
@@ -461,7 +458,7 @@ module Sigfactory
       def mix(node, nesting)
         name = node.name
         arguments = node.arguments&.arguments || []
-        if Redefined::SENDS.include?(name) || %i[method public_method instance_method].include?(name)
+        if Redefined::SENDS.include?(name) || Redefined::METHOD_OBJECTS.include?(name)
           first = arguments.first
           literal = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped.to_sym : nil
           if literal
@@ -805,13 +802,15 @@ module Sigfactory
           # name on the owners. A literal eval name is read where the walk
           # visits the call.
           # The method family returns a callable of the name it is passed.
-          runners = (Redefined::BODIES + Redefined::EVALS + Redefined::SENDS + %i[method public_method instance_method singleton_method]).map(&:to_s)
+          runners = (Redefined::BODIES + Redefined::EVALS + Redefined::SENDS + Redefined::METHOD_OBJECTS).map(&:to_s)
           literal = arguments.first.is_a?(Prism::SymbolNode) || arguments.first.is_a?(Prism::StringNode)
           if sent && !(literal && sent.all? { (Redefined::BODIES + Redefined::EVALS).map(&:to_s).include?(_1) }) &&
              sent.any? { |each| each.is_a?(Regexp) ? runners.any? { each.match?(_1) } : runners.include?(each) }
             # The name may be an eval of a string the text does not show,
             # which may reopen any class.
-            owners = Redefined.code?(arguments.drop(1)) ? nil : owners_of(receiver, scope)
+            # An unbound method of Module may be bound to any module.
+            unbound = sent.any? { |each| %w[instance_method public_instance_method].any? { each.is_a?(Regexp) ? each.match?(_1) : each == _1 } }
+            owners = Redefined.code?(arguments.drop(1)) || unbound ? nil : owners_of(receiver, scope)
             add(node, scope, owners, nil, nil, "#{name} of an eval or a send")
             return
           end
@@ -854,7 +853,7 @@ module Sigfactory
             @pairs << [nil, nil] if held.nil? || held.include?("alias_method")
             # A method object of an eval runs a string on any class.
             evals = held.nil? || held.any? { |each| Redefined::EVALS.map(&:to_s).include?(each) || each.is_a?(Regexp) && Redefined::EVALS.any? { each.match?(_1.to_s) } }
-            add(node, scope, name == :instance_method || evals ? nil : owners_of(receiver, scope), nil, nil, "#{name} of a definer")
+            add(node, scope, %i[instance_method public_instance_method].include?(name) || evals ? nil : owners_of(receiver, scope), nil, nil, "#{name} of a definer")
           end
           return
         end
@@ -891,7 +890,7 @@ module Sigfactory
           # hold any.
           if made
             held = case made
-                   when Prism::CallNode then %i[method public_method instance_method singleton_method].include?(made.name) ? names(made.arguments&.arguments&.first, scope) : Redefined::PROC
+                   when Prism::CallNode then Redefined::METHOD_OBJECTS.include?(made.name) ? names(made.arguments&.arguments&.first, scope) : Redefined::PROC
                    when Prism::SymbolNode then [made.unescaped]
                    else Redefined::PROC
                    end

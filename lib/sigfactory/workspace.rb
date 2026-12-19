@@ -1137,8 +1137,9 @@ module Sigfactory
       # A class that a constant write may name may be another class, so its
       # writes on self count on every class.
       written = texts.values.flat_map { Outline.constant_writes(_1) }
-      # A def of instance_variable_set may send the write elsewhere.
-      redefined = texts.values.any? { _1.match?(/\bdef\s+(self\.)?instance_variable_set\b/) }
+      # A definition of instance_variable_set, by a def or another way, may
+      # send the write elsewhere.
+      redefined = ClosedWorld.may_define?(texts, "instance_variable_set")
       own.reject! do |(owner, name), place|
         next false unless redefined || written.include?(nil) || written.include?(owner.delete_prefix("::"))
 

@@ -12,6 +12,7 @@
 #   bin/probe -e 'class Q; def get = 1; end' -x 'Q.new.get'
 #   bin/probe --ref origin/research/r2-x CASES.rb   the cases on a branch
 #   bin/probe --ref BRANCH --base main DIR   only the verdicts BRANCH changed
+#   bin/probe --ref BRANCH --all             the same over $SIGFACTORY_PROBE_GATE
 #
 # Each row is kept in ~/.cache/sigfactory/probe ($SIGFACTORY_PROBE_CACHE), by
 # the trees of lib/, exe/, and the lock, the case, the checker, and the
@@ -280,12 +281,25 @@ parser = OptionParser.new do |o|
   o.on("-j N", Integer, "cases at once (default #{Etc.nprocessors})") { options[:jobs] = _1 }
 o.on("--holes", "print only HOLE and error rows") { options[:holes_only] = true }
 o.on("--base REF", "run the cases on REF too and print only the verdicts that changed") { options[:base] = ProbeTool.checkout(_1) }
+o.on("--all", "the whole gate folder that $SIGFACTORY_PROBE_GATE names, against origin/main unless --base names another") { options[:all] = true }
 end
 skipped = []
 # A folder stands for every cases file under it, as the gate keeps them,
 # but for the ones its .probeignore lists (paths or globs from the folder),
 # such as files of another form that a converted copy stands in for.
-files = parser.parse(ARGV).flat_map do |arg|
+args = parser.parse(ARGV)
+# --all reads the gate folder the team keeps, which grows as cases are
+# added, so one command runs every case there is. A folder's
+# .probe-prepare.rb runs first, when there, to write cases it converts
+# from other forms.
+if options[:all]
+  gate = ENV["SIGFACTORY_PROBE_GATE"] or abort "bin/probe: --all reads the folder that SIGFACTORY_PROBE_GATE names"
+  prepare = File.join(gate, ".probe-prepare.rb")
+  system(RbConfig.ruby, prepare, exception: true) if File.exist?(prepare)
+  options[:base] ||= ProbeTool.checkout("origin/main")
+  args << gate
+end
+files = args.flat_map do |arg|
   next [arg] unless File.directory?(arg)
 
   found = Dir[File.join(arg, "**/*cases*.rb")].sort

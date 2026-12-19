@@ -87,4 +87,20 @@ class ProbeToolTest < Minitest::Test
       refute_match(/ x: /, out)
     end
   end
+
+  # --all reads the folder the environment names, runs its prepare script
+  # first, and compares with a base.
+  def test_all_reads_the_gate_folder
+    Dir.mktmpdir do |dir|
+      Dir.mktmpdir do |cache|
+        File.write(File.join(dir, "source.txt"), %(CASES = [["p", "class Q\\n  def get = 1\\nend\\n", "Q.new.get"]]\n))
+        File.write(File.join(dir, ".probe-prepare.rb"), %(File.write(File.join(__dir__, "made_cases.rb"), File.read(File.join(__dir__, "source.txt")))\n))
+        env = { "SIGFACTORY_PROBE_GATE" => dir, "SIGFACTORY_PROBE_CACHE" => cache }
+        out, status = Open3.capture2e(env, RbConfig.ruby, PROBE, "--checker", "steep", "--all", "--base", "HEAD")
+        assert status.success?, out
+        assert File.exist?(File.join(dir, "made_cases.rb")), out
+        assert_match(/^1 rows, 0 changed/, out)
+      end
+    end
+  end
 end

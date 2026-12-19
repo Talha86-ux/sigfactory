@@ -52,6 +52,44 @@ module Sigfactory
     # : (Hash[String, String], String, ?definitions: Array[Redefined::Definition]) -> bool
     def self.may_define?: (Hash[String, String], String, ?definitions: Array[Redefined::Definition]) -> bool
 
+    # Calls that put a module's methods ahead of a class's own.
+    MIXERS: Array[Symbol]
+
+    # Whether, after the app booted, something in the texts may answer the
+    # name ahead of the method a library defines: a definition of the name
+    # the texts make (may_define?), or a mixin the boot may not have run
+    # (late_mixins), whose module may define any name. What the booted app
+    # held at boot, Reflect reads; this covers what runs later.
+    # @rbs texts: Hash[String, String]
+    # @rbs name: String
+    # : (Hash[String, String], String) -> bool
+    def self.may_answer_ahead?: (Hash[String, String], String) -> bool
+
+    # Blocks that Rails runs while the app boots, or when a class body that
+    # runs at boot includes the concern: a mixin there is in what Reflect
+    # reads.
+    BOOT_BLOCKS: Array[Symbol]
+
+    # Calls whose block runs before the call returns, where it is written:
+    # a mixin in the block runs when the code around the call does.
+    IMMEDIATE_BLOCKS: Array[Symbol]
+
+    # Each place ("path:line") of a mixin that may run after the boot: a
+    # mixer called, sent, or taken as a method object inside a def or a
+    # block other than BOOT_BLOCKS, which runs when it is called (a block
+    # of IMMEDIATE_BLOCKS runs where the code around it does), and a send
+    # there of a name the text does not give with an argument after the
+    # name, which may be a mixer. A class body runs at boot, so what it
+    # mixes in, by any argument, is in what Reflect reads. A mixin on self
+    # in the block of Module.new or Class.new changes only the module it
+    # makes, which reaches a class only by a mixin of its own.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Array[String]
+    def self.late_mixins: (Hash[String, String]) -> Array[String]
+
+    # : (Prism::CallNode) -> bool
+    def self.late_mixin?: (Prism::CallNode) -> bool
+
     # For a plain project, whose skeleton comes from the texts alone, the
     # calls whose method a dynamic definition between the receiver and the
     # ancestor the checker chose may answer instead (PlainShadows#affected).

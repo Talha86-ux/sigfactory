@@ -201,6 +201,10 @@ class RedefinedTest < Minitest::Test
     "send of a send" => "class Box\n  def x = 1\nend\nBox.send(:send, :define_method, :x) { 2 }\n",
     "send of a method object by a local" => "class Box\n  def x = 1\nend\ndef pt\n  m = :method\n  Box.send(m, :define_method).call(:x) { 2 }\nend\n",
     "send of a method object" => "class Box\n  def x = 1\nend\nBox.send(:method, :define_method).call(:x) { 2 }\n",
+    "send of a literal local beside a block" => "class Box\n  def x = 1\n  def pick(key)\n    finder = :assoc\n    run { 1 }\n    @row.public_send(finder, key)\n  end\nend\n",
+    "method object held in a local" => "class Box\n  def x = 1\nend\nm = Box.method(:define_method)\nm.call(:x) { 2 }\n",
+    "instance method bound later" => "class Box\n  def x = 1\nend\nModule.instance_method(:define_method).bind(Box).call(:x) { 2 }\n",
+    "computed send passed a definer name" => "class Box\n  def x = 1\nend\ndef pt(m) = Box.send(m, :define_method).call(:x) { 2 }\n",
     "eval at the top" => "class Box\n  def x = 1\nend\neval(\"class Box; def x = 2; end\")\n"
   }.freeze
 
@@ -249,8 +253,23 @@ class RedefinedTest < Minitest::Test
 
   # A local that only ever holds a literal holds no module.
   def test_a_definer_on_a_literal_local_defines_nothing
-    held = "class Box\n  def x = 1\n  def named(name)\n    a = [1]\n    a.public_send(name, \"s\")\n    a = \"t\"\n    a.define_method(:x) { 2 }\n  end\nend\n"
+    held = "class Box\n  def x = 1\n  def named(name)\n    a = [1]\n    a.public_send(name, \"s\")\n    a = \"t\"\n    a.attr_reader(:x)\n  end\nend\n"
     assert_empty places(held)
+    # A symbol's block is made in C and carries no binding.
+    symbol = "class Box\n  def x = 1\n  def named(name, rows)\n    a = [1]\n    a.public_send(name, \"s\")\n    rows.map(&:last)\n  end\nend\n"
+    assert_empty places(symbol)
+    # A block, a binding, or a send that may reach one lets code elsewhere
+    # set the local.
+    [
+      "    run { 1 }\n",
+      "    run(&method(:puts))\n",
+      "    binding.local_variable_set(:a, Box)\n",
+      "    send(name)\n",
+      "    instance_eval(name)\n"
+    ].each do |exposed|
+      text = "class Box\n  def x = 1\n  def named(name)\n    a = [1]\n#{exposed}    a.public_send(name, \"s\")\n  end\nend\n"
+      assert_includes places(text).keys, [PATH, 2], exposed
+    end
     rewritten = "class Box\n  def x = 1\n  def named(name, k)\n    a = [1]\n    a = k\n    a.public_send(name, \"s\")\n  end\nend\n"
     assert_includes places(rewritten).keys, [PATH, 2]
     shadowed = "class Box\n  def x = 1\n  def named(name, ks)\n    a = [1]\n    ks.each { |a| a.public_send(name, \"s\") }\n  end\nend\n"

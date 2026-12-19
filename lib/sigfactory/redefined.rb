@@ -39,6 +39,18 @@ module Sigfactory
     }.freeze #: Hash[Symbol, Array[String]]
     # The macros that define on the class and on its instances.
     BOTH_SIDES = MACROS.keys.grep(/\A(?:class_attribute|(?:thread_)?[cm]attr_)/).freeze #: Array[Symbol]
+    # Calls that return a callable of the method they name.
+    METHOD_OBJECTS = %i[method public_method instance_method singleton_method].freeze #: Array[Symbol]
+
+    # Whether a name may be one that defines, runs code, or hands on a
+    # name: a definer, an eval, a send, or a method object.
+    # @rbs name: String | Regexp
+    #: (String | Regexp) -> bool
+    def self.runs?(name)
+      every = [*DEFINERS, :define_singleton_method, *BODIES, *EVALS, *SENDS, *METHOD_OBJECTS].map(&:to_s)
+      name.is_a?(Regexp) ? every.any? { name.match?(_1) } : every.include?(name)
+    end
+
     # Marks in a nesting for any owner and for none.
     ANY = "*" #: String
     NONE = "?" #: String
@@ -587,6 +599,9 @@ module Sigfactory
             # A name the text does not settle may call any of the definers,
             # which define only the names the call passes them.
             defined = node.block ? nil : passed_names(arguments.drop(1), scope)
+            # The name may be `method` or `send`, which hand a definer they are
+            # passed the names of a later call.
+            defined = nil if defined&.any? { Redefined.runs?(_1) }
             return if defined&.empty?
 
             owners = owners_of(receiver, scope)
@@ -596,11 +611,13 @@ module Sigfactory
           name = method.to_sym
           arguments = arguments.drop(1)
         end
-        if %i[call ()].include?(name) && receiver.is_a?(Prism::CallNode) && %i[method public_method].include?(receiver.name)
-          # `method(:define_method).call(...)` calls a definer by its object.
-          held = names(receiver.arguments&.arguments&.first, scope)
-          if held.nil? || held.any? { |each| each.is_a?(Regexp) || Redefined::DEFINERS.include?(each.to_sym) || each == "define_singleton_method" }
-            add(node, scope, owners_of(receiver.receiver, scope), nil, nil, "#{receiver.name} of a definer")
+        if Redefined::METHOD_OBJECTS.include?(name)
+          # A method object of a definer may be called anywhere, with any
+          # name: `m = Box.method(:define_method); m.call(:x) { }`. One of
+          # Module's instance methods may be bound to any module.
+          held = names(arguments.first, scope)
+          if held.nil? || held.any? { Redefined.runs?(_1) }
+            add(node, scope, name == :instance_method ? nil : owners_of(receiver, scope), nil, nil, "#{name} of a definer")
           end
           return
         end
@@ -774,8 +791,14 @@ module Sigfactory
         nodes.each do |each|
           case each
           when Prism::DefNode then next
+          when Prism::BlockNode, Prism::LambdaNode
+            # A block carries the def's binding, whose locals its callee may set.
+            return {}
+          when Prism::BlockArgumentNode
+            # So does any block argument but a symbol's, made in C.
+            return {} unless each.expression.is_a?(Prism::SymbolNode)
           when Prism::CallNode
-            return {} if %i[binding eval local_variable_set].include?(each.name)
+            return {} if exposes_binding?(each)
           when Prism::LocalVariableWriteNode
             values = literal_values(each.value)
             values ? (bound[each.name] = (bound[each.name] || []) | values) : unsettled << each.name
@@ -891,6 +914,27 @@ module Sigfactory
         end
       end
 
+      # Calls that run code or return a binding with the def's locals: a
+      # binding, an eval of a string or a block, a local's write by name,
+      # and a send or a method object whose name may be one of them, since
+      # `send` reaches the private Kernel#binding. public_send does not.
+      EXPOSERS = %i[binding eval local_variable_set instance_eval instance_exec class_eval module_eval class_exec module_exec].freeze #: Array[Symbol]
+
+      # Whether a call may hand out the def's binding, so code elsewhere may
+      # set its locals.
+      # @rbs node: Prism::CallNode
+      #: (Prism::CallNode) -> bool
+      def exposes_binding?(node)
+        name = node.name
+        return true if EXPOSERS.include?(name)
+        return false unless %i[send __send__ method instance_method public_method singleton_method].include?(name)
+
+        first = node.arguments&.arguments&.first
+        return true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+
+        [*EXPOSERS, :send, :__send__, :method, :instance_method].include?(first.unescaped.to_sym)
+      end
+
       # The literals that are never a module: a definer called on one is
       # the object's own method, which it does not have.
       LITERALS = [
@@ -914,8 +958,14 @@ module Sigfactory
         nodes.each do |each|
           case each
           when Prism::DefNode then next
+          when Prism::BlockNode, Prism::LambdaNode
+            # A block carries the def's binding, whose locals its callee may set.
+            return Set.new
+          when Prism::BlockArgumentNode
+            # So does any block argument but a symbol's, made in C.
+            return Set.new unless each.expression.is_a?(Prism::SymbolNode)
           when Prism::CallNode
-            return Set.new if %i[binding eval local_variable_set].include?(each.name)
+            return Set.new if exposes_binding?(each)
           when Prism::LocalVariableWriteNode
             value = each.value
             LITERALS.any? { value.is_a?(_1) } ? held << each.name : other << each.name

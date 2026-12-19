@@ -377,6 +377,8 @@ module Sigfactory
     class Hierarchy
       # Calls that mix a module into a class or a module.
       MIXERS = %i[include prepend extend extend_object append_features prepend_features].freeze #: Array[Symbol]
+      # The mixers that change only singleton classes.
+      SINGLETON_MIXERS = %i[extend extend_object].freeze #: Array[Symbol]
 
       # @rbs @below: Hash[String, Array[String]]
       # @rbs @modules: Set[String]
@@ -391,6 +393,7 @@ module Sigfactory
       # @rbs @mixed_into: Hash[String, Array[Array[String]]]
       # @rbs @unknown_into: Set[String]
       # @rbs @mixing_any: bool
+      # @rbs @assigned: Set[String]
 
       # @rbs trees: Array[Prism::Node]
       #: (Array[Prism::Node]) -> void
@@ -411,6 +414,19 @@ module Sigfactory
         trees.each { read(_1, [], supers, answering, mixing) }
         trees.each { defined_modules(_1, [], defined) }
         @defined = defined
+        @assigned = Set.new
+        nodes = trees.dup
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          case node
+          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantTargetNode
+            @assigned << node.name.to_s
+          when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathOperatorWriteNode, Prism::ConstantPathAndWriteNode
+            (name = node.target.name) && @assigned << name.to_s
+          when Prism::ConstantPathTargetNode
+            (name = node.name) && @assigned << name.to_s
+          end
+        end
         @pending.each { |name, targets, modules| targets.each { (@mixed_into[_1] ||= []) << modules } unless name == :extend }
         @mixes = {} #: Hash[String, Array[String]]
         @pending.each do |name, targets, modules|
@@ -490,6 +506,12 @@ module Sigfactory
         reached
       end
 
+      # Whether some text writes a constant of the last name with `=`, so
+      # the name may hold any class or module.
+      # @rbs name: String
+      #: (String) -> bool
+      def assigned?(name) = @assigned.include?(name)
+
       # Whether an instance of one of the owners may answer a missing name.
       # @rbs owners: Array[String]?
       #: (Array[String]?) -> bool
@@ -531,7 +553,10 @@ module Sigfactory
           first = arguments.first
           literal = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped.to_sym : nil
           if literal
-            @lent = @mixing_any = true if MIXERS.include?(literal)
+            # extend reaches only singleton classes, never the instance
+            # methods a prepend puts ahead.
+            @lent = true if MIXERS.include?(literal)
+            @mixing_any = true if MIXERS.include?(literal) && !SINGLETON_MIXERS.include?(literal)
           elsif !arguments.drop(1).all? { |each| Walk::LITERALS.any? { each.is_a?(_1) } }
             # A computed name may be extend, given a module it passes.
             @lent = @mixing_any = true
@@ -549,7 +574,14 @@ module Sigfactory
           # A mixin on a constant mixes into that one; any other receiver,
           # or self where the text does not settle it, may be any module.
           written = receiver && Outline.written(receiver)
-          if !written
+          # `Box.singleton_class.prepend(M)` mixes into a singleton class,
+          # which no module of the texts is.
+          singleton_of = receiver.is_a?(Prism::CallNode) && receiver.name == :singleton_class && receiver.receiver && Outline.written(receiver.receiver)
+          if singleton_of
+            nil
+          elsif SINGLETON_MIXERS.include?(name)
+            nil
+          elsif !written
             @mixing_any = true
           elsif %i[append_features prepend_features].include?(name)
             # `N.append_features(M)` mixes N into M.
@@ -657,7 +689,11 @@ module Sigfactory
               (mixing[full] ||= []).concat(prefixes.map { _1.empty? ? bare : "#{_1}::#{bare}" })
             end
           end
+          # A class or module body sets self again, even in a block.
+          depth, singleton = @depth, @singleton
+          @depth = @singleton = 0
           node.compact_child_nodes.each { read(_1, nesting + [full], supers, answering, mixing) }
+          @depth, @singleton = depth, singleton
           return
         when Prism::SingletonClassNode
           # In `class << self` an include lends its module to the class.
@@ -693,6 +729,9 @@ module Sigfactory
       # @rbs @pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
       # @rbs @call: Prism::CallNode?
       # @rbs @prepends: Array[[Definition, Array[String]?]]
+      # @rbs @pathed: Integer
+      # @rbs @body: bool
+      # @rbs @keys: Set[Integer]
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
@@ -707,6 +746,11 @@ module Sigfactory
       #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]], ?Array[[Definition, Array[String]?]]) -> void
       def initialize(path, tables, found, hierarchy, at = nil, aliases = {}, pairs = [], prepends = [])
         @prepends = prepends
+        @pathed = 0
+        # Whether self is the class or module whose body is innermost, as
+        # in a body inside a block, which still opens that class.
+        @body = false
+        @keys = Set.new
         @aliases = aliases
         @pairs = pairs
         @path = path
@@ -750,7 +794,9 @@ module Sigfactory
         # The name of a prepend as a value (a send, an alias, a method
         # object) is no shape the walk lists: it may prepend any module to
         # any class.
-        if (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && Redefined::PREPENDERS.map(&:to_s).include?(node.unescaped)
+        # A hash key, as `prepend: true` of a callback, names an option.
+        @keys << node.key.object_id if node.is_a?(Prism::AssocNode)
+        if (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && !@keys.include?(node.object_id) && Redefined::PREPENDERS.map(&:to_s).include?(node.unescaped)
           add(node, scope, nil, nil, nil, "#{node.unescaped} named as a value")
         end
         nesting = scope.nesting
@@ -766,7 +812,18 @@ module Sigfactory
                   elsif @hierarchy.modules?(classes) || @hierarchy.missing?(classes) then "module"
                   else "object"
                   end
+          # A header written from the top (`class ::C`) leaves the scopes
+          # around it out of the nesting, and one written as a path inside
+          # another (`module Outer; class A::B`) names scopes Ruby does not
+          # read constants in, so the nesting is not the lexical scope.
+          path = node.constant_path
+          pathed = path.is_a?(Prism::ConstantPathNode) && (path.parent.nil? || !nesting.empty?)
+          @pathed += 1 if pathed
+          body = @body
+          @body = true
           node.compact_child_nodes.each { visit(_1, scope.with(nesting: inner, singleton: false, instance: false, own: nil, space:)) }
+          @body = body
+          @pathed -= 1 if pathed
           return
         when Prism::SingletonClassNode
           body = node.body
@@ -775,7 +832,10 @@ module Sigfactory
             visit(body, scope.with(singleton: true, instance: false)) if body
           elsif body
             # `class << Box` opens Box's singleton class wherever it stands.
+            in_body = @body
+            @body = false
             visit(body, scope.with(nesting: nesting + [entry(owners)], singleton: true, settled: false, instance: false, own: nil, space: "module"))
+            @body = in_body
           end
           return
         when Prism::DefNode
@@ -804,7 +864,10 @@ module Sigfactory
             inner = inside(node, scope, owners)
             # A def's literal local is held to the def's guard.
             @guards = guards.merge(inner.bound.keys.to_h { [_1, @guard] })
+            in_body = @body
+            @body = false
             visit(body, inner)
+            @body = in_body
             @forwarding = forwarding
             @objects = objects
             @guard = guard
@@ -851,6 +914,9 @@ module Sigfactory
             visit(arguments, scope) if arguments
             owners = owners_of(receiver, scope)
             inner = nesting + [entry(owners)]
+            # A block it is passed (`&blk`) is written elsewhere, and its defs
+            # define on the receiver any name.
+            add(node, scope, owners, nil, nil, "#{called} of a block it is passed") if block.is_a?(Prism::BlockArgumentNode)
             visit(block, scope.with(nesting: inner, singleton: false, settled: false, instance: false, own: nil, space: "module"))
             return
           end
@@ -869,7 +935,10 @@ module Sigfactory
             return
           end
         when Prism::BlockNode, Prism::LambdaNode
+          body = @body
+          @body = false
           node.compact_child_nodes.each { visit(_1, scope.with(settled: false)) }
+          @body = body
           return
         end
         node.compact_child_nodes.each { visit(_1, scope) }
@@ -1130,14 +1199,26 @@ module Sigfactory
                  elsif singleton_class then of ? owners_of(of, scope) : Redefined.here(nesting)
                  else owners_of(receiver, scope)
                  end
-        singleton = singleton_class || ((receiver.nil? || receiver.is_a?(Prism::SelfNode)) && scope.singleton)
         place = @at || node
         # Only two shapes name what they prepend to: a prepend on self in a
         # class or module body as the text loads, and one on a constant.
         # Any other may reach any class, and its module any name.
-        on_self = (receiver.nil? || receiver.is_a?(Prism::SelfNode)) && scope.settled
+        on_self = (receiver.nil? || receiver.is_a?(Prism::SelfNode)) && (scope.settled || @body)
         on_constant = receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
+        # A constant some text assigns may hold another class or module, a
+        # path through Object names the constant under another name, and a
+        # header written as a path hides the lexical scopes.
+        named = [receiver && Outline.written(receiver), *given.map { Outline.written(_1) }, *nesting].compact
+        if @pathed.positive? || named.any? { |each| each.match?(/\A(::)?Object::/) || @hierarchy.assigned?(each.split("::").last.to_s) }
+          on_self = on_constant = false
+        end
         owners = nil unless on_self || on_constant || singleton_class
+        # A receiver the text does not settle may be a singleton class, so
+        # the prepend may reach either side.
+        singleton = if singleton_class then true
+                    elsif on_self then scope.singleton
+                    elsif on_constant then false
+                    end
         listed = (on_self || on_constant) && !singleton_class
         # A literal is no module, and String#prepend takes one: Module#prepend
         # refuses it.
@@ -1146,7 +1227,9 @@ module Sigfactory
         return if passed && given.empty?
         given.each do |argument|
           written = Outline.written(argument)
-          modules = listed && written && (written.start_with?("::") ? [written.delete_prefix("::")] : ([""] + nesting.reject { [Redefined::ANY, Redefined::NONE].include?(_1) || _1.include?("|") }).map { _1.empty? ? written : "#{_1}::#{written}" })
+          modules = if listed && written
+                      written.start_with?("::") ? [written.delete_prefix("::")] : ([""] + nesting.reject { [Redefined::ANY, Redefined::NONE].include?(_1) || _1.include?("|") }).map { _1.empty? ? written : "#{_1}::#{written}" }
+                    end
           definition = Definition.new(path: @path, offset: place.location.start_offset, line: place.location.start_line, owners:,
                                       singleton:, names: nil, label: "prepend of #{written || "a module"}", settled: false, def: false)
           @found << definition

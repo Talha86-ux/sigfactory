@@ -139,7 +139,9 @@ class RedefinedTest < Minitest::Test
     "prepend of a module something else mixes into" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\nend\nM.include(N)\n",
     "prepend in a singleton class" => "class Box\n  def self.x = 1\n  class << self\n    prepend M\n  end\nend\nmodule M\n  def x = 2\nend\n",
     "prepend of a new module" => "class Box\n  def x = 1\nend\nBox.prepend(Module.new { define_method(:x) { 2 } })\n",
-    "prepend in a hook" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:x) { 2 }\n  def self.included(base) = base.prepend(M)\nend\n",
+    "prepend on a receiver the text does not settle" => "class Box\n  def self.x = 1\nend\nobj.prepend(M)\n",
+    "prepend on self in a block" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:x) { 2 }\nend\nhook { prepend M }\n",
+    "prepend in a hook" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:x) { 2 }\n  included { |base| base.prepend(M) }\nend\n",
     "singleton_class.define_method" => "class Box\n  def self.x = 1\nend\nBox.singleton_class.define_method(:x) { 2 }\n",
     "singleton_class.send" => "class Box\n  def self.x = 1\nend\nBox.singleton_class.send(:define_method, :x) { 2 }\n",
     "def on the constant" => "class Box\n  def self.x = 1\nend\ndef Box.x = 2\n",
@@ -189,6 +191,8 @@ class RedefinedTest < Minitest::Test
   # them alone.
   KEPT = {
     "prepend of a module without the name" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\n  def y = 2\nend\n",
+    "extend on a self the text does not settle" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\n  def y = 2\nend\nhook { extend Other }\n",
+    "prepend in a class body in a block" => "hook do\n  class Box\n    def x = 1\n    prepend M\n  end\nend\nmodule M\n  def y = 2\nend\n",
     "define_method of a method object of another method" => "module Box\n  def self.x = 1\n  def x = 2\n  define_method(:esc, Kernel.instance_method(:format))\n  esc :x\nend\n",
     "module_function in another body" => "module Box\n  def self.x = 1\n  module_function\n  class Inner\n    def x = 2\n  end\nend\n",
     "delegate of another name" => "class Box\n  def x = 1\n  delegate :y, to: :other\nend\n",

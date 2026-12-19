@@ -262,6 +262,11 @@ module Sigfactory
       # Calls that mix a module into a class or a module.
       MIXERS: Array[Symbol]
 
+      # The mixers that change only singleton classes.
+      SINGLETON_MIXERS: Array[Symbol]
+
+      @assigned: Set[String]
+
       @mixing_any: bool
 
       @unknown_into: Set[String]
@@ -310,6 +315,12 @@ module Sigfactory
       # @rbs static: bool
       # : (Array[String], ?static: bool) -> Array[String]?
       def own_modules: (Array[String], ?static: bool) -> Array[String]?
+
+      # Whether some text writes a constant of the last name with `=`, so
+      # the name may hold any class or module.
+      # @rbs name: String
+      # : (String) -> bool
+      def assigned?: (String) -> bool
 
       # Whether an instance of one of the owners may answer a missing name.
       # @rbs owners: Array[String]?
@@ -363,33 +374,39 @@ module Sigfactory
 
     # One walk of one text.
     class Walk
-      @prepends: Array[[ Definition, Array[String]? ]]
-
-      @call: Prism::CallNode?
-
-      @pairs: Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol ]]
-
-      @aliases: Hash[Symbol | Regexp, Symbol]
-
-      @module_function: bool
-
-      @guards: Hash[Symbol, Guard]
-
-      @guard: Guard
-
-      @forwarding: [ Symbol, Symbol?, Symbol? ]?
-
-      @hierarchy: Hierarchy
-
-      @objects: Set[Symbol]
-
-      @at: Prism::Node?
-
-      @found: Array[Definition]
+      @path: String
 
       @tables: Hash[Symbol, Prism::ArrayNode]
 
-      @path: String
+      @found: Array[Definition]
+
+      @at: Prism::Node?
+
+      @objects: Set[Symbol]
+
+      @hierarchy: Hierarchy
+
+      @forwarding: [ Symbol, Symbol?, Symbol? ]?
+
+      @guard: Guard
+
+      @guards: Hash[Symbol, Guard]
+
+      @module_function: bool
+
+      @aliases: Hash[Symbol | Regexp, Symbol]
+
+      @pairs: Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol ]]
+
+      @call: Prism::CallNode?
+
+      @prepends: Array[[ Definition, Array[String]? ]]
+
+      @pathed: Integer
+
+      @body: bool
+
+      @keys: Set[Integer]
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.

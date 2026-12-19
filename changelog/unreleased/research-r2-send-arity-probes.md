@@ -1,1 +1,2 @@
 - The parameters of an `initialize` stay untyped where a subclass defines its own `new` or `allocate`, or where the class, a superclass, or a subclass extends a module, since that `new` hands `initialize` what it passes to `super`, which need not be what the caller of `new` passed.
+- Research switch `SIGFACTORY_NEW_SHAPE=1`: a call of `new` the checker cannot resolve no longer keeps an `initialize` untyped when its arguments cannot bind to that `initialize`'s parameters (too few or too many values, a keyword it does not name, a required keyword left out). Off by default.

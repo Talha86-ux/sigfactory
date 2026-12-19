@@ -185,8 +185,9 @@ module Sigfactory
     # @rbs names: Array[Name]
     # @rbs unchecked: Hash[String, String]
     # @rbs arity: bool
-    # : (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool) -> Array[Decision]
+    # @rbs new_shape: bool
+    # : (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool) -> Array[Decision]
 
     # Research, on only with SIGFACTORY_CLOSED_WORLD=1: the parameters of
     # the app's public methods, from every call of the method's name in the
@@ -224,6 +225,19 @@ module Sigfactory
     # @rbs count: Integer?
     # : (Method, Integer?) -> bool
     def self.accepts?: (Method, Integer?) -> bool
+
+    # Whether a call written with these arguments can run the method, as
+    # Ruby 3 binds them: the positional count fits the required, optional,
+    # and rest parameters, each keyword written is one the method names or
+    # a keyword rest takes, and each required keyword is written. Keywords
+    # to a method with no keyword parameter arrive as one more positional
+    # hash. A splat, a keyword splat, or forwarded arguments may fit
+    # anything. A call that cannot bind raises before the body runs, so it
+    # passes the parameters nothing.
+    # @rbs method: Method
+    # @rbs call: Call
+    # : (Method, Call) -> bool
+    def self.takes?: (Method, Call) -> bool
 
     # The first reason a call the checker did not resolve may reach the
     # public method, nil when every call of its name is resolved and one
@@ -289,8 +303,9 @@ module Sigfactory
     # @rbs names: Array[Name]
     # @rbs any_receiver: bool
     # @rbs arity: bool
-    # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool) -> String?
-    def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool) -> String?
+    # @rbs new_shape: bool
+    # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool, ?new_shape: bool) -> String?
+    def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool, ?new_shape: bool) -> String?
 
     # Whether an unresolved call of new is written on a constant whose type
     # the checker still knows as one class that is none of the callers. Such

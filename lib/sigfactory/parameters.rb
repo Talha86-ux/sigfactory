@@ -141,8 +141,9 @@ module Sigfactory
     # @rbs names: Array[Name]
     # @rbs unchecked: Hash[String, String]
     # @rbs arity: bool
-    #: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool) -> Array[Decision]
-    def self.decide(methods, calls, names, unchecked: {}, arity: false)
+    # @rbs new_shape: bool
+    #: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool) -> Array[Decision]
+    def self.decide(methods, calls, names, unchecked: {}, arity: false, new_shape: false)
       by_name = calls.group_by(&:name)
       methods.flat_map do |method|
         typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
@@ -151,7 +152,7 @@ module Sigfactory
         # A reason the checked code gives holds whichever checker read it,
         # so it comes before a file one checker gave no answer for: the
         # same code then gets the same reason from Steep and from scarp.
-        reason = method.open || opening(method, by_name, calls, names, arity:) || unread(method, unchecked)
+        reason = method.open || opening(method, by_name, calls, names, arity:, new_shape:) || unread(method, unchecked)
         if reason
           next typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) }
         end
@@ -229,6 +230,40 @@ module Sigfactory
 
       required = kinds.count("req")
       count >= required && (kinds.include?("rest") || count <= required + kinds.count("opt"))
+    end
+
+    # Whether a call written with these arguments can run the method, as
+    # Ruby 3 binds them: the positional count fits the required, optional,
+    # and rest parameters, each keyword written is one the method names or
+    # a keyword rest takes, and each required keyword is written. Keywords
+    # to a method with no keyword parameter arrive as one more positional
+    # hash. A splat, a keyword splat, or forwarded arguments may fit
+    # anything. A call that cannot bind raises before the body runs, so it
+    # passes the parameters nothing.
+    # @rbs method: Method
+    # @rbs call: Call
+    #: (Method, Call) -> bool
+    def self.takes?(method, call)
+      return true if call.spread
+
+      parameters = method.parameters
+      kinds = parameters.map(&:kind)
+      written = call.keywords.keys
+      positional = call.arguments.size
+      keyed = kinds.any? { %w[key keyreq keyrest].include?(_1) }
+      return false if kinds.include?("nokey") && !written.empty?
+
+      unless keyed
+        positional += 1 unless written.empty?
+        written = [] #: Array[String]
+      end
+      required = kinds.count("req")
+      return false unless positional >= required && (kinds.include?("rest") || positional <= required + kinds.count("opt"))
+
+      named = parameters.select { %w[key keyreq].include?(_1.kind) }.map { _1.name.to_s }
+      return false if !kinds.include?("keyrest") && !(written - named).empty?
+
+      parameters.select { _1.kind == "keyreq" }.all? { written.include?(_1.name.to_s) }
     end
 
     # The first reason a call the checker did not resolve may reach the
@@ -344,8 +379,9 @@ module Sigfactory
     # @rbs names: Array[Name]
     # @rbs any_receiver: bool
     # @rbs arity: bool
-    #: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool) -> String?
-    def self.opening(method, by_name, calls, names, any_receiver: false, arity: false)
+    # @rbs new_shape: bool
+    #: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool, ?new_shape: bool) -> String?
+    def self.opening(method, by_name, calls, names, any_receiver: false, arity: false, new_shape: false)
       left = "so sigfactory leaves its parameters untyped"
       callers = method.callers.to_set
       named = names.find { %w[symbol string].include?(_1.how) && _1.name == method.name }
@@ -377,6 +413,12 @@ module Sigfactory
         # call of the name is not this method.
         next unless initialize || any_receiver || on_self
         next if initialize && builds_another?(call, callers)
+        # Research (SIGFACTORY_NEW_SHAPE): a new the checker did not resolve
+        # runs an initialize only if its arguments bind to its parameters.
+        # Signatures#built has already kept open every initialize that a
+        # new of its own, of a class below, or of an extended module may
+        # call with other arguments.
+        next if initialize && new_shape && !takes?(method, call)
 
         return "the checker could not resolve the call at #{call.path}:#{call.line} (#{call.kind}), which may reach it, #{left}"
       end

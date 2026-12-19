@@ -705,7 +705,7 @@ A controller's render gives the String body it set, for an ordinary render: no s
 - Takes for true: no render passes stream: true; a streamed render gives a streaming body, not a String
 - Takes for true: the values of plain:, html:, and body: are Strings, and json:, js:, and xml: are values Rails turns into a String
 - Takes for true: no app or gem adds a renderer with ActionController.add_renderer, and no module defines render ahead of Action Pack's in a controller
-- Lean model: none
+- Lean model: [ControllerRenders.lean](gems/actionpack/controller_renders/ControllerRenders.lean)
 
 ### rate_limit
 

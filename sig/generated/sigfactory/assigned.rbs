@@ -270,8 +270,8 @@ module Sigfactory
 
       # A superclass as written, by the nesting Ruby looks it up through,
       # among the classes the texts define, else from the top.
-      # : (String, Array[String]) -> String
-      def resolve: (String, Array[String]) -> String
+      # : (String, Array[String], String) -> String
+      def resolve: (String, Array[String], String) -> String
     end
 
     # The reads of one variable of one class and its subclasses, and

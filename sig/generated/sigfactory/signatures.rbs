@@ -472,6 +472,14 @@ module Sigfactory
     # : (Outline::Reference, ^(String) -> bool) -> String
     def self.resolve: (Outline::Reference, ^(String) -> bool) -> String
 
+    # Ruby evaluates the superclass expression before it installs the new
+    # class constant. Inside nested modules A and B, class D < D can
+    # inherit A::D. A later class E < D sees A::B::D.
+    # @rbs outline: Outline::Namespace
+    # @rbs known: ^(String) -> bool
+    # : (Outline::Namespace, ^(String) -> bool) -> String?
+    def self.parent_of: (Outline::Namespace, ^(String) -> bool) -> String?
+
     # One outline as a namespace of the facts. A Struct or Data class is a
     # record only when its superclass resolves to Struct or Data itself.
     # A private constant is written as a constant: RBS has no private one,

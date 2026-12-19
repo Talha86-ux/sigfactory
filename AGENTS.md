@@ -87,7 +87,7 @@ Do not reference private tools, private repositories, or internal working docume
 
 `bin/` holds tools for the research loop; none ships in the gem. Reach for them before doing the step by hand:
 
-- A change to how a type is inferred: CI's probes job runs the known counterexamples of `test/probes/` against the base and fails on a new HOLE or error; run `bundle exec bin/probe --ref BRANCH --base main test/probes` before handing it on, and `bin/typediff --base main --head BRANCH DIR` on a plain project to see which types it gained or lost, with `--reasons` for why the rest stay untyped.
+- A change to how a type is inferred: CI's probes job runs the known counterexamples of `test/probes/` against the base and fails on a new HOLE or error; run `bundle exec bin/probe --ref BRANCH --base main test/probes` before handing it on, and `bin/typediff --base main --head BRANCH DIR` on a plain project to see which types it gained or lost, with `--reasons` for why the rest stay untyped. A rule that types a new shape: `bin/probe-variants` writes the ways code elsewhere can replace it, for bin/probe to run.
 - A plain project made of a gem's source: `bin/gem-src` fills a cache from a lock once.
 - A change to Reflect or Signatures: `bin/regen-fixture` writes the fixture again; `bin/accept` rewrites the expected literals of the tests it moved, and every rewritten literal is read in the diff.
 - A second checkout of a branch: `bin/worktree`, which carries the shop's bundle settings and the installed collection.

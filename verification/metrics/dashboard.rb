@@ -18,6 +18,9 @@ require "fileutils"
 
 module Dashboard
   REPOSITORY = "https://github.com/meganemura/sigfactory"
+  # The roadmap is prose the owner edits, kept as HTML beside the docs, so
+  # one page shows where the project is going and what it measures now.
+  ROADMAP = File.read(File.expand_path("../../docs/roadmap.html", __dir__))
   # Each target keeps its color on every chart, in the order of
   # docs/goals.md, so a color names one app wherever it is.
   TARGETS = %w[codetriage lobsters writebook campfire].freeze
@@ -185,12 +188,15 @@ module Dashboard
       <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>sigfactory KPIs</title>
+      <title>sigfactory: roadmap and KPIs</title>
       <style>#{STYLE}</style>
       </head>
       <body>
       <main class="viz-root">
-      <h1>sigfactory KPIs</h1>
+      <h1>sigfactory</h1>
+      <p><a href="#{REPOSITORY}">#{REPOSITORY.delete_prefix("https://")}</a></p>
+      #{ROADMAP}
+      <h2 id="kpis">KPIs</h2>
       <p class="note">sigfactory writes RBS for a Rails app from the booted app. These charts show how much of each target app it types, whether its check tells the truth, and what the types stand on. The numbers come from the scheduled runs of the Targets workflow on main, as <a href="#{REPOSITORY}/blob/main/docs/metrics.md">docs/metrics.md</a> defines them. A missing number shows its reason. It is never shown as 0.</p>
       #{body}
       </main>

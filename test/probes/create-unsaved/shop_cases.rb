@@ -15,6 +15,7 @@ SHOP = {
       def self.u2 = create!(code: "u", percent: 99).persisted?
       def self.u3 = find_or_create_by!(code: "u", percent: 99).id
       def self.u4 = where(code: "u").create!(percent: 99).id
+      def self.u5 = where(code: "u").first_or_create!(percent: 99).id
       def self.u6 = new(code: "u", percent: 99).tap(&:save!).id
 
     RUBY
@@ -26,5 +27,6 @@ CASES = [
   ["u2 create! persisted?", nil, "false", "Coupon.u2"],
   ["u3 find_or_create_by! id", nil, "nil", "Coupon.u3"],
   ["u4 relation create! id", nil, "nil", "Coupon.u4"],
+  ["u5 first_or_create! id", nil, "nil", "Coupon.u5"],
   ["u6 save! id", nil, "nil", "Coupon.u6"]
 ].freeze

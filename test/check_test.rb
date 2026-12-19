@@ -723,7 +723,8 @@ class CheckTest < Minitest::Test
       "app/probe.rb:5:12: [error] LineItem#id #{from_new} nil has no method succ.",
       "app/probe.rb:6:18: [error] LineItem#quantity #{from_new} nil has no method succ.",
       "app/probe.rb:7:31: [error] LineItem#sku #{from_new} nil has no method upcase.",
-      "app/probe.rb:8:51: [error] LineItem#sku #{from_new} nil has no method upcase."
+      "app/probe.rb:8:51: [error] LineItem#sku #{from_new} nil has no method upcase.",
+      "app/probe.rb:10:36: [error] LineItem#id #{from_new} nil has no method succ."
     ], found
   end
 

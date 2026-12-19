@@ -54,4 +54,20 @@ class ProbeToolTest < Minitest::Test
       refute_empty Dir[File.join(cache, "*.json")]
     end
   end
+
+  # A singleton target reads the class's own method, and a source under
+  # sig/ is the project's own signature file, not Ruby to load.
+  def test_a_singleton_target_and_a_signature_file
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "cases.rb"), <<~'RUBY')
+        CASES = [
+          ["s", "class C\n  def self.x = 1\nend\n", "C.x", "C.x"],
+          ["g", { "probe.rb" => "class C\n  def y = @y\nend\n", "sig/c.rbs" => "class C\n  def y: () -> Integer\nend\n" }, "C.new.y", "C#y"]
+        ]
+      RUBY
+      out, = Open3.capture2e(RbConfig.ruby, PROBE, "--checker", "steep", dir)
+      assert_match(/^ok      steep .*s: ::Integer  \(run time: 1\)$/, out)
+      assert_match(/^HOLE    steep .*g: ::Integer  \(run time: nil\)$/, out)
+    end
+  end
 end

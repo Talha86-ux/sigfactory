@@ -9,7 +9,7 @@
 # the same for the whole folder, with a build folder that one run owns. It
 # is a research tool for this repository and ships in no gem.
 #
-#   bin/lean-run verification/lean/LedgerCheck.lean ARGS...   lean --run with ARGS
+#   bin/lean-run verification/lean/LedgerMain.lean ARGS...    lean --run with ARGS
 #   bin/lean-run --check verification/lean/Hypotheses.lean    elaborate only
 #
 # The cache is $SIGFACTORY_LEAN_CACHE, else ~/.cache/sigfactory/lean. An

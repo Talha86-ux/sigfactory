@@ -7,6 +7,7 @@ Each folder here holds one skill: a procedure that an agent runs from start to e
 | [sigfactory-lean-verification](sigfactory-lean-verification/SKILL.md) | infer a Ruby or Rails contract, write a Lean model, measure generated RBS |
 | [sigfactory-ci-speed](sigfactory-ci-speed/SKILL.md) | make CI, the test suite, or `sigfactory rbs` faster with the same results |
 | [sigfactory-rails-contracts](sigfactory-rails-contracts/SKILL.md) | type a method of Rails or another gem with a contract, from its source to the slots it frees |
+| [sigfactory-allowlist-rule](sigfactory-allowlist-rule/SKILL.md) | type a shape of the app's own code with a rule that lists what it proves, behind a switch, and show the slots it frees |
 | [sigfactory-soundness-hunt](sigfactory-soundness-hunt/SKILL.md) | find run-time values that a type sigfactory writes does not hold, and keep each as a case in `test/probes/` |
 
 ## Why here, and in this form
@@ -21,7 +22,7 @@ Each folder here holds one skill: a procedure that an agent runs from start to e
 
 ## Work a queue
 
-A skill whose work comes as items names its queue of `bin/queue`, such as `review` or `contract`, and runs in a loop: take the next item, hold it, do the work, end the hold, and take the next one, until the queue is empty. The hold keeps two agents off one item, and an item given back with a note lets the next agent go on from there.
+A skill whose work comes as items names its queue of `bin/queue`, such as `soundness`, `contract`, or `rule`, and runs in a loop: take the next item, hold it, do the work, end the hold, and take the next one, until the queue is empty. The hold keeps two agents off one item, and an item given back with a note lets the next agent go on from there.
 
 ## Keep a skill current
 

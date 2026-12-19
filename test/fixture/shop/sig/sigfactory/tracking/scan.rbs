@@ -130,7 +130,7 @@ class ::Tracking::Scan < ::Tracking::Record
   def self.find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Tracking::Scan]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Tracking::Scan], nil]
   def self.first: () -> ::Tracking::Scan? | (::Integer) -> ::Array[::Tracking::Scan]
   def self.first!: () -> ::Tracking::Scan
-  def self.in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::Tracking::Scan::ActiveRecord_Relation) -> void } -> nil | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
+  def self.in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { ((::Tracking::Scan::ActiveRecord_Relation | ::Tracking::Scan::ActiveRecord_AssociationRelation)) -> void } -> nil | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
   def self.last: () -> ::Tracking::Scan? | (::Integer) -> ::Array[::Tracking::Scan]
   def self.last!: () -> ::Tracking::Scan
   def self.take: () -> ::Tracking::Scan? | (::Integer) -> ::Array[::Tracking::Scan]

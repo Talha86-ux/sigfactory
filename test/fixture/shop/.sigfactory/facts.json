@@ -85219,6 +85219,10 @@
       "nesting": []
     },
     {
+      "path": "::ActiveRecord_AssociationRelation",
+      "nesting": []
+    },
+    {
       "path": "::ActiveRecord_Relation",
       "nesting": []
     },

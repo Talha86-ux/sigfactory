@@ -2277,7 +2277,7 @@ module Sigfactory
         # mixes into every model, as the model's own object does.
         return !@facts.model(owner).nil? if singleton || !@facts.model(owner).nil?
 
-        made = owner[/\A(.+)::ActiveRecord_(?:Relation|Associations_CollectionProxy)\z/, 1]
+        made = owner[/\A(.+)::ActiveRecord_(?:Relation|AssociationRelation|Associations_CollectionProxy)\z/, 1]
         !made.nil? && !@facts.model(made).nil?
       end
 

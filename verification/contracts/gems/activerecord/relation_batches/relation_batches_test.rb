@@ -56,9 +56,12 @@ class RelationBatchesTest < Minitest::Test
                     %{model}::ActiveRecord_Associations_CollectionProxy#in_batches %{model}::<<self#in_batches], given.map { _1.fetch(:method) }
     assert(given.all? { _1.fetch(:expands) == "models" })
     assert_equal %w[ActiveRecord::Batches ActiveRecord::Batches ActiveRecord::Querying] * 3, given.map { _1.fetch(:answered_by) }
-    # Each batch of in_batches is a relation of the model's relation class;
-    # a collection's are of its association relation, which takes untyped.
-    assert_equal ["{ (::%{model}::ActiveRecord_Relation) -> void } -> nil", "{ (untyped) -> void } -> nil", "{ (::%{model}::ActiveRecord_Relation) -> void } -> nil"],
+    # Each batch of a relation's in_batches is a relation of the model's
+    # relation class; a collection's are of its association relation,
+    # which takes untyped, and the model's may be either, since `all`
+    # under an association's scoping is the association relation.
+    either = "(::%{model}::ActiveRecord_Relation | ::%{model}::ActiveRecord_AssociationRelation)"
+    assert_equal ["{ (::%{model}::ActiveRecord_Relation) -> void } -> nil", "{ (untyped) -> void } -> nil", "{ (#{either}) -> void } -> nil"],
                  given.last(3).map { _1.fetch(:type)[/\{.*?-> nil/] }
     assert_equal FIND_EACH.sub("  def find_each: ", "").gsub(/\n +\| /, " | ").chomp.gsub("::Parcel", "::%{model}"), given.first.fetch(:type)
   end

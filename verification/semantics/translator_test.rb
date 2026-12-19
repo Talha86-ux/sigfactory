@@ -262,4 +262,95 @@ class SemanticsTranslatorTest < Minitest::Test
     assert_equal %w[propext Classical.choice Quot.sound], prov["axioms"]
     assert_equal Sigfactory::Semantics::IvarChecker.lean_digest, prov["lean_digest"]
   end
+
+  def test_newly_handled_nodes_no_unhandled_havoc
+    snippets = {
+      multi_write_ivar: "class A; def f; @x, y = 1, 2; end; end",
+      block_arg: "class A; def f(&b); [1].map(&b); end; end",
+      lambda_node: "class A; def f; ->(x) { x }; end; end",
+      it_param: "class A; def f; [1].map { it }; end; end",
+      splat_assoc_splat: "class A; def f(a, h); [*a]; { **h }; end; end",
+      implicit_hash: "class A; def f(x); { x: }; end; end",
+      interp_regexp_sym: 'class A; def f(x); /a#{x}/; :"s#{x}"; end; end',
+      call_target: "class A; def f(o); o.x, y = 1, 2; end; end",
+      defined_and_numref: "class A; def f; defined?(Foo); $1; end; end",
+      singleton_class: "class A; class << self; def cls_m; @x = 'cls'; end; end; def initialize; @x = 1; end; end",
+      call_index_or_op_write: "class A; def f(o, h); o.x ||= 1; o.y += 1; h[:a] ||= 1; h[:b] += 1; end; end"
+    }
+    t = Sigfactory::Semantics::Translator.new(hypotheses: %w[H_lib_ivar_frame])
+    snippets.each do |label, src|
+      prog = t.translate(src)
+      unhandled = prog.havocs.select { |h| h.reason.start_with?("unhandled_node:") }
+      assert_empty unhandled, "Unexpected unhandled_node havoc for #{label}: #{unhandled.inspect}"
+    end
+  end
+
+  def test_multi_write_ivar_is_unknown_and_singleton_class_does_not_pollute_instance
+    checker = Sigfactory::Semantics::IvarChecker.new
+    hyps = %w[H_lib_ivar_frame]
+
+    t = Sigfactory::Semantics::Translator.new(hypotheses: hyps)
+    prog1 = t.translate("class A; def initialize; @x = 1; end; def f; @x, y = 1, 2; end; end")
+    res1 = checker.check_program_lean(prog1, hypotheses: hyps)
+    assert_nil res1[["A", "@x"]].types
+
+    prog2 = t.translate("class A; class << self; def cls_m; @x = 'cls'; end; end; def initialize; @x = 1; end; end")
+    res2 = checker.check_program_lean(prog2, hypotheses: hyps)
+    assert_equal [:int], res2[["A", "@x"]].types
+  end
+
+  def test_attr_accessor_writer_calls_count_as_ivar_writes
+    checker = Sigfactory::Semantics::IvarChecker.new
+    hyps = %w[H_lib_ivar_frame]
+    t = Sigfactory::Semantics::Translator.new(hypotheses: hyps)
+
+    prog1 = t.translate("class A; attr_accessor :x; def initialize; @x = 1; end; def f; self.x = 's'; end; end")
+    res1 = checker.check_program_lean(prog1, hypotheses: hyps)
+    assert_equal [:int, :str], res1[["A", "@x"]].types
+
+    prog2 = t.translate("class A; attr_accessor :x; def initialize; @x = 1; end; end\ndef g(o); o.x = 's'; end")
+    res2 = checker.check_program_lean(prog2, hypotheses: hyps)
+    assert_equal [:int, :str], res2[["A", "@x"]].types
+  end
+
+  def test_hypotheses_ext_and_reflection_boundary
+    checker = Sigfactory::Semantics::IvarChecker.new
+    hyps = %w[H_lib_ivar_frame H_rails_generated H_lib_block_self]
+    src = <<~RUBY
+      class Order < ActiveRecord::Base
+        def initialize
+          @count = 1
+        end
+        def run
+          render :show
+          where(id: 1)
+          each_item { @count = 2 }
+        end
+      end
+    RUBY
+
+    t_off = Sigfactory::Semantics::Translator.new
+    prog_off = t_off.translate(src)
+    assert_nil checker.check_program_lean(prog_off)[["Order", "@count"]].types
+
+    t_on = Sigfactory::Semantics::Translator.new(hypotheses: hyps, rails_generated: %w[where])
+    prog_on = t_on.translate(src)
+    plan = checker.build_plan(prog_on, hypotheses: hyps)
+    out = Sigfactory::Semantics::IvarChecker.run_lean_json(plan)
+    row = out["results"].find { |r| r["klass"] == "Order" && r["ivar"] == "@count" }
+    assert_equal ["int"], row["types"]
+    assert_equal %w[H_lib_block_self H_lib_ivar_frame H_rails_generated], row["provenance"]["hypotheses"]
+
+    refl_src = "class Box; def initialize; @x = 1; end; def bad; instance_variable_set(:@x, 's'); end; end"
+    prog_refl = t_on.translate(refl_src)
+    assert_nil checker.check_program_lean(prog_refl, hypotheses: hyps)[["Box", "@x"]].types
+
+    send0_src = "class Box; def initialize; @x = 1; end; def f(m); send(m); end; end"
+    prog_send0 = t_on.translate(send0_src)
+    assert_equal [:int], checker.check_program_lean(prog_send0, hypotheses: hyps)[["Box", "@x"]].types
+
+    send1_src = "class Box; def initialize; @x = 1; end; def f(m); send(m, 's'); end; end"
+    prog_send1 = t_on.translate(send1_src)
+    assert_nil checker.check_program_lean(prog_send1, hypotheses: hyps)[["Box", "@x"]].types
+  end
 end

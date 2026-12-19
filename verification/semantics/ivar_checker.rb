@@ -53,7 +53,9 @@ module Sigfactory
       # Builds the JSON plan consumed by verification/lean/CoreRubyCheck.lean,
       # which evaluates Sigfactory.CoreRuby.inferIvarType — the exact same
       # function proved sound by Sigfactory.CoreRuby.inferIvarType_sound.
-      def build_plan(program)
+      def build_plan(program, hypotheses: [])
+        hyps = hypotheses.map(&:to_s)
+        lib_frame = hyps.include?("H_lib_ivar_frame")
         defined_names = (
           program.classes.map(&:name) +
           program.modules.map(&:name) +
@@ -98,17 +100,28 @@ module Sigfactory
         mixins[obj_c] << kernel_c
 
         program.modules.each { |mod| modules << find.call(mod.name) }
+        external_leaves = []
         program.classes.each do |cls|
           c = find.call(cls.name)
           next if c == obj_c || c == basic_c
 
           sup = cls.superclass
-          parents[c] = sup.nil? ? obj_c : find.call(sup)
+          sup_c = sup.nil? ? obj_c : find.call(sup)
+          parents[c] = sup_c
+          if lib_frame && sup && !defined_names.include?(sup) && !parents.key?(sup_c)
+            parents[sup_c] = obj_c
+            external_leaves << sup_c
+          end
         end
         program.mixins.each do |m|
           next if m.kind == :extend
 
-          mixins[find.call(m.host)] << find.call(m.target)
+          target_c = find.call(m.target)
+          mixins[find.call(m.host)] << target_c
+          if lib_frame && !defined_names.include?(m.target) && !modules.include?(target_c)
+            modules << target_c
+            external_leaves << target_c
+          end
         end
 
         hierarchy = Sigfactory::Receivers.hierarchy(
@@ -135,6 +148,7 @@ module Sigfactory
           writes_by_owner.keys +
           program.classes.map { |c| find.call(c.name) } +
           program.modules.map { |m| find.call(m.name) } +
+          external_leaves +
           [obj_c, basic_c, kernel_c]
         ).uniq
         reach = {}
@@ -190,6 +204,7 @@ module Sigfactory
 
         {
           "rule" => "ivar",
+          "hypotheses" => hyps,
           "program" => { "classes" => lean_classes, "top_level" => top_level },
           "reach" => reach,
           "sub" => sub,
@@ -197,8 +212,8 @@ module Sigfactory
         }
       end
 
-      def check_program_lean(program)
-        plan = build_plan(program)
+      def check_program_lean(program, hypotheses: [])
+        plan = build_plan(program, hypotheses: hypotheses)
         return {} if plan["queries"].empty?
 
         out = self.class.run_lean_json(plan)
@@ -273,6 +288,14 @@ module Sigfactory
             "tag" => "call",
             "recv" => expr.recv ? expr_to_json(expr.recv) : nil,
             "name" => expr.name.to_s,
+            "args" => expr.args.map { |a| expr_to_json(a) },
+            "blk" => expr.blk ? expr_to_json(expr.blk) : nil
+          }
+        when Ext
+          {
+            "tag" => "ext",
+            "hyps" => expr.hyps.map(&:to_s),
+            "recv" => expr.recv ? expr_to_json(expr.recv) : nil,
             "args" => expr.args.map { |a| expr_to_json(a) },
             "blk" => expr.blk ? expr_to_json(expr.blk) : nil
           }
@@ -466,7 +489,7 @@ module Sigfactory
         when Loop
           collect_writes(expr.cond, out)
           collect_writes(expr.body, out)
-        when Call
+        when Call, Ext
           collect_writes(expr.recv, out) if expr.recv
           expr.args.each { |a| collect_writes(a, out) }
           collect_writes(expr.blk, out) if expr.blk

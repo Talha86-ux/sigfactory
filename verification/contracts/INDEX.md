@@ -612,7 +612,7 @@ The reader of each fixture set that `fixtures :all` names: with a fixture's name
 - Stands on activerecord: 14 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no code of the app defines method_missing on a test class ahead of TestFixtures
-- Lean model: none
+- Lean model: [FixtureReaders.lean](gems/activerecord/fixture_readers/FixtureReaders.lean)
 
 ### mailer_actions
 

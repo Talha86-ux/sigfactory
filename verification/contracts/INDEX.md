@@ -538,7 +538,7 @@ A subclass of ActiveSupport::CurrentAttributes answers each public instance meth
 - Stands on activesupport: 4 lines of 2 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no file of the application defines a class method of the same name on the subclass, which Rails would keep
-- Lean model: none
+- Lean model: [CurrentAttributes.lean](gems/activesupport/current_attributes/CurrentAttributes.lean)
 
 ### error_add
 

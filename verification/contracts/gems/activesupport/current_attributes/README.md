@@ -18,8 +18,17 @@ The contract writes no signature. It ships as a contract that `forwards` `Active
 - The marker lines of `stands_on` in the locked Active Support.
 - `current_attributes_conformance.rb` runs on the booted application. It writes a subclass of its own with a def, a def with arguments and a block, and a method of an included module, and a subclass of that one. It sees that each class method gives the very object its instance method gives, that it calls the instance method once, and that each class has one instance of its own class.
 
+## What Lean proves
+
+`CurrentAttributes.lean` models the kept instances as a function from a class's key to an instance or none, and the class method as the instance method on the instance `instance` gives.
+
+- `class_call_is_the_instance_call`: for every app, a class method gives what the instance method gives on the kept instance, with the same arguments.
+- `one_instance_for_a_class`: a second call on the same class reaches the instance the first one made.
+- `a_subclass_has_its_own`: a call on one class leaves the instance of every other class as it was.
+- `agrees_sound`: the checker that `certify` asks about one run holds that the conformance saw each kind of class method give what the instance method gave.
+
 ## What it assumes
 
 - No file of the app defines a class method of the same name on the subclass, which Rails would keep.
 
-The contract has no Lean model: the type it gives is the type the gem decided for another method, and the conformance sees that the two calls give one object.
+The type it gives is the type the gem decided for another method, and the conformance sees that the two calls give one object.

@@ -50,6 +50,20 @@ module Contracts
     }.freeze
     SEEN = { "same" => SAME }.freeze
 
+    # The kinds as Lean names them.
+    KINDS = {
+      "a def" => ".aDef", "arguments and a block" => ".argumentsAndABlock",
+      "a method of an included module" => ".includedModule", "the instance method is called once" => ".calledOnce",
+      "one instance for the class" => ".oneInstance", "a subclass has its own instance" => ".subclassOwnInstance"
+    }.freeze
+
+    # Lean decides what the conformance saw for each kind of class
+    # method against the model of the forward and the kept instance.
+    def self.certify(lean, report, _signatures)
+      seen = report.fetch("observations").fetch("same").map { |kind, same| lean.tuple(KINDS.fetch(kind, ".other"), same.to_s) }
+      lean.decide "agrees", lean.list(seen), about: "Each kind of class method gave what the instance method gave on the one instance of its class."
+    end
+
     def self.write(page)
       page.observed(**SEEN)
     end

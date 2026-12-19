@@ -96,12 +96,14 @@ module Sigfactory
       # a walk finds no new one.
       aliases = {} #: Hash[Symbol, Symbol]
       found = [] #: Array[Definition]
-      4.times do
+      walks = 0
+      loop do
+        walks += 1
         found = []
         pairs = [] #: Array[[Array[String | Regexp]?, Array[String | Regexp]?]]
         trees.each { |path, tree| Walk.new(path, tables, found, nil, aliases, pairs).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false)) }
         seen = alias_map(pairs)
-        break if seen == aliases
+        break if seen == aliases || walks == 4
 
         aliases = seen
       end

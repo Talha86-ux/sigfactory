@@ -119,6 +119,14 @@ class ParametersTest < Minitest::Test
     assert_equal({ "item" => "::Integer" }, decide(method, [call, sent.with(arguments: [["sym", "::Symbol"]])]), "a literal name is read from the text")
   end
 
+# singleton_method hands out a Method of a singleton method, private or
+# not, as ClosedWorld lists among the method objects.
+def test_singleton_method_by_a_name_that_is_no_literal_opens_it
+  sent = call("singleton_method", [["lvar", "::Symbol"]], line: 6, reached: ["::Object#singleton_method"], receiver: "lvar", receiver_type: "::Crate | nil")
+  reason = "a call of singleton_method at app/models/crate.rb:6 on a receiver that may be any object names its method at run time, so sigfactory leaves its parameters untyped"
+  assert_equal({ "item" => reason }, decide(method, [call, sent]))
+end
+
   # Ruby's public_send and public_method refuse a private method, and
   # Active Support's try calls public_send, so none of them opens a
   # private method or an initialize. They still open a public one.

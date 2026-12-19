@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "closed_world"
 require_relative "facts"
 require_relative "results"
 
@@ -110,8 +111,8 @@ module Sigfactory
     # The calls that hand a method its name as a value: one of these with
     # a name that is no literal may call any private method of self, or of
     # its receiver.
-    BY_NAME = %w[send public_send __send__ method public_method instance_method public_instance_method define_method alias_method
-                 try try!].freeze #: Array[String]
+    # The sends and method objects are ClosedWorld's, which every rule reads.
+    BY_NAME = [*ClosedWorld::SENDS, *ClosedWorld::METHOD_OBJECTS, :define_method, :alias_method, :try, :try!].map(&:to_s).uniq.freeze #: Array[String]
 
     # A Method object can receive its arguments later. Only immediate
     # dispatch consumes one selector and forwards the remaining arguments.

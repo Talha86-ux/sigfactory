@@ -1476,7 +1476,7 @@ module Sigfactory
     #: (Array[Parameters::Call], untyped, Hash[untyped, untyped]) -> Array[Parameters::Call]
     def hold_loop_arguments(calls, root, parents)
       nodes = [root, *parents.keys]
-      return calls unless nodes.any? { %i[while until while_post until_post for].include?(_1.type) }
+      return calls unless nodes.any? { %i[while until while_post until_post for break].include?(_1.type) }
 
       held = Set.new #: Set[[Integer, String, Integer]]
       nodes.each do |node|
@@ -2037,7 +2037,7 @@ module Sigfactory
         next unless node.is_a?(::Parser::AST::Node)
         next if LOCAL_SCOPES.include?(node.type)
 
-        has_loop = true if %i[while until while_post until_post for].include?(node.type)
+        has_loop = true if %i[while until while_post until_post for break].include?(node.type)
         # A call typed bot can hide the rest of a sequence (for example
         # loop can finish on StopIteration). A later expression may run.
         if outer && %i[send csend block numblock itblock].include?(node.type) && check.call(node, true)
@@ -2122,8 +2122,35 @@ module Sigfactory
         when :send, :csend, :return, :hash, :kwargs, :pair, :kwsplat, :block_pass, :super
           pending.concat(parts)
         when :block, :numblock, :itblock
+          return true if escaping_break?([parts.last], true)
+
           pending << parts.first << parts.last
         when :or, :and, :rescue, :or_asgn, :and_asgn, :array, :splat then pending.concat(parts)
+        end
+      end
+      false
+    end
+
+    # A bare break supplies nil even when the call normally returns self.
+    # Nested blocks and loops establish their own jump targets.
+    #: (Array[untyped], bool) -> bool
+    def escaping_break?(pending, bare)
+      until pending.empty?
+        part = pending.pop
+        next unless part.is_a?(::Parser::AST::Node)
+        next if LOCAL_SCOPES.include?(part.type)
+        return true if part.type == :break && (bare || !part.children.empty?)
+
+        case part.type
+        when :block, :numblock, :itblock
+          # The call is evaluated outside the block's break target.
+          pending << part.children.first
+        when :while, :until, :while_post, :until_post
+          next
+        when :for
+          pending << part.children[1]
+        else
+          pending.concat(part.children)
         end
       end
       false
@@ -2145,26 +2172,7 @@ module Sigfactory
       when :while, :until, :while_post, :until_post, :for
         # A value carried by break can be missing from the loop type.
         # Hold this exit only when the loop supplies its value.
-        pending = parts.dup #: Array[untyped]
-        until pending.empty?
-          part = pending.pop
-          next unless part.is_a?(::Parser::AST::Node)
-          next if LOCAL_SCOPES.include?(part.type)
-          return true if part.type == :break && !part.children.empty?
-
-          case part.type
-          when :block, :numblock, :itblock
-            # The call is evaluated outside the block's break target.
-            pending << part.children.first
-          when :while, :until, :while_post, :until_post
-            next
-          when :for
-            pending << part.children[1]
-          else
-            pending.concat(part.children)
-          end
-        end
-        return false
+        return escaping_break?(parts.dup, false)
       when :sclass then return true
       when :if, :case, :case_match then parts = parts.drop(1)
       when :when, :in_pattern, :begin, :kwbegin then parts = [parts.last]

@@ -41,6 +41,13 @@ module Sigfactory
     # : (untyped, Symbol, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?, Enumerable[Symbol]) -> Array[String]?
     def self.arm: (untyped, Symbol, ^([ Integer, Integer, Integer, Integer ]) -> [ String, Array[String] ]?, Enumerable[Symbol]) -> Array[String]?
 
+    # Whether a break, next, or redo is written anywhere in the node.
+    # A nested block or loop may be the jump target, which costs only
+    # precision.
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def self.jumps?: (untyped) -> bool
+
     # @rbs node: untyped
     # @rbs format: Symbol
     # : (untyped, Symbol) -> bool

@@ -3036,14 +3036,34 @@ def self.spec_constants = @spec_constants
     end
 
     # Whether the association's records are the model's. A class Ruby
-    # cannot load is compared by the name the association gives.
+    # cannot load is compared by the name the association gives, and where
+    # Active Record cannot give that either, the answer is unknown.
     # @rbs reflection: untyped
     # @rbs klass: untyped
-    #: (untyped, untyped) -> bool
-    def self.target?(reflection, klass)
+    # @rbs unknown: bool
+    #: (untyped, untyped, ?unknown: bool) -> bool
+    def self.target?(reflection, klass, unknown: true)
+      return false if unreachable?(reflection)
+
       reflection.klass == klass
     rescue StandardError, LoadError
-      reflection.class_name.to_s.delete_prefix("::") == klass.name
+      begin
+        reflection.class_name.to_s.delete_prefix("::") == klass.name
+      rescue StandardError, LoadError
+        unknown
+      end
+    end
+
+    # Whether the association goes through one the model does not have.
+    # Active Record raises HasManyThroughAssociationNotFoundError on every
+    # read of it (check_validity!), so it gives no records, and its klass
+    # and class_name raise NoMethodError.
+    # @rbs reflection: untyped
+    #: (untyped) -> bool
+    def self.unreachable?(reflection)
+      reflection.through_reflection? && reflection.through_reflection.nil?
+    rescue StandardError, LoadError
+      false
     end
 
     # Why the model's default scope is not shown to give an ungrouped
@@ -3086,11 +3106,13 @@ def self.spec_constants = @spec_constants
         place = body.is_a?(Proc) ? body.source_location : nil
         return "it is not a block, so it gives whatever the object's call gives" unless place
 
-        known = target?(step, klass) ? shown : Set.new
+        known = target?(step, klass, unknown: false) ? shown : Set.new
         reason = unshown_reason(read_body([place[0], place[1]], step.name.to_s, :association, texts), known)
         return reason if reason
       end
       nil
+    rescue StandardError, LoadError => error
+      "Active Record cannot give the associations it reads through (#{error.class})"
     end
 
     # The block the app wrote for an association's scope. Active Record

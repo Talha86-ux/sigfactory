@@ -155,6 +155,7 @@ class ::LineItem < ::ApplicationRecord
                        | (::Hash[::String, untyped] attributes) -> void
   def decrement: (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String attribute, ?untyped by) -> ::LineItem
   def decrement!: (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::LineItem
+  def destroy!: () -> (::LineItem | true)
   def increment: (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String attribute, ?untyped by) -> ::LineItem
   def increment!: (:id | :order_id | :sku | :quantity | :unit_price | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::LineItem
   def save: (**untyped) ?{ (untyped) -> untyped } -> bool?

@@ -190,6 +190,7 @@ class ::Customer < ::ApplicationRecord
                        | (::Hash[::String, untyped] attributes) -> void
   def decrement: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by) -> ::Customer
   def decrement!: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Customer
+  def destroy!: () -> (::Customer | true)
   def increment: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by) -> ::Customer
   def increment!: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Customer
   def save: (**untyped) ?{ (untyped) -> untyped } -> bool?

@@ -417,7 +417,7 @@ module Sigfactory
           name = inner.last.to_s
           body = (@classes[name] ||= Body.new)
           written = node.superclass&.slice
-          body.superclass ||= resolve(written, nesting) if written
+          body.superclass ||= resolve(written, nesting, name) if written
           statements(node.body, inner, path, name, body)
         when Prism::ModuleNode
           inner = [*nesting, absolute(node.constant_path.slice, nesting)]
@@ -492,11 +492,11 @@ module Sigfactory
 
       # A superclass as written, by the nesting Ruby looks it up through,
       # among the classes the texts define, else from the top.
-      #: (String, Array[String]) -> String
-      def resolve(written, nesting)
+      #: (String, Array[String], String) -> String
+      def resolve(written, nesting, defining)
         return written if written.start_with?("::")
 
-        nesting.reverse.map { "#{_1}::#{written}" }.find { @classes.key?(_1) } || "::#{written}"
+        nesting.reverse.map { "#{_1}::#{written}" }.find { _1 != defining && @classes.key?(_1) } || "::#{written}"
       end
     end
 

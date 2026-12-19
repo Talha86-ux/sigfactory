@@ -118,8 +118,18 @@ What the gem and `verification/` stand on, read from the sigfactory commit the r
 
 [The pages workflow](../.github/workflows/pages.yml) draws these numbers on [the project page](https://meganemura.github.io/sigfactory/) after each Targets run on main, once a day, and by hand.
 `verification/metrics/dashboard.rb` reads `kpi.jsonl` on the `targets` branch: one line per main run, written by `keep_runs.rb` and never trimmed, so the charts go back further than the twenty kept runs.
-The page is one column: the two goals as big numbers, then one line chart per KPI with a line per target, the latest value with its change from the run before and from a day before, and the health of the last twenty runs.
-A failed run is a cross on the axis, and a number that a run does not have shows its reason, never a zero.
-The same workflow writes the README badges: the rename share of free names, the false check lines, and the Lean theorems.
+The page draws at most ten charts, chosen to say what sigfactory gives an app, with one line per target:
+
+- Types: the share of the app's own methods with a type, the share of its instance variables with a type, and the calls on an untyped receiver (`types`).
+- Truth of the check: the false findings and the share of places with a verdict, on the app and its tests together (`everything_on`).
+- Reach: the share of Ruby files the checker reads (`read`).
+- Evidence: the shipped contracts and the Lean theorems (`trust`), which are the same for every target.
+- Rename (goal 2): the two renamable shares of free names, folded under the charts.
+
+The first chart of the types and of the check are also big numbers at the top.
+Each chart has a table with the last value of each target and its change over a day. Hover a run to see each target's value there.
+A failed run is not drawn: a line goes on from the run before, a value from an earlier run says its time, and the folded health table lists the last twenty runs.
+A number that a run does not have shows its reason, never a zero. Every other number of this document stays in `kpi.jsonl` and in each run's document.
+The same workflow writes the README badges from the last run that did not fail: the share of methods with a type and the false findings. The Lean theorems come from the latest run, since a run that failed on an app still counts them. `badge-rename.json` is still written for links to it.
 
 The daily metrics workflow, which published the page before, is gone. Its Lean counts are the `trust` group, and it built the Lean models every day, which the pipeline of each Targets run does as well.

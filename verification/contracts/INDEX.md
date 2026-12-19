@@ -588,7 +588,7 @@ The readers delegated_type makes for each listed class: <singular>? is a bool, a
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no file of the application defines <role> or <role>_type again on a model with delegated_type
 - Takes for true: no model with delegated_type sets store_full_class_name to false
-- Lean model: none
+- Lean model: [DelegatedTypes.lean](gems/activerecord/delegated_types/DelegatedTypes.lean)
 
 ### mailer_mail
 

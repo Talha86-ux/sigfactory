@@ -151,6 +151,7 @@ class RedefinedTest < Minitest::Test
     "method object of module_function" => "module Box\n  def self.x = 1\n  method(:module_function).call(:x)\nend\n",
     "alias of module_function" => "module Box\n  def self.x = 1\n  def x = 2\n  alias mf module_function\n  mf :x\nend\n",
     "bind_call of module_function" => "module Box\n  def self.x = 1\n  Module.instance_method(:module_function).bind_call(self)\nend\n",
+    "define_method of a method object of module_function" => "module Box\n  def self.x = 1\n  Module.define_method(:mf, Module.instance_method(:module_function))\n  mf :x\nend\n",
     "module_function of a name" => "module Box\n  def self.x = 1\n  def x = 2\n  module_function :x\nend\n",
     "delegate_missing_to" => "class Box\n  def method_missing(*) = 1\n  delegate_missing_to :other\nend\n"
   }.freeze
@@ -164,6 +165,7 @@ class RedefinedTest < Minitest::Test
   # The same macros leave other names, the other side, and defs after
   # them alone.
   KEPT = {
+    "define_method of a method object of another method" => "module Box\n  def self.x = 1\n  def x = 2\n  define_method(:esc, Kernel.instance_method(:format))\n  esc :x\nend\n",
     "module_function in another body" => "module Box\n  def self.x = 1\n  module_function\n  class Inner\n    def x = 2\n  end\nend\n",
     "delegate of another name" => "class Box\n  def x = 1\n  delegate :y, to: :other\nend\n",
     "delegate with another prefix" => "class Box\n  def x = 1\n  delegate :x, to: :other, prefix: :mine\nend\n",

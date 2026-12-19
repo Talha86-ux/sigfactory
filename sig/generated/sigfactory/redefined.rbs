@@ -168,15 +168,34 @@ module Sigfactory
     WILD: Symbol
 
     # The names the texts make aliases of a runner, on any class (Ruby
-    # alike for `class Module; alias mf module_function; end`), with the
-    # runner each stands for, or WILD where the old name or the method
-    # object may be any runner, and WILD as a key where the new name is
-    # not settled. pairs are the new and old names each alias, alias_method,
-    # or define_method of a method object passes, as the walk read them
-    # (nil for any).
-    # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]?]]
-    # : (Array[[Array[String | Regexp]?, Array[String | Regexp]?]]) -> Hash[Symbol, Symbol]
-    def self.alias_map: (Array[[ Array[String | Regexp]?, Array[String | Regexp]? ]]) -> Hash[Symbol, Symbol]
+    # alike for `class Module; alias mf module_function; end`), each name,
+    # or pattern where an interpolation writes it, with the runner it
+    # stands for, or WILD where it may be any runner; WILD as a key makes
+    # every call one, where the new name is not settled at all. pairs are
+    # the new and old names each alias, alias_method, or define_method
+    # passes, as the walk read them (nil for any). An old name of PROC is
+    # a proc or a method object the text does not name, which is a runner
+    # only where the texts may make a runner's method object (procs).
+    # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
+    # @rbs procs: bool
+    # : (Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]], bool) -> Hash[Symbol | Regexp, Symbol]
+    def self.alias_map: (Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol ]], bool) -> Hash[Symbol | Regexp, Symbol]
+
+    # What a call of name runs, by the aliases: a runner, WILD, or nil.
+    # @rbs aliases: Hash[Symbol | Regexp, Symbol]
+    # @rbs name: Symbol
+    # : (Hash[Symbol | Regexp, Symbol], Symbol) -> Symbol?
+    def self.lookup: (Hash[Symbol | Regexp, Symbol], Symbol) -> Symbol?
+
+    # The mark of an old name that is a proc or a method object.
+    PROC: Symbol
+
+    # Whether the texts may make a method object or a proc of a runner: a
+    # method object, a send, or a to_proc whose name is not a literal
+    # other than a runner's.
+    # @rbs trees: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def self.runner_objects?: (Array[Prism::Node]) -> bool
 
     # The constants written once in all the texts, each to a frozen
     # literal array, by name. A constant written twice, anywhere,
@@ -295,9 +314,9 @@ module Sigfactory
     class Walk
       @call: Prism::CallNode?
 
-      @pairs: Array[[ Array[String | Regexp]?, Array[String | Regexp]? ]]
+      @pairs: Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol ]]
 
-      @aliases: Hash[Symbol, Symbol]
+      @aliases: Hash[Symbol | Regexp, Symbol]
 
       @module_function: bool
 
@@ -326,10 +345,10 @@ module Sigfactory
       # @rbs found: Array[Definition]
       # @rbs hierarchy: Hierarchy
       # @rbs at: Prism::Node?
-      # @rbs aliases: Hash[Symbol, Symbol]
-      # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]?]]
-      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]?]]) -> void
-      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? ]]) -> void
+      # @rbs aliases: Hash[Symbol | Regexp, Symbol]
+      # @rbs pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]
+      # : (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol]]) -> void
+      def initialize: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol ]]) -> void
 
       # The bodies that `module_function` with no arguments changes the
       # defs of, from the call to the body's end.

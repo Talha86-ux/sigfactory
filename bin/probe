@@ -14,8 +14,8 @@
 #   bin/probe --ref BRANCH --base main DIR   only the verdicts BRANCH changed
 #
 # Each row is kept in ~/.cache/sigfactory/probe ($SIGFACTORY_PROBE_CACHE), by
-# commit, case, checker, and switches, when the checkout has no uncommitted
-# change, so a base is run once for every gate that compares with it.
+# the trees of lib/, exe/, and the lock, the case, the checker, and the
+# switches, when those hold no uncommitted change, so a base is run once for every gate that compares with it.
 #
 # A case is [name, source, expression], [name, source, expression, target],
 # or [name, source, expression, owner, method].
@@ -47,71 +47,78 @@ module ProbeTool
 
   module_function
 
-# A file of another form under the same folder, such as one that sets no
-# CASES or a Hash of sources without expressions, is skipped with its
-# name, so one such file does not stop the whole gate.
-def cases_from(files, source, expression, target, skipped: [])
-  return [Case.new(name: "inline", source: source, expression: expression, target: target)] if source
+  # A file of another form under the same folder, such as one that sets no
+  # CASES or a Hash of sources without expressions, is skipped with its
+  # name, so one such file does not stop the whole gate.
+  def cases_from(files, source, expression, target, skipped: [])
+    return [Case.new(name: "inline", source: source, expression: expression, target: target)] if source
 
-  files.flat_map do |file|
-    # Each file is evaluated in a module of its own, so two files that
-    # both set CASES do not overwrite each other.
-    holder = Module.new
-    begin
-      holder.module_eval(File.read(file), file)
-    rescue StandardError, ScriptError => e
-      skipped << "#{file}: #{e.class}: #{e.message.lines.first.to_s.strip[0, 80]}"
-      next []
-    end
-    unless holder.const_defined?(:CASES, false)
-      skipped << "#{file}: sets no CASES"
-      next []
-    end
-    rows = holder.const_get(:CASES)
-    unless rows.is_a?(Array) && rows.all? { _1.is_a?(Array) && _1.size >= 3 }
-      skipped << "#{file}: CASES is not a list of [name, source, expression, ...]"
-      next []
-    end
-    rows.map do |name, src, expr, tgt, member|
-      # The gate also writes [name, source, expression, owner, method].
-      tgt = "#{tgt}##{member}" if member
-      Case.new(name: files.size > 1 ? "#{File.basename(File.dirname(file))}/#{File.basename(file, ".rb")}/#{name}" : name, source: src, expression: expr, target: tgt || target)
+    files.flat_map do |file|
+      # Each file is evaluated in a module of its own, so two files that
+      # both set CASES do not overwrite each other.
+      holder = Module.new
+      begin
+        holder.module_eval(File.read(file), file)
+      rescue StandardError, ScriptError => e
+        skipped << "#{file}: #{e.class}: #{e.message.lines.first.to_s.strip[0, 80]}"
+        next []
+      end
+      unless holder.const_defined?(:CASES, false)
+        skipped << "#{file}: sets no CASES"
+        next []
+      end
+      rows = holder.const_get(:CASES)
+      unless rows.is_a?(Array) && rows.all? { _1.is_a?(Array) && _1.size >= 3 }
+        skipped << "#{file}: CASES is not a list of [name, source, expression, ...]"
+        next []
+      end
+      rows.map do |name, src, expr, tgt, member|
+        # The gate also writes [name, source, expression, owner, method].
+        tgt = "#{tgt}##{member}" if member
+        Case.new(name: files.size > 1 ? "#{File.basename(File.dirname(file))}/#{File.basename(file, ".rb")}/#{name}" : name, source: src, expression: expr, target: tgt || target)
+      end
     end
   end
-end
 
-CACHE = ENV["SIGFACTORY_PROBE_CACHE"] || File.join(Dir.home, ".cache/sigfactory/probe")
+  CACHE = ENV["SIGFACTORY_PROBE_CACHE"] || File.join(Dir.home, ".cache/sigfactory/probe")
 
-# The commit a checkout runs, or nil where it holds changes no commit
-# names, since only a commit says what code gave a cached row.
-def commit_of(dir)
-  sha, status = Open3.capture2("git", "-C", dir, "rev-parse", "HEAD")
-  return nil unless status.success?
+  # What a cached row stands on: the trees of the code that writes the
+  # types and the lock that pins the checkers, so main moving by a test or
+  # a doc keeps its rows. Nil where the checkout holds changes no commit
+  # names.
+  CODE = %w[lib exe Gemfile.lock].freeze
 
-  dirty, = Open3.capture2("git", "-C", dir, "status", "--porcelain", "--untracked-files=no")
-  dirty.empty? ? sha.strip : nil
-end
+  def commit_of(dir)
+    trees = CODE.map do |path|
+      tree, status = Open3.capture2("git", "-C", dir, "rev-parse", "HEAD:#{path}")
+      return nil unless status.success?
 
-# A row is kept by the commit, the case, the checker, and the switches,
-# so a base such as main is run once and every later gate reads it.
-def cached(kase, checker, sigfactory:, commit:, config:, env:)
-  return run(kase, checker, sigfactory: sigfactory, config: config, env: env) unless commit
-
-  key = Digest::SHA256.hexdigest(JSON.generate([commit, kase.source, kase.expression, kase.target, checker, config, env.sort]))
-  path = File.join(CACHE, "#{key}.json")
-  if File.exist?(path)
-    row = Row.new(**JSON.parse(File.read(path)).transform_keys(&:to_sym))
-    row.name = kase.name
-    return row
+      tree.strip
+    end
+    dirty, = Open3.capture2("git", "-C", dir, "status", "--porcelain", "--untracked-files=no", "--", *CODE)
+    dirty.empty? ? trees.join(":") : nil
   end
-  row = run(kase, checker, sigfactory: sigfactory, config: config, env: env)
-  FileUtils.mkdir_p(CACHE)
-  File.write("#{path}.#{Process.pid}", JSON.generate(row.to_h))
-  File.rename("#{path}.#{Process.pid}", path)
-  row
-end
 
-def run(kase, checker, sigfactory:, config:, env:)
+  # A row is kept by that code, the case, the checker, and the switches,
+  # so a base such as main is run once and every later gate reads it.
+  def cached(kase, checker, sigfactory:, commit:, config:, env:)
+    return run(kase, checker, sigfactory: sigfactory, config: config, env: env) unless commit
+
+    key = Digest::SHA256.hexdigest(JSON.generate([commit, kase.source, kase.expression, kase.target, checker, config, env.sort]))
+    path = File.join(CACHE, "#{key}.json")
+    if File.exist?(path)
+      row = Row.new(**JSON.parse(File.read(path)).transform_keys(&:to_sym))
+      row.name = kase.name
+      return row
+    end
+    row = run(kase, checker, sigfactory: sigfactory, config: config, env: env)
+    FileUtils.mkdir_p(CACHE)
+    File.write("#{path}.#{Process.pid}", JSON.generate(row.to_h))
+    File.rename("#{path}.#{Process.pid}", path)
+    row
+  end
+
+  def run(kase, checker, sigfactory:, config:, env:)
     Dir.mktmpdir("probe") do |root|
       sources = kase.source.is_a?(Hash) ? kase.source : { "probe.rb" => kase.source }
       FileUtils.mkdir_p(File.join(root, "lib"))

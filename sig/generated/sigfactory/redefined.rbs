@@ -18,6 +18,10 @@ module Sigfactory
     # Calls whose block runs with the receiver as self, as a class body.
     BODIES: Array[Symbol]
 
+    # The calls that put a module's methods ahead of a class's own:
+    # `Box.prepend(M)`, and `M.prepend_features(Box)`, which prepend runs.
+    PREPENDERS: Array[Symbol]
+
     # Calls that run a string as Ruby, with the receiver as self where
     # there is one.
     EVALS: Array[Symbol]
@@ -453,6 +457,15 @@ module Sigfactory
       # @rbs given: Array[Prism::Node]
       # : (Prism::CallNode, Scope, Prism::Node?, Array[Prism::Node]) -> void
       def prepend: (Prism::CallNode, Scope, Prism::Node?, Array[Prism::Node]) -> void
+
+      # `M.prepend_features(Box)` prepends the receiver to the argument, as
+      # `Box.prepend(M)` does.
+      # @rbs node: Prism::CallNode
+      # @rbs scope: Scope
+      # @rbs receiver: Prism::Node?
+      # @rbs given: Array[Prism::Node]
+      # : (Prism::CallNode, Scope, Prism::Node?, Array[Prism::Node]) -> void
+      def features: (Prism::CallNode, Scope, Prism::Node?, Array[Prism::Node]) -> void
 
       # The method a call runs and the arguments it gets: for a send of a
       # literal name, the named method with the arguments after the name.

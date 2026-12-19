@@ -124,6 +124,12 @@ class RedefinedTest < Minitest::Test
   end
   # Each case leaves the def at line 2 to a later definition Ruby keeps.
   REPLACED = {
+    "prepend through an alias" => "class Box\n  def x = 1\nend\nclass Module\n  alias pp prepend\nend\nBox.pp(M)\n",
+    "prepend through alias_method" => "class Box\n  def x = 1\nend\nclass Module\n  alias_method :pp, :prepend\nend\nBox.pp(M)\n",
+    "prepend_features on the module" => "class Box\n  def x = 1\nend\nmodule M\n  def x = 2\nend\nM.prepend_features(Box)\n",
+    "prepend_features in the module" => "class Box\n  def x = 1\nend\nmodule M\n  def x = 2\n  prepend_features(Box)\nend\n",
+    "prepend bound to a class" => "class Box\n  def x = 1\nend\nModule.instance_method(:prepend).bind_call(Box, M)\n",
+    "prepend as a method object" => "class Box\n  def x = 1\nend\nBox.method(:prepend).call(M)\n",
     "prepend of a module the texts define" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\n  def x = 2\nend\n",
     "prepend on the constant" => "class Box\n  def x = 1\nend\nmodule M\n  def x = 2\nend\nBox.prepend(M)\n",
     "prepend of a module the texts do not define" => "class Box\n  def x = 1\n  prepend Other\nend\n",

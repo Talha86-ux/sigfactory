@@ -19,6 +19,9 @@ module Sigfactory
     SENDS = %i[send public_send __send__].freeze #: Array[Symbol]
     # Calls whose block runs with the receiver as self, as a class body.
     BODIES = %i[class_eval module_eval class_exec module_exec instance_eval instance_exec].freeze #: Array[Symbol]
+    # The calls that put a module's methods ahead of a class's own:
+    # `Box.prepend(M)`, and `M.prepend_features(Box)`, which prepend runs.
+    PREPENDERS = %i[prepend prepend_features].freeze #: Array[Symbol]
     # Calls that run a string as Ruby, with the receiver as self where
     # there is one.
     EVALS = %i[class_eval module_eval instance_eval eval].freeze #: Array[Symbol]
@@ -47,7 +50,7 @@ module Sigfactory
     # @rbs name: String | Regexp
     #: (String | Regexp) -> bool
     def self.runs?(name)
-      every = [*DEFINERS, :define_singleton_method, :module_function, *BODIES, *EVALS, *SENDS, *METHOD_OBJECTS].map(&:to_s)
+      every = [*DEFINERS, :define_singleton_method, :module_function, *BODIES, *EVALS, *SENDS, *METHOD_OBJECTS, *PREPENDERS].map(&:to_s)
       name.is_a?(Regexp) ? every.any? { name.match?(_1) } : every.include?(name)
     end
 
@@ -209,7 +212,7 @@ module Sigfactory
 
     # The methods that define, run code, or hand on a name to one that
     # does, by name: an alias of one of them is one too.
-    RUNNERS = [*DEFINERS, :define_singleton_method, :module_function, *SENDS, *BODIES, *EVALS,
+    RUNNERS = [*DEFINERS, :define_singleton_method, :module_function, *SENDS, *BODIES, *EVALS, *PREPENDERS,
                :method, :public_method, :instance_method, :singleton_method].uniq.freeze #: Array[Symbol]
     # The aliases' mark for a method that may be any of the runners, or
     # for every name where the alias's own name is not written.
@@ -548,6 +551,12 @@ module Sigfactory
           written = receiver && Outline.written(receiver)
           if !written
             @mixing_any = true
+          elsif %i[append_features prepend_features].include?(name)
+            # `N.append_features(M)` mixes N into M.
+            arguments.each do |argument|
+              target = Outline.written(argument)
+              target ? candidates(target, nesting).each { (@mixed_into[_1] ||= []) << candidates(written, nesting) } : @mixing_any = true
+            end
           elsif name != :extend
             targets = candidates(written, nesting)
             arguments.each do |argument|
@@ -568,6 +577,11 @@ module Sigfactory
             @lent = true
             @unknown_into.merge(here) unless name == :extend
             return
+          end
+          if %i[append_features prepend_features].include?(name)
+            # `append_features(Box)` in M mixes M into Box.
+            candidates(written, nesting).each { (@mixed_into[_1] ||= []) << here }
+            next
           end
           @pending << [name, here, candidates(written, nesting)]
         end
@@ -809,6 +823,7 @@ module Sigfactory
           # `send(:class_eval, ...)` runs as `class_eval(...)` does.
           called, given = sent(node)
           prepend(node, scope, receiver, given) if called == :prepend
+          features(node, scope, receiver, given) if called == :prepend_features
           if Redefined::EVALS.include?(called) && (text = given.first)
             # A literal string is read as Ruby; any other may define any name.
             owners = called == :eval ? Redefined.here(nesting) : owners_of(receiver, scope)
@@ -1126,6 +1141,26 @@ module Sigfactory
         end
         @found << Definition.new(path: @path, offset: place.location.start_offset, line: place.location.start_line, owners:,
                                  singleton:, names: nil, label: "prepend", settled: false, def: false) if given.empty? || given.any? { _1.is_a?(Prism::SplatNode) }
+      end
+
+      # `M.prepend_features(Box)` prepends the receiver to the argument, as
+      # `Box.prepend(M)` does.
+      # @rbs node: Prism::CallNode
+      # @rbs scope: Scope
+      # @rbs receiver: Prism::Node?
+      # @rbs given: Array[Prism::Node]
+      #: (Prism::CallNode, Scope, Prism::Node?, Array[Prism::Node]) -> void
+      def features(node, scope, receiver, given)
+        # With no argument, the call raises and prepends nothing that counts.
+        owners = given.empty? ? nil : owners_of(given.fetch(0), scope)
+        nesting = scope.nesting
+        written = receiver.nil? || receiver.is_a?(Prism::SelfNode) ? Redefined.here(nesting)&.first : Outline.written(receiver)
+        modules = written && (written.start_with?("::") ? [written.delete_prefix("::")] : ([""] + nesting.reject { [Redefined::ANY, Redefined::NONE].include?(_1) || _1.include?("|") }).map { _1.empty? ? written : "#{_1}::#{written}" })
+        place = @at || node
+        definition = Definition.new(path: @path, offset: place.location.start_offset, line: place.location.start_line, owners:,
+                                    singleton: nil, names: nil, label: "prepend_features of #{written || "a module"}", settled: false, def: false)
+        @found << definition
+        @prepends << [definition, modules]
       end
 
       # The method a call runs and the arguments it gets: for a send of a

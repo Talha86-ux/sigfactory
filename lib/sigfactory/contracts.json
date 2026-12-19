@@ -566,6 +566,16 @@
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/template.rb",
+          "key": "ActionView::Template#render@0",
+          "bodies": [
+            "08ee175c26a88c541e6981c9d29638bbd9bb88d4642a52841b256e1b16a67aa1"
+          ],
+          "where_loaded": false,
+          "where_written": false
         }
       ],
       "typed": [
@@ -575,14 +585,14 @@
           "gem": "actionpack",
           "path": "lib/action_controller/metal/instrumentation.rb",
           "shape": "(*untyped)",
-          "type": "(?(::String | ::Symbol) template, ?action: untyped, ?template: untyped, ?partial: untyped, ?plain: ::String, ?html: ::String, ?inline: ::String, ?body: ::String?, ?status: untyped, ?layout: untyped, ?formats: untyped, ?content_type: untyped, ?locals: untyped, ?location: untyped) -> ::String | (*untyped, **untyped) -> untyped",
+          "type": "(?(::String | ::Symbol) template, ?action: untyped, ?template: untyped, ?partial: untyped, ?plain: ::String, ?html: ::String, ?body: ::String?, ?status: untyped, ?layout: untyped, ?formats: untyped, ?content_type: untyped, ?locals: untyped, ?location: untyped) -> ::String | (*untyped, **untyped) -> untyped",
           "defined_by": null,
           "statement": null,
           "reads": null,
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": "plain_renderers",
+          "expands": "plain_renders",
           "answered_by": null,
           "by": [
             "ActionController::Instrumentation#render",
@@ -592,7 +602,8 @@
             "ActionController::Renderers#render_to_body",
             "ActionView::Rendering#render_to_body",
             "ActionView::Rendering#_render_template",
-            "ActionController::Streaming#_render_template"
+            "ActionController::Streaming#_render_template",
+            "ActionView::Template#render"
           ],
           "registry": null,
           "partial": false,
@@ -602,7 +613,8 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "no module defines render ahead of Action Pack's in a controller where the booted app cannot see it"
+        "no module defines render ahead of Action Pack's in a controller where the booted app cannot see it",
+        "no helper a template calls replaces the view's buffer without putting it back, and no controller adds a view path after the app booted"
       ],
       "string_ids": false,
       "forwards": [],

@@ -389,13 +389,26 @@ class SpecsTest < Minitest::Test
       "RSpec.configure do |config|\n  config.before { __memoized.fetch_or_store(:x) { 2 } }\nend\n" =>
         "#{helper} calls __memoized at line 2, which reaches the memoized values",
       "RSpec.configure do |config|\n  config.before { allow(self).to receive(:x) }\nend\n" =>
-        "#{helper} hands self to allow at line 2, which may change what an example answers",
+        "#{helper} holds the example as a value at line 2, which any code may then change",
+      # The example reaches a stub through a value as well (J22, J23).
+      "RSpec.configure do |config|\n  config.before { me = self; allow(me).to receive(:x) }\nend\n" =>
+        "#{helper} holds the example as a value at line 2, which any code may then change",
+      "RSpec.configure do |config|\n  config.before { allow(itself).to receive(:x) }\nend\n" =>
+        "#{helper} holds the example as a value at line 2, which any code may then change",
+      "RSpec.configure do |config|\n  config.before { allow(send(:itself)).to receive(:x) }\nend\n" =>
+        "#{helper} holds the example as a value at line 2, which any code may then change",
+      "RSpec.configure do |config|\n  config.before { method(:x).receiver.then { allow(_1).to receive(:x) } }\nend\n" =>
+        "#{helper} holds the example as a value at line 2, which any code may then change",
+      "describe Item do\n  let(:me) { self }\nend\n" =>
+        "#{helper} holds the example as a value at line 2, which any code may then change",
       "RSpec.configure do |config|\n  config.before { instance_variable_set(name, nil) }\nend\n" =>
         "#{helper} calls instance_variable_set at line 2, which reaches the memoized values"
     }.each do |source, reason|
       assert_equal reason, Sigfactory::Outline.adds_lets(source, path: helper), source
     end
     assert_nil Sigfactory::Outline.adds_lets("RSpec.configure do |config|\n  config.after { Cache.instance_variable_set(:@value, nil) }\nend\n", path: helper)
+    # self as the receiver of a call reads the example and hands it nowhere.
+    assert_nil Sigfactory::Outline.adds_lets("RSpec.configure do |config|\n  config.before { self.class.name; send(:reset) }\nend\n", path: helper)
     refute Sigfactory::Outline.prepends_to_groups?("RSpec.configure { |config| config.include Helpers }")
     assert Sigfactory::Outline.prepends_to_groups?("RSpec.configure { |config| config.prepend Helpers }")
   end

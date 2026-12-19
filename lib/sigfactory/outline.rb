@@ -1595,6 +1595,40 @@ module Sigfactory
       named.nil? || named.start_with?("@__") || receiver.nil? || holds_self?(receiver)
     end
 
+    # Calls that give their receiver back, or hand it to a block, or a
+    # value that answers it (Method#receiver, Binding#receiver).
+    SELF_GIVERS = %i[itself then yield_self tap method public_method singleton_method public_send send __send__ binding instance_eval instance_exec].freeze #: Array[Symbol]
+
+    # The first line where a text takes self as a value: self anywhere
+    # but as the receiver of a call written on it, or a call on self of
+    # SELF_GIVERS, whose result or block parameter is self. Nil where it
+    # holds none. ObjectSpace reaches any object, the example among them.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Integer?
+    def self.example_escapes(tree)
+      pending = [[tree, nil]] #: Array[[Prism::Node, Prism::Node?]]
+      until pending.empty?
+        node, parent = pending.pop || raise
+        line = node.location.start_line
+        case node
+        when Prism::SelfNode
+          return line unless parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && !SELF_GIVERS.include?(parent.name)
+        when Prism::CallNode
+          if node.receiver.nil? && SELF_GIVERS.include?(node.name)
+            sends = %i[send public_send __send__].include?(node.name)
+            first = node.arguments&.arguments&.first
+            sent = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
+            # A send of a literal name gives what that method gives.
+            return line unless sends && sent && !SELF_GIVERS.map(&:to_s).include?(sent)
+          end
+        when Prism::ConstantReadNode
+          return line if node.name == :ObjectSpace
+        end
+        node.compact_child_nodes.each { pending << [_1, node] }
+      end
+      nil
+    end
+
     # Whether an expression holds self, other than as the receiver of a
     # call written on it (`self.x`), which reads the example and hands it
     # nowhere.
@@ -1621,6 +1655,12 @@ module Sigfactory
       result = Prism.parse(text)
       return nil unless result.success?
 
+      # Once the example is held in a value, any code may stub it or
+      # change its memo through that value, as `me = self; allow(me)` and
+      # `allow(itself)` do, so the place is not one the checks below see.
+      if (line = Outline.example_escapes(result.value))
+        return "#{path} holds the example as a value at line #{line}, which any code may then change"
+      end
       reader = Reader.new([], path)
       reader.read(result.value)
       read = reader.let_calls

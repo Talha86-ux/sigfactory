@@ -695,14 +695,15 @@ A controller's redirect_to and redirect_back_or_to give the Integer status they 
 
 ### controller_renders
 
-A controller's render gives the String body it set when it passes only template options and String values for plain:, html:, inline:, and body:; any other render is untyped.
+A controller's render gives the String body it set when it passes only template options and String values for plain:, html:, and body:, in an app whose templates end with their buffer; any other render is untyped.
 
 - Folder: [gems/actionpack/controller_renders](gems/actionpack/controller_renders/)
 - Reads the signatures after: `controller_results`
 - Stands on actionpack: 8 lines of 5 files
-- Stands on actionview: 1 line of 1 file
+- Stands on actionview: 6 lines of 6 files
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no module defines render ahead of Action Pack's in a controller where the booted app cannot see it
+- Takes for true: no helper a template calls replaces the view's buffer without putting it back, and no controller adds a view path after the app booted
 - Lean model: [ControllerRenders.lean](gems/actionpack/controller_renders/ControllerRenders.lean)
 
 ### rate_limit

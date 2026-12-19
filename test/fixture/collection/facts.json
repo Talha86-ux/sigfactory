@@ -9306,6 +9306,15 @@
     {
       "gem": "actionview",
       "version": "8.1.4.1",
+      "path": "lib/action_view/template.rb",
+      "key": "ActionView::Template#render@0",
+      "digest": "08ee175c26a88c541e6981c9d29638bbd9bb88d4642a52841b256e1b16a67aa1",
+      "state": "active",
+      "detail": null
+    },
+    {
+      "gem": "actionview",
+      "version": "8.1.4.1",
       "path": "lib/action_view/test_case.rb",
       "key": "ActionView::TestCase::Behavior#method_missing@0",
       "digest": "3de24121cb397fe17e2d09b4f22b7ed075234803b4fde4f62ad2204492937583",
@@ -23205,7 +23214,7 @@
         "model": "Tracking::Shipment"
       }
     ],
-    "plain_renderers": [
+    "plain_renders": [
       {}
     ],
     "rails_application": [

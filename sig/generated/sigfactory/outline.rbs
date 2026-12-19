@@ -651,6 +651,18 @@ module Sigfactory
     # : (Prism::CallNode) -> bool
     def self.reaches_memo?: (Prism::CallNode) -> bool
 
+    # Calls that give their receiver back, or hand it to a block, or a
+    # value that answers it (Method#receiver, Binding#receiver).
+    SELF_GIVERS: Array[Symbol]
+
+    # The first line where a text takes self as a value: self anywhere
+    # but as the receiver of a call written on it, or a call on self of
+    # SELF_GIVERS, whose result or block parameter is self. Nil where it
+    # holds none. ObjectSpace reaches any object, the example among them.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Integer?
+    def self.example_escapes: (Prism::Node) -> Integer?
+
     # Whether an expression holds self, other than as the receiver of a
     # call written on it (`self.x`), which reads the example and hands it
     # nowhere.

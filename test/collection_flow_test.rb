@@ -305,6 +305,12 @@ class CollectionFlowTest < Minitest::Test
             h["b"]
           end
 
+          def framed
+            h = { "a" => 1 }
+            binding.local_variable_get(:h)["b"] = "s"
+            h["b"]
+          end
+
           def put(h) = h["b"] = "s"
         end
         class Kept
@@ -320,7 +326,83 @@ class CollectionFlowTest < Minitest::Test
       assert_equal 0, status, err
       text = Dir[File.join(root, "sig/sigfactory/*.rbs")].sort.map { File.read(_1) }.join
       assert_match(/def kept: .* -> \(::Integer \| nil\)$/, text)
-      %w[copied passed held nested yielded get].each { assert_match(/def #{_1}: .* -> untyped$/, text) }
+      %w[copied passed held nested yielded framed get].each { assert_match(/def #{_1}: .* -> untyped$/, text) }
+    end
+  end
+  def test_a_collection_handed_out_or_reached_by_reflection
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      File.write(File.join(root, "sample.gemspec"), "Gem::Specification.new { |s| s.name = 'sample' }")
+      File.write(File.join(root, "lib/sample.rb"), <<~'APP')
+        class Stored
+          def get
+            h = { "a" => 1 }
+            m = h.method(:store)
+            m.call("b", "s")
+            h["b"]
+          end
+        end
+        class Defaulted
+          def get
+            h = { "a" => 1 }
+            h.default_proc = proc { |hh, k| hh[k] = "s" }
+            h["b"]
+          end
+        end
+        class Handed
+          def initialize = @h = { "a" => 1 }
+          def table = @h
+          def get = @h["b"]
+        end
+        class Read
+          attr_reader :h
+          def initialize = @h = { "a" => 1 }
+          def get = @h["b"]
+        end
+        class Base
+          def add(x) = @a << x
+        end
+        class Sub < Base
+          def initialize = @a = [1]
+          def get = @a.last
+        end
+        module Adder
+          def put(x) = @m << x
+        end
+        class Mixed
+          include Adder
+          def initialize = @m = [1]
+          def get = @m.last
+        end
+        class Reflected
+          def initialize = @h = { "a" => 1 }
+          def get = @h["b"]
+        end
+        class Kept
+          def initialize = @h = { "a" => 1 }
+          def get = @h["b"]
+          def size = @h.size
+          private
+          def table = @h
+        end
+      APP
+      File.write(File.join(root, "lib/poke.rb"), "class Poke\n  def run(q) = q.instance_variable_get(:@g)\nend\n")
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
+      type = ->(owner) { methods.find { _1["owner"] == owner && _1["name"] == "get" }.fetch("type") }
+      %w[::Stored ::Defaulted ::Handed ::Read ::Sub ::Mixed].each { assert_nil type.(_1), _1 }
+      assert_equal "::Integer | nil", type.("::Kept")
+      assert_equal "::Integer | nil", type.("::Reflected")
+      File.write(File.join(root, "lib/poke.rb"), "class Poke\n  def run(q, n) = q.instance_variable_get(n)\nend\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
+      assert_nil type.("::Reflected")
+      assert_nil type.("::Kept")
     end
   end
 end

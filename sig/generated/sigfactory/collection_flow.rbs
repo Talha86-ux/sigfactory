@@ -12,6 +12,19 @@ module Sigfactory
 
     MUTATORS: Array[Symbol]
 
+    # The calls that hand out the receiver's methods or the receiver as
+    # self, to be called later or with a body the text does not show.
+    REFLECTS: Array[Symbol]
+
+    # The calls that read or write the locals of the frame they run in,
+    # through a binding or a string.
+    FRAMES: Array[Symbol]
+
+    # The methods of Array and Hash, and of every object, that can give
+    # back their receiver itself, as `to_h` on a Hash or `itself` does,
+    # beside those that end in `!` or take a block.
+    SELF_RETURNING: Array[Symbol]
+
     # A send by a literal name is the call it names; one by any other name
     # may be any mutator, so it changes its receiver too.
     SENDS: Array[Symbol]
@@ -20,13 +33,35 @@ module Sigfactory
 
     attr_reader lines: Set[[ String, Integer ]]
 
+    # In exposed, every instance variable: a read by a name the text does
+    # not give.
+    ANY_VARIABLE: String
+
+    # In exposed, the variables of every owner.
+    ANY_OWNER: String
+
+    # The instance variables the texts read by name from outside the
+    # object's own methods' text, as `instance_variable_get(:@x)`, with
+    # ANY_VARIABLE for a name the text does not give. Code outside the
+    # texts reading a variable by reflection is outside what sigfactory
+    # sees, as a write by reflection there is.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Set[String]
+    def self.reflected: (Array[String]) -> Set[String]
+
+    # exposed holds, by owner, the instance variables an attribute reader
+    # hands out or the texts read by reflection (ANY_OWNER for every
+    # owner): code outside the texts may change the collection one holds.
     # @rbs code: Assigned::Code
-    # : (Assigned::Code) -> void
-    def initialize: (Assigned::Code) -> void
+    # @rbs exposed: Hash[String, Set[String]]
+    # @rbs related: Hash[String, Array[String]]
+    # : (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]]) -> void
+    def initialize: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]]) -> void
 
     # @rbs methods: Array[Assigned::Def]
-    # : (Array[Assigned::Def]) -> void
-    def scan: (Array[Assigned::Def]) -> void
+    # @rbs exposed: Set[String]
+    # : (Array[Assigned::Def], ?Set[String]) -> Set[String]
+    def scan: (Array[Assigned::Def], ?Set[String]) -> Set[String]
 
     # A hash literal is typed by its elements as an array literal is. An
     # empty one is `::Hash[untyped, untyped]` to the checker, which no
@@ -39,6 +74,33 @@ module Sigfactory
     # @rbs block: Prism::BlockNode
     # : (Prism::BlockNode) -> Array[Symbol]
     def block_names: (Prism::BlockNode) -> Array[Symbol]
+
+    # The name a send gives as a literal, nil for any other.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Symbol?
+    def sent_name: (Prism::CallNode) -> Symbol?
+
+    # The names of a scan whose every write is a collection literal of
+    # scalars, keys and values alike: an element read from one is no
+    # collection that the reader shares.
+    # @rbs methods: Array[Assigned::Def]
+    # : (Array[Assigned::Def]) -> Set[String]
+    def flat_literals: (Array[Assigned::Def]) -> Set[String]
+
+    # Whether a node is a collection literal whose every key and value is
+    # a scalar literal.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def scalars?: (Prism::Node) -> bool
+
+    # The name whose collection a value may be, or hold, as a method hands
+    # it out: the variable itself, a call on it that can give back its
+    # receiver, or an element of one not known to hold only scalars.
+    # @rbs method: Symbol
+    # @rbs node: Prism::Node?
+    # @rbs flat: Set[String]
+    # : (Symbol, Prism::Node?, Set[String]) -> String?
+    def handed: (Symbol, Prism::Node?, Set[String]) -> String?
 
     # @rbs call: Prism::CallNode
     # : (Prism::CallNode) -> bool

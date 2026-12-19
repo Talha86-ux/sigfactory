@@ -13,7 +13,24 @@ module Sigfactory
     # @rbs @hashes: Set[[String, Integer, String, Integer]]
 
     MUTATORS = %i[push << append prepend unshift insert concat replace []= fill map! collect! flatten!
-                  store merge! update transform_values! transform_keys!].freeze #: Array[Symbol]
+                  store merge! update transform_values! transform_keys! default= default_proc=].freeze #: Array[Symbol]
+
+    # The calls that hand out the receiver's methods or the receiver as
+    # self, to be called later or with a body the text does not show.
+    REFLECTS = %i[method public_method singleton_method define_singleton_method instance_eval instance_exec
+                  instance_variable_get extend singleton_class].freeze #: Array[Symbol]
+
+    # The calls that read or write the locals of the frame they run in,
+    # through a binding or a string.
+    FRAMES = %i[binding eval instance_eval class_eval module_eval].freeze #: Array[Symbol]
+
+    # The methods of Array and Hash, and of every object, that can give
+    # back their receiver itself, as `to_h` on a Hash or `itself` does,
+    # beside those that end in `!` or take a block.
+    SELF_RETURNING = %i[itself then yield_self tap to_h to_hash to_a to_ary freeze compare_by_identity rehash replace update concat
+                        push append << prepend unshift insert fill keep_if delete_if each each_pair each_key each_value
+                        each_with_index each_entry each_slice each_cons reverse_each cycle each_index combination permutation
+                        repeated_combination repeated_permutation product].freeze #: Array[Symbol]
 
     # A send by a literal name is the call it names; one by any other name
     # may be any mutator, so it changes its receiver too.
@@ -22,25 +39,89 @@ module Sigfactory
     attr_reader :defs #: Set[[String, Integer]]
     attr_reader :lines #: Set[[String, Integer]]
 
+    # In exposed, every instance variable: a read by a name the text does
+    # not give.
+    ANY_VARIABLE = "@*" #: String
+
+    # In exposed, the variables of every owner.
+    ANY_OWNER = "*" #: String
+
+    # The instance variables the texts read by name from outside the
+    # object's own methods' text, as `instance_variable_get(:@x)`, with
+    # ANY_VARIABLE for a name the text does not give. Code outside the
+    # texts reading a variable by reflection is outside what sigfactory
+    # sees, as a write by reflection there is.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> Set[String]
+    def self.reflected(texts)
+      found = Set.new #: Set[String]
+      texts.each do |text|
+        next unless text.include?("instance_variable_get") || text.match?(/\b(?:send|__send__|method)\b/)
+
+        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+            found << ANY_VARIABLE if node.unescaped == "instance_variable_get"
+            next
+          end
+          next unless node.is_a?(Prism::CallNode)
+
+          # A send by a name the text does not give may be
+          # instance_variable_get, and one by a literal name is a mention of
+          # that name, read above.
+          if SENDS.include?(node.name)
+            name = node.arguments&.arguments&.first
+            found << ANY_VARIABLE unless name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
+            next
+          end
+          next unless node.name == :instance_variable_get
+
+          first = node.arguments&.arguments&.first
+          found << (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : ANY_VARIABLE)
+        end
+      end
+      found
+    end
+
+    # exposed holds, by owner, the instance variables an attribute reader
+    # hands out or the texts read by reflection (ANY_OWNER for every
+    # owner): code outside the texts may change the collection one holds.
     # @rbs code: Assigned::Code
-    #: (Assigned::Code) -> void
-    def initialize(code)
+    # @rbs exposed: Hash[String, Set[String]]
+    # @rbs related: Hash[String, Array[String]]
+    #: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]]) -> void
+    def initialize(code, exposed = {}, related = {})
       @defs = Set.new
       @lines = Set.new
       @literal = Set.new #: Set[Prism::Node]
       @keys = Set.new #: Set[[String, Integer, String, String]]
       @hashes = Set.new #: Set[[String, Integer, String, Integer]]
-      (code.classes.values + code.modules.values).each { scan(_1.defs.values) }
+      # The instances of a class run the methods of the classes it is
+      # related to, and of any module, so a variable one of those changes
+      # or hands out is changed in the class too: a first scan finds them,
+      # and a second takes them in.
+      everywhere = exposed.fetch(ANY_OWNER, Set.new)
+      own = code.classes.to_h { |name, body| [name, exposed.fetch(name, Set.new)] }
+      first = code.classes.to_h { |name, body| [name, scan(body.defs.values, own.fetch(name) | everywhere)] }
+      mixed = code.modules.each_value.map { scan(_1.defs.values, everywhere) }.reduce(Set.new, :|) #: Set[String]
+      code.classes.each do |name, body|
+        family = related.fetch(name, []).flat_map { first.fetch(_1, Set.new).to_a + own.fetch(_1, Set.new).to_a }
+        scan(body.defs.values, own.fetch(name) | everywhere | mixed | family.to_set)
+      end
     end
 
     # @rbs methods: Array[Assigned::Def]
-    #: (Array[Assigned::Def]) -> void
-    def scan(methods)
+    # @rbs exposed: Set[String]
+    #: (Array[Assigned::Def], ?Set[String]) -> Set[String]
+    def scan(methods, exposed = Set.new)
       edges = [] #: Array[[String, String]]
       arrays = Set.new #: Set[String]
       changed = Set.new #: Set[String]
       uses = {} #: Hash[Assigned::Def, Set[String]]
       params = methods.to_h { [_1.node.name, _1.node.parameters] }
+      exposing = Set.new #: Set[String]
+      flat = flat_literals(methods)
       methods.each do |entry|
         fn = entry.node
         nodes = [fn] #: Array[Prism::Node]
@@ -102,7 +183,6 @@ module Sigfactory
             if receiver && node.block.is_a?(Prism::BlockNode)
               block_names(node.block).each { edges << [receiver, "#{fn.name}:#{_1}"] }
             end
-            receiver = reference(fn.name, node.receiver)
             if receiver && %i[tap then yield_self].include?(node.name) && node.block
               alias_name = yielded(node.block)
               if alias_name
@@ -111,8 +191,29 @@ module Sigfactory
                 changed << receiver
               end
             end
-            changed << receiver if receiver && (MUTATORS.include?(node.name) || mutating_send?(node))
+            changed << receiver if receiver && (MUTATORS.include?(node.name) || REFLECTS.include?(node.name) || mutating_send?(node))
           end
+        end
+        # A binding or a string run in the frame reaches every local of the
+        # def by name, and so may a send by a name the text does not give.
+        framed = nodes.any? do |node|
+          next false unless node.is_a?(Prism::CallNode)
+
+          sent = sent_name(node)
+          (FRAMES.include?(node.name) && (node.name == :binding || node.arguments)) ||
+            (SENDS.include?(node.name) && (sent.nil? || FRAMES.include?(sent)))
+        end
+        if framed
+          nodes.each { changed << "#{fn.name}:#{_1.name}" if _1.is_a?(Prism::LocalVariableWriteNode) || _1.is_a?(Prism::LocalVariableTargetNode) }
+        end
+        # A method's result leaves the texts unless it is private: code
+        # outside them may change a collection it hands out, or one held in
+        # it. new hands out the object, not what initialize ends with.
+        if entry.visibility != :private && fn.name != :initialize
+          last = fn.body.is_a?(Prism::StatementsNode) ? fn.body.body.last : fn.body
+          outs = [last] #: Array[Prism::Node?]
+          nodes.each { outs << _1.arguments&.arguments&.first if _1.is_a?(Prism::ReturnNode) }
+          outs.each { (out = handed(fn.name, _1, flat)) && exposing << out }
         end
         body = fn.body
         if body.is_a?(Prism::StatementsNode)
@@ -121,8 +222,16 @@ module Sigfactory
           edges << [fn.name.to_s, result] if result
         end
       end
-      return if changed.empty? || arrays.empty?
-
+      # A local the method made itself is a new collection on each call,
+      # so only the instance variables it may be count.
+      loop do
+        size = exposing.size
+        edges.each { |a, b| exposing << a << b if exposing.include?(a) || exposing.include?(b) }
+        break if exposing.size == size
+      end
+      changed.merge(exposing.select { _1.start_with?("@") })
+      changed.merge(exposed)
+      arrays.each { changed << _1 if _1.start_with?("@") } if exposed.include?(ANY_VARIABLE)
       [arrays, changed].each do |set|
         loop do
           size = set.size
@@ -132,6 +241,8 @@ module Sigfactory
           break if set.size == size
         end
       end
+      variables = changed.select { _1.start_with?("@") }.to_set
+      return variables if changed.empty? || arrays.empty?
       unsafe = arrays & changed
       uses.each do |entry, reads|
         next if reads.disjoint?(unsafe)
@@ -144,6 +255,7 @@ module Sigfactory
         @defs << [entry.path, loc.start_line] unless independent
         (loc.start_line..loc.end_line).each { @lines << [entry.path, _1] }
       end
+      variables
     end
 
     # A hash literal is typed by its elements as an array literal is. An
@@ -177,6 +289,82 @@ module Sigfactory
         end
       end
       names
+    end
+
+    # The name a send gives as a literal, nil for any other.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Symbol?
+    def sent_name(call)
+      return unless SENDS.include?(call.name)
+
+      name = call.arguments&.arguments&.first
+      name.unescaped.to_sym if name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
+    end
+
+    # The names of a scan whose every write is a collection literal of
+    # scalars, keys and values alike: an element read from one is no
+    # collection that the reader shares.
+    # @rbs methods: Array[Assigned::Def]
+    #: (Array[Assigned::Def]) -> Set[String]
+    def flat_literals(methods)
+      flat = Set.new #: Set[String]
+      other = Set.new #: Set[String]
+      methods.each do |entry|
+        fn = entry.node
+        nodes = [fn] #: Array[Prism::Node]
+        nodes.each { nodes.concat(_1.compact_child_nodes) }
+        nodes.each do |node|
+          case node
+          when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode
+            name = node.is_a?(Prism::LocalVariableWriteNode) ? "#{fn.name}:#{node.name}" : node.name.to_s
+            (scalars?(node.value) ? flat : other) << name
+          when Prism::LocalVariableTargetNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableAndWriteNode,
+               Prism::LocalVariableOrWriteNode
+            other << "#{fn.name}:#{node.name}"
+          when Prism::InstanceVariableTargetNode, Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableAndWriteNode
+            other << node.name.to_s
+          end
+        end
+      end
+      flat - other
+    end
+
+    # Whether a node is a collection literal whose every key and value is
+    # a scalar literal.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def scalars?(node)
+      case node
+      when Prism::ArrayNode then node.elements.all? { scalar?(_1) }
+      when Prism::HashNode then node.elements.all? { _1.is_a?(Prism::AssocNode) && scalar?(_1.key) && scalar?(_1.value) }
+      else false
+      end
+    end
+
+    # The name whose collection a value may be, or hold, as a method hands
+    # it out: the variable itself, a call on it that can give back its
+    # receiver, or an element of one not known to hold only scalars.
+    # @rbs method: Symbol
+    # @rbs node: Prism::Node?
+    # @rbs flat: Set[String]
+    #: (Symbol, Prism::Node?, Set[String]) -> String?
+    def handed(method, node, flat)
+      case node
+      when Prism::LocalVariableReadNode, Prism::LocalVariableWriteNode then "#{method}:#{node.name}"
+      when Prism::InstanceVariableReadNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode then node.name.to_s
+      when Prism::ParenthesesNode then handed(method, node.body, flat)
+      when Prism::StatementsNode then handed(method, node.body.last, flat)
+      when Prism::CallNode
+        return node.name.to_s if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+
+        receiver = handed(method, node.receiver, flat)
+        return unless receiver
+
+        named = SENDS.include?(node.name) ? sent_name(node) : node.name
+        returns_self = named.nil? || node.block || named.end_with?("!") || SELF_RETURNING.include?(named) ||
+                       MUTATORS.include?(named) || REFLECTS.include?(named) || SENDS.include?(named)
+        returns_self || !flat.include?(receiver) ? receiver : nil
+      end
     end
 
     # @rbs call: Prism::CallNode

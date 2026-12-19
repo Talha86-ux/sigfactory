@@ -4203,6 +4203,7 @@ module Sigfactory
       # @rbs @proxy: String
       # @rbs @associated: String
       # @rbs @either: String
+      # @rbs @joinless: bool
       # @rbs @key_reads: String
       # @rbs @string_id: bool
       # @rbs @scanned: bool
@@ -4229,7 +4230,13 @@ module Sigfactory
         # in: the plain relation, or inside `scoping` of an association's
         # relation, as a proxy runs the model's class methods and scopes,
         # the association relation.
-        @either = "(#{@relation} | #{@associated})"
+        # A collection with disable_joins answers its queries with a
+        # relation of the model's own class for it, whose limit gives an
+        # array (DisableJoinsAssociationRelation), and the model's class
+        # does the same inside that collection's scoping. Neither is a
+        # class the signatures name, so those results stay untyped.
+        @joinless = facts.models.any? { |each| each.associations.any? { _1.collection && _1.disable_joins && _1.model == model.name } } #: bool
+        @either = @joinless ? "untyped" : "(#{@relation} | #{@associated})"
         key = model.key_attribute
         # The database casts an id used in a lookup. An assignment and
         # a custom attribute still take only what their own type says.
@@ -4737,7 +4744,8 @@ module Sigfactory
       def relation_of(receiver)
         case receiver
         when :relation then @relation
-        when :proxy, :associated then @associated
+        when :proxy then @joinless ? "untyped" : @associated
+        when :associated then @associated
         else @either
         end
       end
@@ -4769,7 +4777,7 @@ module Sigfactory
             # where Reflect saw the body give a relation, nil, or false.
             interface = @scope_interfaces.fetch(scope, nil)
             relation = relation_of(receiver)
-            result = interface ? "(#{relation} & #{interface})" : relation
+            result = interface && relation != "untyped" ? "(#{relation} & #{interface})" : relation
             result = "untyped" if unshown.include?(scope)
             define(scope, ["(*untyped, **untyped) -> #{result}"], singleton: singleton, owner: owner)
           end
@@ -4950,7 +4958,7 @@ module Sigfactory
         when :signed_id then ["(untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> #{returns}"]
         when :required_finder then ["() -> #{returns}"]
         # A relation of the model merges in whichever class it is.
-        when :relation then ["(#{@either}) -> #{returns}"]
+        when :relation then ["((#{@relation} | #{@associated})) -> #{returns}"]
         when :key
           key = Signatures.group(@key_writes)
           single = string_id ? "(::Integer | ::String)" : key

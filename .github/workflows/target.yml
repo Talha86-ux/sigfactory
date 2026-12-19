@@ -61,6 +61,10 @@ on:
         description: Check direct return calls in rescued methods after the normal rounds
         type: boolean
         default: false
+      switches:
+        description: Switches of sigfactory set for the run, as space-separated SIGFACTORY_NAME=VALUE
+        type: string
+        default: ""
       compare:
         description: Whether the run compares settings
         type: boolean
@@ -208,8 +212,19 @@ jobs:
           PART: ${{ matrix.part }}
           TARGET: ${{ inputs.target }}
           RESULTS: ${{ inputs.results }}
+          SWITCHES: ${{ inputs.switches }}
         run: |
           started=$(date -u +%FT%TZ)
+          # The dispatch's switches, checked again since any caller can
+          # pass this input, then exported to every sigfactory process.
+          for switch in $SWITCHES; do
+            if [[ ! $switch =~ ^SIGFACTORY_[A-Z0-9_]+=[A-Za-z0-9_.,:-]*$ ]]; then
+              echo "::error::A switch is SIGFACTORY_NAME=VALUE, not '$switch'."
+              exit 1
+            fi
+            export "${switch?}"
+            echo "switch: $switch"
+          done
           status=0
           # The last lines of a log, which numbers.rb keeps of a failed
           # step, for the numbers job: the whole log stays here, since it

@@ -120,6 +120,8 @@ A run of anything but main keeps its documents under `branches/<ref>/<run>/<targ
 It never writes `runs/`, `index.json`, or `README.md`, so it never takes the place of a main row.
 Each ref keeps its last five runs, and the twenty refs with the newest runs stay.
 Each ref has a queue of its own, so a branch run does not wait for a main run.
+`switches` sets switches of sigfactory in every target, as space-separated `SIGFACTORY_NAME=VALUE`, such as `gh workflow run targets.yml -f switches="SIGFACTORY_SEND_ARITY=1" -f targets='["writebook"]'`, so a rule that is off by default is measured on, at the same commit as a run without them.
+Such a run is kept as the ref `<ref or main>/with-<switches>` (`SIGFACTORY_SEND_ARITY=1` gives `main/with-SEND_ARITY-1`), never as a main run, and a word that is not of that form stops it in the first job.
 
 The run's page compares the branch run with the newest main run.
 `compare.rb` prints the same from two kept documents, or from two kept run folders, target by target:

@@ -213,6 +213,23 @@ A variable not written in `initialize` gets `nil` in its type.
 `--report <output folder>` writes `report.json` again from a finished run.
 A run takes about a minute on a target with 800 methods.
 
+## Split the typed methods by the hypotheses they stand on
+
+`gamma_split.rb` says which typed methods of an app stand on the booted app's facts and the core and standard library signatures alone, and which stand on a hypothesis about a library: a sentence a shipped contract assumes, as `sigfactory assumed` prints it.
+
+```sh
+ruby verification/targets/gamma_split.rb <app> /tmp/gamma/codetriage [--measure gem|own] [--each]
+```
+
+The app is a copy as `own_results.rb` takes it, with `Sigfactory.types_from_bodies = true`.
+The script writes `sigfactory rbs` again in two copies: one as the app is, and one whose `config/sigfactory.rb` withdraws every shipped hypothesis with `Sigfactory.does_not_hold`, which is what an app that says none of them holds gets.
+A method typed in both is unconditional; one typed only in the first is conditional.
+`--measure gem` (the default) counts the methods the gem's rounds type; `--measure own` adds what `own_results.rb` types on top in each copy.
+`--each` also withdraws each hypothesis the app lists alone, and gives each conditional method its Γ: the hypotheses whose withdrawal takes its type away. A method typed on either of two hypotheses has an empty Γ there, and `by_gamma_size` counts it under 0.
+`split.json` holds the counts, `typed_only_withdrawn` (a type that stands only with hypotheses withdrawn, which should never happen), and the methods of each kind.
+A contract that assumes no sentence stands on reviewed bodies alone and is not withdrawn.
+The two copies take about 30 seconds on CodeTriage with `--measure gem`; `--each` writes one more copy per hypothesis the app lists.
+
 ## Hold a plain gem's types from bodies to its hand-written types
 
 `plain_answers.rb` reads what the rounds decided on a gem with no Rails app (its `.sigfactory/results.json`, written with `Sigfactory.types_from_bodies = true`) against the types its authors wrote, which are the answer key:

@@ -30,11 +30,12 @@ module Dashboard
 
   # One chart: where its number is in a target's KPIs, and how to say it.
   # `parts` splits the latest value into a count for each part, drawn as a
-  # list of bars under the chart.
-  Chart = Data.define(:id, :title, :note, :value, :format, :goal, :shared, :parts)
+  # list of bars under the chart. `stands_on` adds, under the chart, what
+  # the gem's types stand on in each target (the `gamma` group).
+  Chart = Data.define(:id, :title, :note, :value, :format, :goal, :shared, :parts, :stands_on)
 
-  def self.chart(id, title, note, value:, format: :count, goal: nil, shared: false, parts: nil) =
-    Chart.new(id:, title:, note:, value:, format:, goal:, shared:, parts:)
+  def self.chart(id, title, note, value:, format: :count, goal: nil, shared: false, parts: nil, stands_on: false) =
+    Chart.new(id:, title:, note:, value:, format:, goal:, shared:, parts:, stands_on:)
 
   # Where the counts of the parts are in the KPIs, the heading of the list,
   # and how to name a part.
@@ -90,7 +91,7 @@ module Dashboard
   SECTIONS = [
     ["Types", "What sigfactory types in the app's own code, with types from bodies on.", [
       chart("types-methods", "Methods with a type", "The app's own methods whose type sigfactory writes, as a share of all of them.",
-            format: :share, value: ratio("types", "methods_typed", "methods")),
+            format: :share, value: ratio("types", "methods_typed", "methods"), stands_on: true),
       chart("types-ivars", "Instance variables with a type", "The app's instance variables whose type sigfactory writes, as a share of all of them.",
             format: :share, value: ratio("types", "ivars_typed", "ivars")),
       chart("types-untyped-calls", "Calls on an untyped receiver", "Calls in the checked code that the checker cannot check, because the receiver has no type. Lower is better.",
@@ -309,7 +310,7 @@ module Dashboard
     lines = lines(runs, targets, chart)
     "<figure id=\"#{chart.id}\"><figcaption><strong>#{h(chart.title)}</strong>" \
       "<span class=\"what\">#{h(chart.note)}</span></figcaption>" \
-      "#{svg(runs, targets, chart, lines)}#{latest(targets, chart, lines)}#{parts(runs, targets, chart)}</figure>"
+      "#{svg(runs, targets, chart, lines)}#{latest(targets, chart, lines)}#{parts(runs, targets, chart)}#{stands_on(runs, targets, chart)}</figure>"
   end
 
   WIDTH = 480
@@ -444,6 +445,34 @@ module Dashboard
         "<td class=\"bar\"><span style=\"width: #{(count / top * 100).round(1)}%\"></span></td><td class=\"num\">#{count}</td></tr>"
     end
     "<details class=\"parts\" open><summary>#{h(chart.parts.heading)} <span class=\"dim\">(#{h(day(run.at))})</span></summary>" \
+      "<table><tbody>#{rows.join}</tbody></table></details>"
+  end
+
+  # For each target, the methods the gem types split by what their types
+  # stand on, as one bar in two parts, from the newest run that did not
+  # fail and has the split. It counts the gem's own rounds, which type
+  # fewer methods than the chart above, so it says its own total.
+  def self.stands_on(runs, targets, chart)
+    return "" unless chart.stands_on
+
+    rows = targets.filter_map do |target|
+      run = runs.reverse.find { (row = _1.targets[target]) && row["status"].to_i.zero? && row.dig("kpi", "gamma", "methods_typed") }
+      next unless run
+
+      split = run.targets[target].dig("kpi", "gamma")
+      sure, assumed, typed = split.values_at("unconditional", "conditional", "methods_typed")
+      width = ->(n) { typed.positive? ? (n * 100.0 / typed).round(1) : 0 }
+      bar = "<span class=\"sure\" style=\"width: #{width.(sure)}%\"></span><span class=\"assumed\" style=\"width: #{width.(assumed)}%\"></span>"
+      "<tr title=\"#{h("#{NAMES.fetch(target, target)}: #{sure} on facts and core signatures, #{assumed} also on a library hypothesis, #{day(run.at)}")}\">" \
+        "<th scope=\"row\">#{swatch(targets, target)}#{h(NAMES.fetch(target, target))}</th><td class=\"stack\"><div>#{bar}</div></td>" \
+        "<td class=\"num\">#{sure} + #{assumed} = #{typed}</td></tr>"
+    end
+    return "" if rows.empty?
+
+    "<details class=\"parts\" open><summary>What the gem's types stand on</summary>" \
+      "<p class=\"what\"><span class=\"key sure\"></span>the booted app's facts and the core and standard library signatures alone (a theorem) " \
+      "<span class=\"key assumed\"></span>also a hypothesis about a library that a shipped contract assumes (a conditional theorem). " \
+      "It counts what the gem's own rounds type, so its total can differ from the chart above.</p>" \
       "<table><tbody>#{rows.join}</tbody></table></details>"
   end
 
@@ -600,6 +629,13 @@ module Dashboard
     .big a { text-decoration: none; }
     .related { padding-left: 20px; margin: 8px 0 0; }
     .related li { margin: 4px 0; }
+    td.stack { width: 50%; vertical-align: middle; }
+    td.stack div { display: flex; } td.stack span { flex: none; height: 10px; }
+    .sure { background: var(--text-secondary); border-radius: 0; }
+    .assumed { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-secondary); border-radius: 0 4px 4px 0; }
+    td.stack .sure + .assumed { border-left: 2px solid var(--surface-1); }
+    .key { display: inline-block; width: 12px; height: 10px; margin: 0 4px 0 8px; vertical-align: -1px; }
+    .key.sure { margin-left: 0; }
     .parts { margin-top: 8px; }
     .parts summary { font-size: 0.9rem; }
     .parts th[scope=row] { width: 40%; }

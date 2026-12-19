@@ -37,7 +37,8 @@ module Kpi
   ROUTES = "the checker does not read routes compiled yet"
   NOT_TIMED = "the run does not time sigfactory's own commands yet"
   NO_CHECKOUT = "the kept document has no checkout of the target to read"
-  NO_TRUST = "the kept document has no checkout of sigfactory to read"
+  NO_GAMMA = "the run did not split the typed methods by their hypotheses (gamma_split.rb)"
+  NO_TRUST ="the kept document has no checkout of sigfactory to read"
 
   # Folders of a checkout that hold no code of the app.
   NOT_THE_APP = %w[vendor node_modules tmp log .git].freeze
@@ -75,6 +76,7 @@ module Kpi
       "everything_on" => everything_on(document, checked, tests, ran),
       "hand_written" => hand_written(target_dir, own, gem_why || missing(own, %w[methods_typed])),
       "types" => types(own, gem_why || missing(own, %w[methods methods_typed ivars ivars_typed untyped_calls])),
+      "gamma" => gamma(gem["gamma"], gem_why || (gem["gamma"] ? nil : NO_GAMMA)),
       "refusals" => refusals(names, sets, renamable_why || missing(names, %w[refused groups refused_by_reason])),
       "read" => read(target_dir, calls, renamable_why),
       "trust" => trust || { "reasons" => { "all" => NO_TRUST } },
@@ -181,6 +183,17 @@ module Kpi
     return nulls(keys, why) if why
 
     keys.to_h { [_1, own.fetch(_1)] }
+  end
+
+  # D2: the methods the gem types, split by what they stand on: the booted
+  # app's facts and the core and standard library signatures alone
+  # (unconditional), or also a hypothesis a shipped contract assumes
+  # (conditional). gamma_split.rb counts them.
+  def self.gamma(found, why)
+    keys = %w[methods_typed unconditional conditional hypotheses typed_only_withdrawn]
+    return nulls(keys, why) if why
+
+    keys.to_h { [_1, found.fetch(_1)] }
   end
 
   # E: the refused methods by reason, and how many each kind of blocker

@@ -424,8 +424,57 @@ end
     end
   end
 
-  def test_with_the_helper_switch_on_a_splat_with_no_enumerated_caller_stays_untyped
+  def test_with_the_helper_switch_on_a_helper_render_with_no_caller_does_not_block_the_page
     pages = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
+    files = { "app/helpers/parcel_cards.rb" => CARDS }
+
+    with_helper_renders(true) do
+      assert_equal ["::Parcel", nil], decide(pages, files:).fetch([VIEW, "@parcel"])
+    end
+  end
+
+  def test_with_the_helper_switch_on_a_model_send_beside_a_literal_caller_still_types
+    pages = helper_pages("draw_card(\"index\")\n")
+    files = {
+      "app/helpers/parcel_cards.rb" => CARDS,
+      "app/models/parcel.rb" => <<~RUBY
+        class Parcel
+          def label(key)
+            send(key)
+          end
+        end
+      RUBY
+    }
+
+    with_helper_renders(true) do
+      assert_equal ["::Parcel", nil], decide(pages, files:).fetch([VIEW, "@parcel"])
+    end
+  end
+
+  def test_with_the_helper_switch_on_a_controller_send_with_no_literal_name_stays_untyped
+    pages = helper_pages("draw_card(\"index\")\n")
+    files = { "app/helpers/parcel_cards.rb" => CARDS }
+    text = sending_draw_card("send(key)")
+
+    with_helper_renders(true) do
+      found = decide(pages, text:, files:)
+      assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
+    end
+  end
+
+  def test_with_the_helper_switch_on_no_caller_and_a_reachable_send_stays_untyped
+    pages = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
+    files = { "app/helpers/parcel_cards.rb" => CARDS }
+    text = sending_draw_card("send(key)")
+
+    with_helper_renders(true) do
+      found = decide(pages, text:, files:)
+      assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
+    end
+  end
+
+  def test_with_the_helper_switch_on_a_splat_caller_stays_untyped
+    pages = helper_pages("draw_card(*names)\n")
     files = { "app/helpers/parcel_cards.rb" => CARDS }
 
     with_helper_renders(true) do

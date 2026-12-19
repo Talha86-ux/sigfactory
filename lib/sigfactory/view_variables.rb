@@ -46,14 +46,18 @@ module Sigfactory
   # helper forwards its parameters to that `render`, every call of the
   # helper in the texts and the templates is one this decision can see,
   # and every such call passes a literal template name. A splat, a
-  # variable, a computed name, a missing caller, or a call the texts
-  # and the templates do not show keeps the variable untyped with the
-  # same reason. A `send`, `public_send`, `__send__`, or `method` in
-  # the texts or the templates can reach the helper, including a send
-  # whose name is not a literal, so those keep the variable untyped
-  # too. A literal that is not this template is no render of it. A
-  # literal that is this template is a render of it, and the write
-  # still has to come first.
+  # variable, a computed name, or a call the texts and the templates
+  # do not show keeps the variable untyped with the same reason. A
+  # `send`, `public_send`, `__send__`, or `method` on
+  # self or with no receiver, in a controller, a helper, or a
+  # template, can reach the helper, including a send whose name is
+  # not a literal, so those keep the variable untyped too. A send on
+  # a receiver that cannot be the view is no call of the helper. If
+  # the texts and the templates show no call of the helper, and no
+  # such send or method can reach it, the render does not run. A
+  # literal that is not this template is no render of it. A literal
+  # that is this template is a render of it, and the write still has
+  # to come first.
   #
   # It is pure: the app's Ruby texts, the facts, the templates as Action
   # View runs them, and the controllers' variables in, the variables of
@@ -751,8 +755,9 @@ module Sigfactory
       end
 
       # The targets a helper `render` the text does not name becomes,
-      # one per caller, or nil when the switch is off or the callers
-      # and their arguments are not all settled.
+      # one per caller, an empty list when no call and no reachable
+      # send or method can run the helper, or nil when the switch is
+      # off or the callers and their arguments are not all settled.
       # @rbs site: Site
       #: (Site) -> Array[Target]?
       def helper_targets(site)
@@ -770,7 +775,9 @@ module Sigfactory
         return nil if helper_opaque_reach?(method)
 
         callers = helper_callers(method)
-        return nil if callers.empty?
+        # No call of the name, and no send or method that can reach the
+        # helper: the render does not run, so it is no render of this page.
+        return [] if callers.empty?
         return nil unless callers.all? { |caller| settled_helper_caller?(caller) }
 
         targets = callers.map { |caller| caller_target(node, site.call, caller.fetch(:call)) }
@@ -1160,35 +1167,43 @@ module Sigfactory
         @texts.each_value.any? { |text| opaque_in?(text, method) }
       end
 
-      # Whether the texts or the templates can reach the helper through
-      # send, public_send, __send__, or method. A send whose name is not
-      # a literal can name the helper too.
+      # Whether a controller, a helper, or a template can reach the
+      # helper through send, public_send, __send__, or method on self
+      # or with no receiver. A send on a receiver that cannot be the
+      # view is no call of the helper. A send whose name is not a
+      # literal can name the helper too.
       # @rbs method: Symbol
       #: (Symbol) -> bool
       def helper_opaque_reach?(method)
-        return true if opaque_reach?(method)
+        @texts.any? { |path, text| helper_view_path?(path) && opaque_in?(text, method, view_send: true) } ||
+          @templates.any? { |template| opaque_in?(template.code.to_s, method, view_send: true) }
+      end
 
-        @templates.any? { |template| opaque_in?(template.code.to_s, method) }
+      # Whether this path is a controller or a helper, whose self in a
+      # view or an action can be the view that calls the helper.
+      # @rbs path: String
+      #: (String) -> bool
+      def helper_view_path?(path)
+        path.start_with?("app/controllers/", "app/helpers/")
       end
 
       # Whether this text can reach the method through send,
-      # public_send, __send__, or method.
+      # public_send, __send__, or method. view_send counts only a send
+      # on self or with no receiver, which is the send that can be a
+      # call of a helper on the view.
       # @rbs text: String
       # @rbs method: Symbol
-      #: (String, Symbol) -> bool
-      def opaque_in?(text, method)
+      # @rbs view_send: bool
+      #: (String, Symbol, ?view_send: bool) -> bool
+      def opaque_in?(text, method, view_send: false)
         pending = [Prism.parse(text).value] #: Array[Prism::Node]
         until pending.empty?
           child = pending.pop or break
           pending.concat(child.compact_child_nodes)
           next unless child.is_a?(Prism::CallNode)
+          next if view_send && !(child.receiver.nil? || child.receiver.is_a?(Prism::SelfNode))
 
-          if SENDS.include?(child.name)
-            first = child.arguments&.arguments&.first
-            return true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
-            return true if first.unescaped.to_sym == method
-          end
-          if child.name == :method
+          if SENDS.include?(child.name) || child.name == :method
             first = child.arguments&.arguments&.first
             return true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
             return true if first.unescaped.to_sym == method

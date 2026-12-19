@@ -1,6 +1,6 @@
 ---
 name: sigfactory-rails-contracts
-description: Add or fix a contract that types a method of Rails or another gem in sigfactory, from reading the gem's source to the slots it frees. Use when a value stays untyped because a library method has no type, when you take a `contract wanted` issue, or when a shipped contract does not stand in an app.
+description: Add or fix a contract that types a method of Rails or another gem in sigfactory, from reading the gem's source to the slots it frees. Use when a value stays untyped because a library method has no type, when you take an issue of the `contract` queue, or when a shipped contract does not stand in an app.
 ---
 
 # Write a contract for a library method
@@ -9,7 +9,7 @@ Work from the sigfactory root. Read [the repository instructions](../../../AGENT
 
 ## 1. Choose the work
 
-- The open issues with the label `contract wanted` are the list, the largest gain first. Each names the library method, the slots it holds untyped in the measured apps, and the contracts near it.
+- The open issues with the label `queue: contract` are the list, the largest gain first. Each names the library method, the slots it holds untyped in the measured apps, and the contracts near it.
 - The queue of this skill is `contract`. Take an item so no other agent takes it, and end the hold when you finish or stop:
 
   ~~~sh
@@ -65,7 +65,7 @@ Follow the README: one folder under `verification/contracts/gems/<gem>/<contract
 
 ## 8. Take the next one
 
-Go back to step 1 and take the next item of the `contract` queue. Stop when `bin/queue contract next` gives nothing, or when you cannot go on: then give the item back with a note on where you stopped.
+Go back to step 1 and take the next item of the `contract` queue. Stop when `bin/queue contract next` exits 3 (the queue is empty), or when you cannot go on: then give the item back with a note on where you stopped.
 
 ## Traps
 

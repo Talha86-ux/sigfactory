@@ -25,7 +25,13 @@ The two types are the ones the gem ships (`gives`).
 - No file of the app writes `@mail` of an inbound email: the gem does not look for that write.
 - No file of the app defines `mail` or `inbound_email` again on a mailbox or an inbound email.
 
-The contract has no Lean model: every type it writes is a class name, which the conformance sees.
+## What Lean proves
+
+`MailboxMail.lean` models a mailbox's `@inbound_email`, written by initialize, and the inbound email's `mail`, `@mail ||= Mail.from_source(source)`, which the mailbox's `mail` calls through its delegate line.
+
+- `mail_is_a_message`: a mailbox made with an inbound email answers `inbound_email` with it, and every call of `mail`, the first and each one after, gives a `Mail::Message`, provided nothing else writes `@mail` of the inbound email.
+- `a_write_of_mail_breaks_it` and `a_mailbox_of_another_value_breaks_it`: without that provision, or for a mailbox made with `new` on another value, the types do not hold, which the assumptions say.
+- `agrees_sound`: the checker that `certify` asks about one run holds the classes the conformance saw to the model.
 
 ## The private database configuration
 

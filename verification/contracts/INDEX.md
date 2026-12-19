@@ -563,7 +563,7 @@ The mail of a mailbox: inbound_email is the ActionMailbox::InboundEmail the mail
 - Conformance: runs on gems installed from the locked archives
 - Takes for true: Action Mailbox makes each mailbox with the inbound email it routes
 - Takes for true: no file of the application defines mail or inbound_email again on a mailbox or an inbound email
-- Lean model: none
+- Lean model: [MailboxMail.lean](gems/actionmailbox/mailbox_mail/MailboxMail.lean)
 
 ### redirect_assertions
 

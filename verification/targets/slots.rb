@@ -37,7 +37,7 @@ require "set"
 module Slots
   VERSION = 1
   NO_GAMMA = "the run has no split of the typed methods by the hypotheses they stand on (gamma_split.rb)"
-  UNSPLIT = "gamma_split.rb splits method results alone; typed parameters, instance variables, and methods its run did not type are unsplit. Unconditional is an upper bound: withdrawing a hypothesis can leave a query method's type from the registry, which stands on a premise no hypothesis names yet, and that is being fixed"
+  UNSPLIT = "Only method results are split, so typed parameters and instance variables are unsplit, and unconditional is an upper bound while query method types from the registry, which stand on a premise no hypothesis names yet, are being fixed."
 
   # A rule that refuses a slot on its own, by the reason's text. The name is
   # what the public page prints.

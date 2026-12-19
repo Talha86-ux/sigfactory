@@ -1362,7 +1362,7 @@ A migration and a schema file: the names a migration answers through its connect
 - Its part `behavior` stands on activerecord: 1 line of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: no code of the app defines method_missing, execute_operation, compatible_table_definition, create_table, or change_table on a migration ahead of Active Record's, nor method_missing on its compatibility behavior, and no code of the app replaces the adapter's create_table_definition or update_table_definition
-- Lean model: none
+- Lean model: [Migrations.lean](gems/activerecord/migrations/Migrations.lean)
 
 ### partial_renders
 

@@ -313,6 +313,19 @@ jobs:
                   exit 1
                 fi
                 timed own_results ruby verification/targets/own_results.rb "$app" "$RUNNER_TEMP/own" >> "$RUNNER_TEMP/own.log" 2>&1 || gemstatus=$?
+                # The methods the gem types, split by whether they stand on a
+                # hypothesis of a shipped contract. It counts the gem's own
+                # rounds (--measure gem): own_results.rb twice more would
+                # double the job on Lobsters. Its copies of the app go, and
+                # split.json stays under own/ for numbers.rb. A failure here
+                # leaves the measure as it is, and the KPI says why.
+                gamma_app=$RUNNER_TEMP/gamma-app
+                if [[ -d $RUNNER_TEMP/own ]] && cp -a "$app" "$gamma_app"; then
+                  printf '\nSigfactory.types_from_bodies = true\n' >> "$gamma_app/config/sigfactory.rb"
+                  timed gamma_split ruby verification/targets/gamma_split.rb "$gamma_app" "$RUNNER_TEMP/own/gamma" >> "$RUNNER_TEMP/own.log" 2>&1 ||
+                    echo "gamma_split.rb failed; see own.log"
+                  rm -rf "$gamma_app" "$RUNNER_TEMP/own/gamma/full" "$RUNNER_TEMP/own/gamma/bare"
+                fi
                 # own_results.rb works in a copy, so this is what the gem
                 # writes with its switches as the target has them.
                 timed untyped_default keep_signatures default
@@ -347,6 +360,13 @@ jobs:
                 timed full_check ruby verification/targets/full_check.rb "$app" "$revision" "$RUNNER_TEMP/renamable/full_check.json" >> "$RUNNER_TEMP/own.log" 2>&1 ||
                   fullstatus=$?
                 full=(--full-check "$RUNNER_TEMP/renamable/full_check.json" "$fullstatus")
+                # The type slots and what keeps each untyped, from the results of
+                # the check above, before the tests' check writes them again.
+                if [[ $fullstatus == 0 ]]; then
+                  split=(); if [[ -f $RUNNER_TEMP/own/gamma/split.json ]]; then split=(--gamma "$RUNNER_TEMP/own/gamma/split.json"); fi
+                  timed slots ruby verification/targets/slots.rb "$app/.sigfactory/results.json" "$RUNNER_TEMP/own/slots" ${split[@]+"${split[@]}"} >> "$RUNNER_TEMP/own.log" 2>&1 ||
+                    echo "slots.rb failed; see own.log"
+                fi
                 # The same with both switches on, which the check KPI reads.
                 timed untyped_full keep_signatures full
                 # The tests as well, as a KPI of their own. Last again: it
@@ -466,6 +486,8 @@ jobs:
             ${{ runner.temp }}/renamable/full_check.json
             ${{ runner.temp }}/renamable/full_check_tests.json
             ${{ runner.temp }}/renamable/renamable.log
+            ${{ runner.temp }}/own/slots/slots.json
+            ${{ runner.temp }}/own/slots/slots.tsv
 
           if-no-files-found: warn
           retention-days: 7

@@ -433,7 +433,7 @@ def self.spec_constants = @spec_constants
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 72,
+        sigfactory: 73,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -3396,6 +3396,10 @@ def self.spec_constants = @spec_constants
       untyped << { subject: "association #{name}", reason: broken, fix: "name an association of #{klass.name} in through:" } if broken
       target = broken ? nil : target_of(reflection, models, untyped)
       collection = reflection.collection?
+      if collection && reflection.options[:disable_joins] && target
+        untyped << { subject: "association #{name}", reason: "it has disable_joins, so its queries, and #{target}'s own inside its scoping, " \
+                                                               "give a relation of a class the signatures do not name, or an array after limit", fix: nil }
+      end
       # A broken through association has no source, so no foreign key.
       foreign_key = broken ? [] : reflection.foreign_key #: untyped
       {
@@ -3414,6 +3418,10 @@ def self.spec_constants = @spec_constants
         # Rails defines build_ and create_ for a belongs_to or has_one only
         # unless it is polymorphic (Builder::SingularAssociation).
         polymorphic: reflection.polymorphic? ? true : false,
+        # A collection with disable_joins reads through a scope that
+        # DisableJoinsAssociationScope builds, a plain relation or a
+        # DisableJoinsAssociationRelation, never the association relation.
+        disable_joins: collection && reflection.options[:disable_joins] ? true : false,
         ids: collection ? "#{name.singularize}_ids" : nil,
         extensions: extensions(reflection, untyped)
       }

@@ -246,7 +246,8 @@ class BootedContractsTest < Minitest::Test
   def test_a_template_that_may_not_end_with_its_buffer_keeps_render_untyped
     Shop.require!(self)
     { "app/views/notes/sum.html.ruby" => "1 + 1\n", "app/views/notes/early.html.erb" => "<% return 5 %>\n",
-      "app/views/notes/swap.html.erb" => "<% @output_buffer = 5 %>\n" }.each do |path, text|
+      "app/views/notes/swap.html.erb" => "<% @output_buffer = 5 %>\n",
+      "app/views/notes/named.html.erb" => "<% instance_variable_set(\"@#{action_name}\", 5) %>\n" }.each do |path, text|
       Dir.mktmpdir do |dir|
         Shop.copy(dir, database: true)
         Probe.write(dir, path, text)
@@ -259,6 +260,8 @@ class BootedContractsTest < Minitest::Test
       Shop.copy(dir, database: true)
       Probe.write(dir, "app/views/notes/index.html.erb", "<% [1].each do |n| %><%= n %><% end %>\n")
       Probe.write(dir, "app/views/notes/feed.xml.builder", "xml.note 1\n")
+      # A layout yields to the template, which a method body allows.
+      Probe.write(dir, "app/views/layouts/notes.html.erb", "<%= yield %>\n")
       assert_equal 0, Shop.sigfactory(dir, "facts").first
       facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
       assert_equal [{}], facts.expansions.fetch("plain_renders")

@@ -1096,8 +1096,11 @@ def self.spec_constants = @spec_constants
         return false unless source.valid_encoding?
 
         template = ActionView::Template.new(source.dup, file, handler, locals: [], format: parsed.details.format, variant: parsed.details.variant, virtual_path: parsed.path.virtual)
-        tree = Ripper.sexp(handler.call(template, source.dup).to_s)
-        !tree.nil? && ends_with_buffer?(tree)
+        # The compiled Ruby is the body of a method (Template#compile), so
+        # it is read as one: a `yield` there is no error.
+        tree = Ripper.sexp("def __template\n#{handler.call(template, source.dup)}\nend")
+        body = tree&.dig(1, 0, 3)
+        !body.nil? && ends_with_buffer?(body)
       end
 
       # Whether a Ripper tree holds none of what may end the method with

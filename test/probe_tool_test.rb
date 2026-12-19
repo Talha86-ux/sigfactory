@@ -103,4 +103,14 @@ class ProbeToolTest < Minitest::Test
       end
     end
   end
+
+  # Shards deal the cases round robin, so N machines run every case once.
+  def test_shards_deal_the_cases_round_robin
+    Dir.mktmpdir do |dir|
+      rows = (0..2).map { %([#{"c#{it}".inspect}, "class Q\n  def get = #{it}\nend\n", "Q.new.get"]) }
+      File.write(File.join(dir, "cases.rb"), "CASES = [#{rows.join(", ")}]\n")
+      outs = %w[0/2 1/2].map { Open3.capture2e(RbConfig.ruby, PROBE, "--checker", "steep", "--shard", it, dir).first }
+      assert_equal [%w[c0 c2], %w[c1]], outs.map { it.scan(/^ok +steep (c\d):/).flatten.sort }, outs.join
+    end
+  end
 end

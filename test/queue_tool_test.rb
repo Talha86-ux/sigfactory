@@ -87,7 +87,7 @@ class QueueToolTest < Minitest::Test
       held = WorkQueue.claim("o/r", 7, by: "r6", minutes: 30, now: T0)
       assert_equal "r6", held.by
       assert_equal T0 + 1800, held.until
-      assert_match(/Taken by r6 until 12:30Z/, comments.last["body"])
+      assert_match(/Taken by r6 until 2026-12-19T12:30Z/, comments.last["body"])
       assert_equal ["claimed"], labels
     end
   end
@@ -95,7 +95,7 @@ class QueueToolTest < Minitest::Test
   def test_claim_refuses_an_item_someone_else_holds
     with_github(comments: [marker("claim", "r7", T0, T0 + 3600)]) do |comments|
       error = assert_raises(WorkQueue::Taken) { WorkQueue.claim("o/r", 7, by: "r6", now: T0 + 60) }
-      assert_match(/held by r7 until 13:00Z/, error.message)
+      assert_match(/held by r7 until 2026-12-19T13:00Z/, error.message)
       assert_equal 1, comments.size
     end
   end
@@ -211,6 +211,32 @@ class QueueToolTest < Minitest::Test
       WorkQueue.define_singleton_method(:gh, original)
     end
   end
+  def test_a_token_that_cannot_comment_or_open_an_issue_stops_the_command
+    original = WorkQueue.method(:gh)
+    WorkQueue.define_singleton_method(:gh) do |*args|
+      raise "gh api: Resource not accessible by integration (HTTP 403)" if args.include?("POST")
+
+      []
+    end
+    error = assert_raises(WorkQueue::NotAllowed) { WorkQueue.claim("o/r", 7, by: "r6", now: T0) }
+    assert_match(/may not comment on #7.*stop and tell your user/, error.message)
+    error = assert_raises(WorkQueue::NotAllowed) { WorkQueue.add("o/r", WorkQueue.queue("contract"), title: "t", body: "b") }
+    assert_match(/may not open an issue/, error.message)
+  ensure
+    WorkQueue.define_singleton_method(:gh, original)
+  end
+
+  def test_the_command_exits_4_when_the_token_cannot_write
+    Dir.mktmpdir do |dir|
+      gh = File.join(dir, "gh")
+      File.write(gh, "#!/bin/sh\ncase \"$*\" in *POST*) echo 'gh: Resource not accessible by integration (HTTP 403)' >&2; exit 1;; *) echo '[]';; esac\n")
+      File.chmod(0o755, gh)
+      _, err, status = Open3.capture3({ "PATH" => "#{dir}:#{ENV.fetch("PATH")}" }, RbConfig.ruby, "bin/queue", "contract", "claim", "7", "--as", "r6")
+      assert_equal 4, status.exitstatus, err
+      assert_match(/stop and tell your user/, err)
+    end
+  end
+
   def probe_row(base, now, base_type: nil, now_type: nil)
     { "file" => "test/probes/k/cases.rb", "label" => "c", "target" => "Q#get", "checker" => "scarp",
       "base" => { "verdict" => base, "type" => base_type }, "now" => { "verdict" => now, "type" => now_type } }

@@ -50,7 +50,7 @@ Before you start:
 - Install the GitHub CLI and sign in (`gh auth login`), and run `bundle install` at the root and in `test/fixture/shop` (see [AGENTS.md](AGENTS.md#commands)).
 - Fork the repository if you cannot push branches to it. The pull request then comes from your fork.
 - Keep one open pull request at a time. Each issue's work goes onto it as its own commits, and its description lists every issue it closes. Open the next one after it merges.
-- Leave a comment on an issue before you start on it, so nobody does the same work. `bin/queue` writes that comment for you: it says who took the issue and until when, and the earlier comment wins when two people take one at once. You need no approval to start.
+- Leave a comment on an issue before you start on it, so nobody does the same work. `bin/queue` writes that comment for you: it says who took the issue and until when, and the earlier comment wins when two people take one at once. You need no approval to start. If `bin/queue` exits 4, your token may not write that comment: stop and say so (to your user, or on the issue by hand), and do not start without a claim that succeeded.
   If you have no write access, the comment is all you need, and the pull request closes the issue when it merges.
 
 Each prompt names you with `--as`. Use your GitHub login, or your login and the agent's name, such as `octocat-codex`.

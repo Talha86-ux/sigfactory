@@ -17,7 +17,7 @@ Work from the sigfactory root. Read [the repository instructions](../../../AGENT
   ruby bin/queue contract done NUMBER --as NAME --note "PR #N: +S slots"   # at the end; closes the issue
   ~~~
 
-  The head of `bin/queue` gives the rest: how long a hold lasts, and how to give an item back (`release`) when you stop before the end. A hold runs out, so claim again (`claim NUMBER --as NAME`) while you still work on it.
+  If it exits 4, the token may not write the claim comment: stop and tell your user what it printed, and never work on an item without a claim that succeeded. The head of `bin/queue` gives the rest: how long a hold lasts, and how to give an item back (`release`) when you stop before the end. A hold runs out, so claim again (`claim NUMBER --as NAME`) while you still work on it.
 - When the queue is empty, refill it from the cause tables: `ruby bin/queue contract fill SLOTS.json...` prints one issue per top `library method with no type` row, and `--open` opens them (`--only` picks the rows; some name an app's own method). Its head has the options.
 - With no issue, start from the cause table of a Targets run (`kpi.slots.causes` in the `numbers-*` artifact, written by `verification/targets/slots.rb`): a row `library method with no type: NAME` counts the slots that lose their type at a call of NAME and that no app method answers. Read the reasons in the `untyped.jsonl` of the `signatures-*` artifact to see the expressions, and so the receiver and the library that owns the method. A row can name an app's own method on an untyped receiver; that is no contract's work.
 

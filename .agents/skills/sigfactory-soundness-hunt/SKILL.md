@@ -32,7 +32,7 @@ A change merges on green CI. When it gave, changed, or took away a type, the Rev
 ruby bin/queue soundness next --claim --as NAME   # exits 3 when nothing is free
 ~~~
 
-Then run steps 1 to 5 on that change. The hold lasts 60 minutes; run `ruby bin/queue soundness claim NUMBER --as NAME` again to extend it. When the hunt ends, with each hole reported and kept as a case:
+If it exits 4, the token may not write the claim comment: stop and tell your user what it printed, and never work on an item without a claim that succeeded. Then run steps 1 to 5 on that change. The hold lasts 60 minutes; run `ruby bin/queue soundness claim NUMBER --as NAME` again to extend it. When the hunt ends, with each hole reported and kept as a case:
 
 ~~~sh
 ruby bin/queue soundness done NUMBER --as NAME --note "No new hole; cases in test/probes/KIND/."

@@ -47,6 +47,12 @@
 # deletes its own comment and fails, so `next --claim` takes the next item.
 # A contributor from a fork may comment but not label or close: those steps
 # warn and the comment stands, so claim, done, and release work for them too.
+# A token that cannot write the comment, or open an issue, holds nothing:
+# the command says so and exits 4, so the agent stops and tells its user
+# instead of working on an item nobody sees taken.
+#
+# Exit codes: 0 done, 3 `next` found nothing free, 4 the token may not
+# write the comment or the issue, 1 anything else.
 #
 # It asks GitHub through the gh command, for the repository
 # GITHUB_REPOSITORY names or meganemura/sigfactory. QUEUE_FOOTER, or
@@ -163,10 +169,25 @@ module WorkQueue
   def comment(repo, number, event, text, footer)
     body = +"<!-- bin/queue #{JSON.generate(event)} -->\n#{text}"
     body << "\n\n#{footer}" if footer && !footer.empty?
-    gh("-X", "POST", "repos/#{repo}/issues/#{number}/comments", "-f", "body=#{body}")
+    writing("comment on ##{number}") { gh("-X", "POST", "repos/#{repo}/issues/#{number}/comments", "-f", "body=#{body}") }
   end
 
-  def clock(time) = time.utc.strftime("%H:%MZ")
+  REFUSED = /HTTP 40[13]|Resource not accessible|Must have (admin|push) rights|Bad credentials|auth login/
+
+  # A write that is the record itself: refused, it raises NotAllowed, which
+  # the command turns into exit 4, never a warning.
+  def writing(step)
+    yield
+  rescue RuntimeError => e
+    raise unless e.message.match?(REFUSED)
+
+    raise NotAllowed, "this token may not #{step} in #{ENV.fetch("GITHUB_REPOSITORY", "the repository")}: " \
+                      "#{e.message.lines.last.to_s.strip}. Nothing was taken or opened; stop and tell your user."
+  end
+
+  # A date and a time, since a hold can run past midnight or be read a day
+  # later.
+  def clock(time) = time.utc.strftime("%Y-%m-%dT%H:%MZ")
 
   # WorkQueue the item for `by`, or raises when someone else holds it. The
   # comments are read again after the claim is posted, since another agent
@@ -238,7 +259,7 @@ end
     found = pages("repos/#{repo}/issues?state=all&labels=#{ERB::Util.url_encode(label)}").find { _1["title"] == title }
     return [found, false] if found
 
-    [gh("-X", "POST", "repos/#{repo}/issues", "-f", "title=#{title}", "-f", "body=#{body}", "-f", "labels[]=#{label}"), true]
+    [writing("open an issue") { gh("-X", "POST", "repos/#{repo}/issues", "-f", "title=#{title}", "-f", "body=#{body}", "-f", "labels[]=#{label}") }, true]
   end
 
   LIBRARY_CAUSE = "library method with no type: "
@@ -362,6 +383,7 @@ end
   end
 
   class Taken < StandardError; end
+  class NotAllowed < StandardError; end
 end
 
 if $PROGRAM_NAME == __FILE__
@@ -514,5 +536,8 @@ if $PROGRAM_NAME == __FILE__
     end
   rescue WorkQueue::Taken => e
     abort e.message
+  rescue WorkQueue::NotAllowed => e
+    warn e.message
+    exit 4
   end
 end

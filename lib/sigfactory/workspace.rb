@@ -1301,7 +1301,7 @@ module Sigfactory
         results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 } unless reasons.empty?
         if shadows
           shadowed, affected = shadows.affected(results, observed)
-          reasons = reasons.merge(shadowed)
+          reasons = shadowed.merge(reasons)
           unfollowed_lines.merge(affected)
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
         end

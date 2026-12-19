@@ -217,4 +217,47 @@ class CollectionFlowTest < Minitest::Test
       assert_match(/def show: \(::Hash\[::Symbol, ::Integer\] data\)/, text)
     end
   end
+  def test_flattened_and_sent_mutations
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      File.write(File.join(root, "sample.gemspec"), "Gem::Specification.new { |s| s.name = 'sample' }")
+      File.write(File.join(root, "lib/sample.rb"), <<~'APP')
+        class Sample
+          def flat
+            a = [[1]]
+            a.flatten!
+            a
+          end
+
+          def sent
+            a = [1]
+            a.send(:<<, "s")
+            a
+          end
+
+          def named(name)
+            a = [1]
+            a.public_send(name, "s")
+            a
+          end
+
+          def read
+            a = [1]
+            a.send(:first)
+            a
+          end
+        end
+      APP
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      text = File.read(File.join(root, "sig/sigfactory/sample.rbs"))
+      assert_match(/def flat: .* -> untyped$/, text)
+      assert_match(/def sent: .* -> untyped$/, text)
+      assert_match(/def named: .* -> untyped$/, text)
+      assert_match(/def read: .* -> ::Array\[::Integer\]$/, text)
+    end
+  end
 end

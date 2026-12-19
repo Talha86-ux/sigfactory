@@ -12,7 +12,12 @@ module Sigfactory
     # @rbs @keys: Set[[String, Integer, String, String]]
     # @rbs @hashes: Set[[String, Integer, String, Integer]]
 
-    MUTATORS = %i[push << append prepend unshift insert concat replace []= fill map! collect!].freeze #: Array[Symbol]
+    MUTATORS = %i[push << append prepend unshift insert concat replace []= fill map! collect! flatten!
+                  store merge! update transform_values! transform_keys!].freeze #: Array[Symbol]
+
+    # A send by a literal name is the call it names; one by any other name
+    # may be any mutator, so it changes its receiver too.
+    SENDS = %i[send public_send __send__].freeze #: Array[Symbol]
 
     attr_reader :defs #: Set[[String, Integer]]
     attr_reader :lines #: Set[[String, Integer]]
@@ -90,7 +95,7 @@ module Sigfactory
                 changed << receiver
               end
             end
-            changed << receiver if receiver && MUTATORS.include?(node.name)
+            changed << receiver if receiver && (MUTATORS.include?(node.name) || mutating_send?(node))
           end
         end
         body = fn.body
@@ -123,6 +128,17 @@ module Sigfactory
         @defs << [entry.path, loc.start_line] unless independent
         (loc.start_line..loc.end_line).each { @lines << [entry.path, _1] }
       end
+    end
+
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def mutating_send?(call)
+      return false unless SENDS.include?(call.name)
+
+      name = call.arguments&.arguments&.first
+      return true unless name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
+
+      MUTATORS.include?(name.unescaped.to_sym)
     end
 
     # @rbs block: Prism::Node

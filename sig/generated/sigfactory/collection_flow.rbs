@@ -4,13 +4,17 @@ module Sigfactory
   # A container type at construction is not evidence for its contents
   # after mutation. Keep aliases of local and memoized literals together.
   class CollectionFlow
-    @literal: Set[Prism::Node]
+    @hashes: Set[[ String, Integer, String, Integer ]]
 
     @keys: Set[[ String, Integer, String, String ]]
 
-    @hashes: Set[[ String, Integer, String, Integer ]]
+    @literal: Set[Prism::Node]
 
     MUTATORS: Array[Symbol]
+
+    # A send by a literal name is the call it names; one by any other name
+    # may be any mutator, so it changes its receiver too.
+    SENDS: Array[Symbol]
 
     attr_reader defs: Set[[ String, Integer ]]
 
@@ -23,6 +27,10 @@ module Sigfactory
     # @rbs methods: Array[Assigned::Def]
     # : (Array[Assigned::Def]) -> void
     def scan: (Array[Assigned::Def]) -> void
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def mutating_send?: (Prism::CallNode) -> bool
 
     # @rbs block: Prism::Node
     # : (Prism::Node) -> Symbol?

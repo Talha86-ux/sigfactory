@@ -554,16 +554,16 @@ class ::Order::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationRel
   def not_paid: (*untyped, **untyped) -> ::Order::ActiveRecord_AssociationRelation
   def shipped: (*untyped, **untyped) -> ::Order::ActiveRecord_AssociationRelation
   def not_shipped: (*untyped, **untyped) -> ::Order::ActiveRecord_AssociationRelation
-  def each: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
+  def each: () { (::Order) -> void } -> ::Array[::Order] | () -> ::Enumerator[::Order, ::Array[::Order]]
+  def first: () -> ::Order? | (::Integer) -> ::Array[::Order]
+  def first!: () -> ::Order
+  def last: () -> ::Order? | (::Integer) -> ::Array[::Order]
+  def last!: () -> ::Order
+  def take: () -> ::Order? | (::Integer) -> ::Array[::Order]
+  def take!: () -> ::Order
   def find_each: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def first: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def first!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def last: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def last!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def take: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def take!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Order?
   def or: ((::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)) -> ::Order::ActiveRecord_AssociationRelation
   def none: () -> ::Order::ActiveRecord_AssociationRelation

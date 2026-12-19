@@ -186,7 +186,6 @@ class ShopTest < Minitest::Test
         {"path":"app/models/typed_id.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `instance_of?`: its receiver is untyped","count":1},
         {"path":"app/models/typed_id.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `nil?`: its receiver is untyped","count":1},
         {"path":"app/models/upcase_string.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `upcase`: its receiver is untyped","count":1},
-        {"path":"app/services/delivery_status.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `scanned_at`: its receiver is untyped","count":1},
         {"path":"app/services/overrides/error_summary_override.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `join`: its receiver is untyped","count":1},
         {"path":"app/services/overrides/error_summary_override.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `uniq`: its receiver is untyped","count":1},
         {"path":"app/services/payments/card_charge.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `total`: its receiver is untyped","count":1},
@@ -205,8 +204,6 @@ class ShopTest < Minitest::Test
         {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `min_by`: its receiver is untyped","count":1},
         {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `price`: its receiver is untyped","count":1},
         {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `zone`: its receiver is untyped","count":1},
-        {"path":"test/models/order_test.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `line_items`: its receiver is untyped","count":1},
-        {"path":"test/models/order_test.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `pluck`: its receiver is untyped","count":1},
         {"path":"test/support/receipt_printer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `+`: its receiver is untyped","count":1},
         {"path":"test/support/receipt_printer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `cents`: its receiver is untyped","count":1},
         {"path":"test/support/receipt_printer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `count`: its receiver is untyped","count":1},
@@ -228,15 +225,15 @@ class ShopTest < Minitest::Test
   def test_the_baseline_hides_what_was_there_and_check_prints_what_is_new
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      assert_equal [0, "", "sigfactory: wrote .sigfactory/baseline.json\n0 diagnostics (55 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
+      assert_equal [0, "", "sigfactory: wrote .sigfactory/baseline.json\n0 diagnostics (52 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
       assert_equal SHELF, File.read(File.join(dir, ".sigfactory/baseline.json"))
-      assert_equal [0, "", "sigfactory: .sigfactory/baseline.json is up to date\n0 diagnostics (55 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
+      assert_equal [0, "", "sigfactory: .sigfactory/baseline.json is up to date\n0 diagnostics (52 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
 
       labelled = File.join(dir, "app/models/concerns/labelled.rb")
       File.write(labelled, "\n#{File.read(labelled)}")
       File.write(File.join(dir, "app/services/planted.rb"), PLANTED.sub("  end\nend\n", "    1 + \"a\"\n  end\nend\n"))
       File.write(File.join(dir, "sig/planted.rbs"), PLANTED_RBS)
-      assert_equal [1, <<~TEXT, "6 diagnostics (55 in the baseline)\n"], Shop.sigfactory(dir, "check")
+      assert_equal [1, <<~TEXT, "6 diagnostics (52 in the baseline)\n"], Shop.sigfactory(dir, "check")
         app/services/planted.rb:5:16: [error] Order has no column nte. Did you mean note? #{ORDER_COLUMNS}
         app/services/planted.rb:6:39: [error] Order.customer_id takes Customer::Id, Integer, or String, not Order::Id.
         app/services/planted.rb:7:22: [error] LineItem has no association ordr. Did you mean order? (associations: order)
@@ -269,11 +266,11 @@ class ShopTest < Minitest::Test
       File.write(item, File.read(item).sub("  before_validation { self.sku = sku.to_s.strip }\n", "  before_validation do\n    self.sku = sku.strip\n  end\n"))
       in_block = "app/models/line_item.rb:15:19: [error] LineItem#sku can be nil here. This before_validation block runs before the record is saved. nil has no method strip.\n"
       assert_equal [1, in_block, "1 diagnostic\n"], Shop.sigfactory(dir, "check", "--no-baseline", "app/models/line_item.rb")
-      assert_equal [0, "", "sigfactory: wrote .sigfactory/baseline.json\n0 diagnostics (56 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
+      assert_equal [0, "", "sigfactory: wrote .sigfactory/baseline.json\n0 diagnostics (53 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
 
       File.write(item, File.read(item).sub("  def upcase_sku = self.sku = sku.to_s.upcase\n", "  def upcase_sku\n    self.sku = sku.upcase\n  end\n"))
       in_method = "app/models/line_item.rb:26:19: [error] LineItem#sku can be nil here. upcase_sku runs before the record is saved: it is a before_save callback. nil has no method upcase.\n"
-      assert_equal [1, in_method, "1 diagnostic (56 in the baseline)\n"], Shop.sigfactory(dir, "check")
+      assert_equal [1, in_method, "1 diagnostic (53 in the baseline)\n"], Shop.sigfactory(dir, "check")
     end
   end
 
@@ -300,7 +297,7 @@ def test_check_counts_the_reads_it_took_as_a_saved_records_and_assumed_lists_the
       status, out, err = Shop.sigfactory(dir, "assumed")
       assert_equal 0, status
       assert_includes out, "ActionController::Metal#session: the controller runs inside a request that dispatch set, so flash and session reach a request; in a class body, in initialize, or on a controller made with new they raise\n"
-      assert_equal "466 assumptions of the types sigfactory ships\n0 reads taken as reads of a saved record\n", err
+      assert_equal "522 assumptions of the types sigfactory ships\n0 reads taken as reads of a saved record\n", err
 
       File.write(item, File.read(item).sub("  private\n", <<~RUBY.gsub(/^(?=.)/, "  ") + "\n  private\n"))
         def label
@@ -415,8 +412,8 @@ def test_check_counts_the_reads_it_took_as_a_saved_records_and_assumed_lists_the
       gone = %(    {"path":"app/models/order.rb","id":"Ruby::NoMethod","message":"Type `::Order` does not have method `staus`","count":2},\n)
       File.write(File.join(dir, ".sigfactory/baseline.json"), SHELF.sub(%(  "diagnostics": [\n), %(  "diagnostics": [\n#{gone})))
       stale = "sigfactory: .sigfactory/baseline.json holds 2 diagnostics that no longer occur; run sigfactory baseline\n"
-      assert_equal [0, "", "#{stale}0 diagnostics (55 in the baseline)\n"], Shop.sigfactory(dir, "check")
-      assert_equal [2, "", "#{stale}0 diagnostics (55 in the baseline)\n"], Shop.sigfactory(dir, "check", "--frozen")
+      assert_equal [0, "", "#{stale}0 diagnostics (52 in the baseline)\n"], Shop.sigfactory(dir, "check")
+      assert_equal [2, "", "#{stale}0 diagnostics (52 in the baseline)\n"], Shop.sigfactory(dir, "check", "--frozen")
       assert_equal [0, "", "#{stale}0 diagnostics (2 in the baseline)\n"], Shop.sigfactory(dir, "check", "app/models/order.rb")
       assert_equal [1, STEEP, "3 diagnostics\n"], Shop.sigfactory(dir, "check", "--no-baseline")
 
@@ -531,10 +528,10 @@ def test_check_counts_the_reads_it_took_as_a_saved_records_and_assumed_lists_the
                      "message" => "The signature lets Stockroom#restock take (String sku), but the app's Stockroom#restock needs 2 positional arguments" },
                    JSON.parse(out.lines.fetch(4)))
 
-      assert_equal [0, "", "sigfactory: wrote .sigfactory/baseline.json\n0 diagnostics (68 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
+      assert_equal [0, "", "sigfactory: wrote .sigfactory/baseline.json\n0 diagnostics (65 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
       signature = File.join(dir, "sig/stockroom.rbs")
       File.write(signature, File.read(signature).sub("  AISLES: Integer\n", ""))
-      assert_equal [0, "", "sigfactory: .sigfactory/baseline.json holds 1 diagnostic that no longer occurs; run sigfactory baseline\n0 diagnostics (67 in the baseline)\n"],
+      assert_equal [0, "", "sigfactory: .sigfactory/baseline.json holds 1 diagnostic that no longer occurs; run sigfactory baseline\n0 diagnostics (64 in the baseline)\n"],
                    Shop.sigfactory(dir, "check")
     end
   end
@@ -549,10 +546,9 @@ def test_check_counts_the_reads_it_took_as_a_saved_records_and_assumed_lists_the
   def test_unchecked_names_each_query_sigfactory_could_not_check_and_why
     Dir.mktmpdir do |dir|
       Shop.copy(dir)
-      assert_equal [0, <<~TEXT, "checked 21 of 28 query calls\n"], Shop.sigfactory(dir, "unchecked")
+      assert_equal [0, <<~TEXT, "checked 22 of 28 query calls\n"], Shop.sigfactory(dir, "unchecked")
         app/services/restock.rb:10:33: where is not checked: @customer.orders is untyped; Restock declares no type for @customer; Coupon, Customer, and GiftCoupon answer orders
         app/services/restock.rb:12:37: pluck is not checked: order.line_items is untyped; order is a parameter of Restock#skus, and sigfactory's skeleton leaves it untyped; Customer, LineItem, and Order answer line_items
-        test/models/order_test.rb:16:66: pluck is not checked: Order.where(status: "pending").first!.line_items is untyped; it is the result of a call to first!
         test/support/receipt_printer.rb:6:64: where is not checked: customer.orders is untyped; customer is a parameter of ReceiptPrinter#heading, and sigfactory's skeleton leaves it untyped; Customer is the only model that answers email and orders
         test/support/receipt_printer.rb:8:38: where is not checked: order.line_items is untyped; order is a parameter of ReceiptPrinter#lines, and sigfactory's skeleton leaves it untyped; LineItem and Order answer line_items and total
         test/support/receipt_printer.rb:8:57: pluck is not checked: order.line_items.where(quantity: 1) is untyped; order is a parameter of ReceiptPrinter#lines, and sigfactory's skeleton leaves it untyped; LineItem and Order answer line_items and total

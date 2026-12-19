@@ -351,16 +351,16 @@ end
 class ::Tracking::Scan::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationRelation
   include ::Enumerable[::Tracking::Scan]
 
-  def each: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
+  def each: () { (::Tracking::Scan) -> void } -> ::Array[::Tracking::Scan] | () -> ::Enumerator[::Tracking::Scan, ::Array[::Tracking::Scan]]
+  def first: () -> ::Tracking::Scan? | (::Integer) -> ::Array[::Tracking::Scan]
+  def first!: () -> ::Tracking::Scan
+  def last: () -> ::Tracking::Scan? | (::Integer) -> ::Array[::Tracking::Scan]
+  def last!: () -> ::Tracking::Scan
+  def take: () -> ::Tracking::Scan? | (::Integer) -> ::Array[::Tracking::Scan]
+  def take!: () -> ::Tracking::Scan
   def find_each: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def first: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def first!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def last: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def last!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def take: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def take!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Tracking::Scan?
   def or: ((::Tracking::Scan::ActiveRecord_Relation | ::Tracking::Scan::ActiveRecord_AssociationRelation)) -> ::Tracking::Scan::ActiveRecord_AssociationRelation
   def none: () -> ::Tracking::Scan::ActiveRecord_AssociationRelation

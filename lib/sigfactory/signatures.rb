@@ -4782,18 +4782,22 @@ module Sigfactory
         answered = @skeleton.answered(key)
         methods += answered.map { |name, type| define(name, registered(key, name, receiver, type) || [type], singleton: singleton, owner: owner) }
         withheld = @skeleton.unanswered(key)
-        # No contract types the association relation's own answers yet: the
-        # facts ask which def answers each name on the relation class, not
-        # on this one. So what a contract types on the relation stays
-        # untyped here, and the registry does not write it either.
+        # What a contract types on the relation and on no member of the
+        # association relation stays untyped here, and the registry does
+        # not write it either: the facts ask which def answers each name on
+        # the relation class, not on this one, and the association relation
+        # loads its records with an exec_queries of its own that only a
+        # contract of its own has read.
         if receiver == :associated
           related = owner_of(:relation)
-          withheld = (@skeleton.answered(related).map(&:first) + @skeleton.unanswered(related)).uniq.sort
-          unless withheld.empty?
-            @skeleton.leave_on(owner, "methods #{withheld.join(", ")}",
+          own = answered.map(&:first) + withheld
+          unread = ((@skeleton.answered(related).map(&:first) + @skeleton.unanswered(related)) - own).uniq.sort
+          unless unread.empty?
+            @skeleton.leave_on(owner, "methods #{unread.join(", ")}",
                                "a shipped contract types them on #{related}, and no contract has read the association relation's answers, " \
                                "which load its records with a def of its own (exec_queries), so they stay untyped")
           end
+          withheld = (withheld + unread).uniq.sort
         end
         methods += withheld.map { define(_1, ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"], singleton: singleton, owner: owner) }
         # An association relation answers what a relation answers.

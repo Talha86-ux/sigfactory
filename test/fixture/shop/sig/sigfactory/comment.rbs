@@ -359,16 +359,16 @@ end
 class ::Comment::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationRelation
   include ::Enumerable[::Comment]
 
-  def each: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
+  def each: () { (::Comment) -> void } -> ::Array[::Comment] | () -> ::Enumerator[::Comment, ::Array[::Comment]]
+  def first: () -> ::Comment? | (::Integer) -> ::Array[::Comment]
+  def first!: () -> ::Comment
+  def last: () -> ::Comment? | (::Integer) -> ::Array[::Comment]
+  def last!: () -> ::Comment
+  def take: () -> ::Comment? | (::Integer) -> ::Array[::Comment]
+  def take!: () -> ::Comment
   def find_each: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def first: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def first!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def last: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def last!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def take: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def take!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Comment?
   def or: ((::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)) -> ::Comment::ActiveRecord_AssociationRelation
   def none: () -> ::Comment::ActiveRecord_AssociationRelation

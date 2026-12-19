@@ -37,6 +37,17 @@ class DashboardTest < Minitest::Test
     assert_includes found, "+10 pt</td>"
   end
 
+  def test_a_share_shows_the_counts_it_is_made_of
+    page = Dashboard.page(Dashboard.runs(history))
+    found = chart(page, "Methods with a type")
+
+    assert_includes found, %(<th class="num">count</th>)
+    assert_includes found, %(parcels.json">50%</a></td><td class="num">50 of 100</td>)
+    assert_includes found, "parcels: 50% (50 of 100)", "the hover says the counts too"
+    assert_includes page[0, page.index('id="types-methods"')], %(<span class="dim">50 of 100</span>), "and the tile at the top"
+    refute_includes page[page.index(%(id="check-false"))..][0, 3000], %(<th class="num">count</th>), "a count has no column of counts"
+  end
+
   def test_a_failed_run_keeps_the_value_of_the_run_before
     page = Dashboard.page(Dashboard.runs(history))
     found = chart(page, "Methods with a type")

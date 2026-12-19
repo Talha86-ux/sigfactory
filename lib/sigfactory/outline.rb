@@ -694,7 +694,8 @@ module Sigfactory
         receiver = node.receiver
         if receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
           plain = PLAIN_LOADS[receiver.name.to_s]
-          keywords = (node.arguments&.arguments || []).grep(Prism::KeywordHashNode).flat_map(&:elements)
+          keywords = [] #: Array[Prism::Node]
+          (node.arguments&.arguments || []).each { keywords.concat(_1.elements) if _1.is_a?(Prism::KeywordHashNode) }
           building = keywords.any? { !_1.is_a?(Prism::AssocNode) || !_1.key.is_a?(Prism::SymbolNode) || BUILDING.include?(_1.key.unescaped.to_sym) }
           quiet << receiver if plain&.include?(node.name) && !building
         end

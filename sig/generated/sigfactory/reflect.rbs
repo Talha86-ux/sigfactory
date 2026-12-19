@@ -416,6 +416,28 @@ module Sigfactory
       def self.model: (String) -> String?
     end
 
+    # Whether the count of rows that update_all and delete_all give is
+    # SQLite3's adapter's own. A model may run on any database
+    # configuration of any environment (connected_to), and on the one its
+    # own class names, so the class of its connection is settled only
+    # where all of them name SQLite3's adapter class itself, not a
+    # subclass a gem makes. That class must also answer each method a
+    # statement goes through with the module the shipped contract read,
+    # since a module the app or a gem prepends could give another count.
+    # The configurations are read as the app gives them; none is
+    # connected to.
+    module Counted
+      ADAPTER: String
+
+      # Each method on the way, with the module that answers it in
+      # Active Record: update and delete are the ones the query cache
+      # writes on the abstract adapter.
+      OWNERS: Hash[Symbol, String]
+
+      # : () -> bool
+      def self.sqlite?: () -> bool
+    end
+
     # What a migration's connection is, where the booted app settles it.
     # A migration answers a name it does not define through method_missing,
     # which sends it to the execution strategy, and Rails's own strategy

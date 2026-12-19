@@ -1004,6 +1004,19 @@ save, update, update!, assign_attributes, update_columns, update_column, increme
 - Takes for true: a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!
 - Lean model: none
 
+### row_counts
+
+update_all and delete_all on a model's relation and its own object, and update_all on its collection, give the count of rows the statement changed, an Integer, where every database configuration names SQLite3's adapter.
+
+- Folder: [gems/activerecord/row_counts](gems/activerecord/row_counts/)
+- Reads the signatures after: `record_finders`
+- Stands on activerecord: 26 lines of 10 files
+- Stands on activesupport: 3 lines of 3 files
+- Conformance: runs on the gems that the conformances share
+- Takes for true: SQLite3::Database#changes gives an Integer, as the sqlite3 gem's C code makes it
+- Takes for true: a model's relation class, its collection class, and its own object answer update_all and delete_all with Active Record's own defs; the gem withholds the type where the app holds another
+- Lean model: none
+
 ## After the stage `model_sheets`
 
 ### extended_collections

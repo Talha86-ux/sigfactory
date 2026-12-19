@@ -433,7 +433,7 @@ def self.spec_constants = @spec_constants
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
       facts = {
-        sigfactory: 73,
+        sigfactory: 74,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -862,6 +862,7 @@ def self.spec_constants = @spec_constants
       "devise_mappings" => %w[model scope],
       "delegated_types" => %w[listed model singular],
       "models" => %w[model],
+      "sqlite_models" => %w[model],
 
       "configured_application" => %w[application],
       "rails_application" => %w[application],
@@ -925,6 +926,12 @@ def self.spec_constants = @spec_constants
         next [] unless defined?(ActiveRecord::Base)
 
         ActiveRecord::Base.descendants.select { tabled?(_1) }.filter_map { Module.instance_method(:name).bind_call(_1) }.sort.map { { "model" => _1 } }
+      end,
+      # The same models, where the count of rows a statement changed is
+      # SQLite3's adapter's own (Counted).
+      "sqlite_models" => lambda do
+        none = [] #: Array[Hash[String, String]]
+        Counted.sqlite? ? EXPANSIONS.fetch("models").call : none
       end,
       # Rails.application keeps the one instance of the app's own subclass
       # of Rails::Application, made by the time the app has booted. An
@@ -1076,6 +1083,48 @@ def self.spec_constants = @spec_constants
         typed = name #: untyped
         found = typed.safe_constantize #: untyped
         found.is_a?(Class) && found < base && found.name == name ? name : nil
+      end
+    end
+
+    # Whether the count of rows that update_all and delete_all give is
+    # SQLite3's adapter's own. A model may run on any database
+    # configuration of any environment (connected_to), and on the one its
+    # own class names, so the class of its connection is settled only
+    # where all of them name SQLite3's adapter class itself, not a
+    # subclass a gem makes. That class must also answer each method a
+    # statement goes through with the module the shipped contract read,
+    # since a module the app or a gem prepends could give another count.
+    # The configurations are read as the app gives them; none is
+    # connected to.
+    module Counted
+      ADAPTER = "ActiveRecord::ConnectionAdapters::SQLite3Adapter" #: String
+      # Each method on the way, with the module that answers it in
+      # Active Record: update and delete are the ones the query cache
+      # writes on the abstract adapter.
+      OWNERS = {
+        update: "ActiveRecord::ConnectionAdapters::AbstractAdapter", delete: "ActiveRecord::ConnectionAdapters::AbstractAdapter",
+        exec_update: "ActiveRecord::ConnectionAdapters::DatabaseStatements", exec_delete: "ActiveRecord::ConnectionAdapters::DatabaseStatements",
+        internal_execute: "ActiveRecord::ConnectionAdapters::DatabaseStatements", raw_execute: "ActiveRecord::ConnectionAdapters::DatabaseStatements",
+        log: "ActiveRecord::ConnectionAdapters::AbstractAdapter", with_raw_connection: "ActiveRecord::ConnectionAdapters::AbstractAdapter",
+        perform_query: "ActiveRecord::ConnectionAdapters::SQLite3::DatabaseStatements",
+        affected_rows: "ActiveRecord::ConnectionAdapters::SQLite3::DatabaseStatements"
+      }.freeze #: Hash[Symbol, String]
+
+      #: () -> bool
+      def self.sqlite?
+        base = Object.const_get("ActiveRecord::Base") #: untyped
+        configured = base.configurations.configurations.map(&:adapter_class)
+        own = base.descendants.select { Reflect.tabled?(_1) }.map { _1.connection_db_config.adapter_class }
+        adapters = (configured + own).uniq
+        adapter = adapters.first #: untyped
+        return false unless adapters.one? && adapter.is_a?(Class) && Module.instance_method(:name).bind_call(adapter) == ADAPTER
+
+        OWNERS.all? do |name, owner|
+          adapter.method_defined?(name) || adapter.private_method_defined?(name) or next false
+          Module.instance_method(:name).bind_call(adapter.instance_method(name).owner) == owner
+        end
+      rescue StandardError, ScriptError
+        false
       end
     end
 

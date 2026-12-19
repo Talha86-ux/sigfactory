@@ -749,18 +749,57 @@ end
     # Rails.application returns,
     # and each of its models with a table fills the members Active Record
     # makes for it. Its one database names SQLite, so a migration sends on
-    # to that adapter's methods, which do not include the migration's own.
+    # to that adapter's methods, which do not include the migration's own,
+    # and the count of rows a statement changed is that adapter's.
     models = Shop.facts.models.map { { "model" => _1.name } }.sort_by { _1.fetch("model") }
     expansions = Shop.facts.expansions
     statements = expansions.fetch("migration_statements").map { _1.fetch("statement") }
     assert_includes statements, "add_column"
     refute_includes statements, "say"
     assert_equal({ "configured_application" => [], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
-                   "factory_unsaved" => [], "factory_unsaved_traited" => [], "fixture_sets" => [], "models" => models,
+                   "factory_unsaved" => [], "factory_unsaved_traited" => [], "fixture_sets" => [], "models" => models, "sqlite_models" => models,
                    "migration_tables" => [{ "definition" => "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition", "table" => "ActiveRecord::ConnectionAdapters::Table" }],
                    "rails_application" => [{ "application" => "Shop::Application" }], "unsettled_fixture_sets" => [] }, expansions.except("migration_statements"))
     assert_equal C.typed(C.expand(C.shipped, Shop.facts.expansions)).map { _1.take(2) }, Shop.facts.typed_methods.map { [_1.owner, _1.name] }.sort
     assert_equal Sigfactory::Facts::FORMAT, JSON.parse(File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS))).fetch("sigfactory")
+  end
+
+  # The count of rows update_all and delete_all give is the adapter's, so
+  # the types are filled only where every configuration names SQLite3's
+  # adapter and it answers each method on the way with Active Record's.
+  def counted(dir)
+    assert_equal 0, Shop.sigfactory(dir, "facts").first
+    assert_equal 0, Shop.sigfactory(dir, "rbs").first
+    facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
+    [facts.expansions.fetch("sqlite_models"), File.read(File.join(dir, "sig/sigfactory/order.rbs"))]
+  end
+
+  def test_a_second_adapter_keeps_the_row_counts_untyped
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/database.yml"), "\nproduction:\n  adapter: postgresql\n  database: shop\n", mode: "a")
+      models, order = counted(dir)
+      assert_empty models
+      refute_includes order, "def update_all: (untyped) -> ::Integer"
+    end
+  end
+
+  def test_a_module_ahead_of_the_adapters_count_keeps_the_row_counts_untyped
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "config/initializers/loud_counts.rb", <<~RUBY)
+        module LoudCounts
+          def affected_rows(result) = super
+        end
+
+        ActiveSupport.on_load(:active_record_sqlite3adapter) { prepend LoudCounts }
+      RUBY
+      models, order = counted(dir)
+      assert_empty models
+      refute_includes order, "def self.delete_all: () -> ::Integer"
+    end
   end
 
   METAL = "lib/action_controller/metal.rb"

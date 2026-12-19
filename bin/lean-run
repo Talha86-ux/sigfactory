@@ -1,0 +1,68 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Runs a Lean file of verification/lean after compiling the files of its own
+# folder that it imports, in order, and keeps each compiled file in a cache
+# keyed by its text, the texts it imports, and the Lean version. Doing that
+# by hand (`lean -o` per import, then LEAN_PATH) took minutes each session
+# and went stale when an imported file changed; verification/check.sh does
+# the same for the whole folder, with a build folder that one run owns. It
+# is a research tool for this repository and ships in no gem.
+#
+#   bin/lean-run verification/lean/LedgerCheck.lean ARGS...   lean --run with ARGS
+#   bin/lean-run --check verification/lean/Hypotheses.lean    elaborate only
+#
+# The cache is $SIGFACTORY_LEAN_CACHE, else ~/.cache/sigfactory/lean. An
+# import that names a file of the same folder means that file; any other is
+# Lean's own, as in verification/check.sh.
+
+require "digest"
+require "fileutils"
+require "open3"
+require "tmpdir"
+
+check = !ARGV.delete("--check").nil?
+file, *args = ARGV
+abort "usage: bin/lean-run [--check] FILE.lean [ARGS...]" unless file&.end_with?(".lean") && File.file?(file)
+
+CACHE = ENV["SIGFACTORY_LEAN_CACHE"] || File.join(Dir.home, ".cache/sigfactory/lean")
+version, status = Open3.capture2("lean", "--version")
+abort "bin/lean-run: lean is not on the PATH" unless status.success?
+
+def local_imports(path)
+  File.read(path).scan(/^import ([A-Za-z0-9_]+)\s*$/).flatten
+      .map { File.join(File.dirname(path), "#{_1}.lean") }
+      .select { File.file?(_1) }
+end
+
+# Returns the folders that hold the compiled files PATH reads, its own last.
+def compile(path, version, done = {})
+  return done[path] if done.key?(path)
+
+  below = local_imports(path).flat_map { compile(_1, version, done) }.uniq
+  key = Digest::SHA256.hexdigest([version, File.read(path), *below].join("\0"))
+  dir = File.join(CACHE, key[0, 16])
+  name = File.basename(path, ".lean")
+  unless File.exist?(File.join(dir, "#{name}.olean"))
+    FileUtils.mkdir_p(CACHE)
+    # Built beside and moved, so a cut-off run leaves no olean that a later
+    # run would read as whole.
+    tmp = Dir.mktmpdir("lean-run", CACHE)
+    warn "bin/lean-run: compiling #{path}"
+    unless system({ "LEAN_PATH" => below.join(":") }, "lean", "--root=#{File.dirname(path)}", "-o", File.join(tmp, "#{name}.olean"), path)
+      FileUtils.rm_rf(tmp)
+      abort "bin/lean-run: #{path} did not compile"
+    end
+    FileUtils.rm_rf(dir)
+    FileUtils.mv(tmp, dir)
+  end
+  done[path] = below + [dir]
+end
+
+reads = local_imports(file).flat_map { compile(_1, version) }.uniq
+env = { "LEAN_PATH" => reads.join(":") }
+if check
+  exec(env, "lean", "--root=#{File.dirname(file)}", file)
+else
+  exec(env, "lean", "--root=#{File.dirname(file)}", "--run", file, *args)
+end

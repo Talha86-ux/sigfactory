@@ -40,21 +40,38 @@ module ProbeTool
 
   module_function
 
-  def cases_from(files, source, expression, target)
-    return [Case.new(name: "inline", source: source, expression: expression, target: target)] if source
+# A file of another form under the same folder, such as one that sets no
+# CASES or a Hash of sources without expressions, is skipped with its
+# name, so one such file does not stop the whole gate.
+def cases_from(files, source, expression, target, skipped: [])
+  return [Case.new(name: "inline", source: source, expression: expression, target: target)] if source
 
-    files.flat_map do |file|
-      # Each file is evaluated in a module of its own, so two files that
-      # both set CASES do not overwrite each other.
-      holder = Module.new
+  files.flat_map do |file|
+    # Each file is evaluated in a module of its own, so two files that
+    # both set CASES do not overwrite each other.
+    holder = Module.new
+    begin
       holder.module_eval(File.read(file), file)
-      holder.const_get(:CASES).map do |name, src, expr, tgt, member|
-        # The gate also writes [name, source, expression, owner, method].
-        tgt = "#{tgt}##{member}" if member
-        Case.new(name: files.size > 1 ? "#{File.basename(File.dirname(file))}/#{File.basename(file, ".rb")}/#{name}" : name, source: src, expression: expr, target: tgt || target)
-      end
+    rescue StandardError, ScriptError => e
+      skipped << "#{file}: #{e.class}: #{e.message.lines.first.to_s.strip[0, 80]}"
+      next []
+    end
+    unless holder.const_defined?(:CASES, false)
+      skipped << "#{file}: sets no CASES"
+      next []
+    end
+    rows = holder.const_get(:CASES)
+    unless rows.is_a?(Array) && rows.all? { _1.is_a?(Array) && _1.size >= 3 }
+      skipped << "#{file}: CASES is not a list of [name, source, expression, ...]"
+      next []
+    end
+    rows.map do |name, src, expr, tgt, member|
+      # The gate also writes [name, source, expression, owner, method].
+      tgt = "#{tgt}##{member}" if member
+      Case.new(name: files.size > 1 ? "#{File.basename(File.dirname(file))}/#{File.basename(file, ".rb")}/#{name}" : name, source: src, expression: expr, target: tgt || target)
     end
   end
+end
 
   def run(kase, checker, sigfactory:, config:, env:)
     Dir.mktmpdir("probe") do |root|
@@ -132,7 +149,10 @@ module ProbeTool
     builder = RBS::DefinitionBuilder.new(env: env)
     owner, separator, member = input["target"].partition(/[#@]/)
     type_name = RBS::TypeName.parse(owner.start_with?("::") ? owner : "::#{owner}")
-    definition = builder.build_instance(type_name)
+    unless env.class_decls.key?(type_name)
+  return emit("error", detail: "no class #{type_name} in the signatures; name the target as the 4th field or with -t")
+end
+definition = builder.build_instance(type_name)
     types =
       if separator == "#"
         method = definition.methods[member.to_sym] or return emit("error", detail: "no method #{input["target"]} in the signatures")
@@ -190,24 +210,16 @@ end
 files = parser.parse(ARGV).flat_map { File.directory?(_1) ? Dir[File.join(_1, "**/*cases*.rb")].sort : [_1] }
 abort parser.banner if files.empty? && !(options[:source] && options[:expression])
 
-cases = ProbeTool.cases_from(files, options[:source], options[:expression], options[:target])
+skipped = []
+cases = ProbeTool.cases_from(files, options[:source], options[:expression], options[:target], skipped: skipped)
+skipped.each { warn "bin/probe: skipped #{_1}" }
+abort "bin/probe: no cases" if cases.empty?
 work = Queue.new
 cases.each { |kase| options[:checkers].each { work << [kase, _1] } }
 work.close
 rows = []
 lock = Mutex.new
-Array.new([options[:jobs], 1].max) do
-  Thread.new do
-    while (item = work.pop)
-      row = ProbeTool.run(*item, sigfactory: options[:sigfactory], config: options[:config], env: options[:env])
-      lock.synchronize { rows << row }
-    end
-  end
-end.each(&:join)
-
-order = cases.map(&:name)
-rows.sort_by! { [order.index(_1.name), options[:checkers].index(_1.checker)] }
-rows.each do |row|
+show = lambda do |row|
   next if options[:holes_only] && !%w[HOLE error].include?(row.verdict)
 
   line = format("%-7s %-5s %s: %s", row.verdict, row.checker, row.name, row.type)
@@ -215,6 +227,29 @@ rows.each do |row|
   line += "  #{row.detail}" if row.detail
   puts line
 end
+# Each row is printed as it ends, so a long gate shows its progress; a
+# run on a terminal prints them again in case order at the end.
+$stdout.sync = true
+Array.new([options[:jobs], 1].max) do
+  Thread.new do
+    while (item = work.pop)
+      row = ProbeTool.run(*item, sigfactory: options[:sigfactory], config: options[:config], env: options[:env])
+      lock.synchronize do
+        rows << row
+        show.call(row) unless $stdout.tty?
+        $stderr.print("\r#{rows.size}/#{cases.size * options[:checkers].size}") if $stderr.tty?
+      end
+    end
+  end
+end.each(&:join)
+$stderr.print("\r") if $stderr.tty?
+
+if $stdout.tty?
+  order = cases.map(&:name)
+  rows.sort_by! { [order.index(_1.name), options[:checkers].index(_1.checker)] }
+  rows.each(&show)
+end
 counts = rows.group_by(&:verdict).transform_values(&:size)
 puts counts.sort.map { "#{_1} #{_2}" }.join(", ")
+puts "skipped #{skipped.size} file#{"s" unless skipped.size == 1} (above)" unless skipped.empty?
 exit(counts.key?("HOLE") || counts.key?("error") ? 1 : 0)

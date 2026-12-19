@@ -263,4 +263,64 @@ class CollectionFlowTest < Minitest::Test
       assert_match(/def read: .* -> untyped$/, text)
     end
   end
+  def test_a_hash_literal_changed_through_another_name
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      File.write(File.join(root, "sample.gemspec"), "Gem::Specification.new { |s| s.name = 'sample' }")
+      File.write(File.join(root, "lib/sample.rb"), <<~'APP')
+        class Sample
+          def kept
+            h = { "a" => 1 }
+            h["a"]
+          end
+
+          def copied(x)
+            h = { "a" => 1 }
+            g = h
+            g["b"] = x
+            h["b"]
+          end
+
+          def passed
+            h = { "a" => 1 }
+            put(h)
+            h["b"]
+          end
+
+          def held(x)
+            h = { "a" => 1 }
+            [h].each { |y| y["b"] = x }
+            h["b"]
+          end
+
+          def nested(x)
+            h = { "a" => [1] }
+            h.each_value { |v| v << x }
+            h["a"]
+          end
+
+          def yielded
+            h = { "a" => 1 }
+            yield h
+            h["b"]
+          end
+
+          def put(h) = h["b"] = "s"
+        end
+        class Kept
+          def initialize = @h = { "a" => 1 }
+          def add(x) = @h["b"] = x
+          def get = @h["b"]
+        end
+      APP
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      text = Dir[File.join(root, "sig/sigfactory/*.rbs")].sort.map { File.read(_1) }.join
+      assert_match(/def kept: .* -> \(::Integer \| nil\)$/, text)
+      %w[copied passed held nested yielded get].each { assert_match(/def #{_1}: .* -> untyped$/, text) }
+    end
+  end
 end

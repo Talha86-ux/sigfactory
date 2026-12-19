@@ -57,9 +57,19 @@ module Sigfactory
             to = node.is_a?(Prism::LocalVariableWriteNode) ? "#{fn.name}:#{node.name}" : node.name.to_s
             reads << to
             edges << [to, to.delete_prefix("@")] if to.start_with?("@")
-            arrays << to if node.value.is_a?(Prism::ArrayNode)
+            arrays << to if container?(node.value)
             from = reference(fn.name, node.value)
             edges << [to, from] if from
+          when Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::YieldNode, Prism::SuperNode, Prism::SplatNode
+            # A collection held in another collection, or handed to a block
+            # or a super method, changes where the checker does not follow it.
+            node.compact_child_nodes.each do |part|
+              part = part.value if part.is_a?(Prism::AssocNode)
+              part = part.arguments.first if part.is_a?(Prism::ArgumentsNode) && part.arguments.one?
+              ref = reference(fn.name, part)
+              changed << ref if ref
+              part.compact_child_nodes.each { (inner = reference(fn.name, _1)) && changed << inner } if part.is_a?(Prism::ArgumentsNode)
+            end
           when Prism::CallNode
             formals = params[node.name]
             bound = Set.new #: Set[Prism::Node]
@@ -68,7 +78,7 @@ module Sigfactory
                 bound << actual
                 source = reference(fn.name, actual)
                 edges << [source, target] if source
-                if actual.is_a?(Prism::ArrayNode)
+                if container?(actual)
                   arrays << target
                   reads << target
                 end
@@ -85,6 +95,12 @@ module Sigfactory
                   changed << ref if ref
                 end
               end
+            end
+            receiver = reference(fn.name, node.receiver)
+            # A block of a call on a collection may be handed the collection
+            # or an element of it, which a write in the block changes.
+            if receiver && node.block.is_a?(Prism::BlockNode)
+              block_names(node.block).each { edges << [receiver, "#{fn.name}:#{_1}"] }
             end
             receiver = reference(fn.name, node.receiver)
             if receiver && %i[tap then yield_self].include?(node.name) && node.block
@@ -128,6 +144,39 @@ module Sigfactory
         @defs << [entry.path, loc.start_line] unless independent
         (loc.start_line..loc.end_line).each { @lines << [entry.path, _1] }
       end
+    end
+
+    # A hash literal is typed by its elements as an array literal is. An
+    # empty one is `::Hash[untyped, untyped]` to the checker, which no
+    # later write can make wrong.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def container?(node)
+      node.is_a?(Prism::ArrayNode) || (node.is_a?(Prism::HashNode) && !node.elements.empty?)
+    end
+
+    # Every name a block's parameters bind.
+    # @rbs block: Prism::BlockNode
+    #: (Prism::BlockNode) -> Array[Symbol]
+    def block_names(block)
+      params = block.parameters
+      return %i[_1 _2 _3 _4 _5 _6 _7 _8 _9] if params.is_a?(Prism::NumberedParametersNode)
+      return [:it] if params.is_a?(Prism::ItParametersNode)
+      return [] unless params.is_a?(Prism::BlockParametersNode)
+
+      names = [] #: Array[Symbol]
+      nodes = [params] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RequiredKeywordParameterNode,
+             Prism::OptionalKeywordParameterNode, Prism::BlockLocalVariableNode
+          names << node.name
+        when Prism::RestParameterNode, Prism::KeywordRestParameterNode, Prism::BlockParameterNode
+          (name = node.name) && names << name
+        end
+      end
+      names
     end
 
     # @rbs call: Prism::CallNode

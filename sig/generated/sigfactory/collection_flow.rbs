@@ -28,6 +28,18 @@ module Sigfactory
     # : (Array[Assigned::Def]) -> void
     def scan: (Array[Assigned::Def]) -> void
 
+    # A hash literal is typed by its elements as an array literal is. An
+    # empty one is `::Hash[untyped, untyped]` to the checker, which no
+    # later write can make wrong.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def container?: (Prism::Node?) -> bool
+
+    # Every name a block's parameters bind.
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> Array[Symbol]
+    def block_names: (Prism::BlockNode) -> Array[Symbol]
+
     # @rbs call: Prism::CallNode
     # : (Prism::CallNode) -> bool
     def mutating_send?: (Prism::CallNode) -> bool

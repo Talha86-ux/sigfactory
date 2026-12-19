@@ -254,6 +254,15 @@ module Sigfactory
     # : (Prism::Node) -> Array[[String?, Integer]]
     def self.ivar_writes: (Prism::Node) -> Array[[ String?, Integer ]]
 
+    ATTRIBUTE_WRITERS: Array[Symbol]
+
+    # The variables of the writers an attribute macro makes: each literal
+    # name's, or any variable (nil) for a name the text does not give.
+    # @rbs args: Array[Prism::Node]
+    # @rbs line: Integer
+    # : (Array[Prism::Node], Integer) -> Array[[String?, Integer]]
+    def self.attribute_names: (Array[Prism::Node], Integer) -> Array[[ String?, Integer ]]
+
     # The lines where the text writes an instance variable with a value
     # that reads the same variable, such as `@rows = @rows.where(...)` or
     # `@count += 1`, each with the variable's name. The checker types

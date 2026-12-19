@@ -27,6 +27,15 @@ class VariableSetTest < Minitest::Test
       ["Box.class_eval(\"def z = @x = 's'\")", nil],
       ["box.instance_eval(\"instance_\" + \"variable_set(:@x, 's')\")", nil],
       ["box.instance_eval(\"@y = 's'\")", "::Integer"],
+      ["box.singleton_class.define_method(:w) { @x = \"s\" }", nil],
+      ["Box.define_method(:w) { @x = \"s\" }", nil],
+      ["Box.define_method(:x=) { |v| @x = v }", nil],
+      ["ERB.new(\"<% @x = 's' %>\").result(box.instance_eval { binding })", nil],
+      ["ERB.new(\"<% @x = 's' %>\").result(box.instance_eval(\"binding\"))", nil],
+      ["Box.attr_writer(:x)", nil],
+      ["Box.class_eval { attr_writer :x }", nil],
+      ["Box.send(:attr_accessor, :x)", nil],
+      ["Box.send(:attr_accessor, :y)", "::Integer"],
       ["box.size", "::Integer"]
     ].each do |call, expected|
       Dir.mktmpdir do |root|

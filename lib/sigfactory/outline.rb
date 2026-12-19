@@ -441,8 +441,6 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> Array[[String?, Integer]]
     def self.variable_sets(text)
-      return [] unless text.match?(/instance_variable_set|send|method|to_proc|_eval|_exec|eval/)
-
       result = Prism.parse(text)
       return [] unless result.success?
 
@@ -465,6 +463,9 @@ module Sigfactory
         if node.is_a?(Prism::BlockArgumentNode) && FORWARDERS.include?(literal.(node.expression).to_s)
           found << [nil, node.location.start_line]
         end
+        # Any block or lambda may run with another self: define_method,
+        # instance_exec, or a callee that hands it to either.
+        found.concat(ivar_writes(node)) if node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)
         next unless node.is_a?(Prism::CallNode)
 
         args = node.arguments&.arguments || []
@@ -476,12 +477,20 @@ module Sigfactory
         case node.name
         when :instance_variable_set
           found << [name, line]
+        when :binding
+          # A binding hands self to code the text does not show, such as a
+          # template that ERB runs.
+          found << [nil, line] if args.empty?
+        when *ATTRIBUTE_WRITERS
+          found.concat(attribute_names(args, line)) unless node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
         when :to_proc
           receiver = node.receiver
           found << [nil, line] unless receiver.is_a?(Prism::SymbolNode) && !FORWARDERS.include?(receiver.unescaped)
         when :send, :public_send, :__send__
           if name == "instance_variable_set"
             found << [literal.(args[1]), line]
+          elsif ATTRIBUTE_WRITERS.include?(name&.to_sym)
+            found.concat(attribute_names(args.drop(1), line))
           elsif name ? FORWARDERS.include?(name) : (args.size >= 3 || splat)
             found << [nil, line]
           end
@@ -489,9 +498,7 @@ module Sigfactory
           found << [nil, line] if first && (name.nil? || name == "instance_variable_set" || FORWARDERS.include?(name))
         when :instance_eval, :instance_exec, :class_eval, :class_exec, :module_eval, :module_exec, :eval
           block = node.block
-          if block.is_a?(Prism::BlockNode)
-            found.concat(ivar_writes(block))
-          elsif block
+          if block && !block.is_a?(Prism::BlockNode)
             found << [nil, line]
           end
           if first && !%i[instance_exec class_exec module_exec].include?(node.name)
@@ -519,9 +526,28 @@ module Sigfactory
         when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
              Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
           found << [node.name.to_s, node.location.start_line]
+        when Prism::CallNode
+          # An attribute writer made here is made on another self.
+          if ATTRIBUTE_WRITERS.include?(node.name) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+            found.concat(attribute_names(node.arguments&.arguments || [], node.location.start_line))
+          end
         end
       end
       found
+    end
+
+    ATTRIBUTE_WRITERS = %i[attr_writer attr_accessor attr].freeze #: Array[Symbol]
+
+    # The variables of the writers an attribute macro makes: each literal
+    # name's, or any variable (nil) for a name the text does not give.
+    # @rbs args: Array[Prism::Node]
+    # @rbs line: Integer
+    #: (Array[Prism::Node], Integer) -> Array[[String?, Integer]]
+    def self.attribute_names(args, line)
+      args.map do |arg|
+        name = arg.is_a?(Prism::SymbolNode) || arg.is_a?(Prism::StringNode) ? arg.unescaped : nil
+        [name && "@#{name}", line]
+      end
     end
 
     # The lines where the text writes an instance variable with a value

@@ -292,7 +292,7 @@
           "gem": "actionmailer",
           "path": "lib/action_mailer/base.rb",
           "shape": "(?untyped args)",
-          "type": "[T < ::Hash[untyped, untyped]] (T) -> T | () -> ::Mail::Message",
+          "type": "(::Hash[untyped, untyped]) -> ::Hash[untyped, untyped] | () -> ::Mail::Message",
           "defined_by": null,
           "statement": null,
           "reads": null,

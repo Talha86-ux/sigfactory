@@ -109,7 +109,7 @@ class ::ActionMailer::Base < ::AbstractController::Base
   def fragment_cache_keys: () ?{ (untyped) -> untyped } -> untyped
   def fragment_cache_keys=: (untyped) ?{ (untyped) -> untyped } -> untyped
   def fragment_cache_keys?: () ?{ (untyped) -> untyped } -> untyped
-  def headers: [T < ::Hash[untyped, untyped]] (T) -> T | () -> ::Mail::Message
+  def headers: (::Hash[untyped, untyped]) -> ::Hash[untyped, untyped] | () -> ::Mail::Message
   def initialize: () ?{ (untyped) -> untyped } -> void
   private def insert_part: (untyped container, untyped response, untyped charset) ?{ (untyped) -> untyped } -> untyped
   private def instrument_name: () ?{ (untyped) -> untyped } -> untyped

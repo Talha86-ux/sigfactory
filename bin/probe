@@ -129,9 +129,10 @@ module ProbeTool
   KEYS_LOCK = Mutex.new
 
   def cached(kase, checker, sigfactory:, commit:, config:, env:)
-    return run(kase, checker, sigfactory: sigfactory, config: config, env: env) unless commit
+    shop = shop?(kase) ? shop_inputs : ""
+    return run(kase, checker, sigfactory: sigfactory, config: config, env: env) unless commit && shop
 
-    key = Digest::SHA256.hexdigest(JSON.generate([VERDICTS, commit, kase.source, kase.expression, kase.target, checker, config, env.sort]))
+    key = Digest::SHA256.hexdigest(JSON.generate([VERDICTS, commit, shop, kase.source, kase.expression, kase.target, checker, config, env.sort]))
     path = File.join(CACHE, "#{key}.json")
     KEYS_LOCK.synchronize { KEYS[key] }.synchronize do
       if File.exist?(path)
@@ -140,6 +141,8 @@ module ProbeTool
         return row
       end
       row = run(kase, checker, sigfactory: sigfactory, config: config, env: env)
+      return row if shop?(kase) && row.verdict == "error"
+
       FileUtils.mkdir_p(CACHE)
       written = "#{path}.#{Process.pid}.#{Thread.current.object_id}"
       File.write(written, JSON.generate(row.to_h))
@@ -148,8 +151,26 @@ module ProbeTool
     end
   end
 
+  # Every side copies the shop of this checkout with its test helper, so a
+  # shop row stands on those too: a branch that changes the fixture runs
+  # its base on the changed shop, and that row is not the base's own. An
+  # error row of a shop is not kept, since a copy fails for reasons outside
+  # the case, such as a bundle not installed or a base older than the
+  # helper.
+  SHOP_INPUTS = %w[test/fixture/shop test/test_helper.rb].freeze
+
+  def shop?(kase) = kase.source.is_a?(Hash) && kase.source.key?("shop")
+
+  def shop_inputs
+    return @shop_inputs if defined?(@shop_inputs)
+
+    trees = SHOP_INPUTS.map { Open3.capture2("git", "-C", ROOT, "rev-parse", "HEAD:#{_1}").first.strip }
+    dirty, = Open3.capture2("git", "-C", ROOT, "status", "--porcelain", "--untracked-files=no", "--", *SHOP_INPUTS)
+    @shop_inputs = dirty.empty? ? trees.join(":") : nil
+  end
+
   def run(kase, checker, sigfactory:, config:, env:)
-    return run_shop(kase, checker, sigfactory: sigfactory, config: config, env: env) if kase.source.is_a?(Hash) && kase.source.key?("shop")
+    return run_shop(kase, checker, sigfactory: sigfactory, config: config, env: env) if shop?(kase)
 
     Dir.mktmpdir("probe") do |root|
       sources = kase.source.is_a?(Hash) ? kase.source : { "probe.rb" => kase.source }
@@ -353,9 +374,35 @@ module ProbeTool
     abort "sigfactory rbs failed: #{(out + err).lines.last(3).join}" unless status.zero?
   end
 
+  # A value of the app's own classes cannot be built outside the app, so a
+  # case writes what a run showed of it: `Instance[%w[...]]`, the names of
+  # its class's ancestors with the class first, as Module#name gives them
+  # (a relation's class overrides name). The check reads them, never the
+  # app's signatures, which are what is under test.
+  Instance = Data.define(:ancestors) do
+    def inspect = "#<#{ancestors.first}>"
+  end
+
+  # Whether a type holds such a value: a class or module member holds it
+  # when its name is an ancestor, whatever its type arguments. An interface
+  # needs the methods the object answers, which the case does not record,
+  # so an intersection holds on its classes and modules alone, and a miss
+  # there is a miss, never a HOLE.
+  def instance_holds?(value, type)
+    case type
+    when RBS::Types::Bases::Any, RBS::Types::Bases::Top then true
+    when RBS::Types::Optional then instance_holds?(value, type.type)
+    when RBS::Types::Union then type.types.any? { instance_holds?(value, _1) }
+    when RBS::Types::Intersection then type.types.all? { _1.is_a?(RBS::Types::Interface) || instance_holds?(value, _1) }
+    when RBS::Types::ClassInstance then value.ancestors.include?(type.name.to_s.delete_prefix("::"))
+    else false
+    end
+  end
+
   # Child side of a shop case's check: the value is a literal of Ruby's own
   # classes, so a member of the type that names a class of the app cannot
-  # hold it, and one RBS cannot resolve here counts as not holding it.
+  # hold it, and one RBS cannot resolve here counts as not holding it; or an
+  # Instance, which instance_holds? reads.
   def check_literal
     input = JSON.parse($stdin.read)
     require "rbs"
@@ -363,12 +410,15 @@ module ProbeTool
     type = RBS::Parser.parse_type(input["type"])
     env = RBS::Environment.from_loader(RBS::EnvironmentLoader.new).resolve_type_names
     checker = RBS::Test::TypeCheck.new(self_class: Object, builder: RBS::DefinitionBuilder.new(env: env), sample_size: 100, unchecked_classes: [])
+    Object.const_set(:Instance, Instance) unless Object.const_defined?(:Instance)
     value =
       begin
         TOPLEVEL_BINDING.eval(input["expression"])
       rescue Exception => e # rubocop:disable Lint/RescueException
         return emit("raised", detail: "#{e.class}: #{e.message[0, 80]}")
       end
+    return emit(instance_holds?(value, type) ? "ok" : "HOLE", value: value.inspect[0, 60]) if value.is_a?(Instance)
+
     members = type.is_a?(RBS::Types::Union) ? type.types : [type]
     holds = members.any? do |member|
       checker.value(value, member)

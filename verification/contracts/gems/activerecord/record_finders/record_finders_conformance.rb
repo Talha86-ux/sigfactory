@@ -2,7 +2,8 @@
 
 # Runs first, last, take and their forms ending in ! on the bundle's own Active Record, on tables
 # of its own in memory: on a relation, a loaded relation, a has_many
-# collection, a loaded collection, and the model's class, each gives one
+# collection, a loaded collection, a query through the collection (an
+# association relation), a loaded one, and the model's class, each gives one
 # record of the model or nil without a count, and an Array of the model's
 # records with one, an empty Array on no rows. It also checks that each
 # of these answers with the def of the locked files: the relation with
@@ -37,6 +38,10 @@ Contracts::Conformance.run("record_finders", database: :memory, plan: :required)
   answered.each do |name, (owner, file)|
     check.holds("a relation answers #{name} with FinderMethods of the locked file") do
       method = record.all.class.instance_method(name)
+      method.owner == ActiveRecord::FinderMethods && method.source_location&.first == finders
+    end
+    check.holds("an association relation answers #{name} with FinderMethods of the locked file") do
+      method = shelf.new.records.where(label: "x").class.instance_method(name)
       method.owner == ActiveRecord::FinderMethods && method.source_location&.first == finders
     end
     check.holds("a collection answers #{name} with #{owner} of the locked file") do
@@ -89,6 +94,14 @@ Contracts::Conformance.run("record_finders", database: :memory, plan: :required)
     check.holds("a loaded relation gives a record or nil, and an Array with a count") { found.(relation.load, missing.load, record) }
     check.holds("a relation with a limit gives a record or nil, and an Array with a count") { found.(relation.limit(3), missing.limit(3), record) }
     check.holds("a collection gives a record or nil, and an Array with a count") { found.(stocked.records, bare.records, record) }
+    associated = -> { stocked.records.where.not(label: nil) }
+    unmatched = -> { bare.records.where.not(label: nil) }
+    check.holds("a query through a collection is an association relation") { associated.().is_a?(ActiveRecord::AssociationRelation) }
+    check.holds("an association relation gives a record or nil, and an Array with a count") { found.(associated.(), unmatched.(), record) }
+    check.holds("a loaded association relation gives a record or nil, and an Array with a count") { found.(associated.().load, unmatched.().load, record) }
+    check.holds("a finder ending in ! gives one record or raises on an association relation") do
+      required.(associated.()) && absent.(unmatched.()) && required.(associated.().load) && absent.(unmatched.().load)
+    end
     check.holds("a loaded collection gives a record or nil, and an Array with a count") do
       found.(shelf.find(stocked.id).records.tap(&:load), shelf.find(bare.id).records.tap(&:load), record)
     end

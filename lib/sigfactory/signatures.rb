@@ -64,7 +64,8 @@ module Sigfactory
       ["%s", "() -> %{reads}"],
       ["%s=", "(%{target}?) -> %{target}?"],
       ["build_%s", "(?untyped attributes) ?{ (%{target}) -> void } -> %{target}"],
-      ["create_%s", "(?untyped attributes) ?{ (%{target}) -> void } -> %{target}"],
+      # create_ gives the record whether its save wrote the row or not.
+      ["create_%s", "(?untyped attributes) ?{ (%{target}) -> void } -> %{unsaved}"],
       ["create_%s!", "(?untyped attributes) ?{ (%{target}) -> void } -> %{target}"],
       ["reload_%s", "() -> %{target}?"],
       ["reset_%s", "() -> void"]
@@ -394,8 +395,9 @@ module Sigfactory
     # @rbs decisions: Results::Decisions
     # @rbs written: Hash[String, String]
     # @rbs calls: Hash[String, Array[String]?]?
-    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Hash[String, String]
-    def self.of(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil) = Writer.new(facts, declared, outlines, contracts, decisions, written:, calls:).files
+    # @rbs hypotheses: Array[String]
+    #: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?hypotheses: Array[String]) -> Hash[String, String]
+    def self.of(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil, hypotheses: []) = Writer.new(facts, declared, outlines, contracts, decisions, written:, calls:, hypotheses:).files
 
     # What the signatures leave untyped that the facts cannot know, because
     # it depends on the declarations: each entry with the class or module it
@@ -969,6 +971,7 @@ module Sigfactory
       # @rbs @guard_types: Hash[String, String]
       # @rbs @written: Hash[String, String]
       # @rbs @module_calls: Hash[String, Array[String]?]?
+      # @rbs @hypotheses: Array[String]
       # @rbs @results: Hash[[String, bool, String], Results::Decision]
       # @rbs @variables: Hash[String, Array[Results::Variable]]
       # @rbs @from_body: Hash[[String, bool, String], Facts::Method]?
@@ -1018,8 +1021,10 @@ module Sigfactory
       # write, or what the contracts assume read none of the files, and
       # writing them took most of the time such a writer took.
       # @rbs files: bool
-      def initialize(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil, files: true) #: void
+      # @rbs hypotheses: Array[String]
+      def initialize(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil, files: true, hypotheses: []) #: void
         @module_calls = calls
+        @hypotheses = hypotheses
         # The modules of the test libraries matter only where a spec group
         # can include them.
         # The rules of Rails' test classes hold only where the contracts
@@ -1424,6 +1429,18 @@ module Sigfactory
         # A union, an intersection, or a proc type is one result only in
         # parentheses.
         Results.arms(type).size > 1 || type.start_with?("^") || type.include?("&") ? "(#{type})" : type
+      end
+
+      # The hypotheses a method's result type stands on, as an annotation:
+      # every type of a run that took one stands on it, since a body's
+      # type reads what the methods it calls return.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> String
+      def hypotheses_of(owner, method)
+        return "" if @hypotheses.empty? || result_type(owner, method).nil?
+
+        @hypotheses.map { "%a{hypothesis: #{_1}} " }.join
       end
 
       # Record only the first hop. A proxy may have a separate proof
@@ -3575,7 +3592,7 @@ module Sigfactory
           result = initialize ? "void" : @writer.result_type(@name, method) || "untyped"
           written = "#{head}#{Signatures.parameters(method.parameters, types: @writer.parameter_types(@name, method))} #{block} -> #{result}"
           written = Signatures.pure(written) if visibility.empty? && @writer.pure_result?(@name, method)
-          own ? "#{@writer.delegate_link(@name, method)}#{written}" : written
+          own ? "#{@writer.delegate_link(@name, method)}#{@writer.hypotheses_of(@name, method)}#{written}" : written
         end
       end
 
@@ -4618,7 +4635,8 @@ module Sigfactory
         # which is the state the unsaved interface speaks of.
         reads = association.held ? target : "#{target}?"
         methods.map do |pattern, type|
-          written = define(format(pattern, association.name), [format(type, reads: reads, target: target)])
+          unsaved = "(#{target} & #{Signatures.unsaved_interface(target.delete_prefix("::"))})"
+          written = define(format(pattern, association.name), [format(type, reads: reads, target: target, unsaved: unsaved)])
           next written unless written && pattern == SINGULAR_METHODS.first.first
 
           @unsaved[association.name] = "#{target}?" if association.held
@@ -4800,23 +4818,37 @@ module Sigfactory
         unless joinless.empty?
           @skeleton.leave_on(owner, "methods #{joinless.join(", ")}", "a collection with disable_joins holds #{@model.name}, and its relation is not one the type names")
         end
+        # An association whose records are the model's may extend the
+        # association relation it makes: with extend:, a block, or
+        # extending in a scope that is not shown to give a plain relation.
+        # The extension's first, take, or each then replaces the def the
+        # contract read, so its members stay untyped there.
+        extended = receiver == :associated && extended_relation?(answered.map(&:first)) ? answered.map(&:first) : [] #: Array[String]
+        unless extended.empty?
+          @skeleton.leave_on(owner, "methods #{extended.join(", ")}", "an association that holds #{@model.name} extends its relation, and the extension may answer them in place of the def a contract read")
+        end
+        joinless += extended
         methods += answered.map do |name, type|
           types = joinless.include?(name) ? ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"] : registered(key, name, receiver, type) || [type]
           define(name, types, singleton: singleton, owner: owner)
         end
         withheld = @skeleton.unanswered(key)
-        # No contract types the association relation's own answers yet: the
-        # facts ask which def answers each name on the relation class, not
-        # on this one. So what a contract types on the relation stays
-        # untyped here, and the registry does not write it either.
+        # What a contract types on the relation and on no member of the
+        # association relation stays untyped here, and the registry does
+        # not write it either: the facts ask which def answers each name on
+        # the relation class, not on this one, and the association relation
+        # loads its records with an exec_queries of its own that only a
+        # contract of its own has read.
         if receiver == :associated
           related = owner_of(:relation)
-          withheld = (@skeleton.answered(related).map(&:first) + @skeleton.unanswered(related)).uniq.sort
-          unless withheld.empty?
-            @skeleton.leave_on(owner, "methods #{withheld.join(", ")}",
+          own = answered.map(&:first) + withheld
+          unread = ((@skeleton.answered(related).map(&:first) + @skeleton.unanswered(related)) - own).uniq.sort
+          unless unread.empty?
+            @skeleton.leave_on(owner, "methods #{unread.join(", ")}",
                                "a shipped contract types them on #{related}, and no contract has read the association relation's answers, " \
                                "which load its records with a def of its own (exec_queries), so they stay untyped")
           end
+          withheld = (withheld + unread).uniq.sort
         end
         methods += withheld.map { define(_1, ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"], singleton: singleton, owner: owner) }
         # An association relation answers what a relation answers.
@@ -4845,6 +4877,37 @@ module Sigfactory
 
         # An association relation is made from the proxy, with its scope.
         subjects.include?("grouped proxy") && %i[proxy associated].include?(receiver)
+      end
+
+      # Whether an association that holds the model may extend the
+      # association relation it makes with one of the names: a scope of the
+      # association or the model's default scope that is not shown to give a
+      # plain relation, which may call extending (the reasons Reflect gives
+      # for a grouped proxy), or an extension module that is not the app's
+      # own plain module defining none of them. Only such a module is read:
+      # Rails names a block's module and a gem may ship one, and neither is
+      # among the facts' namespaces; a module with no name Reflect leaves out
+      # of the facts and says why on the owner; a mixin or a method_missing
+      # may answer any name.
+      # @rbs names: Array[String]
+      #: (Array[String]) -> bool
+      def extended_relation?(names)
+        return true if grouped?(:associated)
+
+        replaced = names + %w[method_missing respond_to_missing?]
+        @facts.models.any? do |owner|
+          owner.associations.any? do |association|
+            next false unless association.collection && association.model == @model.name
+            next true if owner.untyped.any? { _1.subject == "association #{association.name}" && _1.reason.start_with?("it extends a module with no name") }
+
+            association.extensions.any? do |name|
+              extension = @facts.namespace(name)
+              next true unless extension && extension.kind == "module" && extension.includes.empty? && extension.extends.empty? && extension.prepends.empty?
+
+              extension.defined_methods.any? { !_1.singleton && replaced.include?(_1.name) }
+            end
+          end
+        end
       end
 
       # The overloads of the registry entry a contract's member names for

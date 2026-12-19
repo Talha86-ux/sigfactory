@@ -25,4 +25,10 @@ The two types are the ones the gem ships (`gives`).
 - The app reads `mail` and `message` of a mailer inside its action, while `process` runs it. After an action that never called `mail`, `message` is a `NullMail`.
 - No file of the app defines `mail` or `message` again on a mailer.
 
-The contract has no Lean model: every type it writes is a class name, which the conformance sees.
+## What Lean proves
+
+`MailerMail.lean` models what a mailer does with `@_message`: initialize writes `Mail.new`, an action reads `message` and calls `mail`, which gives `message`, process writes a `NullMail` after an action that never called `mail`, and `message=` writes any value.
+
+- `message_is_the_made_one`: every `mail` and `message` an action runs gives the `Mail::Message` that initialize made, provided the code calls neither `message=` nor `process` a second time. The contract names both as writers, so a call of either in the app takes the type away.
+- `message_writer_breaks_it` and `a_second_process_breaks_it`: without that provision `message` gives another value, and `after_process_it_may_be_null`: a read after process ends is not covered, which the assumption on reads inside the action says.
+- `agrees_sound`: the checker that `certify` asks about one run holds each class the conformance saw to the class of the made message.

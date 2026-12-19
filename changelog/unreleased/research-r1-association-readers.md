@@ -1,0 +1,1 @@
+- `first`, `last`, `take`, their forms ending in `!`, and `each` are typed again on a query through an association (`Model::ActiveRecord_AssociationRelation`), and so on a query from the model class, which returns either relation: the shipped contracts now read the association relation's own `exec_queries`, which gives the records its relation's gives.

@@ -58,6 +58,18 @@ module Sigfactory
     # text does not give.
     ANY_NAME = "*" #: String
 
+    # The name a symbol or string literal gives, nil for any other node.
+    # A string of bytes that are not valid in its encoding, such as a
+    # file's magic number, names no method, and String#to_sym raises on it.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> Symbol?
+    def self.literal_name(node)
+      return unless node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+
+      text = node.unescaped
+      text.to_sym if text.valid_encoding?
+    end
+
     # The method names the texts give as a literal symbol or string, or as
     # the old name of an alias, with ANY_NAME for a send or a method object
     # by a name they do not give: a private method that one of them names
@@ -74,7 +86,7 @@ module Sigfactory
           when Prism::SymbolNode, Prism::StringNode then found << node.unescaped
           when Prism::AliasMethodNode
             old = node.old_name
-            found << ANY_NAME unless old.is_a?(Prism::SymbolNode) && !(DEFINES + EVALS + SENDS + VISIBILITY).include?(old.unescaped.to_sym)
+            found << ANY_NAME unless old.is_a?(Prism::SymbolNode) && (name = literal_name(old)) && !(DEFINES + EVALS + SENDS + VISIBILITY).include?(name)
           when Prism::CallNode
             # A block or a string run with another object as self calls
             # its private methods, and a visibility call by names the text
@@ -82,8 +94,8 @@ module Sigfactory
             arguments = node.arguments&.arguments || []
             called = node.name
             # A send by a literal name is the call it names.
-            if SENDS.include?(called) && (first = arguments.first) && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
-              called = first.unescaped.to_sym
+            if SENDS.include?(called) && (sent = literal_name(arguments.first))
+              called = sent
               arguments = arguments.drop(1)
             end
             if EVALS.include?(called) && (node.block || !arguments.empty?)
@@ -99,7 +111,7 @@ module Sigfactory
             # An alias of a definer or an eval is one under another name.
             if called == :alias_method
               old = arguments[1]
-              literal = old.is_a?(Prism::SymbolNode) || old.is_a?(Prism::StringNode) ? old.unescaped.to_sym : nil
+              literal = literal_name(old)
               found << ANY_NAME if literal.nil? || (DEFINES + EVALS + SENDS + VISIBILITY).include?(literal)
             end
             # A method made from a block runs it with the object as self,
@@ -191,7 +203,7 @@ module Sigfactory
           when Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
             bad << node.name.to_s
           when Prism::SymbolNode, Prism::StringNode
-            loud ||= REFLECTION.include?(node.unescaped.to_sym)
+            loud ||= REFLECTION.include?(literal_name(node))
             # A name of a variable as a value hands the variable to code
             # that reads it by that name, as Forwardable's
             # `def_delegator :@h, :store` does, with no read in the text.
@@ -481,8 +493,7 @@ module Sigfactory
     def sent_name(call)
       return unless SENDS.include?(call.name)
 
-      name = call.arguments&.arguments&.first
-      name.unescaped.to_sym if name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
+      CollectionFlow.literal_name(call.arguments&.arguments&.first)
     end
 
     # The names of a scan whose every write is a collection literal of
@@ -556,10 +567,8 @@ module Sigfactory
     def mutating_send?(call)
       return false unless SENDS.include?(call.name)
 
-      name = call.arguments&.arguments&.first
-      return true unless name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
-
-      MUTATORS.include?(name.unescaped.to_sym)
+      name = CollectionFlow.literal_name(call.arguments&.arguments&.first)
+      name.nil? || MUTATORS.include?(name)
     end
 
     # @rbs block: Prism::Node

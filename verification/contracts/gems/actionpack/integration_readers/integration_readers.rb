@@ -42,7 +42,14 @@ module Contracts
         untyped: "the session has no #{name} before the first request or after reset, so the result stays untyped"
     end
 
-    def self.write(page)
+# Lean holds what the conformance saw to the model: the runner
+# answered each name the model declares, in order.
+def self.certify(lean, report, _signatures)
+  answered = report.fetch("observations").fetch("answers")
+  lean.decide "agrees", lean.list(answered.map { lean.word(_1) }), about: "The runner answered each name the gem declares on it."
+end
+
+def self.write(page)
       page.observed(answers: NAMES + FORWARDED.keys)
       page.note(answers: NAMES + FORWARDED.keys)
     end

@@ -64,7 +64,8 @@ module Sigfactory
       ["%s", "() -> %{reads}"],
       ["%s=", "(%{target}?) -> %{target}?"],
       ["build_%s", "(?untyped attributes) ?{ (%{target}) -> void } -> %{target}"],
-      ["create_%s", "(?untyped attributes) ?{ (%{target}) -> void } -> %{target}"],
+      # create_ gives the record whether its save wrote the row or not.
+      ["create_%s", "(?untyped attributes) ?{ (%{target}) -> void } -> %{unsaved}"],
       ["create_%s!", "(?untyped attributes) ?{ (%{target}) -> void } -> %{target}"],
       ["reload_%s", "() -> %{target}?"],
       ["reset_%s", "() -> void"]
@@ -4614,7 +4615,8 @@ module Sigfactory
         # which is the state the unsaved interface speaks of.
         reads = association.held ? target : "#{target}?"
         methods.map do |pattern, type|
-          written = define(format(pattern, association.name), [format(type, reads: reads, target: target)])
+          unsaved = "(#{target} & #{Signatures.unsaved_interface(target.delete_prefix("::"))})"
+          written = define(format(pattern, association.name), [format(type, reads: reads, target: target, unsaved: unsaved)])
           next written unless written && pattern == SINGULAR_METHODS.first.first
 
           @unsaved[association.name] = "#{target}?" if association.held

@@ -280,6 +280,19 @@ module Sigfactory
       # : (Prism::Node?, String?, String?) -> void
       def touch: (Prism::Node?, String?, String?) -> void
 
+      # The calls that remove or rename a method by literal names. A
+      # define_method stays open: the writes in its block are not a def's.
+      BY_LITERAL: Set[Symbol]
+
+      # The names whose def decides how an object is built.
+      BUILDERS: Set[String]
+
+      # Whether a removal or renaming by call names only methods that do
+      # not build: every name is a literal and none is initialize, new, or
+      # allocate.
+      # : (Symbol, Array[Prism::Node]) -> bool
+      def builds_nothing?: (Symbol, Array[Prism::Node]) -> bool
+
       # Whether a tree names allocate, which the allocations of the texts
       # read only outside strings.
       # : (Prism::Node) -> bool

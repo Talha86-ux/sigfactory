@@ -421,7 +421,8 @@ end
      "module M; included { attr_reader :y }; end; class Box; include M; end",
      "module M; def initialize = nil; end; class Box; include M; end",
      "class Box; include Rails.application.routes.url_helpers; end",
-     "class Box; prepend Comparable; end", "klass.class_eval { }",
+     "class Box; prepend Comparable; end", "klass.class_eval { }", "class Box; alias_method :initialize, :v; end",
+     "class Box; alias initialize v; end", "class Box; remove_method(name); end",
      "class Box; def"].each do |line|
       [true, false].each do |plain|
         found = Sigfactory::Assigned.variables({ "box.rb" => src, "use.rb" => line }, [], plain:)
@@ -434,7 +435,7 @@ end
     ["Box.new.v", "Box.send(:new).v", "JSON.parse(text)", "Object.const_get(:Box)", "box.instance_exec { @y = 2 }", "box.instance_eval('@y = 2')", "class Other; def go(name) = send(name); end",
      "Other.class_eval { def initialize = nil }", "Other.singleton_class.prepend(Mod)",
      "module M; def helper = 1; end; class Box; include M; end", "class Box; include Comparable; end",
-     "class Other; def marshal_load(data) = nil; end"].each do |line|
+     "class Other; def marshal_load(data) = nil; end", "class Box; alias_method :heading, :v; alias label v; end"].each do |line|
       assert Sigfactory::Assigned.variables({ "box.rb" => src, "use.rb" => line }, [], plain: true).find { _1.owner == "::Box" }.settled?, line
     end
   end

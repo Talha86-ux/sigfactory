@@ -401,6 +401,9 @@ module Sigfactory
           @opened << host if host && HOOKS.include?(node.name)
           inst = !host.nil? && node.receiver.nil?
           host = mod = nil
+        when Prism::AliasMethodNode
+          names = [node.new_name, node.old_name]
+          touch(nil, host, mod) unless names.all? { _1.is_a?(Prism::SymbolNode) && !BUILDERS.include?(_1.unescaped) }
         when Prism::SymbolNode, Prism::StringNode
           @loud = true if LOUD.include?(node.unescaped.to_sym)
         when Prism::ConstantReadNode, Prism::ConstantPathNode
@@ -428,7 +431,7 @@ module Sigfactory
               end
             end
             @loud = true if node.block.nil? && args.empty? && %i[instance_eval class_eval module_eval].include?(node.name)
-            touch(node.receiver, host, mod) unless %i[instance_eval instance_exec].include?(node.name)
+            touch(node.receiver, host, mod) unless %i[instance_eval instance_exec].include?(node.name) || builds_nothing?(node.name, args)
           elsif MIXERS.include?(node.name)
             on_self = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
             # A module's own mixins are read when the module is mixed in,
@@ -462,6 +465,23 @@ module Sigfactory
         else
           @loud = true
         end
+      end
+
+      # The calls that remove or rename a method by literal names. A
+      # define_method stays open: the writes in its block are not a def's.
+      BY_LITERAL = %i[remove_method undef_method alias_method].to_set.freeze #: Set[Symbol]
+
+      # The names whose def decides how an object is built.
+      BUILDERS = %w[initialize new allocate].to_set.freeze #: Set[String]
+
+      # Whether a removal or renaming by call names only methods that do
+      # not build: every name is a literal and none is initialize, new, or
+      # allocate.
+      #: (Symbol, Array[Prism::Node]) -> bool
+      def builds_nothing?(name, args)
+        return false unless BY_LITERAL.include?(name)
+
+        !args.empty? && args.all? { (_1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode)) && !BUILDERS.include?(_1.unescaped) }
       end
 
       # Whether a tree names allocate, which the allocations of the texts

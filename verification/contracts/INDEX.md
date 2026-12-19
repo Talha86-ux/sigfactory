@@ -624,7 +624,7 @@ A missing class method named by action_methods builds a delivery for the instanc
 - Stands on actionpack: 1 line of 1 file
 - Conformance: runs on the gems that the conformances share
 - Takes for true: The mailer keeps Rails dispatch and its view paths after boot
-- Lean model: none
+- Lean model: [MailerActions.lean](gems/actionmailer/mailer_actions/MailerActions.lean)
 
 ### definitions
 

@@ -337,10 +337,24 @@ class SpecsTest < Minitest::Test
     {
       "RSpec.describe Order do\n  let(:x) { 1 }\n  describe \"in\", extend(Lets) do\n  end\nend\n" => "`extend` at line 3",
       "RSpec.describe Order do\n  let(:x) { 1 }\n  it { self.class.let(:x) { 2 } }\nend\n" => "a `let` that is not a statement of a group's body at line 3",
-      "RSpec.describe Order do\n  let(:x) { 1 }\n  it { send(name, :x) }\nend\n" => "`send` at line 3"
+      "RSpec.describe Order do\n  let(:x) { 1 }\n  it { send(name, :x) }\nend\n" => "`send` at line 3",
+      "RSpec.describe Order do\n  let(:x) { 1 }\n  it { self.class.method(:let).call(:x) { 2 } }\nend\n" => "`method` at line 3"
     }.each do |source, call|
       reasons = Sigfactory::Outline.lets(source, path: PATH).map { _1[3] }
       assert_equal ["the file calls #{call}, which may add a let or change a method of a group"], reasons, source
+    end
+
+    # What reaches the memo a let reads, or hands the example to other
+    # code that may stub it.
+    {
+      "RSpec.describe Order do\n  let(:x) { 1 }\n  before { __memoized.fetch_or_store(:x) { 2 } }\nend\n" =>
+        "the file calls `__memoized` at line 3, which reaches the memoized values",
+      "RSpec.describe Order do\n  let(:x) { 1 }\n  before { @__memoized = nil }\nend\n" =>
+        "the file reads or writes @__memoized at line 3, which may hold a memoized value",
+      "RSpec.describe Order do\n  let(:x) { 1 }\n  before { allow(self).to receive(:x) }\nend\n" =>
+        "the file hands the example to `to` at line 3, which may change what it answers"
+    }.each do |source, reason|
+      assert_equal [reason], Sigfactory::Outline.lets(source, path: PATH).map { _1[3] }, source
     end
 
     unread = ->(call, line) { "`#{call}`, which sigfactory does not read in a group, at line #{line} may define a name of the example again" }

@@ -1328,6 +1328,10 @@ module Sigfactory
         case part
         when Prism::DefNode
           return "the file defines #{part.name} at line #{at}" if %i[method_missing respond_to_missing?].include?(part.name)
+        when Prism::InstanceVariableReadNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableOperatorWriteNode,
+             Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableTargetNode
+          # rspec-core keeps the memoized values in its own variables.
+          return "the file reads or writes #{part.name} at line #{at}, which may hold a memoized value" if part.name.start_with?("@__")
         when Prism::CallNode
           name = part.name.to_s
           found = if DYNAMIC.include?(name)
@@ -1335,7 +1339,7 @@ module Sigfactory
                   elsif name == "include"
                     arguments = part.arguments&.arguments || []
                     "`include`" unless part.receiver.nil? && arguments.none? { _1.is_a?(Prism::ConstantReadNode) || _1.is_a?(Prism::ConstantPathNode) }
-                  elsif %w[send public_send __send__].include?(name)
+                  elsif %w[send public_send __send__ method public_method].include?(name)
                     first = part.arguments&.arguments&.first
                     sent = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
                     "`#{name}`" if sent.nil? || DYNAMIC.include?(sent) || Specs::LETS.include?(sent) || sent == "include"
@@ -1345,6 +1349,13 @@ module Sigfactory
                     "a `#{name}` that is not a statement of a group's body"
                   end
           return "the file calls #{found} at line #{at}, which may add a let or change a method of a group" if found
+          # The memo a let reads, or the example itself handed to other
+          # code (a partial double, a stub, a helper that changes it), may
+          # answer the name with another value.
+          return "the file calls `#{name}` at line #{at}, which reaches the memoized values" if name.start_with?("__memoized") || name.start_with?("instance_variable")
+          if (part.arguments&.arguments || []).any? { Outline.holds_self?(_1) } || (part.receiver && name != "class" && Outline.holds_self?(part.receiver) && !part.receiver.is_a?(Prism::SelfNode))
+            return "the file hands the example to `#{name}` at line #{at}, which may change what it answers"
+          end
         end
         parts.concat(part.compact_child_nodes)
       end
@@ -1508,6 +1519,19 @@ module Sigfactory
       !name.nil? && !OPENERS.include?(name)
     end
 
+    # Whether an expression holds self, other than as the receiver of a
+    # call written on it (`self.x`), which reads the example and hands it
+    # nowhere.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.holds_self?(node)
+      return true if node.is_a?(Prism::SelfNode)
+
+      parts = node.compact_child_nodes
+      parts = parts.reject { _1.equal?(node.receiver) && _1.is_a?(Prism::SelfNode) } if node.is_a?(Prism::CallNode)
+      parts.any? { holds_self?(_1) }
+    end
+
     # Where a file of the tests may add a let to groups of other files: a
     # memoized helper that is not a statement of a group's body (in a
     # module's included block, a method, or a loop), one called on a
@@ -1533,7 +1557,7 @@ module Sigfactory
           if Specs::LETS.include?(name) && (part.block || part.arguments) && (!part.receiver.nil? || read.none? { _1.equal?(part) })
             return "#{path} calls #{name} at line #{part.location.start_line} outside a group's body"
           end
-          if %w[send public_send __send__].include?(name)
+          if %w[send public_send __send__ method public_method].include?(name)
             first = part.arguments&.arguments&.first
             sent = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
             return "#{path} sends a name that may be let at line #{part.location.start_line}" if sent.nil? || Specs::LETS.include?(sent)

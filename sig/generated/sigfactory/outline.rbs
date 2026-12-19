@@ -617,6 +617,13 @@ module Sigfactory
     # : (Prism::CallNode) -> bool
     def self.sent_plainly?: (Prism::CallNode) -> bool
 
+    # Whether an expression holds self, other than as the receiver of a
+    # call written on it (`self.x`), which reads the example and hands it
+    # nowhere.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.holds_self?: (Prism::Node) -> bool
+
     # Where a file of the tests may add a let to groups of other files: a
     # memoized helper that is not a statement of a group's body (in a
     # module's included block, a method, or a loop), one called on a

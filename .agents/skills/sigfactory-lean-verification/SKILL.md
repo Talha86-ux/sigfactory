@@ -117,6 +117,13 @@ The machine of a gem user has no Lean. A proof helps that user only when it hold
 - **`given`, `show`, `scoped`, `instance`, and `prefix` are keywords** in the Lean the repository pins: name a variable or a def otherwise.
 - **Take the last arrow of a method type** when reading its return in Ruby (`type[/.*-> (.+)\z/, 1]`): a block type has an arrow of its own before it.
 - **Change `gives` in a test without a mock library.** The bundle has no `minitest/mock`. Define the singleton method on the contract in the test and remove it in an `ensure`, so the inherited one answers again.
+- **`class_methods do` is not a nesting Bodies keeps.** A def inside Active Support's `class_methods` is keyed as `Owner#name`, the enclosing module, not `Owner::ClassMethods#name`. A marker with the ClassMethods owner finds no line, and the premise stays a bare marker.
+- **A conformance on the archives boots no application of the form**, so `database: :memory` is refused. Open a database in memory of the conformance's own. The shop does not load the Active Storage railtie, so an attachments conformance cannot boot the shop.
+- **Active Storage's default variant processor is mini_magick.** A lock that still holds mini_magick 4, as Writebook's does, raises at boot. A conformance that does not transform images sets `config.active_storage.variant_processor = :disabled`.
+- **A shop lock checked out with CRLF has no checksum Bundler reads.** `cache_shop.rb` then stops on the first gem. Pass a copy of the lock with the CR stripped; do not rewrite the committed lock.
+- **A Writebook lock checked out with CRLF has a `BUNDLED WITH` line `anchor_lock.rb` does not see.** The script looks for `\nBUNDLED WITH\n` and stops with `No BUNDLED WITH section`. Run the target pipeline on an LF copy of the lock; do not rewrite the submodule lock.
+- **Writebook's Rails 8.2 `has_one_attached` and `has_many_attached` take `analyze:` and `**options`.** The 8.1 `def` lines are not in that lock, so a contract that names only those lines does not apply. Write both `def` lines as a choice of paths, then read the 8.2 bodies against the claim.
+- **A probe that refuses a reader as `One?` never fires when the written type is `One`.** `One` is a subtype of `One?`. Refuse the reader as `::String`, which the written type cannot hold.
 
 ## Tie a contract to the code by premises
 

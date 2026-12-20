@@ -1256,6 +1256,18 @@ ActiveJob.perform_all_later gives nil.
 
 ## After the stage `model_surface`
 
+### attachments
+
+The reader has_one_attached makes is an ActiveStorage::Attached::One, the reader has_many_attached makes is an ActiveStorage::Attached::Many, neither is nil, and attached? on each is a bool.
+
+- Folder: [gems/activestorage/attachments](gems/activestorage/attachments/)
+- Reads the signatures after: `model_surface`
+- Stands on activestorage: 8 lines of 3 files
+- Conformance: runs on gems installed from the locked archives
+- Takes for true: no file of the application defines the reader again on a model that calls the macro
+- Takes for true: ActiveStorage::Attached::Model is included in the model's ancestors, as Active Record loads it
+- Lean model: [Attachments.lean](gems/activestorage/attachments/Attachments.lean)
+
 ### capybara
 
 Capybara's DSL on integration tests: page, the clicks, fill_in, select, check, the matchers, all, and text, where the test helper includes Capybara::DSL.

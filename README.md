@@ -6,6 +6,6 @@ Rows with a free-name share use the gem in a clone. Tydy searches checked files,
 The first share includes every method asked about. The second excludes names fixed by a route or another external use. Earlier rows searched only the portable check folder.
 `runs/<run>/<target>.json` lists each error and each check line.
 
-| Run | sigfactory | codetriage |
-| --- | --- | --- |
-| 2026-12-20T0659Z-f87c265 | f87c265 | 109 errors, 1254 untyped; gem 66 lines, 804 untyped, methods 124/318, ivars 42/123; renamable 113/318; free names 113/248; template refusals 162; free with tests 165/249 |
+| Run | sigfactory | codetriage | writebook |
+| --- | --- | --- | --- |
+| 2026-12-20T0659Z-f87c265 | f87c265 | 109 errors, 1254 untyped; gem 66 lines, 804 untyped, methods 124/318, ivars 42/123; renamable 113/318; free names 113/248; template refusals 162; free with tests 165/249 | 1332 errors, 2891 untyped; gem 23 lines, 1045 untyped, methods 219/540, ivars 13/60; renamable 261/542; free names 261/464; template refusals 248; free with tests 332/470 |

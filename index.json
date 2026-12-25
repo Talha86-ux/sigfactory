@@ -923,6 +923,1390 @@
           }
         }
       },
+      "lobsters": {
+        "target_commit": "264d5897677300c3bea944ac4e6aa5fa54bf1d62",
+        "status": 0,
+        "stage": "with_candidates",
+        "errors": 211,
+        "untyped_calls": 3631,
+        "gem": {
+          "status": 0,
+          "check_lines": 142,
+          "untyped_calls": 3369,
+          "own_results": {
+            "methods": 778,
+            "methods_typed": 402,
+            "ivars": 225,
+            "ivars_typed": 111,
+            "untyped_calls": 3221,
+            "check_lines": 534
+          }
+        },
+        "renamable": {
+          "status": 0,
+          "asked": 776,
+          "renamable": 169,
+          "renamable_with_other_assumptions": 113,
+          "fixed_names": 138,
+          "free_renamable": 282,
+          "template_lines": 1257
+        },
+        "renamable_tests": {
+          "status": 0,
+          "asked": 776,
+          "fixed_names": 135,
+          "free_renamable": 395
+        },
+        "kpi": {
+          "version": 1,
+          "rename": {
+            "methods": 776,
+            "fixed_names": 138,
+            "renamable": 282,
+            "free_renamable": 282,
+            "share_of_all": 0.3634,
+            "share_of_free": 0.442,
+            "goal_share_of_free": 0.9
+          },
+          "check": {
+            "lines": 159,
+            "places": 171,
+            "real": null,
+            "false": null,
+            "unsure": null,
+            "asks": null,
+            "ungraded": null,
+            "reasons": {
+              "real": "the run could not read the ledger of graded check lines",
+              "false": "the run could not read the ledger of graded check lines",
+              "unsure": "the run could not read the ledger of graded check lines",
+              "asks": "the run could not read the ledger of graded check lines",
+              "ungraded": "the run could not read the ledger of graded check lines"
+            },
+            "switches_off": 142,
+            "types_from_bodies": 534
+          },
+          "check_tests": {
+            "lines": 777,
+            "places": 777,
+            "real": null,
+            "false": null,
+            "unsure": null,
+            "asks": null,
+            "ungraded": null,
+            "reasons": {
+              "real": "the run could not read the ledger of graded check lines",
+              "false": "the run could not read the ledger of graded check lines",
+              "unsure": "the run could not read the ledger of graded check lines",
+              "asks": "the run could not read the ledger of graded check lines",
+              "ungraded": "the run could not read the ledger of graded check lines"
+            }
+          },
+          "everything_on": {
+            "methods": 776,
+            "fixed_names": 135,
+            "renamable": 395,
+            "free_renamable": 395,
+            "share_of_all": 0.509,
+            "share_of_free": 0.6162,
+            "goal_share_of_free": 0.9,
+            "switches": [
+              "types_from_bodies",
+              "check_templates",
+              "check_tests"
+            ],
+            "check_real": null,
+            "check_false": null,
+            "check_unsure": null,
+            "check_asks": null,
+            "check_lines": 936,
+            "check_places": 948,
+            "check_ungraded": null,
+            "seconds": 328.3,
+            "check_db": null,
+            "reasons": {
+              "check_real": "the run could not read the ledger of graded check lines",
+              "check_false": "the run could not read the ledger of graded check lines",
+              "check_unsure": "the run could not read the ledger of graded check lines",
+              "check_asks": "the run could not read the ledger of graded check lines",
+              "check_ungraded": "the run could not read the ledger of graded check lines",
+              "check_db": "no run turns check_db on yet"
+            }
+          },
+          "hand_written": {
+            "signature_lines": 0,
+            "methods_typed": 402
+          },
+          "types": {
+            "methods": 778,
+            "methods_typed": 402,
+            "ivars": 225,
+            "ivars_typed": 111,
+            "untyped_calls": 3221
+          },
+          "gamma": {
+            "methods_typed": 322,
+            "unconditional": 201,
+            "conditional": 121,
+            "hypotheses": 101,
+            "typed_only_withdrawn": 0
+          },
+          "slots": {
+            "total": 1380,
+            "typed": 368,
+            "by_kind": {
+              "results": {
+                "total": 895,
+                "typed": 322
+              },
+              "parameters": {
+                "total": 44,
+                "typed": 4
+              },
+              "ivars": {
+                "total": 441,
+                "typed": 42
+              }
+            },
+            "gamma": {
+              "unconditional": 201,
+              "conditional": 121
+            },
+            "causes": [
+              {
+                "cause": "render outside an action",
+                "untyped": 166,
+                "freed_alone": 166
+              },
+              {
+                "cause": "def the checker does not read (define_method, unread file)",
+                "untyped": 98,
+                "freed_alone": 98
+              },
+              {
+                "cause": "body value the checker typed untyped",
+                "untyped": 91,
+                "freed_alone": 90
+              },
+              {
+                "cause": "library method with no type: render",
+                "untyped": 47,
+                "freed_alone": 45
+              },
+              {
+                "cause": "value written that the checker typed untyped",
+                "untyped": 42,
+                "freed_alone": 42
+              },
+              {
+                "cause": "mutable array the checker widens",
+                "untyped": 40,
+                "freed_alone": 40
+              },
+              {
+                "cause": "local written again in a block, loop, or rescue",
+                "untyped": 31,
+                "freed_alone": 31
+              },
+              {
+                "cause": "attribute reader with no decided variable type",
+                "untyped": 29,
+                "freed_alone": 29
+              },
+              {
+                "cause": "instance_variable_set on an object the checker does not follow",
+                "untyped": 29,
+                "freed_alone": 29
+              },
+              {
+                "cause": "instance variable a helper writes on the view",
+                "untyped": 20,
+                "freed_alone": 20
+              },
+              {
+                "cause": "library method with no type: cache",
+                "untyped": 20,
+                "freed_alone": 19
+              },
+              {
+                "cause": "render of a template the text does not name",
+                "untyped": 18,
+                "freed_alone": 18
+              },
+              {
+                "cause": "argument the checker typed untyped at a call",
+                "untyped": 17,
+                "freed_alone": 17
+              },
+              {
+                "cause": "library method with no type: respond_to",
+                "untyped": 17,
+                "freed_alone": 17
+              },
+              {
+                "cause": "library method with no type: params",
+                "untyped": 16,
+                "freed_alone": 16
+              },
+              {
+                "cause": "library method with no type: user",
+                "untyped": 16,
+                "freed_alone": 16
+              },
+              {
+                "cause": "instance variable read before any write the checker follows",
+                "untyped": 15,
+                "freed_alone": 15
+              },
+              {
+                "cause": "unresolved call that may reach the method",
+                "untyped": 12,
+                "freed_alone": 12
+              },
+              {
+                "cause": "library method with no type: comments",
+                "untyped": 14,
+                "freed_alone": 11
+              },
+              {
+                "cause": "library method with no type: transaction",
+                "untyped": 11,
+                "freed_alone": 11
+              },
+              {
+                "cause": "library method with no type: require",
+                "untyped": 9,
+                "freed_alone": 9
+              },
+              {
+                "cause": "library method with no type: super",
+                "untyped": 9,
+                "freed_alone": 9
+              },
+              {
+                "cause": "library method with no type: find_each",
+                "untyped": 8,
+                "freed_alone": 8
+              },
+              {
+                "cause": "other: it is defined in a block at …, which Ruby may run more than once or never, so si",
+                "untyped": 8,
+                "freed_alone": 8
+              },
+              {
+                "cause": "value lost after a call to a typed method",
+                "untyped": 6,
+                "freed_alone": 6
+              },
+              {
+                "cause": "library method with no type: size",
+                "untyped": 8,
+                "freed_alone": 5
+              },
+              {
+                "cause": "instance variable a module writes",
+                "untyped": 5,
+                "freed_alone": 5
+              },
+              {
+                "cause": "library method with no type: group",
+                "untyped": 5,
+                "freed_alone": 5
+              },
+              {
+                "cause": "library method with no type: load",
+                "untyped": 5,
+                "freed_alone": 5
+              },
+              {
+                "cause": "method a symbol names, which something may call",
+                "untyped": 5,
+                "freed_alone": 5
+              },
+              {
+                "cause": "partial rendered from controller code",
+                "untyped": 5,
+                "freed_alone": 5
+              },
+              {
+                "cause": "render sigfactory cannot read",
+                "untyped": 5,
+                "freed_alone": 5
+              },
+              {
+                "cause": "instance variable written outside an instance method",
+                "untyped": 4,
+                "freed_alone": 4
+              },
+              {
+                "cause": "library method with no type: capture",
+                "untyped": 4,
+                "freed_alone": 4
+              },
+              {
+                "cause": "library method with no type: comment",
+                "untyped": 4,
+                "freed_alone": 4
+              },
+              {
+                "cause": "library method with no type: content_tag",
+                "untyped": 4,
+                "freed_alone": 4
+              },
+              {
+                "cause": "library method with no type: link_to",
+                "untyped": 4,
+                "freed_alone": 4
+              },
+              {
+                "cause": "library method with no type: perform_later",
+                "untyped": 4,
+                "freed_alone": 4
+              },
+              {
+                "cause": "library method with no type: short_id",
+                "untyped": 4,
+                "freed_alone": 4
+              },
+              {
+                "cause": "library method with no type: upsert",
+                "untyped": 4,
+                "freed_alone": 4
+              },
+              {
+                "cause": "override of a method a signature types",
+                "untyped": 4,
+                "freed_alone": 4
+              },
+              {
+                "cause": "library method with no type: hydrator",
+                "untyped": 4,
+                "freed_alone": 3
+              },
+              {
+                "cause": "library method with no type: current",
+                "untyped": 3,
+                "freed_alone": 3
+              },
+              {
+                "cause": "library method with no type: deliver_now",
+                "untyped": 3,
+                "freed_alone": 3
+              },
+              {
+                "cause": "library method with no type: expect",
+                "untyped": 3,
+                "freed_alone": 3
+              },
+              {
+                "cause": "library method with no type: helpers",
+                "untyped": 3,
+                "freed_alone": 3
+              },
+              {
+                "cause": "library method with no type: interval",
+                "untyped": 3,
+                "freed_alone": 3
+              },
+              {
+                "cause": "library method with no type: message",
+                "untyped": 3,
+                "freed_alone": 3
+              },
+              {
+                "cause": "library method with no type: reason",
+                "untyped": 3,
+                "freed_alone": 3
+              },
+              {
+                "cause": "library method with no type: to_a",
+                "untyped": 3,
+                "freed_alone": 3
+              },
+              {
+                "cause": "other: the value its body ends with (`…`) is void, which sigfactory does not write as a",
+                "untyped": 4,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: commenters",
+                "untyped": 3,
+                "freed_alone": 2
+              },
+              {
+                "cause": "attribute writer that may store other values",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: -",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: CACHE_DIR",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: KINDS",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: after?",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: cache_time",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: combined_image",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: connection",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: delete_all",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: headline",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: limit",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: mod_mail_message",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: mod_mail_messages",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: result",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: s",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: session_token",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: string",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: t",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: upsert_all",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: with_recursive",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "library method with no type: zone",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "other: a call at … names the method it calls at run time, so sigfactory leaves its para",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "other: the arguments of the call at … do not match its parameters, so sigfactory leaves",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "other: the checker cannot tell which write reaches ::ApplicationController, so sigfacto",
+                "untyped": 2,
+                "freed_alone": 2
+              },
+              {
+                "cause": "hash whose keys the checker drops",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: 0",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: >=",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: ALL_STORY_REASONS",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: COMMENTS_PER_PAGE",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: SCORE_RANGE_TO_HIDE",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: VALID_USERNAME",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: []=",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: attributes",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: authored",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: authorize_request",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: bad_properties",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: banner",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: blank?",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: body",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: bounced!",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: clear_attribute_changes",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: comment_ids",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: dig",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: doc",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: domain",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: email",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: find_in_batches",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: from",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: get_x_values",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: get_y_values",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: headers",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: image_tag",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: in_batches",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: instance_name",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: ip",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: last_edited_at",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: mailing_list_token",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: match",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: matches",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: mod_mail",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: new_record?",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: node",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: notifiable",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: number_to_human",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: original_fullpath",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: parsed",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: perform_all_later",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: ps",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: raw",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: recipient",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: record_count",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: referer",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: res",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: response",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: rows",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: rss_token",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: secret",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: send_data",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: send_file",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: session_options",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: story_references",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: subject",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: tags",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: threads",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: to",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: total",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: totp_secret",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: u",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: ua",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: update_counters",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: users",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: verify",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "library method with no type: with_shard",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "other: no call the checker read reaches it, so sigfactory leaves its parameters untyped",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "other: the call at … leaves it to its default, so sigfactory leaves it untyped",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "other: the checker cannot tell which write reaches ::JobsModController, so sigfactory l",
+                "untyped": 1,
+                "freed_alone": 1
+              },
+              {
+                "cause": "other: the value its body ends with (`…`) is self, which sigfactory does not write as a",
+                "untyped": 1,
+                "freed_alone": 1
+              }
+            ]
+          },
+          "refusals": {
+            "refused": 494,
+            "by_group": {
+              "no_type": 206,
+              "unchecked": 272,
+              "interface": 0,
+              "fixed": 9,
+              "other": 7
+            },
+            "by_reason": {
+              "a template names _, and the type checker does not read templates": 202,
+              "the receiver is untyped, so the call may reach _": 202,
+              "a resources route may reach _ without spelling it, and tydy does not read routes": 47,
+              "_ is declared by a library, which tydy does not change": 43,
+              "&:_ calls the method by name": 33,
+              "_(:_) names the method by a literal": 30,
+              "a call of index in a file the type checker did not read": 21,
+              "the symbol :index in a file the type checker did not read": 21,
+              "Rails renders this template by default for index, so its file name follows the action's name": 19,
+              "_ may inherit from _ but is missing from its RBS descendants": 17,
+              "a call of perform in a file the type checker did not read": 16,
+              "a call of create in a file the type checker did not read": 14,
+              "the string \"create\" in a file the type checker did not read": 14,
+              "the symbol :create in a file the type checker did not read": 14,
+              "the gem _ looks up _ by name, and may call it on the project's objects as a hook": 13,
+              "the type checker could not resolve the call (_) on _": 12,
+              "a call of to_param in a file the type checker did not read": 11,
+              "a call of update in a file the type checker did not read": 11,
+              "the string \"update\" in a file the type checker did not read": 11,
+              "the symbol :update in a file the type checker did not read": 11,
+              "the string \"edit\" in a file the type checker did not read": 9,
+              "the symbol :edit in a file the type checker did not read": 9,
+              "Rails renders this template by default for edit, so its file name follows the action's name": 8,
+              "the string \"show\" in a file the type checker did not read": 8,
+              "the symbol :show in a file the type checker did not read": 8,
+              "Rails renders this template by default for new, so its file name follows the action's name": 7,
+              "_ is a constructor called through .new, which tydy does not change": 7,
+              "a call of new in a file the type checker did not read": 7,
+              "def initialize in a file the type checker did not read": 7,
+              "the string \"new\" in a file the type checker did not read": 7,
+              "the symbol :new in a file the type checker did not read": 7,
+              "/__tydy_refs is not a method name tydy writes": 5,
+              "Rails renders this template by default for show, so its file name follows the action's name": 5,
+              "a call of / in a file the type checker did not read": 5,
+              "the string \"/\" in a file the type checker did not read": 5,
+              "a call of destroy in a file the type checker did not read": 4,
+              "the string \"destroy\" in a file the type checker did not read": 4,
+              "the symbol :destroy in a file the type checker did not read": 4,
+              "[]__tydy_refs is not a method name tydy writes": 3,
+              "a call of [] in a file the type checker did not read": 3,
+              "a call of []= in a file the type checker did not read": 3,
+              "a call of all in a file the type checker did not read": 3,
+              "a call of assign_short_id in a file the type checker did not read": 3,
+              "a call of ban_by_user_for_reason! in a file the type checker did not read": 3,
+              "a call of current_flagged? in a file the type checker did not read": 3,
+              "a call of current_upvoted? in a file the type checker did not read": 3,
+              "a call of notify in a file the type checker did not read": 3,
+              "a typed call with no name in the source to rewrite": 3,
+              "the string \"all\" in a file the type checker did not read": 3,
+              "the string \"undelete\" in a file the type checker did not read": 3,
+              "the symbol :all in a file the type checker did not read": 3,
+              "the symbol :current_upvoted? in a file the type checker did not read": 3,
+              "the symbol :notify in a file the type checker did not read": 3,
+              "Rails renders this template by default for all, so its file name follows the action's name": 2,
+              "Rails renders this template by default for twofa, so its file name follows the action's name": 2,
+              "a call of delete in a file the type checker did not read": 2,
+              "a call of each in a file the type checker did not read": 2,
+              "a call of first in a file the type checker did not read": 2,
+              "a call of generate in a file the type checker did not read": 2,
+              "a call of headline in a file the type checker did not read": 2,
+              "a call of is_editable_by_user? in a file the type checker did not read": 2,
+              "a call of is_gone? in a file the type checker did not read": 2,
+              "a call of last in a file the type checker did not read": 2,
+              "a call of mailing_list_message_id in a file the type checker did not read": 2,
+              "a call of page in a file the type checker did not read": 2,
+              "a call of page_count in a file the type checker did not read": 2,
+              "a call of parsed_links in a file the type checker did not read": 2,
+              "a call of process in a file the type checker did not read": 2,
+              "a call of recent_threads in a file the type checker did not read": 2,
+              "a call of reply in a file the type checker did not read": 2,
+              "a call of should_display? in a file the type checker did not read": 2,
+              "a call of sync! in a file the type checker did not read": 2,
+              "a call of unban_by_user_for_reason! in a file the type checker did not read": 2,
+              "a call of update_score_and_recalculate! in a file the type checker did not read": 2,
+              "a call of upvoted in a file the type checker did not read": 2,
+              "a call of url in a file the type checker did not read": 2,
+              "a call of url= in a file the type checker did not read": 2,
+              "attr_ :_ declares more than _": 2,
+              "def generate in a file the type checker did not read": 2,
+              "def page in a file the type checker did not read": 2,
+              "the RBS declares _ and no def in the project makes it, so a library may pass it to the instance method": 2,
+              "the string \"commenters\" in a file the type checker did not read": 2,
+              "the string \"create_and_ban\" in a file the type checker did not read": 2,
+              "the string \"delete\" in a file the type checker did not read": 2,
+              "the string \"disown\" in a file the type checker did not read": 2,
+              "the string \"flag\" in a file the type checker did not read": 2,
+              "the string \"for_domain\" in a file the type checker did not read": 2,
+              "the string \"reply\" in a file the type checker did not read": 2,
+              "the string \"should_display?\" in a file the type checker did not read": 2,
+              "the string \"twofa\" in a file the type checker did not read": 2,
+              "the string \"twofa_verify\" in a file the type checker did not read": 2,
+              "the string \"unvote\" in a file the type checker did not read": 2,
+              "the string \"update_score_and_recalculate!\" in a file the type checker did not read": 2,
+              "the string \"upvote\" in a file the type checker did not read": 2,
+              "the string \"upvoted\" in a file the type checker did not read": 2,
+              "the string \"url\" in a file the type checker did not read": 2,
+              "the string \"url=\" in a file the type checker did not read": 2,
+              "the symbol :category_name in a file the type checker did not read": 2,
+              "the symbol :delete in a file the type checker did not read": 2,
+              "the symbol :disown in a file the type checker did not read": 2,
+              "the symbol :each in a file the type checker did not read": 2,
+              "the symbol :first in a file the type checker did not read": 2,
+              "the symbol :for_domain in a file the type checker did not read": 2,
+              "the symbol :headline in a file the type checker did not read": 2,
+              "the symbol :last in a file the type checker did not read": 2,
+              "the symbol :mailing_list_message_id in a file the type checker did not read": 2,
+              "the symbol :refresh_counts! in a file the type checker did not read": 2,
+              "the symbol :update_cached_columns in a file the type checker did not read": 2,
+              "the symbol :upvoted in a file the type checker did not read": 2,
+              "the symbol :url in a file the type checker did not read": 2,
+              "Rails renders this template by default for about, so its file name follows the action's name": 1,
+              "Rails renders this template by default for build, so its file name follows the action's name": 1,
+              "Rails renders this template by default for chat, so its file name follows the action's name": 1,
+              "Rails renders this template by default for commenters, so its file name follows the action's name": 1,
+              "Rails renders this template by default for doff, so its file name follows the action's name": 1,
+              "Rails renders this template by default for for_domain, so its file name follows the action's name": 1,
+              "Rails renders this template by default for forgot_password, so its file name follows the action's name": 1,
+              "Rails renders this template by default for invite, so its file name follows the action's name": 1,
+              "Rails renders this template by default for invited, so its file name follows the action's name": 1,
+              "Rails renders this template by default for mastodon_authentication, so its file name follows the action's name": 1,
+              "Rails renders this template by default for privacy, so its file name follows the action's name": 1,
+              "Rails renders this template by default for set_new_password, so its file name follows the action's name": 1,
+              "Rails renders this template by default for standing, so its file name follows the action's name": 1,
+              "Rails renders this template by default for tree, so its file name follows the action's name": 1,
+              "Rails renders this template by default for twofa_enroll, so its file name follows the action's name": 1,
+              "Rails renders this template by default for twofa_verify, so its file name follows the action's name": 1,
+              "Rails renders this template by default for user_comments, so its file name follows the action's name": 1,
+              "Rails renders this template by default for user_threads, so its file name follows the action's name": 1,
+              "a call of accepting_comments? in a file the type checker did not read": 1,
+              "a call of active in a file the type checker did not read": 1,
+              "a call of already_posted_recently? in a file the type checker did not read": 1,
+              "a call of authenticate_totp in a file the type checker did not read": 1,
+              "a call of author_username in a file the type checker did not read": 1,
+              "a call of banned_from_inviting? in a file the type checker did not read": 1,
+              "a call of body in a file the type checker did not read": 1,
+              "a call of body= in a file the type checker did not read": 1,
+              "a call of breaks_speed_limit? in a file the type checker did not read": 1,
+              "a call of build in a file the type checker did not read": 1,
+              "a call of cached? in a file the type checker did not read": 1,
+              "a call of caches_page in a file the type checker did not read": 1,
+              "a call of can_be_seen_by_user? in a file the type checker did not read": 1,
+              "a call of can_have_images? in a file the type checker did not read": 1,
+              "a call of can_invite? in a file the type checker did not read": 1,
+              "a call of category in a file the type checker did not read": 1,
+              "a call of comment in a file the type checker did not read": 1,
+              "a call of comment= in a file the type checker did not read": 1,
+              "a call of comment_score_for_user in a file the type checker did not read": 1,
+              "a call of comments_posted_count in a file the type checker did not read": 1,
+              "a call of confidence_for in a file the type checker did not read": 1,
+              "a call of create_for! in a file the type checker did not read": 1,
+              "a call of daily_fill! in a file the type checker did not read": 1,
+              "a call of deactivate! in a file the type checker did not read": 1,
+              "a call of delete_by_moderator in a file the type checker did not read": 1,
+              "a call of delete_for_user in a file the type checker did not read": 1,
+              "a call of description in a file the type checker did not read": 1,
+              "a call of description= in a file the type checker did not read": 1,
+              "a call of disable_invite_by_user_for_reason! in a file the type checker did not read": 1,
+              "a call of doff_by_user_with_reason in a file the type checker did not read": 1,
+              "a call of each_thread in a file the type checker did not read": 1,
+              "a call of empty? in a file the type checker did not read": 1,
+              "a call of excerpt_fragment_around_link in a file the type checker did not read": 1,
+              "a call of exists? in a file the type checker did not read": 1,
+              "a call of expire! in a file the type checker did not read": 1,
+              "a call of fetched_attributes in a file the type checker did not read": 1,
+              "a call of find_or_create_origin in a file the type checker did not read": 1,
+              "a call of flatten_title in a file the type checker did not read": 1,
+              "a call of generated_markeddown in a file the type checker did not read": 1,
+              "a call of generated_markeddown_comment in a file the type checker did not read": 1,
+              "a call of generated_markeddown_description in a file the type checker did not read": 1,
+              "a call of get in a file the type checker did not read": 1,
+              "a call of grant_moderatorship_by_user! in a file the type checker did not read": 1,
+              "a call of header_anchor in a file the type checker did not read": 1,
+              "a call of hidden in a file the type checker did not read": 1,
+              "a call of hide_story_for_user in a file the type checker did not read": 1,
+              "a call of hider_count in a file the type checker did not read": 1,
+              "a call of hotness_for in a file the type checker did not read": 1,
+              "a call of hydrate in a file the type checker did not read": 1,
+              "a call of identifier in a file the type checker did not read": 1,
+              "a call of identifier= in a file the type checker did not read": 1,
+              "a call of implicit_state in a file the type checker did not read": 1,
+              "a call of inactive_user in a file the type checker did not read": 1,
+              "a call of increment_value_for in a file the type checker did not read": 1,
+              "a call of incremented_value_for in a file the type checker did not read": 1,
+              "a call of initiate_password_reset_for_ip in a file the type checker did not read": 1,
+              "a call of invitation in a file the type checker did not read": 1,
+              "a call of is_active? in a file the type checker did not read": 1,
+              "a call of is_banned? in a file the type checker did not read": 1,
+              "a call of is_deletable_by_user? in a file the type checker did not read": 1,
+              "a call of is_heavy_self_promoter? in a file the type checker did not read": 1,
+              "a call of is_hidden_by_user? in a file the type checker did not read": 1,
+              "a call of is_new? in a file the type checker did not read": 1,
+              "a call of link_to_different_page in a file the type checker did not read": 1,
+              "a call of markeddown_comment in a file the type checker did not read": 1,
+              "a call of markeddown_comment= in a file the type checker did not read": 1,
+              "a call of markeddown_description= in a file the type checker did not read": 1,
+              "a call of markeddown_note= in a file the type checker did not read": 1,
+              "a call of merge! in a file the type checker did not read": 1,
+              "a call of newest in a file the type checker did not read": 1,
+              "a call of newest_by_user in a file the type checker did not read": 1,
+              "a call of note in a file the type checker did not read": 1,
+              "a call of note= in a file the type checker did not read": 1,
+              "a call of notice! in a file the type checker did not read": 1,
+              "a call of notice_comment in a file the type checker did not read": 1,
+              "a call of on in a file the type checker did not read": 1,
+              "a call of page_numbers_for_pagination in a file the type checker did not read": 1,
+              "a call of parents in a file the type checker did not read": 1,
+              "a call of path in a file the type checker did not read": 1,
+              "a call of path= in a file the type checker did not read": 1,
+              "a call of public_similar_stories in a file the type checker did not read": 1,
+              "a call of put in a file the type checker did not read": 1,
+              "a call of recent in a file the type checker did not read": 1,
+              "a call of recently_invited_by? in a file the type checker did not read": 1,
+              "a call of recreate_from_comment! in a file the type checker did not read": 1,
+              "a call of recreate_from_story! in a file the type checker did not read": 1,
+              "a call of refresh_origins! in a file the type checker did not read": 1,
+              "a call of reject in a file the type checker did not read": 1,
+              "a call of rename! in a file the type checker did not read": 1,
+              "a call of results in a file the type checker did not read": 1,
+              "a call of results_count in a file the type checker did not read": 1,
+              "a call of sanitized_instance_name in a file the type checker did not read": 1,
+              "a call of sanitized_link in a file the type checker did not read": 1,
+              "a call of save in a file the type checker did not read": 1,
+              "a call of save_story_for_user in a file the type checker did not read": 1,
+              "a call of save_suggested_tags_for_user! in a file the type checker did not read": 1,
+              "a call of save_suggested_title_for_user! in a file the type checker did not read": 1,
+              "a call of saved in a file the type checker did not read": 1,
+              "a call of selector in a file the type checker did not read": 1,
+              "a call of selector= in a file the type checker did not read": 1,
+              "a call of selector_regexp in a file the type checker did not read": 1,
+              "a call of similar_stories in a file the type checker did not read": 1,
+              "a call of stories_deleted_count in a file the type checker did not read": 1,
+              "a call of stories_headline_first in a file the type checker did not read": 1,
+              "a call of stories_submitted_count in a file the type checker did not read": 1,
+              "a call of story_threads in a file the type checker did not read": 1,
+              "a call of strip_operators in a file the type checker did not read": 1,
+              "a call of strip_short_terms in a file the type checker did not read": 1,
+              "a call of styled_user_link in a file the type checker did not read": 1,
+              "a call of subhead? in a file the type checker did not read": 1,
+              "a call of tag in a file the type checker did not read": 1,
+              "a call of tag_changes in a file the type checker did not read": 1,
+              "a call of time_interval in a file the type checker did not read": 1,
+              "a call of title in a file the type checker did not read": 1,
+              "a call of title= in a file the type checker did not read": 1,
+              "a call of title_as_slug in a file the type checker did not read": 1,
+              "a call of to_s in a file the type checker did not read": 1,
+              "a call of token in a file the type checker did not read": 1,
+              "a call of tokenize in a file the type checker did not read": 1,
+              "a call of top in a file the type checker did not read": 1,
+              "a call of unban_by_user! in a file the type checker did not read": 1,
+              "a call of undelete_for_user in a file the type checker did not read": 1,
+              "a call of unhide_story_for_user in a file the type checker did not read": 1,
+              "a call of unmerge! in a file the type checker did not read": 1,
+              "a call of unread_counts in a file the type checker did not read": 1,
+              "a call of upvoter_score in a file the type checker did not read": 1,
+              "a call of username in a file the type checker did not read": 1,
+              "a call of username= in a file the type checker did not read": 1,
+              "a call of valid? in a file the type checker did not read": 1,
+              "a call of value_for in a file the type checker did not read": 1,
+              "a call of write in a file the type checker did not read": 1,
+              "a call of you_invited in a file the type checker did not read": 1,
+              "def to_s in a file the type checker did not read": 1,
+              "the call goes through the interface _, and an object of _ may stand behind it": 1,
+              "the string \"about\" in a file the type checker did not read": 1,
+              "the string \"active\" in a file the type checker did not read": 1,
+              "the string \"ban\" in a file the type checker did not read": 1,
+              "the string \"body\" in a file the type checker did not read": 1,
+              "the string \"category\" in a file the type checker did not read": 1,
+              "the string \"comment\" in a file the type checker did not read": 1,
+              "the string \"comment_score_for_user\" in a file the type checker did not read": 1,
+              "the string \"confidence_for\" in a file the type checker did not read": 1,
+              "the string \"deactivate!\" in a file the type checker did not read": 1,
+              "the string \"deactivate\" in a file the type checker did not read": 1,
+              "the string \"description\" in a file the type checker did not read": 1,
+              "the string \"excerpt_fragment_around_link\" in a file the type checker did not read": 1,
+              "the string \"filename\" in a file the type checker did not read": 1,
+              "the string \"for_origin\" in a file the type checker did not read": 1,
+              "the string \"forgot_password\" in a file the type checker did not read": 1,
+              "the string \"format\" in a file the type checker did not read": 1,
+              "the string \"hide\" in a file the type checker did not read": 1,
+              "the string \"hotness_for\" in a file the type checker did not read": 1,
+              "the string \"identifier\" in a file the type checker did not read": 1,
+              "the string \"invalid\" in a file the type checker did not read": 1,
+              "the string \"keep_as_new\" in a file the type checker did not read": 1,
+              "the string \"latest\" in a file the type checker did not read": 1,
+              "the string \"link_to_different_page\" in a file the type checker did not read": 1,
+              "the string \"login\" in a file the type checker did not read": 1,
+              "the string \"markeddown_comment\" in a file the type checker did not read": 1,
+              "the string \"markeddown_description\" in a file the type checker did not read": 1,
+              "the string \"markeddown_note\" in a file the type checker did not read": 1,
+              "the string \"mod_note\" in a file the type checker did not read": 1,
+              "the string \"multi_tag\" in a file the type checker did not read": 1,
+              "the string \"newest\" in a file the type checker did not read": 1,
+              "the string \"newest_by_user\" in a file the type checker did not read": 1,
+              "the string \"note\" in a file the type checker did not read": 1,
+              "the string \"path\" in a file the type checker did not read": 1,
+              "the string \"preview\" in a file the type checker did not read": 1,
+              "the string \"privacy\" in a file the type checker did not read": 1,
+              "the string \"recent\" in a file the type checker did not read": 1,
+              "the string \"recreate_from_comment!\" in a file the type checker did not read": 1,
+              "the string \"recreate_from_story!\" in a file the type checker did not read": 1,
+              "the string \"reset_password\" in a file the type checker did not read": 1,
+              "the string \"save\" in a file the type checker did not read": 1,
+              "the string \"selector\" in a file the type checker did not read": 1,
+              "the string \"set_new_password\" in a file the type checker did not read": 1,
+              "the string \"signup\" in a file the type checker did not read": 1,
+              "the string \"similar_stories\" in a file the type checker did not read": 1,
+              "the string \"single_tag\" in a file the type checker did not read": 1,
+              "the string \"tag\" in a file the type checker did not read": 1,
+              "the string \"take\" in a file the type checker did not read": 1,
+              "the string \"title\" in a file the type checker did not read": 1,
+              "the string \"token\" in a file the type checker did not read": 1,
+              "the string \"top\" in a file the type checker did not read": 1,
+              "the string \"tree\" in a file the type checker did not read": 1,
+              "the string \"twofa_auth\" in a file the type checker did not read": 1,
+              "the string \"twofa_enroll\" in a file the type checker did not read": 1,
+              "the string \"twofa_update\" in a file the type checker did not read": 1,
+              "the string \"unban\" in a file the type checker did not read": 1,
+              "the string \"unhide\" in a file the type checker did not read": 1,
+              "the string \"unsave\" in a file the type checker did not read": 1,
+              "the string \"update_avatar_source\" in a file the type checker did not read": 1,
+              "the string \"upvoter_score\" in a file the type checker did not read": 1,
+              "the string \"user_comments\" in a file the type checker did not read": 1,
+              "the string \"user_threads\" in a file the type checker did not read": 1,
+              "the string \"username\" in a file the type checker did not read": 1,
+              "the string \"you_invited\" in a file the type checker did not read": 1,
+              "the symbol :about in a file the type checker did not read": 1,
+              "the symbol :active in a file the type checker did not read": 1,
+              "the symbol :approve in a file the type checker did not read": 1,
+              "the symbol :body in a file the type checker did not read": 1,
+              "the symbol :build in a file the type checker did not read": 1,
+              "the symbol :can_invite? in a file the type checker did not read": 1,
+              "the symbol :category in a file the type checker did not read": 1,
+              "the symbol :comment in a file the type checker did not read": 1,
+              "the symbol :description in a file the type checker did not read": 1,
+              "the symbol :doff in a file the type checker did not read": 1,
+              "the symbol :doff_by_user in a file the type checker did not read": 1,
+              "the symbol :filename in a file the type checker did not read": 1,
+              "the symbol :format in a file the type checker did not read": 1,
+              "the symbol :get in a file the type checker did not read": 1,
+              "the symbol :hidden in a file the type checker did not read": 1,
+              "the symbol :identifier in a file the type checker did not read": 1,
+              "the symbol :inactive_user in a file the type checker did not read": 1,
+              "the symbol :invitation in a file the type checker did not read": 1,
+              "the symbol :invitation_request in a file the type checker did not read": 1,
+              "the symbol :is_active? in a file the type checker did not read": 1,
+              "the symbol :keep_as_new in a file the type checker did not read": 1,
+              "the symbol :markeddown_comment in a file the type checker did not read": 1,
+              "the symbol :markeddown_description in a file the type checker did not read": 1,
+              "the symbol :markeddown_note in a file the type checker did not read": 1,
+              "the symbol :multi_tag in a file the type checker did not read": 1,
+              "the symbol :newest_by_user in a file the type checker did not read": 1,
+              "the symbol :note in a file the type checker did not read": 1,
+              "the symbol :path in a file the type checker did not read": 1,
+              "the symbol :preview in a file the type checker did not read": 1,
+              "the symbol :put in a file the type checker did not read": 1,
+              "the symbol :recipient_username in a file the type checker did not read": 1,
+              "the symbol :recipient_usernames in a file the type checker did not read": 1,
+              "the symbol :redirect_uri in a file the type checker did not read": 1,
+              "the symbol :reject in a file the type checker did not read": 1,
+              "the symbol :saved in a file the type checker did not read": 1,
+              "the symbol :selector in a file the type checker did not read": 1,
+              "the symbol :single_tag in a file the type checker did not read": 1,
+              "the symbol :subhead? in a file the type checker did not read": 1,
+              "the symbol :tag in a file the type checker did not read": 1,
+              "the symbol :title in a file the type checker did not read": 1,
+              "the symbol :to_s in a file the type checker did not read": 1,
+              "the symbol :token in a file the type checker did not read": 1,
+              "the symbol :top in a file the type checker did not read": 1,
+              "the symbol :update_by_recreating in a file the type checker did not read": 1,
+              "the symbol :update_in_place in a file the type checker did not read": 1,
+              "the symbol :username in a file the type checker did not read": 1,
+              "the symbol :valid? in a file the type checker did not read": 1
+            },
+            "freed_if_one_kind_went_away": {
+              "unread file": 95,
+              "template": 51,
+              "no type": 30,
+              "literal name": 7,
+              "other": 5,
+              "gem hook": 4
+            }
+          },
+          "read": {
+            "ruby_files": 534,
+            "templates": null,
+            "templates_compiled": null,
+            "routes_compiled": null,
+            "reasons": {
+              "templates": "only the templates mode of a compare run compiles the templates",
+              "templates_compiled": "only the templates mode of a compare run compiles the templates",
+              "routes_compiled": "the checker does not read routes compiled yet"
+            },
+            "ruby_files_read": 139
+          },
+          "trust": {
+            "shipped_contracts": 170,
+            "shipped_contracts_by_gem": {
+              "actionmailbox": 2,
+              "actionmailer": 4,
+              "actionpack": 25,
+              "actionview": 3,
+              "activemodel": 2,
+              "activerecord": 74,
+              "activerecord-typedstore": 4,
+              "activesupport": 8,
+              "devise": 3,
+              "factory_bot": 29,
+              "mocha": 1,
+              "parslet": 1,
+              "railties": 4,
+              "rspec-core": 1,
+              "rspec-expectations": 4,
+              "rspec-rails": 4,
+              "turbo-rails": 1
+            },
+            "contracts": 114,
+            "lean_models": 141,
+            "lean_theorems": 569,
+            "lean_theorems_by_part": {
+              "contracts/gems/actioncable": 4,
+              "contracts/gems/actionmailbox": 5,
+              "contracts/gems/actionmailer": 11,
+              "contracts/gems/actionpack": 117,
+              "contracts/gems/actionpack-page_caching": 1,
+              "contracts/gems/actionview": 14,
+              "contracts/gems/activejob": 3,
+              "contracts/gems/activemodel": 18,
+              "contracts/gems/activerecord": 167,
+              "contracts/gems/activerecord-typedstore": 3,
+              "contracts/gems/activesupport": 31,
+              "contracts/gems/capybara": 10,
+              "contracts/gems/devise": 9,
+              "contracts/gems/factory_bot": 7,
+              "contracts/gems/globalid": 8,
+              "contracts/gems/minitest": 2,
+              "contracts/gems/mocha": 3,
+              "contracts/gems/parslet": 4,
+              "contracts/gems/railties": 9,
+              "contracts/gems/rspec-core": 5,
+              "contracts/gems/rspec-expectations": 9,
+              "contracts/gems/rspec-rails": 4,
+              "contracts/gems/rubocop": 1,
+              "contracts/gems/securerandom": 6,
+              "contracts/gems/solid_queue": 1,
+              "contracts/gems/turbo-rails": 8,
+              "contracts/shapes": 14,
+              "contracts/shared": 12,
+              "lean": 83
+            },
+            "lean_sorry": 2,
+            "lean_axioms": 0,
+            "premises": {
+              "marker": 69,
+              "unclaimed": 0,
+              "undeclared": 0,
+              "unobserved": 0
+            }
+          },
+          "speed": {
+            "rbs_cold_seconds": null,
+            "rbs_warm_seconds": null,
+            "check_seconds": null,
+            "stage_seconds": 864.8,
+            "job_seconds": 1290,
+            "reasons": {
+              "rbs_cold_seconds": "the run does not time sigfactory's own commands yet",
+              "rbs_warm_seconds": "the run does not time sigfactory's own commands yet",
+              "check_seconds": "the run does not time sigfactory's own commands yet"
+            }
+          },
+          "health": {
+            "run": 0,
+            "gem": 0,
+            "renamable": 0
+          }
+        }
+      },
       "writebook": {
         "target_commit": "45422f2d243e364d9ec69baae28eafca5f330164",
         "status": 1,

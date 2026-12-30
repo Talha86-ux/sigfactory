@@ -2,188 +2,188 @@
   "target": "codetriage",
   "sigfactory": "f87c265441848a407113749cc646a2e874ff1ffa",
   "target_commit": "b1041cb92c9dba6f7fc07f15d1bd1b6a8f429d80",
-  "started": "2026-12-23T16:49:53Z",
+  "started": "2026-12-30T17:15:27Z",
   "status": 0,
   "stages": [
     [
       "prepare static copy",
-      0.108
+      0.107
     ],
     [
       "prepare archives",
-      0.234
+      0.225
     ],
     [
       "prepare booted copy",
-      0.003
+      0.002
     ],
     [
       "prepare shop bundle",
-      28.27
+      24.317
     ],
     [
       "reached and inventory",
-      15.108
+      14.313
     ],
     [
       "conformance action_callbacks",
-      31.267
+      27.062
     ],
     [
       "conformance actions",
-      18.146
+      15.831
     ],
     [
       "conformance any_instance",
-      4.0
+      4.023
     ],
     [
       "conformance application_surface",
-      0.971
+      1.069
     ],
     [
       "conformance assertion_calls",
-      26.259
+      24.207
     ],
     [
       "conformance assertions",
-      31.33
+      28.28
     ],
     [
       "conformance association_extensions",
-      1.328
+      1.31
     ],
     [
       "conformance association_macros",
-      0.471
+      0.386
     ],
     [
       "conformance attribute_aliases",
-      1.502
+      1.249
     ],
     [
       "conformance attribute_index",
-      2.252
+      1.838
     ],
     [
       "conformance blank_literals",
-      1.41
+      1.164
     ],
     [
       "conformance cable_assertions",
-      34.546
+      30.224
     ],
     [
       "conformance capybara",
-      1.467
+      1.288
     ],
     [
       "conformance collection_counts",
-      1.442
+      1.247
     ],
     [
       "conformance column_plucks",
-      1.358
+      1.255
     ],
     [
       "conformance column_predicates",
-      1.668
-    ],
-    [
-      "conformance column_writers",
-      2.609
-    ],
-    [
-      "conformance column_writes",
-      1.458
-    ],
-    [
-      "conformance concerns",
-      2.123
-    ],
-    [
-      "conformance configure_block",
-      36.603
-    ],
-    [
-      "conformance constants",
-      1.736
-    ],
-    [
-      "conformance construction",
       1.424
     ],
     [
+      "conformance column_writers",
+      2.132
+    ],
+    [
+      "conformance column_writes",
+      1.245
+    ],
+    [
+      "conformance concerns",
+      1.73
+    ],
+    [
+      "conformance configure_block",
+      33.411
+    ],
+    [
+      "conformance constants",
+      1.354
+    ],
+    [
+      "conformance construction",
+      1.234
+    ],
+    [
       "conformance controller_renders",
-      1.41
+      1.206
     ],
     [
       "conformance controller_responses",
-      1.457
+      1.23
     ],
     [
       "conformance controller_results",
-      1.399
+      1.23
     ],
     [
       "conformance controller_tests",
-      1.47
+      1.19
     ],
     [
       "conformance cookie_writers",
-      1.351
+      1.175
     ],
     [
       "conformance cookies",
-      1.443
+      1.263
     ],
     [
       "conformance cop_base",
-      1.364
+      1.174
     ],
     [
       "conformance core_ext",
-      1.495
+      1.236
     ],
     [
       "conformance current_attributes",
-      1.423
+      1.239
     ],
     [
       "conformance data_members",
-      0.54
+      0.408
     ],
     [
       "conformance delegated_types",
-      1.495
+      1.212
     ],
     [
       "conformance delegations",
-      1.419
+      1.198
     ],
     [
       "conformance devise",
-      1.449
+      1.248
     ],
     [
       "conformance devise_controllers",
-      11.944
+      10.501
     ],
     [
       "conformance duration",
-      1.399
+      1.208
     ],
     [
       "conformance effects",
-      2.563
+      2.271
     ],
     [
       "conformance enum_members",
-      1.435
+      1.203
     ],
     [
       "conformance error_add",
-      1.427
+      1.203
     ],
     [
       "conformance extended_collections",
@@ -191,71 +191,71 @@
     ],
     [
       "conformance fixture_readers",
-      1.403
+      1.241
     ],
     [
       "conformance flash_and_session",
-      1.493
+      1.286
     ],
     [
       "conformance flow",
-      1.437
+      1.2
     ],
     [
       "conformance global_id",
-      23.632
+      18.505
     ],
     [
       "conformance helper_methods",
-      1.383
+      1.134
     ],
     [
       "conformance helper_tests",
-      32.207
+      27.843
     ],
     [
       "conformance integer_keys",
-      1.497
+      1.219
     ],
     [
       "conformance integration",
-      1.36
+      1.234
     ],
     [
       "conformance integration_readers",
-      1.38
+      1.218
     ],
     [
       "conformance joined_relations",
-      1.447
+      1.245
     ],
     [
       "conformance mailbox_mail",
-      7.63
+      6.897
     ],
     [
       "conformance mailer_actions",
-      1.441
+      1.295
     ],
     [
       "conformance mailer_mail",
-      1.425
+      1.244
     ],
     [
       "conformance migrations",
-      1.669
+      1.443
     ],
     [
       "conformance missing_delegation",
-      1.402
+      1.134
     ],
     [
       "conformance model_errors",
-      1.347
+      1.133
     ],
     [
       "conformance money",
-      1.454
+      1.219
     ],
     [
       "conformance named_scopes",
@@ -263,35 +263,35 @@
     ],
     [
       "conformance numeric_parsers",
-      1.647
+      1.361
     ],
     [
       "conformance objects",
-      1.688
+      1.433
     ],
     [
       "conformance order_columns",
-      3.024
+      2.416
     ],
     [
       "conformance partial_renders",
-      30.628
+      27.83
     ],
     [
       "conformance perform_all_later",
-      1.397
+      1.118
     ],
     [
       "conformance plucked_columns",
-      1.463
+      1.224
     ],
     [
       "conformance polymorphic_associations",
-      1.356
+      1.128
     ],
     [
       "conformance postgres_timestamps",
-      5.219
+      4.673
     ],
     [
       "conformance predicates",
@@ -299,111 +299,111 @@
     ],
     [
       "conformance primary_abstract_class",
-      1.371
+      1.208
     ],
     [
       "conformance query_conditions",
-      1.526
+      1.356
     ],
     [
       "conformance rate_limit",
-      7.431
+      6.953
     ],
     [
       "conformance reader_expressions",
-      1.337
+      1.13
     ],
     [
       "conformance record_callbacks",
-      1.348
+      1.226
     ],
     [
       "conformance record_finders",
-      1.492
+      1.343
     ],
     [
       "conformance record_persistence",
-      1.403
+      1.269
     ],
     [
       "conformance record_presence",
-      1.35
+      1.181
     ],
     [
       "conformance redirect_assertions",
-      1.329
+      1.2
     ],
     [
       "conformance redirects",
-      1.36
+      1.231
     ],
     [
       "conformance relation_batches",
-      1.365
+      1.201
     ],
     [
       "conformance relation_class_methods",
-      1.348
+      1.262
     ],
     [
       "conformance relation_iteration",
-      1.459
+      1.245
     ],
     [
       "conformance request_and_response",
-      1.454
+      1.228
     ],
     [
       "conformance route_parameters",
-      12.397
+      11.355
     ],
     [
       "conformance routed_tests",
-      28.413
+      27.319
     ],
     [
       "conformance routes",
-      13.068
+      11.338
     ],
     [
       "conformance row_counts",
-      1.472
+      1.286
     ],
     [
       "conformance saved_belongs_to_readers",
-      1.317
+      1.19
     ],
     [
       "conformance saved_column_readers",
-      1.283
+      1.195
     ],
     [
       "conformance scalars",
-      2.429
+      2.246
     ],
     [
       "conformance selected_columns",
-      1.32
+      1.229
     ],
     [
       "conformance singular_associations",
-      1.308
+      1.227
     ],
     [
       "conformance sqlite_datetimes",
-      1.338
+      1.211
     ],
     [
       "conformance strong_parameters",
-      2.301
+      2.276
     ],
     [
       "conformance subqueries",
-      1.281
+      1.247
     ],
     [
       "conformance through_associations",
-      1.276
+      1.273
     ],
     [
       "conformance through_collections",
@@ -411,139 +411,139 @@
     ],
     [
       "conformance transaction",
-      1.241
+      1.239
     ],
     [
       "conformance typed_ids",
-      1.284
+      1.177
     ],
     [
       "conformance unsaved_callbacks",
-      1.297
+      1.185
     ],
     [
       "conformance updates",
-      1.826
+      1.69
     ],
     [
       "conformance validations",
-      1.744
+      1.572
     ],
     [
       "conformance virtual_attributes",
-      1.305
+      1.135
     ],
     [
       "conformance model queries",
-      1.603
+      1.454
     ],
     [
       "conformance writers",
-      9.057
+      9.016
     ],
     [
       "conformance gem constants",
-      1.509
+      1.349
     ],
     [
       "conformance library surface",
-      6.735
+      5.43
     ],
     [
       "evidence check",
-      0.52
+      0.503
     ],
     [
       "signatures",
-      46.951
+      48.868
     ],
     [
       "validate",
-      8.64
+      8.068
     ],
     [
       "lean gem constants",
-      0.398
+      0.347
     ],
     [
       "validate contracts",
-      22.656
+      20.392
     ],
     [
       "certificate action_callbacks",
-      0.855
+      0.653
     ],
     [
       "certificate actions",
-      0.008
+      0.006
     ],
     [
       "certificate any_instance",
-      0.005
+      0.004
     ],
     [
       "certificate application_surface",
-      4.5
+      4.783
     ],
     [
       "certificate assertion_calls",
-      0.774
+      0.74
     ],
     [
       "certificate assertions",
-      1.0
+      0.715
     ],
     [
       "certificate association_extensions",
-      0.016
+      0.011
     ],
     [
       "certificate association_macros",
-      1.891
+      1.393
     ],
     [
       "certificate attribute_aliases",
-      1.524
+      1.444
     ],
     [
       "certificate attribute_index",
-      3.059
+      3.138
     ],
     [
       "certificate blank_literals",
-      1.198
+      1.147
     ],
     [
       "certificate cable_assertions",
-      0.952
+      0.868
     ],
     [
       "certificate capybara",
-      3.019
+      2.894
     ],
     [
       "certificate collection_counts",
-      1.281
+      1.182
     ],
     [
       "certificate column_plucks",
-      9.202
+      8.613
     ],
     [
       "certificate column_predicates",
-      10.594
+      10.11
     ],
     [
       "certificate column_writers",
-      7.332
+      6.639
     ],
     [
       "certificate column_writes",
-      0.007
+      0.005
     ],
     [
       "certificate concerns",
-      0.515
+      0.489
     ],
     [
       "certificate configure_block",
@@ -551,51 +551,51 @@
     ],
     [
       "certificate constants",
-      0.007
+      0.005
     ],
     [
       "certificate construction",
-      1.297
+      1.144
     ],
     [
       "certificate controller_renders",
-      0.007
+      0.005
     ],
     [
       "certificate controller_responses",
-      1.133
+      0.791
     ],
     [
       "certificate controller_results",
-      0.007
+      0.012
     ],
     [
       "certificate controller_tests",
-      1.092
+      0.808
     ],
     [
       "certificate cookie_writers",
-      0.981
+      0.809
     ],
     [
       "certificate cookies",
-      1.352
+      1.128
     ],
     [
       "certificate cop_base",
-      1.115
+      0.967
     ],
     [
       "certificate core_ext",
-      1.113
+      0.976
     ],
     [
       "certificate current_attributes",
-      0.008
+      0.005
     ],
     [
       "certificate data_members",
-      0.557
+      0.479
     ],
     [
       "certificate delegated_types",
@@ -607,323 +607,323 @@
     ],
     [
       "certificate devise",
-      1.856
+      1.573
     ],
     [
       "certificate devise_controllers",
-      0.888
+      0.684
     ],
     [
       "certificate duration",
-      1.173
-    ],
-    [
-      "certificate effects",
-      0.013
-    ],
-    [
-      "certificate enum_members",
-      0.018
-    ],
-    [
-      "certificate error_add",
-      0.019
-    ],
-    [
-      "certificate extended_collections",
-      0.017
-    ],
-    [
-      "certificate fixture_readers",
-      0.011
-    ],
-    [
-      "certificate flash_and_session",
-      1.32
-    ],
-    [
-      "certificate flow",
-      3.405
-    ],
-    [
-      "certificate global_id",
-      8.226
-    ],
-    [
-      "certificate helper_methods",
-      0.014
-    ],
-    [
-      "certificate helper_tests",
-      0.008
-    ],
-    [
-      "certificate integer_keys",
-      0.006
-    ],
-    [
-      "certificate integration",
-      2.342
-    ],
-    [
-      "certificate integration_readers",
-      0.012
-    ],
-    [
-      "certificate joined_relations",
-      4.629
-    ],
-    [
-      "certificate mailbox_mail",
-      0.007
-    ],
-    [
-      "certificate mailer_actions",
-      0.007
-    ],
-    [
-      "certificate mailer_mail",
-      0.007
-    ],
-    [
-      "certificate migrations",
-      0.006
-    ],
-    [
-      "certificate missing_delegation",
-      0.006
-    ],
-    [
-      "certificate model_errors",
-      0.005
-    ],
-    [
-      "certificate money",
-      0.012
-    ],
-    [
-      "certificate named_scopes",
-      2.133
-    ],
-    [
-      "certificate numeric_parsers",
-      0.014
-    ],
-    [
-      "certificate objects",
-      0.02
-    ],
-    [
-      "certificate order_columns",
-      3.404
-    ],
-    [
-      "certificate partial_renders",
-      0.006
-    ],
-    [
-      "certificate perform_all_later",
-      1.201
-    ],
-    [
-      "certificate plucked_columns",
-      1.301
-    ],
-    [
-      "certificate polymorphic_associations",
-      0.012
-    ],
-    [
-      "certificate postgres_timestamps",
-      1.245
-    ],
-    [
-      "certificate predicates",
-      0.007
-    ],
-    [
-      "certificate primary_abstract_class",
-      1.179
-    ],
-    [
-      "certificate query_conditions",
-      6.456
-    ],
-    [
-      "certificate rate_limit",
-      1.189
-    ],
-    [
-      "certificate reader_expressions",
-      1.428
-    ],
-    [
-      "certificate record_callbacks",
-      0.01
-    ],
-    [
-      "certificate record_finders",
-      0.008
-    ],
-    [
-      "certificate record_persistence",
-      0.009
-    ],
-    [
-      "certificate record_presence",
-      1.405
-    ],
-    [
-      "certificate redirect_assertions",
-      0.939
-    ],
-    [
-      "certificate redirects",
-      3.869
-    ],
-    [
-      "certificate relation_batches",
-      3.607
-    ],
-    [
-      "certificate relation_class_methods",
-      7.365
-    ],
-    [
-      "certificate relation_iteration",
-      1.446
-    ],
-    [
-      "certificate request_and_response",
-      1.217
-    ],
-    [
-      "certificate route_parameters",
-      1.171
-    ],
-    [
-      "certificate routed_tests",
-      0.017
-    ],
-    [
-      "certificate routes",
       1.004
     ],
     [
+      "certificate effects",
+      0.022
+    ],
+    [
+      "certificate enum_members",
+      0.01
+    ],
+    [
+      "certificate error_add",
+      0.003
+    ],
+    [
+      "certificate extended_collections",
+      0.004
+    ],
+    [
+      "certificate fixture_readers",
+      0.003
+    ],
+    [
+      "certificate flash_and_session",
+      1.181
+    ],
+    [
+      "certificate flow",
+      3.407
+    ],
+    [
+      "certificate global_id",
+      7.917
+    ],
+    [
+      "certificate helper_methods",
+      0.005
+    ],
+    [
+      "certificate helper_tests",
+      0.003
+    ],
+    [
+      "certificate integer_keys",
+      0.003
+    ],
+    [
+      "certificate integration",
+      1.721
+    ],
+    [
+      "certificate integration_readers",
+      0.005
+    ],
+    [
+      "certificate joined_relations",
+      4.133
+    ],
+    [
+      "certificate mailbox_mail",
+      0.008
+    ],
+    [
+      "certificate mailer_actions",
+      0.003
+    ],
+    [
+      "certificate mailer_mail",
+      0.004
+    ],
+    [
+      "certificate migrations",
+      0.004
+    ],
+    [
+      "certificate missing_delegation",
+      0.004
+    ],
+    [
+      "certificate model_errors",
+      0.003
+    ],
+    [
+      "certificate money",
+      0.009
+    ],
+    [
+      "certificate named_scopes",
+      1.886
+    ],
+    [
+      "certificate numeric_parsers",
+      0.012
+    ],
+    [
+      "certificate objects",
+      0.008
+    ],
+    [
+      "certificate order_columns",
+      3.344
+    ],
+    [
+      "certificate partial_renders",
+      0.009
+    ],
+    [
+      "certificate perform_all_later",
+      1.133
+    ],
+    [
+      "certificate plucked_columns",
+      1.208
+    ],
+    [
+      "certificate polymorphic_associations",
+      0.01
+    ],
+    [
+      "certificate postgres_timestamps",
+      0.966
+    ],
+    [
+      "certificate predicates",
+      0.005
+    ],
+    [
+      "certificate primary_abstract_class",
+      0.951
+    ],
+    [
+      "certificate query_conditions",
+      6.003
+    ],
+    [
+      "certificate rate_limit",
+      1.162
+    ],
+    [
+      "certificate reader_expressions",
+      1.18
+    ],
+    [
+      "certificate record_callbacks",
+      0.009
+    ],
+    [
+      "certificate record_finders",
+      0.012
+    ],
+    [
+      "certificate record_persistence",
+      0.012
+    ],
+    [
+      "certificate record_presence",
+      1.284
+    ],
+    [
+      "certificate redirect_assertions",
+      0.842
+    ],
+    [
+      "certificate redirects",
+      3.88
+    ],
+    [
+      "certificate relation_batches",
+      3.375
+    ],
+    [
+      "certificate relation_class_methods",
+      7.544
+    ],
+    [
+      "certificate relation_iteration",
+      1.22
+    ],
+    [
+      "certificate request_and_response",
+      1.169
+    ],
+    [
+      "certificate route_parameters",
+      0.933
+    ],
+    [
+      "certificate routed_tests",
+      0.012
+    ],
+    [
+      "certificate routes",
+      0.932
+    ],
+    [
       "certificate row_counts",
-      0.014
+      0.017
     ],
     [
       "certificate saved_belongs_to_readers",
-      1.924
+      1.69
     ],
     [
       "certificate saved_column_readers",
-      1.868
+      1.536
     ],
     [
       "certificate scalars",
-      0.968
+      0.912
     ],
     [
       "certificate selected_columns",
-      5.322
+      5.082
     ],
     [
       "certificate singular_associations",
-      0.015
+      0.01
     ],
     [
       "certificate sqlite_datetimes",
-      0.006
+      0.004
     ],
     [
       "certificate strong_parameters",
-      1.121
+      1.245
     ],
     [
       "certificate subqueries",
-      2.957
+      2.847
     ],
     [
       "certificate through_associations",
-      0.952
+      0.67
     ],
     [
       "certificate through_collections",
-      1.693
+      1.679
     ],
     [
       "certificate transaction",
-      1.272
+      1.065
     ],
     [
       "certificate typed_ids",
-      0.026
+      0.017
     ],
     [
       "certificate unsaved_callbacks",
-      0.016
+      0.008
     ],
     [
       "certificate updates",
-      1.369
+      1.26
     ],
     [
       "certificate validations",
-      0.531
+      0.5
     ],
     [
       "certificate virtual_attributes",
-      0.006
+      0.007
     ],
     [
       "certificate skeleton",
-      1.785
+      1.614
     ],
     [
       "certificate model queries",
-      1.213
+      1.085
     ],
     [
       "evidence check again",
-      0.585
+      0.49
     ],
     [
       "job: gem_app",
-      30.334
+      33.644
     ],
     [
       "job: own_results",
-      37.793
+      41.597
     ],
     [
       "job: gamma_split",
-      44.508
+      50.541
     ],
     [
       "job: untyped_default",
-      2.749
+      3.376
     ],
     [
       "job: rename",
-      4.901
+      6.042
     ],
     [
       "job: renamable",
-      38.189
+      46.936
     ],
     [
       "job: refusal_sets",
-      0.25
+      0.321
     ],
     [
       "job: unresolved",
-      19.302
+      24.679
     ],
     [
       "job: full_check",
-      28.742
+      37.069
     ],
     [
       "job: slots",
@@ -931,19 +931,19 @@
     ],
     [
       "job: untyped_full",
-      4.542
+      5.45
     ],
     [
       "job: full_check_tests",
-      47.49
+      56.263
     ],
     [
       "job: rename_tests",
-      9.838
+      12.323
     ],
     [
       "job: renamable_tests",
-      34.31
+      47.628
     ]
   ],
   "conformances_reused": 84,
@@ -2372,7 +2372,7 @@
       "the symbol :token_delete in a file the type checker did not read": 1,
       "the symbol :token_destroy in a file the type checker did not read": 1
     },
-    "seconds": 37
+    "seconds": 46
   },
   "renamable_tests": {
     "status": 0,
@@ -2488,7 +2488,7 @@
       "this line spells support 2 times, and its routes call support 1 times, 1 of them on _": 1,
       "this line spells what 2 times, and its routes call what 1 times, 1 of them on _": 1
     },
-    "seconds": 32
+    "seconds": 45
   },
   "stage": "with_candidates",
   "errors": 109,
@@ -3274,7 +3274,7 @@
     "places": 89,
     "lines": 84,
     "groups": 4,
-    "seconds": 47
+    "seconds": 56
   },
   "kpi": {
     "version": 1,
@@ -3341,7 +3341,7 @@
       "check_lines": 159,
       "check_places": 168,
       "check_ungraded": null,
-      "seconds": 44.1,
+      "seconds": 60.0,
       "check_db": null,
       "reasons": {
         "check_real": "the run could not read the ledger of graded check lines",
@@ -4147,8 +4147,8 @@
       "rbs_cold_seconds": null,
       "rbs_warm_seconds": null,
       "check_seconds": null,
-      "stage_seconds": 762.9,
-      "job_seconds": 365,
+      "stage_seconds": 690.4,
+      "job_seconds": 415,
       "reasons": {
         "rbs_cold_seconds": "the run does not time sigfactory's own commands yet",
         "rbs_warm_seconds": "the run does not time sigfactory's own commands yet",
